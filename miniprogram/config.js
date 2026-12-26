@@ -3,7 +3,7 @@
 // 小程序会按 manifest 版本增量下载城市数据包。
 module.exports = {
   dataBaseUrl: '',
-  cloudEnv: '',
+  cloudEnv: 'arkmap-dev-d1giz80ck7d946161',
   repoUrl: 'https://github.com/shendeguize/arkmap',
   siteUrl: 'https://shendeguize.github.io/arkmap',
   defaultCity: 'shanghai',
