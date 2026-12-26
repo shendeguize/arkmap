@@ -89,7 +89,7 @@ async function main() {
   const validation = validateSubmission(submission, data, {
     now: process.env.ARKMAP_NOW ? new Date(process.env.ARKMAP_NOW) : new Date(),
   });
-  const labelPlan = computeIssueLabels(submission, validation);
+  const labelPlan = computeIssueLabels(submission, validation, labels);
   const comment = buildIssueComment(submission, validation);
   const result = {
     action: event.action,

@@ -227,12 +227,12 @@ export function issuePayloadHash(submission) {
   return sha256(stableStringify(submission));
 }
 
-export function computeIssueLabels(submission, validation) {
+export function computeIssueLabels(submission, validation, existingLabels = []) {
   const add = new Set();
   const remove = new Set();
   add.add(`type/${submission.type}`);
   add.add(submission.city === 'shanghai' ? 'city/shanghai' : 'city/other');
-  add.add('source/github');
+  if (!existingLabels.includes('source/miniprogram')) add.add('source/github');
 
   const hasSource = Boolean(submission.source_url);
   if (!hasSource) {

@@ -218,3 +218,20 @@ https://example.com/privacy
   assert.equal(validation.valid, false);
   assert.ok(validation.errors.some((e) => e.includes('隐私')));
 });
+
+test('小程序来源的 Issue 保留 source/miniprogram，不误加 source/github', () => {
+  const submission = {
+    type: 'observation',
+    city: 'shanghai',
+    store_id: 'store-sh-001',
+    product_types: ['pass'],
+    visited_at: '2026-12-20',
+    source_url: 'https://example.com/miniprogram',
+    source_type: 'web_note',
+    privacy_ack: true,
+  };
+  const validation = validateSubmission(submission, data, { now });
+  const labels = computeIssueLabels(submission, validation, ['source/miniprogram', 'status/community-reported']);
+  assert.ok(labels.add.includes('type/observation'));
+  assert.ok(!labels.add.includes('source/github'));
+});
