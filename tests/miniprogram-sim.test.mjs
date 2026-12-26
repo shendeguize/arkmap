@@ -4,12 +4,18 @@ import {
   clearMiniCache,
   createWxMock,
   flush,
+  loadBundled,
   loadMiniModule,
   loadPage,
   makeBundledRequest,
 } from './helpers/miniprogram-harness.mjs';
 
-test('小程序模拟：附近页加载 30 家门店、定位排序、标记点击跳转详情', async () => {
+const bundled = loadBundled();
+const EXPECTED_STORES = bundled.cities.shanghai.store_count;
+const EXPECTED_BOXES = bundled.catalog.boxes.length;
+const EXPECTED_OBSERVATIONS = bundled.cities.shanghai.observation_count;
+
+test('小程序模拟：附近页加载门店、定位排序、标记点击跳转详情', async () => {
   const mock = createWxMock({
     location: { latitude: 31.2371, longitude: 121.4833 },
   });
@@ -18,9 +24,9 @@ test('小程序模拟：附近页加载 30 家门店、定位排序、标记点�
   await flush(3);
   assert.equal(page.data.loading, false);
   assert.equal(page.data.cityName, '上海');
-  assert.equal(page.data.stores.length, 30);
-  assert.equal(page.data.markers.length, 30);
-  assert.equal(page.data.visibleCount, 30);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.equal(page.data.markers.length, EXPECTED_STORES);
+  assert.equal(page.data.visibleCount, EXPECTED_STORES);
 
   page.locate();
   await flush(2);
@@ -50,7 +56,7 @@ test('小程序模拟：未授权定位时降级为手动城市列表', async ()
   assert.equal(page.data.hasLocation, false);
   assert.equal(page.data.locationState, 'denied');
   assert.ok(calls.showToast.some((t) => String(t.title).includes('未授权定位')));
-  assert.equal(page.data.stores.length, 30);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
 });
 
 test('小程序模拟：附近页等级/距离筛选与清除筛选', async () => {
@@ -68,7 +74,7 @@ test('小程序模拟：附近页等级/距离筛选与清除筛选', async () =
   assert.ok(page.data.stores.length > 0);
   assert.ok(page.data.stores.every((s) => ['main', 'many'].includes(s.arknights_level)));
   page.clearFilters();
-  assert.equal(page.data.stores.length, 30);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
 
   page.locate();
   await flush(2);
@@ -76,7 +82,7 @@ test('小程序模拟：附近页等级/距离筛选与清除筛选', async () =
   assert.ok(page.data.stores.length > 0);
   assert.ok(page.data.stores.every((s) => s.distance <= 3));
   page.clearFilters();
-  assert.equal(page.data.stores.length, 30);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
   assert.equal(page.data.levelFilter, 'all');
   assert.equal(page.data.radiusFilter, 0);
 });
@@ -87,7 +93,7 @@ test('小程序模拟：城市选择保存当前城市并回到附近页', async
   await flush(3);
   assert.equal(page.data.cities.length, 1);
   assert.equal(page.data.cities[0].name, '上海');
-  assert.equal(page.data.cities[0].storeCount, 30);
+  assert.equal(page.data.cities[0].storeCount, EXPECTED_STORES);
   page.chooseCity({ currentTarget: { dataset: { city: 'shanghai' } } });
   assert.equal(storage.get('arkmap:currentCity'), 'shanghai');
   assert.equal(calls.switchTab[0].url, '/pages/nearby/nearby');
@@ -128,9 +134,9 @@ test('小程序模拟：搜索页按门店与盒号搜索并关联门店', async
   const { page, calls } = loadPage('pages/search/search.js', { wxMock: mock });
   page.onLoad();
   await flush(4);
-  assert.equal(page.data.allStores.length, 30);
-  assert.equal(page.data.allBoxes.length, 7);
-  assert.equal(page.data.stores.length, 30);
+  assert.equal(page.data.allStores.length, EXPECTED_STORES);
+  assert.equal(page.data.allBoxes.length, EXPECTED_BOXES);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
 
   page.onInput({ detail: { value: '百联ZX' } });
   assert.ok(page.data.stores.length >= 6);
@@ -244,20 +250,20 @@ test('小程序模拟：来源页统计正确，关于页读取版本', async ()
   const sources = loadPage('pages/sources/sources.js');
   sources.page.onLoad();
   await flush(3);
-  assert.equal(sources.page.data.storeCount, 30);
-  assert.equal(sources.page.data.observationCount, 14);
+  assert.equal(sources.page.data.storeCount, EXPECTED_STORES);
+  assert.equal(sources.page.data.observationCount, EXPECTED_OBSERVATIONS);
   assert.equal(
     sources.page.data.freshness.recent +
       sources.page.data.freshness.recentIntel +
       sources.page.data.freshness.confirmBeforeVisit +
       sources.page.data.freshness.historical,
-    14
+    EXPECTED_OBSERVATIONS
   );
   assert.equal(
     sources.page.data.precision.store +
       sources.page.data.precision.mall +
       sources.page.data.precision.area,
-    30
+    EXPECTED_STORES
   );
 
   const about = loadPage('pages/about/about.js');
@@ -277,7 +283,7 @@ test('小程序性能模拟：远端数据内存缓存与请求去重', async ()
 
   const first = await data.loadCityData('shanghai');
   assert.equal(first.source, 'remote');
-  assert.equal(first.cityPkg.stores.length, 30);
+  assert.equal(first.cityPkg.stores.length, EXPECTED_STORES);
   assert.equal(requestHandler.urls.length, 3);
 
   const second = await data.loadCityData('shanghai');

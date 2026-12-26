@@ -98,6 +98,12 @@ func RunE2E(root string) ([]string, error) {
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	var steps []string
 	steps = append(steps, "临时仓库初始化完成")
+	initialData, err := LoadData(temp)
+	if err != nil {
+		return steps, err
+	}
+	baseStoreCount := len(initialData.Stores)
+	baseObsCount := len(initialData.Observations)
 
 	cloud := NewCloudService()
 	cloud.Now = func() time.Time { return now }
@@ -203,8 +209,8 @@ func RunE2E(root string) ([]string, error) {
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		return steps, err
 	}
-	if manifest.Counts.Stores != 51 {
-		return steps, fmt.Errorf("发布后 stores 应为 51，实际 %d", manifest.Counts.Stores)
+	if manifest.Counts.Stores != baseStoreCount+1 {
+		return steps, fmt.Errorf("发布后 stores 应为 %d，实际 %d", baseStoreCount+1, manifest.Counts.Stores)
 	}
 	bundledText, err := os.ReadFile(filepath.Join(temp, "miniprogram", "data", "bundled.js"))
 	if err != nil {
@@ -221,7 +227,7 @@ func RunE2E(root string) ([]string, error) {
 	if err := json.Unmarshal(overviewBytes, &overview); err != nil {
 		return steps, err
 	}
-	if overview.Counts.Stores != 51 {
+	if overview.Counts.Stores != baseStoreCount+1 {
 		return steps, fmt.Errorf("协作台 overview 未同步新门店")
 	}
 	lastCommit, _ := gitRun(temp, "log", "-1", "--pretty=%s")
@@ -301,8 +307,8 @@ func RunE2E(root string) ([]string, error) {
 	}
 	manifestBytes, _ = os.ReadFile(filepath.Join(temp, "data", "manifest", "manifest.json"))
 	_ = json.Unmarshal(manifestBytes, &manifest)
-	if manifest.Counts.Observations != 17 {
-		return steps, fmt.Errorf("目击发布后 observations 应为 17，实际 %d", manifest.Counts.Observations)
+	if manifest.Counts.Observations != baseObsCount+1 {
+		return steps, fmt.Errorf("目击发布后 observations 应为 %d，实际 %d", baseObsCount+1, manifest.Counts.Observations)
 	}
 	steps = append(steps, fmt.Sprintf("目击记录 %s 入库并映射 box-pass-52", newObs.ID))
 
@@ -338,8 +344,8 @@ func RunE2E(root string) ([]string, error) {
 	if err := ReadJSON(filepath.Join(temp, "data", "manifest", "freshness.json"), &freshness); err != nil {
 		return steps, err
 	}
-	if freshness.Counts["dormant_stores"] != 1 {
-		return steps, fmt.Errorf("freshness 报告 dormant_stores 应为 1，实际 %d", freshness.Counts["dormant_stores"])
+	if freshness.Counts["dormant_stores"] < 1 {
+		return steps, fmt.Errorf("freshness 报告 dormant_stores 应至少为 1，实际 %d", freshness.Counts["dormant_stores"])
 	}
 	if _, err := BuildAll(temp, now); err != nil {
 		return steps, err

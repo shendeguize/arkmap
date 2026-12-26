@@ -114,13 +114,18 @@ func TestApplyNewStoreAndObservation(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	sub, _, _, _ := IssueToSubmission(issueFixture())
+	var storeIDs []string
+	for _, s := range data.Stores {
+		storeIDs = append(storeIDs, s.ID)
+	}
+	wantStoreID := NextID("store-sh-", storeIDs)
 	applied := ApplySubmissionToData(sub, data, ApplyOptions{Issue: ptr(issueFixture()), Reviewer: "tester", Today: TodayString(now), Now: NowISO(now)})
-	if !applied.OK || applied.RecordType != "store" || applied.RecordID != "store-sh-051" {
+	if !applied.OK || applied.RecordType != "store" || applied.RecordID != wantStoreID {
 		t.Fatalf("unexpected apply result: %+v", applied)
 	}
 	var store Store
 	for _, c := range applied.Changes {
-		if c.Path == "data/stores/store-sh-051.json" {
+		if c.Path == "data/stores/"+wantStoreID+".json" {
 			store = c.Content.(Store)
 		}
 	}
@@ -137,13 +142,18 @@ func TestApplyNewStoreAndObservation(t *testing.T) {
 	obsIssue := issueFixture()
 	obsIssue.Number = 43
 	obsIssue.Title = "[测试] 目击"
+	var obsIDs []string
+	for _, o := range data.Observations {
+		obsIDs = append(obsIDs, o.ID)
+	}
+	wantObsID := NextID("obs-sh-", obsIDs)
 	obsApplied := ApplySubmissionToData(obsSub, data, ApplyOptions{Issue: &obsIssue, Reviewer: "tester", Today: TodayString(now), Now: NowISO(now)})
-	if !obsApplied.OK || obsApplied.RecordType != "observation" || obsApplied.RecordID != "obs-sh-017" {
+	if !obsApplied.OK || obsApplied.RecordType != "observation" || obsApplied.RecordID != wantObsID {
 		t.Fatalf("unexpected observation apply: %+v", obsApplied)
 	}
 	foundBox := false
 	for _, c := range obsApplied.Changes {
-		if strings.HasSuffix(c.Path, "obs-sh-017.json") {
+		if strings.HasSuffix(c.Path, wantObsID+".json") {
 			obs := c.Content.(Observation)
 			if containsString(obs.BoxIDs, "box-pass-52") {
 				foundBox = true

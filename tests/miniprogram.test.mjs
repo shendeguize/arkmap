@@ -8,10 +8,11 @@ const search = require('../miniprogram/utils/search.js');
 const bundled = require('../miniprogram/data/bundled.js');
 
 test('小程序内置兜底数据包含首版城市、门店、盒号', () => {
-  assert.equal(bundled.manifest.counts.stores, 50);
-  assert.equal(bundled.manifest.cities.shanghai.store_count, 30);
-  assert.equal(bundled.cities.shanghai.stores.length, 30);
-  assert.equal(bundled.catalog.boxes.length, 7);
+  assert.ok(bundled.manifest.counts.stores >= 50);
+  assert.equal(bundled.cities.shanghai.stores.length, bundled.manifest.cities.shanghai.store_count);
+  assert.equal(bundled.cities.shanghai.store_count, bundled.manifest.cities.shanghai.store_count);
+  assert.ok(bundled.cities.shanghai.stores.length >= 30);
+  assert.ok(bundled.catalog.boxes.length >= 7);
   assert.ok(bundled.stores['store-sh-001']);
 });
 

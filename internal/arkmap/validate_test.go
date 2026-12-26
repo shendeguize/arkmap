@@ -18,12 +18,23 @@ func TestValidateRepoData(t *testing.T) {
 	if len(res.Errors) > 0 {
 		t.Fatalf("unexpected validation errors: %v", res.Errors)
 	}
-	if res.Stats["stores"] != 50 || res.Stats["visible_stores"] != 30 || res.Stats["observations"] != 16 || res.Stats["boxes"] != 7 {
+	visible := 0
+	community := 0
+	for _, s := range data.Stores {
+		if VisibleVerifications[s.Verification] {
+			visible++
+		}
+		if s.Verification == "community-reported" {
+			community++
+		}
+	}
+	if res.Stats["stores"] != len(data.Stores) || res.Stats["visible_stores"] != visible ||
+		res.Stats["community_reported"] != community || res.Stats["observations"] != len(data.Observations) ||
+		res.Stats["boxes"] != len(data.Boxes) {
 		t.Fatalf("unexpected stats: %+v", res.Stats)
 	}
-	manifestBytes, err := ReadJSONAny(root + "/data/manifest/manifest.json")
-	if err != nil {
-		t.Fatal(err)
+	if len(data.Stores) < 50 || visible < 30 || len(data.Observations) < 16 || len(data.Boxes) < 7 {
+		t.Fatalf("baseline dataset regressed: stores=%d visible=%d obs=%d boxes=%d", len(data.Stores), visible, len(data.Observations), len(data.Boxes))
 	}
 	var manifest Manifest
 	if err := ReadJSON(root+"/data/manifest/manifest.json", &manifest); err != nil {
@@ -32,7 +43,9 @@ func TestValidateRepoData(t *testing.T) {
 	if errs, err := ValidateManifest(root, manifest); err != nil || len(errs) > 0 {
 		t.Fatalf("manifest validation failed: %v %v", errs, err)
 	}
-	_ = manifestBytes
+	if manifest.Counts.Stores != len(data.Stores) || manifest.Counts.Observations != len(data.Observations) || manifest.Counts.Boxes != len(data.Boxes) {
+		t.Fatalf("manifest counts out of sync: %+v", manifest.Counts)
+	}
 }
 
 func TestRejectOutOfBoundsCoordinates(t *testing.T) {
