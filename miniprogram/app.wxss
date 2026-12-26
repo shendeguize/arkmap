@@ -136,6 +136,11 @@ page {
   color: #17201b;
   margin-top: 8rpx;
 }
+.input {
+  height: 76rpx;
+  line-height: 76rpx;
+  padding: 0 20rpx;
+}
 .textarea {
   min-height: 140rpx;
 }
