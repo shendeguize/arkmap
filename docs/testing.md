@@ -26,7 +26,7 @@ Go 代码全部使用标准库，无第三方依赖，可离线构建；JSON Sch
 
 ### 2. JS 侧兼容与模拟测试（`npm run test:js`）
 
-- `tests/validate.test.mjs`：首版 50 家门店 / 30 家可见 / 16 条目击 / 7 个盒号；多来源印证规则；Manifest Schema；越界坐标拦截。
+- `tests/validate.test.mjs`：数据量与 Manifest 同步、多来源印证规则、越界坐标拦截（数量断言随数据增长自动适配）。
 - `tests/build.test.mjs`：新鲜度分级、距离计算、上海范围、稳定序列化与来源去重。
 - `tests/issue.test.mjs`：Issue Form Markdown 解析、新增/目击/闭店入库、手机号隐私拒绝、来源标签保留。
 
