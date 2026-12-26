@@ -30,10 +30,10 @@ pages.yml 部署 review/ 社区协作台
 
 | 文件 | 触发 | 作用 | 权限 |
 |---|---|---|---|
-| `ci.yml` | PR / push 代码路径 | validate + test + build | `contents: read` |
+| `ci.yml` | PR / push 代码路径 | validate + test + e2e + build | `contents: read` |
 | `issue-intake.yml` | Issue opened/edited | 解析字段、校验、查重、打标签、评论；编辑已确认 Issue 时撤销确认 | `issues: write`, `contents: read` |
 | `publish-approved.yml` | Issue labeled `status/reviewed` | 权限检查、幂等、每日上限、校验、写入数据、构建、提交推送、发布标签/关闭 | `contents: write`, `issues: write` |
-| `build-deploy-data.yml` | push 到 main（数据/脚本等）或手动 | 校验、测试、构建 `dist/`、上传 artifact；配置了 Secrets 时上传静态数据 | `contents: read` |
+| `build-deploy-data.yml` | push 到 main（数据/脚本等）或手动 | 校验、测试、E2E 模拟、构建 `dist/`、上传 artifact；配置了 Secrets 时上传静态数据 | `contents: read` |
 | `scheduled-maintenance.yml` | 每周一 03:00 UTC / 手动 | 过期降级、新鲜度报告、可选链接检查、归档长期未处理 Issue、提交维护变更 | `contents: write`, `issues: write` |
 | `pages.yml` | push 到 main（review/data/scripts）或手动 | 构建并部署 `review/` 到 GitHub Pages | `pages: write`, `id-token: write` |
 
