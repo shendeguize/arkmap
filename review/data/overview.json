@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-26T11:23:22.810Z",
-  "version": "2026.12.26-1b23c696",
+  "generated_at": "2026-12-26T11:29:04.291Z",
+  "version": "2026.12.26-2bd1b767",
   "counts": {
-    "stores": 50,
-    "visible_stores": 30,
+    "stores": 51,
+    "visible_stores": 31,
     "observations": 16,
     "boxes": 7,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "bef108e7371402c8e860271f8c9f5a33f82d90c44b605cdfdaa8d0c5127cb3bb",
-      "size": 31567,
-      "store_count": 30,
-      "updated_at": "2026-12-26T00:00:00Z",
-      "version": "2026.12.26-1b23c696"
+      "sha256": "07181a8c66446e02ac53e5d214fc7cd65581e79a06b1d40ff2b896164c60708a",
+      "size": 32247,
+      "store_count": 31,
+      "updated_at": "2026-12-26T11:29:03.881Z",
+      "version": "2026.12.26-2bd1b767"
     }
   },
   "visible_stores": [
@@ -753,6 +753,30 @@
       "updated_at": "2026-12-26T00:00:00Z",
       "source_count": 3,
       "observation_count": 2,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-051",
+      "name": "E2E测试谷店（请勿合并）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "E2E测试商场",
+      "floor": "1F",
+      "address": "上海市黄浦区测试路999号",
+      "latitude": 31.239,
+      "longitude": 121.485,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T11:29:03.881Z",
+      "source_count": 1,
+      "observation_count": 0,
       "box_ids": []
     }
   ],
