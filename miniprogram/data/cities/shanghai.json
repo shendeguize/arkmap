@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.26-b77455bf",
-  "generated_at": "2026-12-26T14:16:51Z",
-  "updated_at": "2026-12-26T14:16:51Z",
-  "store_count": 31,
+  "version": "2026.12.26-0e6393a3",
+  "generated_at": "2026-12-26T14:10:19Z",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "store_count": 30,
   "observation_count": 14,
   "stores": [
     {
@@ -740,30 +740,6 @@
       "updated_at": "2026-12-26T00:00:00Z",
       "source_count": 3,
       "observation_count": 2,
-      "box_ids": []
-    },
-    {
-      "id": "store-sh-051",
-      "name": "Go 工作流验证谷店",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "Go 验证商场",
-      "floor": "2F",
-      "address": "上海市黄浦区Go验证路1号",
-      "latitude": 31.2385,
-      "longitude": 121.484,
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "some",
-      "product_types": [
-        "pass",
-        "official_goods"
-      ],
-      "verification": "reviewed",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T14:16:51Z",
-      "source_count": 1,
-      "observation_count": 0,
       "box_ids": []
     }
   ],
