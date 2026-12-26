@@ -1,0 +1,43 @@
+{
+  "id": "store-sh-051",
+  "name": "Go 工作流验证谷店",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "Go 验证商场",
+  "floor": "2F",
+  "address": "上海市黄浦区Go验证路1号",
+  "latitude": 31.2385,
+  "longitude": 121.484,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T14:16:51Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "Issue #2: [Go验证] 新增门店 Go 工作流验证谷店",
+      "url": "https://github.com/shendeguize/arkmap/issues/2",
+      "author": "shendeguize",
+      "published_at": "2026-12-26",
+      "accessed_at": "2026-12-26",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload e71b741d8941"
+    }
+  ],
+  "review": {
+    "source_issue": 2,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "e71b741d8941c14e121ed530897f5f107a45c73302b26e57ced19b4571efabb1",
+    "published_version": null,
+    "published_at": "2026-12-26T14:16:51Z"
+  },
+  "notes": "Go 工作流端到端验证，完成后会 revert 并删除测试 Issue。\n由 Issue #2 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。",
+  "observations": [],
+  "boxes": []
+}
