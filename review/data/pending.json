@@ -1,0 +1,791 @@
+{
+  "generated_at": "2026-12-26T11:23:22.810Z",
+  "version": "2026.12.26-1b23c696",
+  "stores": [
+    {
+      "id": "store-sh-007",
+      "name": "墟弥Goods（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "B1",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "上海百联zx创趣场吃谷圣地✨7层吃谷店铺！",
+          "url": "https://post.smzdm.com/zz/p/apwgd9gw/",
+          "author": "雪碧哦（什么值得买转载/汇总小红书笔记）",
+          "published_at": "2025-12-15",
+          "accessed_at": "2026-12-26",
+          "note": "什么值得买页面含 AI 摘要；仅作辅助线索，关键信息以现场/官方为准。"
+        }
+      ],
+      "notes": "S5 摘要称B1墟弥Goods；S3 称B1有少量舟谷但未点名店铺，待补充第二来源。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-008",
+      "name": "摩多摩多（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "🎉上海明日方舟吃谷全攻略🎉",
+          "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+          "author": "有志气常笑的插画狮",
+          "published_at": "2024-09-12",
+          "accessed_at": "2026-12-26",
+          "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+        }
+      ],
+      "notes": "S3 列于百联ZX 4F；另一家摩多摩多在静安大悦城。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-009",
+      "name": "Yooooshop（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "🎉上海明日方舟吃谷全攻略🎉",
+          "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+          "author": "有志气常笑的插画狮",
+          "published_at": "2024-09-12",
+          "accessed_at": "2026-12-26",
+          "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+        }
+      ],
+      "notes": "S3 列于百联ZX 4F，原价谷子/稀缺款式。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-026",
+      "name": "animate cafe（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（北座）",
+      "floor": "待确认",
+      "address": "上海市静安区西藏北路198号静安大悦城北座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "other",
+        "official_goods"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称北座 animate cafe；主题咖啡联动较多，是否售卖方舟商品以当期活动为准。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-027",
+      "name": "漫库（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "B1",
+      "address": "上海市静安区西藏北路166号静安大悦城南座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "静安大悦城逛吃逛玩攻略：楼层动线+二次元必逛点与夜宵推荐",
+          "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
+          "author": "诗与远方笔记",
+          "published_at": "2026-07-10",
+          "accessed_at": "2026-12-26",
+          "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+        }
+      ],
+      "notes": "S13 称南座B1谷子一条街有漫库、三月兽等。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-028",
+      "name": "三月兽（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "B1",
+      "address": "上海市静安区西藏北路166号静安大悦城南座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "静安大悦城逛吃逛玩攻略：楼层动线+二次元必逛点与夜宵推荐",
+          "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
+          "author": "诗与远方笔记",
+          "published_at": "2026-07-10",
+          "accessed_at": "2026-12-26",
+          "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+        }
+      ],
+      "notes": "S13 称南座B1有三月兽；三月兽官方微博称通行认证52.0登陆全国线下门店（S17 作为目击来源）。",
+      "observations": [
+        {
+          "id": "obs-sh-014",
+          "store_id": "store-sh-028",
+          "box_ids": [
+            "box-pass-52"
+          ],
+          "product_types": [
+            "pass",
+            "blind_box"
+          ],
+          "observed_at": "2026-08-29",
+          "source_type": "official_account",
+          "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+          "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+          "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+          "verification": "community-reported",
+          "updated_at": "2026-12-26T11:21:51.362Z",
+          "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。",
+          "freshness": "historical"
+        }
+      ]
+    },
+    {
+      "id": "store-sh-029",
+      "name": "广博潮玩（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（北座）",
+      "floor": "6F",
+      "address": "上海市静安区西藏北路198号静安大悦城北座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "web_note",
+          "title": "静安大悦城逛吃逛玩攻略：楼层动线+二次元必逛点与夜宵推荐",
+          "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
+          "author": "诗与远方笔记",
+          "published_at": "2026-07-10",
+          "accessed_at": "2026-12-26",
+          "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+        }
+      ],
+      "notes": "S13 称北座6F广博潮玩，谷子量多、冷门IP。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-031",
+      "name": "秋子谷子店（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 列迪美购物中心谷店；未核实是否售卖方舟商品。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-032",
+      "name": "猫受屋（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 列迪美；猫受屋在百联ZX/TPY也有分店。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-033",
+      "name": "甘乐屋（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 列迪美。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-034",
+      "name": "痛包社（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "other"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 列迪美；以痛包/周边为主。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-035",
+      "name": "风之谷（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "“除了员工，就剩两三个客人”，店主忧心“超级淡季”，上海这里的谷子店从二次元聚集地变冷清了？",
+          "url": "https://baijiahao.baidu.com/s?id=1858093782128482649&wfr=spider&for=pc",
+          "author": "新闻晨报",
+          "published_at": "2026-02-25",
+          "accessed_at": "2026-12-26",
+          "note": "走访迪美购物中心地下一层，提到风之谷、大海买取、喵叽喵叽、谷GO等店。"
+        }
+      ],
+      "notes": "S11 2026-02 走访迪美B1提到风之谷等店。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-036",
+      "name": "谷GO（迪美店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "迪美购物中心",
+      "floor": "B1",
+      "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+      "latitude": 31.2281135,
+      "longitude": 121.473828,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "“除了员工，就剩两三个客人”，店主忧心“超级淡季”，上海这里的谷子店从二次元聚集地变冷清了？",
+          "url": "https://baijiahao.baidu.com/s?id=1858093782128482649&wfr=spider&for=pc",
+          "author": "新闻晨报",
+          "published_at": "2026-02-25",
+          "accessed_at": "2026-12-26",
+          "note": "走访迪美购物中心地下一层，提到风之谷、大海买取、喵叽喵叽、谷GO等店。"
+        }
+      ],
+      "notes": "S11 2026-02 走访迪美B1提到谷GO；TPY B2也有谷GO。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-037",
+      "name": "多摩万事屋（第一百货店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "第一百货商业中心C馆",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路830号第一百货商业中心C馆4F",
+      "latitude": 31.236898,
+      "longitude": 121.4823138,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称第一百货4F绮丽次元街区入驻多摩万事屋旗舰店。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-038",
+      "name": "谷的time（第一百货店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "第一百货商业中心C馆",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路830号第一百货商业中心C馆4F",
+      "latitude": 31.236898,
+      "longitude": 121.4823138,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称第一百货4F有谷的time旗舰店；百米香榭也有同名店。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-039",
+      "name": "XHR Hobby（第一百货店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "第一百货商业中心C馆",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路830号第一百货商业中心C馆4F",
+      "latitude": 31.236898,
+      "longitude": 121.4823138,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "other"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称 xhr hobby。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-040",
+      "name": "次元站台（第一百货店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "第一百货商业中心C馆",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路830号第一百货商业中心C馆4F",
+      "latitude": 31.236898,
+      "longitude": 121.4823138,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称次元站台。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-041",
+      "name": "JUNGLE上海店",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百米香榭商业街",
+      "floor": "地下商业街",
+      "address": "上海市黄浦区人民广场地下百米香榭商业街",
+      "latitude": 31.23343,
+      "longitude": 121.47842,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称百米香榭有JUNGLE上海店。",
+      "observations": []
+    },
+    {
+      "id": "store-sh-042",
+      "name": "三月兽（美罗城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "美罗城",
+      "floor": "待确认",
+      "address": "上海市徐汇区肇嘉浜路1111号美罗城",
+      "latitude": 31.19351,
+      "longitude": 121.43966,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称美罗城入驻三月兽；S3 提到徐家汇美罗城摆摊。",
+      "observations": [
+        {
+          "id": "obs-sh-016",
+          "store_id": "store-sh-042",
+          "box_ids": [
+            "box-pass-52"
+          ],
+          "product_types": [
+            "pass",
+            "blind_box"
+          ],
+          "observed_at": "2026-08-29",
+          "source_type": "official_account",
+          "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+          "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+          "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+          "verification": "community-reported",
+          "updated_at": "2026-12-26T11:21:51.362Z",
+          "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；美罗城店为三月兽分店，到货/库存以现场为准。",
+          "freshness": "historical"
+        }
+      ]
+    },
+    {
+      "id": "store-sh-043",
+      "name": "JUMP SHOP（美罗城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "美罗城",
+      "floor": "待确认",
+      "address": "上海市徐汇区肇嘉浜路1111号美罗城",
+      "latitude": 31.19351,
+      "longitude": 121.43966,
+      "coordinate_system": "GCJ-02",
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods",
+        "other"
+      ],
+      "verification": "community-reported",
+      "last_verified_at": "2026-12-26",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "sources": [
+        {
+          "type": "news_article",
+          "title": "数千家谷子店主要布局在哪些城市商场？",
+          "url": "https://www.jiemian.com/article/11984362.html",
+          "author": "雷报 田野（界面新闻转载）",
+          "published_at": "2024-11-14",
+          "accessed_at": "2026-12-26",
+          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+        }
+      ],
+      "notes": "S1 称美罗城入驻JUMP SHOP。",
+      "observations": []
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs-sh-014",
+      "store_id": "store-sh-028",
+      "box_ids": [
+        "box-pass-52"
+      ],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。",
+      "freshness": "historical"
+    },
+    {
+      "id": "obs-sh-016",
+      "store_id": "store-sh-042",
+      "box_ids": [
+        "box-pass-52"
+      ],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；美罗城店为三月兽分店，到货/库存以现场为准。",
+      "freshness": "historical"
+    }
+  ]
+}

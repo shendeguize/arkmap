@@ -1,0 +1,64 @@
+<view class="page safe-bottom">
+  <view class="hero">
+    <view class="hero-title">arkmap</view>
+    <view class="hero-sub">
+      一个专注《明日方舟》的非官方玩家共建谷店地图：查附近门店、看近期盒号/商品目击、跳转地图导航。
+    </view>
+    <view class="small" style="margin-top: 8rpx;">数据版本 {{version || '—'}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">它是什么 / 不是什么</view>
+    <view class="small">
+      它是玩家自发维护的信息查询小工具，不是官方产品、商家 SaaS、交易平台或公开社区。不提供登录、用户主页、评论、晒图、抽谷记录、交易、私信、商家后台，也不承诺实时库存。
+    </view>
+    <view class="small" style="margin-top: 10rpx;">
+      与鹰角网络 / 明日方舟官方无关；不使用官方 Logo、角色立绘或官方商品图作为项目素材。
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">隐私与定位</view>
+    <view class="small">
+      不需要登录，不保存 OpenID，不收集手机号/微信号/通讯录。定位只在你主动点击“使用我的位置”时申请一次，坐标仅在本机用于计算距离，不会上传、不写日志、不生成轨迹。拒绝定位后仍可手动选择城市。投稿不要求上传图片，也不收集当前位置。
+    </view>
+    <button class="btn btn-small" style="margin-top: 14rpx;" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私说明链接</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">协作与审核</view>
+    <view class="small">
+      开放协作、自愿参与、无人负责、自动降级。不设城市负责人、排班、审核时限、必须处理的 backlog、贡献 KPI 或排行榜；审核权限只是能力，不是职责。“不确定”是正常选项。
+    </view>
+    <view class="small" style="margin-top: 10rpx;">
+      你可以提交新店、修正信息、补充目击或反馈闭店/搬迁；有权限的协作者可以自愿确认。长期无人更新的信息会自动降级，不代表门店已关闭。
+    </view>
+    <button class="btn btn-small" style="margin-top: 14rpx;" data-url="{{issueUrl}}" bindtap="copyLink">复制 GitHub Issue 投稿链接</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">纠错、撤下与安全</view>
+    <view class="small">
+      发现错误门店、过期信息、侵权或需要撤下的内容，可以通过 GitHub Issue 提交纠错或联系维护者。所有者保留紧急撤下、停止投稿/发布、回滚上一版数据和轮换泄露 Token 的能力。
+    </view>
+    <view class="row wrap" style="margin-top: 14rpx;">
+      <button class="btn btn-small" data-url="{{repoUrl}}" bindtap="copyLink">复制仓库链接</button>
+      <button class="btn btn-small" data-url="{{runbookUrl}}" bindtap="copyLink">复制应急手册链接</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">许可</view>
+    <view class="small">
+      代码以 MIT 许可开源；项目自行整理的结构化数据以 CC BY 4.0 许可开放；第三方商品图片、笔记、官方美术和带非商业限制的数据库不随本项目许可授权。
+    </view>
+    <button class="btn btn-small" style="margin-top: 14rpx;" data-url="{{licenseUrl}}" bindtap="copyLink">复制数据许可说明链接</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">广告</view>
+    <view class="small">
+      首版不接入广告；未来如接入流量主，只考虑门店详情页底部等低干扰位置，不在地图/搜索/导航过程拦截，不参与可信度排序。
+    </view>
+  </view>
+</view>

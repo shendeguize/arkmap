@@ -1,0 +1,9 @@
+{
+  "desc": "arkmap sitemap",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "obs-sh-013",
+  "store_id": "store-sh-001",
+  "box_ids": [
+    "box-pass-52"
+  ],
+  "product_types": [
+    "pass",
+    "blind_box"
+  ],
+  "observed_at": "2026-08-29",
+  "source_type": "official_account",
+  "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+  "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+  "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+  "verification": "community-reported",
+  "updated_at": "2026-12-26T11:21:51.362Z",
+  "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
+  "freshness": "historical"
+}

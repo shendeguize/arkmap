@@ -1,0 +1,19 @@
+{
+  "name": "arkmap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "明日方舟非官方玩家共建谷店地图：数据、自动化与微信小程序",
+  "license": "MIT",
+  "scripts": {
+    "validate": "node scripts/validate-data.mjs",
+    "build": "node scripts/build-datasets.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "maintain": "node scripts/maintain.mjs",
+    "check": "npm run validate && npm run test && npm run build"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

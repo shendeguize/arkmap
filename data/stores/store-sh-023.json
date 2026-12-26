@@ -1,0 +1,43 @@
+{
+  "id": "store-sh-023",
+  "name": "Goodslove（静安大悦城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（北座）",
+  "floor": "6F",
+  "address": "上海市静安区西藏北路198号静安大悦城北座",
+  "latitude": 31.2429229,
+  "longitude": 121.4722694,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "web_note",
+      "title": "🎉上海明日方舟吃谷全攻略🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "author": "有志气常笑的插画狮",
+      "published_at": "2024-09-12",
+      "accessed_at": "2026-12-26",
+      "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    }
+  ],
+  "notes": "S3 称6F Goodslove；S1 称北座goods love。"
+}

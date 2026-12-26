@@ -1,0 +1,73 @@
+name: 商品／盒号目击记录
+description: 记录近期在某门店看到/抽到的方舟商品或盒号
+title: "[目击记录] "
+labels: ["type/observation", "source/github", "status/community-reported"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        目击记录只证明“某时间见过/抽到过”，不自动等于“现在有现货”。请写明日期和来源。
+  - type: input
+    id: store-id
+    attributes:
+      label: 关联门店ID（可选）
+      description: 例如 store-sh-001；知道 ID 时优先填写。
+  - type: input
+    id: store-name
+    attributes:
+      label: 门店名称
+      description: 若未填门店ID，请填写可匹配的门店名称。
+  - type: checkboxes
+    id: product-types
+    attributes:
+      label: 商品类型
+      options:
+        - label: 通行证/通行认证
+        - label: 官方周边
+        - label: 盲抽/盲盒
+        - label: 中古
+        - label: 其他
+    validations:
+      required: true
+  - type: input
+    id: box-nos
+    attributes:
+      label: 盒号（可选）
+      description: 例如 52.0、56.0；多个用逗号分隔。
+  - type: input
+    id: visited-at
+    attributes:
+      label: 探访日期
+      placeholder: "2026-12-20"
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: 公开来源链接
+      placeholder: https://...
+    validations:
+      required: true
+  - type: dropdown
+    id: source-type
+    attributes:
+      label: 来源类型
+      options:
+        - 小红书笔记
+        - 新闻/公众号
+        - 官方账号/商品页
+        - 玩家实拍
+        - 其他公开来源
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（可选）
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+          required: true

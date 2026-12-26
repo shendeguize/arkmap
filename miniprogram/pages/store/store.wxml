@@ -1,0 +1,105 @@
+<view class="page safe-bottom">
+  <view wx:if="{{loading}}" class="empty">正在读取门店详情…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="card-title">暂时看不到这家店</view>
+    <view class="card-sub">{{error}}</view>
+    <view class="small" style="margin-top: 12rpx;">可以到 GitHub 社区协作台查看单来源记录，或提交补充来源。</view>
+    <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
+  </view>
+  <block wx:else>
+    <view class="hero">
+      <view class="row-between">
+        <view class="hero-title">{{store.name}}</view>
+        <view class="tag {{store.verification === 'corroborated' || store.verification === 'reviewed' || store.verification === 'published' ? 'tag-good' : 'tag-warn'}}">
+          {{verifyLabel}}
+        </view>
+      </view>
+      <view class="hero-sub">{{store.mall}}{{store.floor ? ' · ' + store.floor : ''}}</view>
+      <view class="small" style="margin-top: 8rpx;">{{store.address}}</view>
+      <view class="row wrap" style="margin-top: 14rpx;">
+        <view class="tag tag-good">{{levelLabel}}</view>
+        <view class="tag">{{statusLabel}}</view>
+        <view class="tag">坐标精度：{{precisionLabel}}</view>
+      </view>
+      <view class="row wrap" style="margin-top: 16rpx;">
+        <button class="btn btn-primary btn-small" bindtap="openLocation">地图导航</button>
+        <button class="btn btn-small" bindtap="copyAddress">复制地址</button>
+        <button class="btn btn-small" bindtap="submitObservation">补充目击</button>
+        <button class="btn btn-small" bindtap="submitCorrection">纠错/补充来源</button>
+      </view>
+      <view class="small" style="margin-top: 12rpx;">
+        最近核对 {{store.last_verified_at}} · {{sources.length}} 条来源 · {{observations.length}} 条目击
+        {{stale ? ' · 当前展示的是旧缓存，请留意更新时间' : ''}}
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">门店信息</view>
+      <view class="info-row"><text class="info-key">方舟相关度</text><text class="info-val">{{levelLabel}}</text></view>
+      <view class="info-row"><text class="info-key">商品类型</text><text class="info-val">{{productsText || '待核实'}}</text></view>
+      <view class="info-row"><text class="info-key">营业状态</text><text class="info-val">{{statusLabel}}</text></view>
+      <view class="info-row"><text class="info-key">最近核对</text><text class="info-val">{{store.last_verified_at}}</text></view>
+      <view class="info-row"><text class="info-key">坐标</text><text class="info-val">{{store.latitude}}, {{store.longitude}}（GCJ-02）</text></view>
+      <view wx:if="{{store.notes}}" class="divider"></view>
+      <view wx:if="{{store.notes}}" class="small">{{store.notes}}</view>
+      <view class="small" style="margin-top: 12rpx;">
+        提示：这里展示的是社区整理的信息，不承诺实时库存；到店前建议先通过公开来源或电话确认。
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{observations.length > 0}}">
+      <view class="card-title">近期目击 / 情报</view>
+      <view class="card-sub">目击记录只代表某个时间见过或抽到过，不等于现在有现货。</view>
+      <view wx:for="{{observations}}" wx:key="id" class="obs-item">
+        <view class="row-between">
+          <view class="tag {{item.freshnessTone === 'good' ? 'tag-good' : 'tag-warn'}}">{{item.freshnessLabel}}</view>
+          <view class="small">{{item.observed_at}}</view>
+        </view>
+        <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
+        <view wx:if="{{item.notes}}" class="small">{{item.notes}}</view>
+        <view class="row wrap" style="margin-top: 10rpx;">
+          <view class="tag">{{item.sourceTypeLabel}}</view>
+          <button class="btn btn-ghost btn-small" data-url="{{item.source_url}}" bindtap="copySource">复制来源链接</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{boxes.length > 0}}">
+      <view class="card-title">盒号信息</view>
+      <view
+        wx:for="{{boxes}}"
+        wx:key="id"
+        class="box-item"
+        data-boxno="{{item.box_no}}"
+        bindtap="openBox"
+      >
+        <view class="row-between">
+          <view class="card-title">通行认证 {{item.box_no}}</view>
+          <view class="tag">{{item.statusLabel}}</view>
+        </view>
+        <view class="small">{{item.name}}</view>
+        <view wx:if="{{item.operatorsText}}" class="small">已知干员：{{item.operatorsText}}</view>
+        <view wx:if="{{item.operators_note}}" class="small">{{item.operators_note}}</view>
+        <view class="small link">在搜索页查看这个盒号 →</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">来源</view>
+      <view class="card-sub">只沉淀事实、日期与公开链接；不复制原文和图片。</view>
+      <view wx:for="{{sources}}" wx:key="url" class="source-item">
+        <view class="source-title">{{item.title}}</view>
+        <view class="small">{{item.author || '作者未知'}} · {{item.published_at || '日期未知'}} · {{item.typeLabel}}</view>
+        <view wx:if="{{item.note}}" class="small">{{item.note}}</view>
+        <button class="btn btn-ghost btn-small" style="margin-top: 8rpx;" data-url="{{item.url}}" bindtap="copySource">复制来源链接</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">这是非官方玩家工具</view>
+      <view class="small">
+        与鹰角网络 / 明日方舟官方无关。发现错误、侵权或需要撤下的内容，可以通过 GitHub Issue 提交纠错；维护者保留紧急撤下与回滚能力。
+      </view>
+    </view>
+  </block>
+</view>

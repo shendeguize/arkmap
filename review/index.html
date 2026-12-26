@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>arkmap 社区协作台</title>
+    <meta
+      name="description"
+      content="arkmap 明日方舟谷店地图的社区协作台：一分钟微任务、来源补充、重复确认与数据新鲜度。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <div>
+            <h1>arkmap 社区协作台</h1>
+            <p class="subtitle">明日方舟非官方玩家共建谷店地图 · 顺手补充，不必负责</p>
+          </div>
+        </div>
+        <nav class="nav" aria-label="页面导航">
+          <a href="#quick">可以顺手确认</a>
+          <a href="#sources">缺少来源</a>
+          <a href="#duplicates">可能重复</a>
+          <a href="#published">最近数据</a>
+          <a href="#about">协作规则</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">开放协作 · 自愿参与 · 无人负责 · 自动降级</p>
+          <h2>顺手做一分钟的小事，<br />让地图保持一点点新鲜。</h2>
+          <p>
+            这里不是工作队列，也没有城市负责人、排班、审核时限或 KPI。
+            你可以只看熟悉的城市，只处理有把握的信息，或者直接关掉页面。
+            <strong>“不确定”是正常选项。</strong>
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#quick">看看可以顺手确认什么</a>
+            <a class="btn" id="repo-link" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">打开 GitHub 仓库</a>
+          </div>
+        </div>
+        <div class="stats" id="stats" aria-live="polite">
+          <div class="stat"><span class="stat-num" id="stat-version">—</span><span class="stat-label">数据版本</span></div>
+          <div class="stat"><span class="stat-num" id="stat-visible">—</span><span class="stat-label">地图门店</span></div>
+          <div class="stat"><span class="stat-num" id="stat-pending">—</span><span class="stat-label">待核实门店</span></div>
+          <div class="stat"><span class="stat-num" id="stat-issues">—</span><span class="stat-label">开放投稿</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="quick">
+        <div class="panel-head">
+          <div>
+            <h2>可以顺手确认</h2>
+            <p class="muted">默认优先展示一分钟能完成的小事；已处理的会由 Actions 检查并提示“已由社区完成”。</p>
+          </div>
+          <div class="filters" id="quick-filters" aria-label="筛选">
+            <button class="chip active" data-filter="all">全部</button>
+            <button class="chip" data-filter="need-source">缺来源</button>
+            <button class="chip" data-filter="need-confirmation">待确认</button>
+            <button class="chip" data-filter="freshness">可能过期</button>
+            <button class="chip" data-filter="duplicate">疑似重复</button>
+          </div>
+        </div>
+        <div id="quick-list" class="card-grid"></div>
+        <p class="empty" id="quick-empty" hidden>目前没有需要展示的微任务。可以去 GitHub Issues 看看最新投稿。</p>
+      </section>
+
+      <div class="two-col">
+        <section class="panel" id="sources">
+          <div class="panel-head">
+            <div>
+              <h2>缺少一条来源</h2>
+              <p class="muted">单来源记录只停留在协作台，默认不进入正式地图；补到第二条独立来源后才会标为“社区反馈”。</p>
+            </div>
+          </div>
+          <div id="source-list" class="card-list"></div>
+          <p class="empty" id="source-empty" hidden>没有单来源门店需要补充。</p>
+        </section>
+
+        <section class="panel" id="duplicates">
+          <div class="panel-head">
+            <div>
+              <h2>可能是同一家店</h2>
+              <p class="muted">距离很近、名称相似，或者投稿里被自动标记为重复风险。看一眼就能判断，也可以选“不确定”。</p>
+            </div>
+          </div>
+          <div id="duplicate-list" class="card-list"></div>
+          <p class="empty" id="duplicate-empty" hidden>当前没有疑似重复项。</p>
+        </section>
+      </div>
+
+      <section class="panel" id="published">
+        <div class="panel-head">
+          <div>
+            <h2>最近数据</h2>
+            <p class="muted">已进入正式地图的门店（多来源印证 / 已核实 / 已发布 / 历史降级）。点开可查看来源文件。</p>
+          </div>
+          <div class="filters" id="published-filters" aria-label="筛选">
+            <button class="chip active" data-filter="all">全部</button>
+            <button class="chip" data-filter="some">有方舟谷</button>
+            <button class="chip" data-filter="many">方舟谷较多</button>
+            <button class="chip" data-filter="main">主营方舟谷</button>
+            <button class="chip" data-filter="unknown">待核实</button>
+          </div>
+        </div>
+        <div id="published-list" class="card-grid"></div>
+        <p class="empty" id="published-empty" hidden>还没有发布门店。</p>
+      </section>
+
+      <section class="panel about" id="about">
+        <div class="panel-head">
+          <div>
+            <h2>协作规则（很短）</h2>
+            <p class="muted">审核权限只是能力，不是职责。</p>
+          </div>
+        </div>
+        <div class="rules">
+          <div class="rule">
+            <h3>一分钟微任务</h3>
+            <p>这家店还在吗？地址和坐标一致吗？这两个记录重复吗？这条来源能证明近期有方舟商品吗？选“不确定”也可以。</p>
+          </div>
+          <div class="rule">
+            <h3>不制造压力</h3>
+            <p>不显示逾期警告、积压天数、审核完成率、城市排名或贡献排行榜；没有认领，任何人都可以同时处理，重复劳动不惩罚。</p>
+          </div>
+          <div class="rule">
+            <h3>自动降级</h3>
+            <p>长期无人更新的信息自动变为历史信息或降低排序；无人更新只代表无人更新，不代表门店已关闭。</p>
+          </div>
+          <div class="rule">
+            <h3>不复制内容</h3>
+            <p>只沉淀店名、地址、盒号、日期和公开来源链接；不整篇搬运小红书笔记或图片，不收集联系方式、OpenID 或用户当前位置。</p>
+          </div>
+          <div class="rule">
+            <h3>如何动手</h3>
+            <p>有权限的协作者可以在 GitHub Issue 上添加 <code>status/reviewed</code> 标签；Actions 会再次校验并自动入库。普通贡献者可以提交线索或评论补充来源。</p>
+          </div>
+          <div class="rule">
+            <h3>不确定？</h3>
+            <p>直接跳过或评论“不确定”。不需要为了完成任务而猜，也不需要解释为什么退出。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。数据来自公开来源与社区投稿，不承诺实时或完整。</p>
+        <p>
+          <a id="footer-repo" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">GitHub 仓库</a>
+          · <a href="https://github.com/shendeguize/arkmap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a>
+          · <a href="https://github.com/shendeguize/arkmap/blob/main/docs/privacy.md" target="_blank" rel="noopener">隐私说明</a>
+        </p>
+      </div>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

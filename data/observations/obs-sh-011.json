@@ -1,0 +1,18 @@
+{
+  "id": "obs-sh-011",
+  "store_id": "store-sh-050",
+  "box_ids": [],
+  "product_types": [
+    "pass",
+    "official_goods"
+  ],
+  "observed_at": "2026-11-29",
+  "source_type": "news_article",
+  "source_title": "二次元“爆改”老商场！迪美M³试运营：能否让“单次打卡”成“高频复购”？",
+  "source_url": "https://baijiahao.baidu.com/s?id=1883172860544670570&wfr=spider&for=pc",
+  "source_author": "新民晚报/上观新闻（百家号转载）",
+  "verification": "community-reported",
+  "updated_at": "2026-12-26T11:21:51.362Z",
+  "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。",
+  "freshness": "confirm-before-visit"
+}

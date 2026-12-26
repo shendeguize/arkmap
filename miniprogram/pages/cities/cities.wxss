@@ -1,0 +1,7 @@
+.city-card {
+  border-color: #dfe6df;
+}
+.city-current {
+  border-color: #1e6b4c;
+  background: #f7fbf8;
+}

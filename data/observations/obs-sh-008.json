@@ -1,0 +1,17 @@
+{
+  "id": "obs-sh-008",
+  "store_id": "store-sh-011",
+  "box_ids": [],
+  "product_types": [
+    "other"
+  ],
+  "observed_at": "2024-11-19",
+  "source_type": "web_note",
+  "source_title": "国庆上海新世界城谷子探店指南",
+  "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4669962837005747064",
+  "source_author": "锐目视界",
+  "verification": "community-reported",
+  "updated_at": "2026-12-26T11:21:51.362Z",
+  "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题。",
+  "freshness": "historical"
+}

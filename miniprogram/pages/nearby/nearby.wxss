@@ -1,0 +1,16 @@
+.map {
+  width: 100%;
+  height: 440rpx;
+  border-radius: 24rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+}
+.store-card {
+  padding: 22rpx;
+}
+.distance {
+  color: #1e6b4c;
+  font-size: 24rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}

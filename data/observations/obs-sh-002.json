@@ -1,0 +1,19 @@
+{
+  "id": "obs-sh-002",
+  "store_id": "store-sh-022",
+  "box_ids": [],
+  "product_types": [
+    "pass",
+    "blind_box",
+    "official_goods"
+  ],
+  "observed_at": "2024-09-12",
+  "source_type": "web_note",
+  "source_title": "🎉上海明日方舟吃谷全攻略🎉",
+  "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+  "source_author": "有志气常笑的插画狮",
+  "verification": "community-reported",
+  "updated_at": "2026-12-26T11:21:51.362Z",
+  "notes": "S3 称樱漫书店为上海盲抽通行证最多的地方，立牌多，有官网已下架谷子。",
+  "freshness": "historical"
+}

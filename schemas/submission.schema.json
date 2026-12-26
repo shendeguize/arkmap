@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://arkmap.local/schemas/submission.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "city",
+    "source_url",
+    "visited_at",
+    "source_type",
+    "privacy_ack"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["new-store", "update", "observation", "closure", "move", "catalog"]
+    },
+    "feedback_type": { "type": "string", "enum": ["closure", "move"] },
+    "city": { "type": "string", "minLength": 1, "maxLength": 20 },
+    "store_id": { "type": "string", "maxLength": 40 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "mall": { "type": "string", "maxLength": 80 },
+    "floor": { "type": "string", "maxLength": 40 },
+    "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+    "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+    "coordinate_precision": { "type": "string", "enum": ["store", "mall", "area"] },
+    "source_url": { "type": "string", "format": "uri", "maxLength": 500 },
+    "visited_at": { "type": "string", "format": "date" },
+    "arknights_level": { "$ref": "defs.schema.json#/$defs/arknightsLevel" },
+    "product_types": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/productType" }
+    },
+    "box_nos": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 20 }
+    },
+    "source_type": { "$ref": "defs.schema.json#/$defs/sourceType" },
+    "notes": { "type": "string", "maxLength": 1000 },
+    "privacy_ack": { "const": true }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "type": { "const": "new-store" } },
+        "required": ["type"]
+      },
+      "then": {
+        "required": [
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "arknights_level",
+          "product_types"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "update" } },
+        "required": ["type"]
+      },
+      "then": {}
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "observation" } },
+        "required": ["type"]
+      },
+      "then": {
+        "required": ["product_types"]
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "closure" } },
+        "required": ["type"]
+      },
+      "then": {}
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "move" } },
+        "required": ["type"]
+      },
+      "then": {
+        "required": ["address", "latitude", "longitude"]
+      }
+    }
+  ]
+}

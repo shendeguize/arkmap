@@ -1,0 +1,44 @@
+{
+  "id": "store-sh-030",
+  "name": "八吉岛（静安大悦城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（北座）",
+  "floor": "8F",
+  "address": "上海市静安区西藏北路198号静安大悦城北座",
+  "latitude": 31.2429229,
+  "longitude": 121.4722694,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods",
+    "blind_box",
+    "other"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "静安大悦城逛吃逛玩攻略：楼层动线+二次元必逛点与夜宵推荐",
+      "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
+      "author": "诗与远方笔记",
+      "published_at": "2026-07-10",
+      "accessed_at": "2026-12-26",
+      "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+    },
+    {
+      "type": "news_article",
+      "title": "静安大悦城：商业体“轻改造”，“泛二次元”带动复合消费",
+      "url": "https://www.jingan.gov.cn/rmtzx/003008/003008004/20241224/fd0289d7-25d6-4fb0-a9dc-2c8391003dcd.html",
+      "author": "上海市静安区人民政府",
+      "published_at": "2024-12-24",
+      "accessed_at": "2026-12-26",
+      "note": "提到八吉岛i-Land等二次元空间。"
+    }
+  ],
+  "notes": "S13 称北座8F八吉岛；S14 称八吉岛i-Land二次元空间。"
+}

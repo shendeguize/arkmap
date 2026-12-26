@@ -1,0 +1,48 @@
+name: Scheduled maintenance
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: scheduled-maintenance
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Expire/downgrade stale data and write freshness report
+        run: node scripts/maintain.mjs --apply
+      - name: Rebuild datasets
+        run: npm run build
+      - name: Check source links (non-blocking)
+        run: node scripts/check-links.mjs --apply
+        continue-on-error: true
+      - name: Archive long-untouched community issues
+        run: node scripts/archive-issues.mjs --apply
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit maintenance changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data miniprogram/data review/data
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: scheduled data maintenance"
+            git push
+          else
+            echo "no changes"
+          fi

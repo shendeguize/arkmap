@@ -1,0 +1,91 @@
+{
+  "id": "store-sh-050",
+  "name": "漫魂（迪美M³店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "迪美M³",
+  "floor": "待确认",
+  "address": "上海市普陀区金沙江路118广场迪美M³",
+  "latitude": 31.2325275,
+  "longitude": 121.3786885,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "many",
+  "product_types": [
+    "pass",
+    "official_goods",
+    "blind_box",
+    "second_hand"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "二次元“爆改”老商场！迪美M³试运营：能否让“单次打卡”成“高频复购”？",
+      "url": "https://baijiahao.baidu.com/s?id=1883172860544670570&wfr=spider&for=pc",
+      "author": "新民晚报/上观新闻（百家号转载）",
+      "published_at": "2026-11-29",
+      "accessed_at": "2026-12-26",
+      "note": "提到谷子店漫魂试运营首日举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。"
+    },
+    {
+      "type": "news_article",
+      "title": "迪美M³落地118广场，上海糖酒集团探索商业空间创新转型，助力打造沪西首个二次元地标",
+      "url": "https://yrd.huanqiu.com/article/4ULFNeuTpa9",
+      "author": "环球网",
+      "published_at": "2026-12-08",
+      "accessed_at": "2026-12-26",
+      "note": "提到漫魂发售的《明日方舟》限量周边不到一小时售罄。"
+    },
+    {
+      "type": "other",
+      "title": "迪美M³ - 百度百科",
+      "url": "https://baike.baidu.com/item/%E8%BF%AA%E7%BE%8EM%C2%B3/69854180",
+      "author": "百度百科",
+      "accessed_at": "2026-12-26",
+      "note": "提到试营业首日漫魂新店发售《明日方舟》初代限量版周边售罄。"
+    }
+  ],
+  "notes": "S9/S10 称试运营首日漫魂发售《明日方舟》限量版通行证/限量周边，不到一小时售罄；S22 百度百科也提及。",
+  "observations": [
+    {
+      "id": "obs-sh-011",
+      "store_id": "store-sh-050",
+      "box_ids": [],
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "observed_at": "2026-11-29",
+      "source_type": "news_article",
+      "source_title": "二次元“爆改”老商场！迪美M³试运营：能否让“单次打卡”成“高频复购”？",
+      "source_url": "https://baijiahao.baidu.com/s?id=1883172860544670570&wfr=spider&for=pc",
+      "source_author": "新民晚报/上观新闻（百家号转载）",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。",
+      "freshness": "confirm-before-visit"
+    },
+    {
+      "id": "obs-sh-012",
+      "store_id": "store-sh-050",
+      "box_ids": [],
+      "product_types": [
+        "official_goods"
+      ],
+      "observed_at": "2026-12-08",
+      "source_type": "news_article",
+      "source_title": "迪美M³落地118广场，上海糖酒集团探索商业空间创新转型，助力打造沪西首个二次元地标",
+      "source_url": "https://yrd.huanqiu.com/article/4ULFNeuTpa9",
+      "source_author": "环球网",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S10 称漫魂发售的《明日方舟》限量周边不到一小时售罄。",
+      "freshness": "confirm-before-visit"
+    }
+  ],
+  "boxes": []
+}

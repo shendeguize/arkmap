@@ -1,0 +1,35 @@
+{
+  "id": "store-sh-042",
+  "name": "三月兽（美罗城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "美罗城",
+  "floor": "待确认",
+  "address": "上海市徐汇区肇嘉浜路1111号美罗城",
+  "latitude": 31.19351,
+  "longitude": 121.43966,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "community-reported",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    }
+  ],
+  "notes": "S1 称美罗城入驻三月兽；S3 提到徐家汇美罗城摆摊。"
+}

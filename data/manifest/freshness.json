@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-12-26T11:21:51.362Z",
+  "stale_days": 90,
+  "counts": {
+    "stores": 50,
+    "observations": 16,
+    "boxes": 7,
+    "dormant_stores": 0,
+    "stale_downgraded_this_run": 0
+  },
+  "freshness": {
+    "recent": 0,
+    "recent_intel": 0,
+    "confirm_before_visit": 2,
+    "historical": 14
+  },
+  "cities": {
+    "shanghai": {
+      "name": "上海",
+      "stores": 50,
+      "visible_stores": 30,
+      "community_reported": 20,
+      "dormant": 0,
+      "observations": 16,
+      "observations_historical": 14
+    }
+  },
+  "observations_historical": [
+    {
+      "id": "obs-sh-001",
+      "store_id": "store-sh-001",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-002",
+      "store_id": "store-sh-022",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-003",
+      "store_id": "store-sh-005",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-004",
+      "store_id": "store-sh-003",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-005",
+      "store_id": "store-sh-002",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-006",
+      "store_id": "store-sh-004",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-007",
+      "store_id": "store-sh-010",
+      "observed_at": "2024-12-01"
+    },
+    {
+      "id": "obs-sh-008",
+      "store_id": "store-sh-011",
+      "observed_at": "2024-11-19"
+    },
+    {
+      "id": "obs-sh-009",
+      "store_id": "store-sh-048",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-010",
+      "store_id": "store-sh-049",
+      "observed_at": "2024-09-12"
+    },
+    {
+      "id": "obs-sh-013",
+      "store_id": "store-sh-001",
+      "observed_at": "2026-08-29"
+    },
+    {
+      "id": "obs-sh-014",
+      "store_id": "store-sh-028",
+      "observed_at": "2026-08-29"
+    },
+    {
+      "id": "obs-sh-015",
+      "store_id": "store-sh-048",
+      "observed_at": "2026-08-29"
+    },
+    {
+      "id": "obs-sh-016",
+      "store_id": "store-sh-042",
+      "observed_at": "2026-08-29"
+    }
+  ],
+  "stores_dormant": []
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://arkmap.local/schemas/manifest.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generated_at", "counts", "cities", "catalog"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stores", "visible_stores", "observations", "boxes", "cities"],
+      "properties": {
+        "stores": { "type": "integer", "minimum": 0 },
+        "visible_stores": { "type": "integer", "minimum": 0 },
+        "observations": { "type": "integer", "minimum": 0 },
+        "boxes": { "type": "integer", "minimum": 0 },
+        "cities": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "cities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "file", "sha256", "size", "store_count", "updated_at", "version"],
+        "properties": {
+          "name": { "type": "string" },
+          "file": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "size": { "type": "integer", "minimum": 0 },
+          "store_count": { "type": "integer", "minimum": 0 },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "version": { "type": "string" }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256", "box_count"],
+      "properties": {
+        "file": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "box_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

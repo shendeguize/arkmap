@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+project.private.config.json
+*.log
+.env
+.env.*
+!.env.example
+issue-result.json

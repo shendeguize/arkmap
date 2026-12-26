@@ -1,0 +1,64 @@
+{
+  "id": "store-sh-014",
+  "name": "漫魂（新世界城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "新世界城",
+  "floor": "4F",
+  "address": "上海市黄浦区南京西路2-68号新世界城4F FUN肆街区",
+  "latitude": 31.235026,
+  "longitude": 121.473636,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "official_goods",
+    "blind_box",
+    "other"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "web_note",
+      "title": "上海新世界城谷子店大揭秘！🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_3450901507344796098",
+      "author": "今日多欢喜",
+      "published_at": "2024-11-30",
+      "accessed_at": "2026-12-26",
+      "note": "公开笔记，列出新世界城4F部分谷店。"
+    },
+    {
+      "type": "web_note",
+      "title": "国庆上海新世界城谷子探店指南",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4669962837005747064",
+      "author": "锐目视界",
+      "published_at": "2024-11-19",
+      "accessed_at": "2026-12-26",
+      "note": "公开探店笔记；提到潮玩星球餐厅有柯南主题和舟主题。"
+    },
+    {
+      "type": "web_note",
+      "title": "上海新世界城二次元聚集地，避人潮必去！",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4044065567899910835",
+      "author": "未着锦绣的侠士丹青",
+      "published_at": "2025-01-11",
+      "accessed_at": "2026-12-26",
+      "note": "公开探店笔记，列出新世界城4F部分谷店。"
+    }
+  ],
+  "notes": "S6/S7/S8 列漫魂；连锁店在迪美M³也有门店并举办明日方舟活动。",
+  "observations": [],
+  "boxes": []
+}

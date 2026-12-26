@@ -1,0 +1,88 @@
+name: 闭店／搬迁反馈
+description: 反馈门店已闭店或搬迁（影响较大，需要谨慎确认）
+title: "[闭店/搬迁] "
+labels: ["type/closure", "source/github", "status/community-reported"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        闭店/搬迁属于高风险信息。请尽量提供公开来源；不确定时请不要提交。
+        无人更新只代表无人更新，不代表门店已关闭。
+  - type: input
+    id: store-id
+    attributes:
+      label: 关联门店ID（可选）
+      description: 例如 store-sh-001；知道 ID 时优先填写。
+  - type: input
+    id: store-name
+    attributes:
+      label: 门店名称
+  - type: dropdown
+    id: feedback-type
+    attributes:
+      label: 反馈类型
+      options:
+        - 闭店
+        - 搬迁
+    validations:
+      required: true
+  - type: input
+    id: new-address
+    attributes:
+      label: 新地址
+      description: 仅搬迁时填写。
+  - type: input
+    id: new-latitude
+    attributes:
+      label: 新纬度
+      description: 仅搬迁时填写，GCJ-02。
+  - type: input
+    id: new-longitude
+    attributes:
+      label: 新经度
+      description: 仅搬迁时填写，GCJ-02。
+  - type: input
+    id: new-mall
+    attributes:
+      label: 新商场或建筑
+  - type: input
+    id: new-floor
+    attributes:
+      label: 新楼层
+  - type: input
+    id: visited-at
+    attributes:
+      label: 探访日期
+      placeholder: "2026-12-20"
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: 公开来源链接
+      placeholder: https://...
+    validations:
+      required: true
+  - type: dropdown
+    id: source-type
+    attributes:
+      label: 来源类型
+      options:
+        - 小红书笔记
+        - 新闻/公众号
+        - 官方账号/商品页
+        - 玩家实拍
+        - 其他公开来源
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（可选）
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+          required: true

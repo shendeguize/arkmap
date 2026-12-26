@@ -1,0 +1,105 @@
+name: 门店信息修正
+description: 修正已有门店的名称、地址、坐标、楼层或方舟相关度
+title: "[信息修正] "
+labels: ["type/update", "source/github", "status/community-reported"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只填写需要修正的字段即可。不确定是正常选项；如果无法确认，请不要提交。
+  - type: input
+    id: store-id
+    attributes:
+      label: 关联门店ID（可选）
+      description: 例如 store-sh-001；知道 ID 时优先填写。
+  - type: input
+    id: store-name
+    attributes:
+      label: 门店名称
+      description: 填写要修正的门店名称（若未填门店ID，将按名称匹配）。
+  - type: input
+    id: mall
+    attributes:
+      label: 商场或建筑
+  - type: input
+    id: floor
+    attributes:
+      label: 楼层
+  - type: input
+    id: address
+    attributes:
+      label: 地址
+  - type: input
+    id: latitude
+    attributes:
+      label: 纬度
+  - type: input
+    id: longitude
+    attributes:
+      label: 经度
+  - type: dropdown
+    id: precision
+    attributes:
+      label: 坐标精度
+      options:
+        - 商场/建筑位置
+        - 门店位置
+        - 大致区域
+  - type: dropdown
+    id: arknights-level
+    attributes:
+      label: 方舟相关度
+      options:
+        - 有方舟谷
+        - 方舟谷较多
+        - 主营方舟谷
+        - 曾经有售
+        - 目前无方舟谷
+        - 方舟相关度待核实
+  - type: checkboxes
+    id: product-types
+    attributes:
+      label: 商品类型
+      options:
+        - label: 通行证/通行认证
+        - label: 官方周边
+        - label: 盲抽/盲盒
+        - label: 中古
+        - label: 其他
+  - type: input
+    id: visited-at
+    attributes:
+      label: 探访日期
+      placeholder: "2026-12-20"
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: 公开来源链接
+      placeholder: https://...
+    validations:
+      required: true
+  - type: dropdown
+    id: source-type
+    attributes:
+      label: 来源类型
+      options:
+        - 小红书笔记
+        - 新闻/公众号
+        - 官方账号/商品页
+        - 玩家实拍
+        - 其他公开来源
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（可选）
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+          required: true

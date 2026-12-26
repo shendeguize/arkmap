@@ -1,0 +1,81 @@
+<view class="page safe-bottom">
+  <view class="hero">
+    <view class="hero-title">数据来源与时效</view>
+    <view class="hero-sub">
+      arkmap 是非官方玩家工具，数据来自公开新闻、公开攻略笔记、官方账号/商品页与社区投稿。我们只沉淀结构化事实、日期和公开来源链接，不复制原文和图片。
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">正在读取数据说明…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="card-title">加载失败</view>
+    <view class="card-sub">{{error}}</view>
+    <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <view class="card-title">{{cityName}} 数据包</view>
+          <view class="small">版本 {{version}}</view>
+        </view>
+        <view class="tag {{stale ? 'tag-warn' : 'tag-good'}}">
+          {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}{{stale ? ' · 可能过期' : ''}}
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="info-row"><text class="info-key">正式地图门店</text><text class="info-val">{{storeCount}} 家</text></view>
+      <view class="info-row"><text class="info-key">目击/情报记录</text><text class="info-val">{{observationCount}} 条</text></view>
+      <view class="info-row"><text class="info-key">城市包更新</text><text class="info-val">{{updatedAt}}</text></view>
+      <view class="info-row"><text class="info-key">数据生成时间</text><text class="info-val">{{generatedAt}}</text></view>
+      <view class="small" style="margin-top: 12rpx;">
+        不承诺实时，不承诺全国覆盖，不承诺所有投稿都会被处理。地图可能不完整，部分城市可能长期不更新。
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">信息新鲜度</view>
+      <view class="card-sub">目击记录只代表某个时间见过或抽到过，不等于现在有现货。24 小时内 / 7 天内 / 8～30 天 / 超过 30 天分级展示。</view>
+      <view class="fresh-grid">
+        <view class="fresh-item"><view class="fresh-num">{{freshness.recent}}</view><view class="small">24 小时内</view></view>
+        <view class="fresh-item"><view class="fresh-num">{{freshness.recentIntel}}</view><view class="small">7 天内</view></view>
+        <view class="fresh-item"><view class="fresh-num">{{freshness.confirmBeforeVisit}}</view><view class="small">8～30 天</view></view>
+        <view class="fresh-item"><view class="fresh-num">{{freshness.historical}}</view><view class="small">超过 30 天</view></view>
+      </view>
+      <view class="small" style="margin-top: 12rpx;">
+        长期无人更新的门店会降级为“历史信息”，只降低排序，不自动判定闭店。
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">坐标与门店粒度</view>
+      <view class="small">坐标系统一为 GCJ-02。首版门店先定位到商场/建筑或大致区域，并在数据中标记坐标精度；到店前请以现场为准。</view>
+      <view class="divider"></view>
+      <view class="info-row"><text class="info-key">门店位置</text><text class="info-val">{{precision.store}} 家</text></view>
+      <view class="info-row"><text class="info-key">商场/建筑位置</text><text class="info-val">{{precision.mall}} 家</text></view>
+      <view class="info-row"><text class="info-key">大致区域</text><text class="info-val">{{precision.area}} 家</text></view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">信息状态</view>
+      <view class="small">
+        单来源记录只停留在社区协作台，默认不进入正式地图；多个独立来源相互印证后标记为“社区反馈（多来源）”；有协作者主动核实后标记为“已核实”。两个人点赞不等于事实成立，相互印证最好来自不同链接、不同时间或不同贡献者。
+      </view>
+      <view class="small" style="margin-top: 10rpx;">
+        闭店或搬迁属于高风险信息，需要谨慎确认；信息冲突时暂停展示争议字段，保留门店基础资料。
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">版权与来源</view>
+      <view class="small">
+        不自动爬取、批量搬运小红书笔记和图片；不整篇复制探店内容；不直接复制带有非商业限制的现有通行证数据库。使用独立品牌与自制图标，不使用明日方舟官方 Logo、角色立绘或官方商品图作为默认封面。
+      </view>
+      <view class="row wrap" style="margin-top: 16rpx;">
+        <button class="btn btn-small" data-url="{{schemaUrl}}" bindtap="copyLink">复制数据说明链接</button>
+        <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私说明链接</button>
+        <button class="btn btn-small" data-url="{{licenseUrl}}" bindtap="copyLink">复制数据许可链接</button>
+      </view>
+    </view>
+  </block>
+</view>

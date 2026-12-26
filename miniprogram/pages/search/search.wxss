@@ -1,0 +1,35 @@
+.mode-row {
+  margin-bottom: 14rpx;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.search-input {
+  flex: 1;
+}
+.clear-btn {
+  margin-top: 8rpx;
+  flex: 0 0 auto;
+}
+.section-title {
+  font-size: 26rpx;
+  color: #5d6b62;
+  margin: 8rpx 0 12rpx;
+}
+.selected-box {
+  border-color: #1e6b4c;
+  background: #f7fbf8;
+}
+.box-store {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #e7ede7;
+}
+.box-store:last-child {
+  border-bottom: none;
+}
+.store-name {
+  font-size: 28rpx;
+  font-weight: 600;
+}

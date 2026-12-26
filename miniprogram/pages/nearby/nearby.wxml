@@ -1,0 +1,78 @@
+<view class="page safe-bottom">
+  <view class="hero">
+    <view class="hero-title">{{cityName}} · 附近谷店</view>
+    <view class="hero-sub">查门店、看近期目击、跳转地图导航。非官方玩家工具，数据来自公开来源与社区投稿。</view>
+    <view class="row wrap" style="margin-top: 18rpx;">
+      <button class="btn btn-primary btn-small" bindtap="locate" loading="{{locationState === 'loading'}}">
+        {{hasLocation ? '重新定位' : '使用我的位置'}}
+      </button>
+      <button class="btn btn-small" bindtap="goCities">切换城市</button>
+      <button class="btn btn-small" bindtap="goSearch">搜索门店/盒号</button>
+      <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
+    </view>
+    <view class="small" style="margin-top: 12rpx;">
+      位置只在本地用于距离计算，不会上传或保存。
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">正在读取城市数据…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="card-title">加载失败</view>
+    <view class="card-sub">{{error}}</view>
+    <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <view class="card-title">{{visibleCount}} 家门店</view>
+          <view class="small">数据版本 {{version}} · 更新于 {{updatedAt}}</view>
+        </view>
+        <view class="tag {{stale ? 'tag-warn' : 'tag-good'}}">
+          {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}{{stale ? ' · 可能过期' : ''}}
+        </view>
+      </view>
+      <view class="small" style="margin-top: 8rpx;">
+        正式地图只展示多来源印证、已核实或已发布的信息；单来源门店在社区协作台等待补充。
+      </view>
+    </view>
+
+    <map
+      wx:if="{{markers.length > 0}}"
+      class="map"
+      latitude="{{mapCenter.lat}}"
+      longitude="{{mapCenter.lng}}"
+      scale="{{mapScale}}"
+      markers="{{markers}}"
+      show-location="{{hasLocation}}"
+      bindmarkertap="onMarkerTap"
+    ></map>
+
+    <view wx:if="{{stores.length === 0}}" class="empty">
+      这个城市暂时没有进入正式地图的门店。可以到社区协作台补充来源。
+    </view>
+
+    <view
+      wx:for="{{stores}}"
+      wx:key="id"
+      class="card store-card"
+      data-id="{{item.id}}"
+      bindtap="openStore"
+    >
+      <view class="row-between">
+        <view class="card-title">{{item.name}}</view>
+        <view wx:if="{{item.distanceText}}" class="distance">{{item.distanceText}}</view>
+      </view>
+      <view class="row wrap" style="margin-top: 10rpx;">
+        <view class="tag tag-good">{{item.levelLabel}}</view>
+        <view class="tag">{{item.verifyLabel}}</view>
+        <view class="tag">{{item.statusLabel}}</view>
+      </view>
+      <view class="card-sub">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}}</view>
+      <view class="small" style="margin-top: 6rpx;">{{item.address}}</view>
+      <view class="small" style="margin-top: 6rpx;">
+        {{item.productsText}}{{item.observation_count ? ' · ' + item.observation_count + ' 条目击' : ''}}
+      </view>
+    </view>
+  </block>
+</view>

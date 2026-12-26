@@ -1,0 +1,43 @@
+{
+  "id": "store-sh-046",
+  "name": "谷GO（TPY中心店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "TPY中心",
+  "floor": "B2",
+  "address": "上海市徐汇区肇嘉浜路1117号TPY中心B2",
+  "latitude": 31.19317,
+  "longitude": 121.43912,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "news_article",
+      "title": "又双叒叕上新！排球少年们的“快乐星球”就在徐家汇……",
+      "url": "https://sghexport.shobserver.com/html/baijiahao/2024/06/20/1356708.html",
+      "author": "上观新闻",
+      "published_at": "2024-06-20",
+      "accessed_at": "2026-12-26",
+      "note": "提到TPY中心B2集合了万番屋、谷GO、大胶布、猫受屋、howo goods等谷店。"
+    }
+  ],
+  "notes": "S1/S12 列TPY中心B2谷GO。"
+}

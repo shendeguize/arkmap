@@ -1,0 +1,106 @@
+# arkmap
+
+**一个专注《明日方舟》的非官方玩家共建谷店地图。**
+
+查附近门店、看近期盒号/商品目击、跳转地图导航。个人主体、信息查询工具形态；不做公开社区、用户平台、交易或商家后台。
+
+> 非官方玩家工具，与鹰角网络 / 明日方舟官方无关。不承诺实时库存、全国覆盖或所有投稿都会被处理。
+
+## 首版数据（2026-12-26）
+
+- 上海 **50** 家门店记录：
+  - **30** 家多来源印证（进入正式地图，标记为“社区反馈（多来源）”或“已核实”）；
+  - **20** 家单来源记录（只进入社区协作台，等待补充第二独立来源）；
+- **16** 条商品/盒号目击记录；
+- **7** 个通行认证盒号目录条目（24.0 / 26.0 / 43.0 / 44.0 / 52.0 / 55.0 / 56.0）。
+
+数据整理方法、来源与局限见 [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md)。
+
+## 架构
+
+```text
+小红书/新闻/公开攻略/官方账号/玩家投稿
+                ↓
+GitHub Issue Forms（结构化字段） 或 小程序 submitStoreIssue 云函数
+                ↓
+GitHub Actions 自动校验、查重、打标签
+                ↓
+GitHub Pages 社区协作台（纯静态，无 Token）
+                ↓
+有权限的协作者自愿添加 status/reviewed
+                ↓
+Actions 再次校验 → 写入 data/ → 构建城市包/目录 → 提交并推送
+                ↓
+云存储 / 静态 CDN（可选）→ 微信小程序按版本下载并缓存
+                ↓
+手机端定位、距离计算、搜索、排序、地图导航
+```
+
+- **读链路**：GitHub 公开数据 → Actions 构建 `manifest.json`、城市包、门店详情、盒号目录 → 云存储/CDN → 小程序缓存；定位、距离、搜索、排序全部在手机端完成，位置不上传。
+- **写链路**：小程序结构化表单 → `submitStoreIssue` 云函数（限流、幂等、内容安全、转公开 Issue）→ 标签状态机 → Actions 自动入库。
+- **协作**：开放协作、自愿参与、无人负责、自动降级。没有城市负责人、排班、审核时限、KPI 或排行榜；审核权限只是能力，不是职责。
+
+## 仓库结构
+
+```text
+arkmap/
+├─ data/                    # 结构化公开数据
+│  ├─ stores/               # 一家店一个 JSON
+│  ├─ observations/         # 一条目击一个 JSON
+│  ├─ catalog/boxes/        # 一个盒号一个 JSON
+│  └─ manifest/             # 构建清单与新鲜度报告
+├─ schemas/                 # JSON Schema
+├─ scripts/                 # 校验、构建、投稿处理、维护脚本
+├─ review/                  # GitHub Pages 社区协作台（纯静态）
+├─ miniprogram/             # 微信小程序（原生 JS + WXML + WXSS）
+├─ cloudfunctions/          # submitStoreIssue 云函数
+├─ .github/                 # Issue Forms 与 Actions 工作流
+├─ docs/                    # 配置、Schema、隐私、应急、研究记录
+└─ tests/                   # node:test 测试
+```
+
+## 本地开发
+
+需要 Node.js 24+（CI 使用 Node 24）。
+
+```bash
+npm install
+npm run validate   # Schema + 坐标/日期/隐私/重复候选校验
+npm test           # 本地测试
+npm run build      # 生成 dist/、miniprogram/data/、review/data/、data/manifest/
+```
+
+### 小程序
+
+1. 用微信开发者工具打开仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
+2. `project.config.json` 默认使用 `touristappid` 便于本地预览；正式开发请替换为自己的小程序 AppID。
+3. 默认 `miniprogram/config.js` 的 `dataBaseUrl` 为空，使用 `miniprogram/data/bundled.js` 内置兜底数据；配置云存储/CDN 地址后会按 `manifest` 版本增量下载。
+4. 云函数部署与凭证配置见 [docs/setup.md](docs/setup.md)。
+
+### 数据修改
+
+手工或脚本修改 `data/` 后，运行 `npm run check`，再运行 `npm run build` 并提交 `data/`、`miniprogram/data/`、`review/data/` 与 `data/manifest/` 的变更。
+
+## 社区协作
+
+- 投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。
+- 协作台：启用 GitHub Pages 后为 `https://shendeguize.github.io/arkmap/`（纯静态，不放任何 Token）。
+- 标签与状态机：[docs/labels.md](docs/labels.md)、[docs/automation.md](docs/automation.md)。
+- 贡献规则：[CONTRIBUTING.md](CONTRIBUTING.md)。
+- 隐私说明：[docs/privacy.md](docs/privacy.md)。
+- 应急与回滚：[docs/runbook.md](docs/runbook.md)。
+
+## 许可
+
+- 代码：[MIT](LICENSE)
+- 项目自行整理的结构化数据：[CC BY 4.0](DATA-LICENSE.md)
+- 第三方内容（官方美术、笔记原文、图片、带非商业限制的数据库）不随本项目许可授权。
+
+## 相关文档
+
+- [docs/setup.md](docs/setup.md) — 账号、云开发、GitHub Pages、Secrets 配置
+- [docs/data-schema.md](docs/data-schema.md) — 数据模型、状态、新鲜度与坐标规则
+- [docs/automation.md](docs/automation.md) — Issue Forms、标签、Actions 状态机与安全
+- [docs/privacy.md](docs/privacy.md) — 个人主体边界、定位与隐私
+- [docs/runbook.md](docs/runbook.md) — 停止投稿、停止发布、回滚、撤店、轮换 Token
+- [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md) — 第一版数据研究记录

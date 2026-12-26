@@ -1,0 +1,39 @@
+{
+  "pages": [
+    "pages/nearby/nearby",
+    "pages/cities/cities",
+    "pages/store/store",
+    "pages/search/search",
+    "pages/submit/submit",
+    "pages/sources/sources",
+    "pages/about/about"
+  ],
+  "window": {
+    "navigationBarTitleText": "arkmap",
+    "navigationBarBackgroundColor": "#1e6b4c",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f6f7f4",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#5d6b62",
+    "selectedColor": "#1e6b4c",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/nearby/nearby", "text": "附近" },
+      { "pagePath": "pages/search/search", "text": "搜索" },
+      { "pagePath": "pages/sources/sources", "text": "来源" },
+      { "pagePath": "pages/about/about", "text": "关于" }
+    ]
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于计算你与门店的距离，位置仅在本地使用，不会上传"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation", "chooseLocation"],
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

@@ -1,0 +1,107 @@
+{
+  "id": "store-sh-001",
+  "name": "三月兽（百联ZX创趣场店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX创趣场",
+  "floor": "1F",
+  "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+  "latitude": 31.2370814,
+  "longitude": 121.4832523,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "🎉上海明日方舟吃谷全攻略🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "author": "有志气常笑的插画狮",
+      "published_at": "2024-09-12",
+      "accessed_at": "2026-12-26",
+      "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "web_note",
+      "title": "上海百联ZX购物攻略：必逛谷店推荐",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_3454778574105632828",
+      "author": "爱酒的张张三幸福",
+      "published_at": "2025-01-06",
+      "accessed_at": "2026-12-26",
+      "note": "公开笔记，列出百联ZX各楼层部分谷店。"
+    }
+  ],
+  "notes": "S3/S4 列于百联ZX 1F；三月兽官方微博称通行认证52.0已登陆全国线下门店。",
+  "observations": [
+    {
+      "id": "obs-sh-001",
+      "store_id": "store-sh-001",
+      "box_ids": [],
+      "product_types": [
+        "official_goods"
+      ],
+      "observed_at": "2024-09-12",
+      "source_type": "web_note",
+      "source_title": "🎉上海明日方舟吃谷全攻略🎉",
+      "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "source_author": "有志气常笑的插画狮",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。",
+      "freshness": "historical"
+    },
+    {
+      "id": "obs-sh-013",
+      "store_id": "store-sh-001",
+      "box_ids": [
+        "box-pass-52"
+      ],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
+      "freshness": "historical"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "box-pass-52",
+      "series": "通行认证",
+      "box_no": "52.0",
+      "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
+      "status": "on_sale",
+      "release_date": "2026-08-29",
+      "sources": [
+        {
+          "type": "official_account",
+          "title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+          "url": "https://www.sina.cn/news/detail/5337193763833605.html",
+          "author": "三月兽MARCHMONSTER（新浪微博转载）",
+          "published_at": "2026-08-29",
+          "accessed_at": "2026-12-26",
+          "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
+        }
+      ],
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
+      "product_type": "pass",
+      "updated_at": "2026-12-26T00:00:00Z"
+    }
+  ]
+}

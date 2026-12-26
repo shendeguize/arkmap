@@ -1,0 +1,158 @@
+<view class="page safe-bottom">
+  <view class="hero">
+    <view class="hero-title">提交线索</view>
+    <view class="hero-sub">
+      结构化提交、不收集联系方式、不收集当前位置。提交后进入公开 Issue，自动检查后等待有权限的协作者顺手确认；没人确认时留在社区协作台，不转交给你兜底。
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="field">
+      <view class="field-label">投稿类型</view>
+      <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange">
+        <view class="picker">{{typeLabel}}</view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="field-label">城市</view>
+      <view class="picker">上海（首版仅上海）</view>
+    </view>
+
+    <block wx:if="{{form.type === 'new-store'}}">
+      <view class="field">
+        <view class="field-label">门店名称 *</view>
+        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="例如：三月兽（百联ZX创趣场店）" />
+      </view>
+      <view class="field">
+        <view class="field-label">商场或建筑</view>
+        <input class="input" value="{{form.mall}}" data-field="mall" bindinput="onFieldInput" placeholder="例如：百联ZX创趣场" />
+      </view>
+      <view class="field">
+        <view class="field-label">楼层</view>
+        <input class="input" value="{{form.floor}}" data-field="floor" bindinput="onFieldInput" placeholder="例如：1F / B1 / 待确认" />
+      </view>
+      <view class="field">
+        <view class="field-label">地址 *</view>
+        <input class="input" value="{{form.address}}" data-field="address" bindinput="onFieldInput" placeholder="上海市黄浦区南京东路340-372号" />
+      </view>
+    </block>
+
+    <block wx:if="{{form.type === 'update' || form.type === 'observation' || form.type === 'closure' || form.type === 'move'}}">
+      <view class="field">
+        <view class="field-label">关联门店ID（可选）</view>
+        <input class="input" value="{{form.store_id}}" data-field="store_id" bindinput="onFieldInput" placeholder="例如：store-sh-001" />
+        <view class="field-hint">知道 ID 时优先填写；未填 ID 时按门店名称匹配。</view>
+      </view>
+      <view class="field">
+        <view class="field-label">门店名称 *</view>
+        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="填写要关联/修正的门店名称" />
+      </view>
+    </block>
+
+    <block wx:if="{{form.type === 'update' || form.type === 'move'}}">
+      <view class="field">
+        <view class="field-label">商场或建筑</view>
+        <input class="input" value="{{form.mall}}" data-field="mall" bindinput="onFieldInput" />
+      </view>
+      <view class="field">
+        <view class="field-label">楼层</view>
+        <input class="input" value="{{form.floor}}" data-field="floor" bindinput="onFieldInput" />
+      </view>
+      <view class="field">
+        <view class="field-label">地址 {{form.type === 'move' ? '*' : ''}}</view>
+        <input class="input" value="{{form.address}}" data-field="address" bindinput="onFieldInput" />
+      </view>
+    </block>
+
+    <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'move'}}">
+      <view class="row wrap" style="margin-bottom: 8rpx;">
+        <button class="btn btn-small" bindtap="chooseLocation">从地图选择位置</button>
+        <view class="small">可选；位置只在本地使用</view>
+      </view>
+      <view class="field">
+        <view class="field-label">纬度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
+        <input class="input" type="digit" value="{{form.latitude}}" data-field="latitude" bindinput="onFieldInput" placeholder="31.2371（GCJ-02）" />
+      </view>
+      <view class="field">
+        <view class="field-label">经度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
+        <input class="input" type="digit" value="{{form.longitude}}" data-field="longitude" bindinput="onFieldInput" placeholder="121.4833（GCJ-02）" />
+      </view>
+      <view class="field">
+        <view class="field-label">坐标精度</view>
+        <picker mode="selector" range="{{precisionOptions}}" range-key="label" value="{{precisionIndex}}" bindchange="onPrecisionChange">
+          <view class="picker">{{precisionLabel}}</view>
+        </picker>
+      </view>
+    </block>
+
+    <block wx:if="{{form.type === 'new-store' || form.type === 'update'}}">
+      <view class="field">
+        <view class="field-label">方舟相关度</view>
+        <picker mode="selector" range="{{arknightsOptions}}" range-key="label" value="{{arknightsIndex}}" bindchange="onArknightsChange">
+          <view class="picker">{{arknightsLabel}}</view>
+        </picker>
+      </view>
+    </block>
+
+    <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'observation'}}">
+      <view class="field">
+        <view class="field-label">商品类型 *</view>
+        <checkbox-group bindchange="onProductsChange">
+          <label wx:for="{{productOptions}}" wx:key="value" class="checkbox-row">
+            <checkbox value="{{item.value}}" checked="{{item.checked}}" color="#1e6b4c" />
+            <text>{{item.label}}</text>
+          </label>
+        </checkbox-group>
+      </view>
+      <view class="field">
+        <view class="field-label">盒号（可选）</view>
+        <input class="input" value="{{form.box_nos}}" data-field="box_nos" bindinput="onFieldInput" placeholder="例如：52.0、56.0；多个用逗号分隔" />
+      </view>
+    </block>
+
+    <view class="field">
+      <view class="field-label">探访日期 *</view>
+      <input class="input" value="{{form.visited_at}}" data-field="visited_at" bindinput="onFieldInput" placeholder="YYYY-MM-DD" />
+    </view>
+    <view class="field">
+      <view class="field-label">公开来源链接 *</view>
+      <input class="input" value="{{form.source_url}}" data-field="source_url" bindinput="onFieldInput" placeholder="https://..." />
+      <view class="field-hint">只填公开链接；不要填私聊、联系方式或未公开信息。</view>
+    </view>
+    <view class="field">
+      <view class="field-label">来源类型 *</view>
+      <picker mode="selector" range="{{sourceTypeOptions}}" range-key="label" value="{{sourceTypeIndex}}" bindchange="onSourceTypeChange">
+        <view class="picker">{{sourceTypeLabel}}</view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">补充说明（可选）</view>
+      <textarea class="textarea" value="{{form.notes}}" data-field="notes" bindinput="onFieldInput" placeholder="只写客观信息，不要写联系方式、主观指控或大段转载。" maxlength="1000" />
+    </view>
+    <view class="field">
+      <view class="field-label">隐私确认 *</view>
+      <checkbox-group bindchange="onPrivacyChange">
+        <label class="checkbox-row">
+          <checkbox value="ack" checked="{{form.privacy_ack}}" color="#1e6b4c" />
+          <text>我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接</text>
+        </label>
+      </checkbox-group>
+    </view>
+
+    <view class="row wrap" style="margin-top: 12rpx;">
+      <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交线索</button>
+      <button class="btn" bindtap="copyIssueLink">复制 GitHub 投稿链接</button>
+    </view>
+    <view class="small" style="margin-top: 14rpx;">
+      {{cloudConfigured ? '将通过 submitStoreIssue 云函数进行限流、内容安全检查后创建公开 Issue。' : '当前未配置云开发环境：提交按钮会引导复制 GitHub Issue Form 链接，不丢失你的填写内容。'}}
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">协作完全自愿</view>
+    <view class="small">
+      没有城市责任、处理时限和贡献 KPI。提交后如果长期没有人确认，信息会停留在社区协作台或被自动归档；归档不等于拒绝，以后有新来源可以重新打开。
+    </view>
+  </view>
+</view>

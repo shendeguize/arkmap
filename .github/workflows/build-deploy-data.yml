@@ -1,0 +1,45 @@
+name: Build and deploy data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "schemas/**"
+      - "scripts/**"
+      - "miniprogram/data/**"
+      - "review/data/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: build-deploy-data
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm test
+      - run: npm run build
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arkmap-dist
+          path: dist/
+          retention-days: 14
+      - name: Deploy static data (optional)
+        run: node scripts/deploy-cloud.mjs
+        env:
+          ARKMAP_CLOUD_STORAGE_BASE_URL: ${{ secrets.ARKMAP_CLOUD_STORAGE_BASE_URL }}
+          ARKMAP_CLOUD_STORAGE_TOKEN: ${{ secrets.ARKMAP_CLOUD_STORAGE_TOKEN }}

@@ -1,0 +1,64 @@
+{
+  "id": "store-sh-004",
+  "name": "猫受屋（百联ZX店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX创趣场",
+  "floor": "4F",
+  "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+  "latitude": 31.2370814,
+  "longitude": 121.4832523,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "🎉上海明日方舟吃谷全攻略🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "author": "有志气常笑的插画狮",
+      "published_at": "2024-09-12",
+      "accessed_at": "2026-12-26",
+      "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "web_note",
+      "title": "上海百联ZX购物攻略：必逛谷店推荐",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_3454778574105632828",
+      "author": "爱酒的张张三幸福",
+      "published_at": "2025-01-06",
+      "accessed_at": "2026-12-26",
+      "note": "公开笔记，列出百联ZX各楼层部分谷店。"
+    }
+  ],
+  "notes": "S3/S4 列于百联ZX 4F；S3 称古早谷子较多。",
+  "observations": [
+    {
+      "id": "obs-sh-006",
+      "store_id": "store-sh-004",
+      "box_ids": [],
+      "product_types": [
+        "official_goods",
+        "blind_box"
+      ],
+      "observed_at": "2024-09-12",
+      "source_type": "web_note",
+      "source_title": "🎉上海明日方舟吃谷全攻略🎉",
+      "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "source_author": "有志气常笑的插画狮",
+      "verification": "community-reported",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S3 称猫受屋有古早谷子。",
+      "freshness": "historical"
+    }
+  ],
+  "boxes": []
+}

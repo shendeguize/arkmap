@@ -1,0 +1,111 @@
+<view class="page safe-bottom">
+  <view class="hero">
+    <view class="hero-title">搜索门店与盒号</view>
+    <view class="hero-sub">在手机本地搜索门店、商场、地址、商品类型、盒号和干员，不上传搜索词。</view>
+  </view>
+
+  <view class="card">
+    <view class="row mode-row">
+      <button
+        class="btn btn-small {{mode === 'store' ? 'btn-primary' : ''}}"
+        data-mode="store"
+        bindtap="switchMode"
+      >按门店搜索</button>
+      <button
+        class="btn btn-small {{mode === 'box' ? 'btn-primary' : ''}}"
+        data-mode="box"
+        bindtap="switchMode"
+      >按盒号/干员搜索</button>
+    </view>
+    <view class="search-box">
+      <input
+        class="input search-input"
+        value="{{query}}"
+        placeholder="{{mode === 'box' ? '例如：52.0、通行认证、拉普兰德' : '例如：百联ZX、三月兽、通行证'}}"
+        confirm-type="search"
+        bindinput="onInput"
+      />
+      <button wx:if="{{query}}" class="btn btn-ghost btn-small clear-btn" bindtap="clearQuery">清除</button>
+    </view>
+    <view class="small" style="margin-top: 8rpx;">
+      数据版本 {{version}} · 更新于 {{updatedAt}} · {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">正在读取搜索数据…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="card-title">加载失败</view>
+    <view class="card-sub">{{error}}</view>
+    <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
+  </view>
+
+  <block wx:elif="{{mode === 'store'}}">
+    <view class="section-title">{{stores.length}} 家门店</view>
+    <view wx:if="{{stores.length === 0}}" class="empty">没有匹配的门店，换个关键词试试。</view>
+    <view
+      wx:for="{{stores}}"
+      wx:key="id"
+      class="card"
+      data-id="{{item.id}}"
+      bindtap="openStore"
+    >
+      <view class="row-between">
+        <view class="card-title">{{item.name}}</view>
+        <view class="tag tag-good">{{item.levelLabel}}</view>
+      </view>
+      <view class="card-sub">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}}</view>
+      <view class="small" style="margin-top: 6rpx;">{{item.address}}</view>
+      <view class="row wrap" style="margin-top: 10rpx;">
+        <view class="tag">{{item.verifyLabel}}</view>
+        <view class="tag">{{item.productsText}}</view>
+        <view wx:if="{{item.observation_count}}" class="tag">{{item.observation_count}} 条目击</view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="section-title">{{boxes.length}} 个盒号 / 系列</view>
+    <view wx:if="{{boxes.length === 0}}" class="empty">没有匹配的盒号或干员，换个关键词试试。</view>
+    <view
+      wx:for="{{boxes}}"
+      wx:key="id"
+      class="card"
+      data-id="{{item.id}}"
+      bindtap="selectBox"
+    >
+      <view class="row-between">
+        <view class="card-title">{{item.name}}</view>
+        <view class="tag">{{item.statusLabel}}</view>
+      </view>
+      <view class="card-sub">系列 {{item.series}} · 盒号 {{item.box_no}}</view>
+      <view wx:if="{{item.operatorsText}}" class="small" style="margin-top: 6rpx;">已知干员：{{item.operatorsText}}</view>
+      <view wx:if="{{item.operators_note}}" class="small">{{item.operators_note}}</view>
+      <view wx:if="{{item.notes}}" class="small">{{item.notes}}</view>
+      <view class="small link" style="margin-top: 8rpx;">查看见过此盒号的门店 →</view>
+    </view>
+
+    <view wx:if="{{selectedBox}}" class="card selected-box">
+      <view class="row-between">
+        <view class="card-title">{{selectedBox.name}}</view>
+        <button class="btn btn-ghost btn-small" bindtap="clearSelectedBox">收起</button>
+      </view>
+      <view class="card-sub">盒号 {{selectedBox.box_no}} · {{selectedBox.statusLabel}}</view>
+      <view wx:if="{{boxStores.length === 0}}" class="small" style="margin-top: 10rpx;">
+        目前没有进入正式地图的门店记录过这个盒号；可以提交目击记录。
+      </view>
+      <view
+        wx:for="{{boxStores}}"
+        wx:key="id"
+        class="box-store"
+        data-id="{{item.id}}"
+        bindtap="openStore"
+      >
+        <view class="row-between">
+          <view class="store-name">{{item.name}}</view>
+          <view class="tag tag-good">{{item.levelLabel}}</view>
+        </view>
+        <view class="small">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}} · {{item.verifyLabel}}</view>
+      </view>
+    </view>
+  </block>
+</view>

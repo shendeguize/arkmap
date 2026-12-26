@@ -1,0 +1,34 @@
+{
+  "id": "store-sh-032",
+  "name": "猫受屋（迪美店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "迪美购物中心",
+  "floor": "B1",
+  "address": "上海市黄浦区人民大道221号迪美购物中心B1",
+  "latitude": 31.2281135,
+  "longitude": 121.473828,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "community-reported",
+  "last_verified_at": "2026-12-26",
+  "updated_at": "2026-12-26T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    }
+  ],
+  "notes": "S1 列迪美；猫受屋在百联ZX/TPY也有分店。"
+}
