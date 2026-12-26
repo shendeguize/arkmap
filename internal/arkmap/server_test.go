@@ -5,12 +5,26 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestServerHealthStaticAndSubmit(t *testing.T) {
-	root := FindRoot()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "review"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "review", "index.html"), []byte("<h1>arkmap</h1>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "dist", "manifest.json"), []byte(`{"version":"test"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	srv := NewServer(root)
 	srv.DryRun = true
 	srv.Cloud = NewCloudService()
