@@ -42,6 +42,7 @@ Page({
     sourceTypeLabel: SOURCE_TYPE_OPTIONS[0].label,
     cloudConfigured: Boolean(config.cloudEnv),
     submitting: false,
+    errors: [],
     today: geo.todayString(),
     form: {
       type: 'new-store',
@@ -184,7 +185,66 @@ Page({
   onFieldInput(e) {
     const field = e.currentTarget.dataset.field;
     if (!field) return;
-    this.setData({ ['form.' + field]: e.detail.value });
+    this.setData({ ['form.' + field]: e.detail.value, errors: [] });
+  },
+
+  buildIssueMarkdown() {
+    const f = this.data.form;
+    const lines = [];
+    const add = (heading, value) => {
+      if (value !== undefined && value !== null && value !== '') {
+        lines.push('### ' + heading, String(value), '');
+      }
+    };
+    const optionLabel = (options, value, fallback) => {
+      const found = options.find((o) => o.value === value);
+      return found ? found.label : fallback || value;
+    };
+    if (f.type === 'closure' || f.type === 'move') {
+      add('反馈类型', f.type === 'move' ? '搬迁' : '闭店');
+    }
+    add('关联门店ID（可选）', f.store_id);
+    add('门店名称', f.name);
+    if (f.type === 'new-store' || f.type === 'update') {
+      add('商场或建筑', f.mall);
+      add('楼层', f.floor);
+    }
+    if (f.type === 'move') {
+      add('新商场或建筑', f.mall);
+      add('新楼层', f.floor);
+      add('新地址', f.address);
+      add('新纬度', f.latitude);
+      add('新经度', f.longitude);
+    } else if (f.type !== 'closure') {
+      add('地址', f.address);
+      add('纬度', f.latitude);
+      add('经度', f.longitude);
+    }
+    if (f.coordinate_precision) {
+      add('坐标精度', optionLabel(PRECISION_OPTIONS, f.coordinate_precision));
+    }
+    if (f.arknights_level) {
+      add('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+    }
+    if (f.product_types && f.product_types.length) {
+      add(
+        '商品类型',
+        f.product_types
+          .map((p) => '- [x] ' + optionLabel(PRODUCT_TYPE_OPTIONS, p))
+          .join('\n')
+      );
+    }
+    if (f.box_nos) add('盒号（可选）', f.box_nos);
+    add('探访日期', f.visited_at);
+    add('公开来源链接', f.source_url);
+    add('来源类型', optionLabel(SOURCE_TYPE_OPTIONS, f.source_type));
+    add('补充说明（可选）', f.notes);
+    lines.push(
+      '### 隐私确认',
+      '- [x] 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接',
+      ''
+    );
+    return lines.join('\n');
   },
 
   chooseLocation() {
@@ -237,6 +297,7 @@ Page({
     if (this.data.submitting) return;
     const errors = this.validate();
     if (errors.length > 0) {
+      this.setData({ errors });
       wx.showModal({ title: '还需要补充', content: errors.join('\n'), showCancel: false });
       return;
     }
@@ -277,7 +338,7 @@ Page({
         confirmText: '复制链接',
         cancelText: '取消',
         success: (res) => {
-          if (res.confirm) wx.setClipboardData({ data: url });
+          if (res.confirm) this.copyMarkdown();
         },
       });
       return;
@@ -304,6 +365,7 @@ Page({
       });
       this.setData({
         submitting: false,
+        errors: [],
         form: {
           ...this.data.form,
           store_id: '',
@@ -334,5 +396,12 @@ Page({
     const option = TYPE_OPTIONS[this.data.typeIndex] || TYPE_OPTIONS[0];
     const url = config.repoUrl + '/issues/new?template=' + encodeURIComponent(option.template);
     wx.setClipboardData({ data: url });
+  },
+
+  copyMarkdown() {
+    const option = TYPE_OPTIONS[this.data.typeIndex] || TYPE_OPTIONS[0];
+    const url = config.repoUrl + '/issues/new?template=' + encodeURIComponent(option.template);
+    const markdown = this.buildIssueMarkdown();
+    wx.setClipboardData({ data: url + '\n\n' + markdown });
   },
 });

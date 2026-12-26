@@ -7,6 +7,7 @@
   </view>
 
   <view class="card">
+    <view class="form-section-title">基础信息</view>
     <view class="field">
       <view class="field-label">投稿类型</view>
       <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange">
@@ -66,6 +67,7 @@
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'move'}}">
+      <view class="form-section-title">位置信息</view>
       <view class="row wrap" style="margin-bottom: 8rpx;">
         <button class="btn btn-small" bindtap="chooseLocation">从地图选择位置</button>
         <view class="small">可选；位置只在本地使用</view>
@@ -87,6 +89,7 @@
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update'}}">
+      <view class="form-section-title">分类信息</view>
       <view class="field">
         <view class="field-label">方舟相关度</view>
         <picker mode="selector" range="{{arknightsOptions}}" range-key="label" value="{{arknightsIndex}}" bindchange="onArknightsChange">
@@ -96,6 +99,7 @@
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'observation'}}">
+      <view wx:if="{{form.type === 'observation'}}" class="form-section-title">分类信息</view>
       <view class="field">
         <view class="field-label">商品类型 *</view>
         <checkbox-group bindchange="onProductsChange">
@@ -111,6 +115,7 @@
       </view>
     </block>
 
+    <view class="form-section-title">来源与隐私</view>
     <view class="field">
       <view class="field-label">探访日期 *</view>
       <input class="input" value="{{form.visited_at}}" data-field="visited_at" bindinput="onFieldInput" placeholder="YYYY-MM-DD" />
@@ -140,9 +145,16 @@
       </checkbox-group>
     </view>
 
+    <view wx:if="{{errors.length > 0}}" class="card error-card" style="margin-bottom: 16rpx;">
+      <view class="card-title">还需要补充</view>
+      <view class="error-list">
+        <view wx:for="{{errors}}" wx:key="*this">• {{item}}</view>
+      </view>
+    </view>
+
     <view class="row wrap" style="margin-top: 12rpx;">
       <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交线索</button>
-      <button class="btn" bindtap="copyIssueLink">复制 GitHub 投稿链接</button>
+      <button class="btn" bindtap="copyMarkdown">复制 GitHub 投稿内容</button>
     </view>
     <view class="small" style="margin-top: 14rpx;">
       {{cloudConfigured ? '将通过 submitStoreIssue 云函数进行限流、内容安全检查后创建公开 Issue。' : '当前未配置云开发环境：提交按钮会引导复制 GitHub Issue Form 链接，不丢失你的填写内容。'}}

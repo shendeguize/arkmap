@@ -68,7 +68,11 @@ npm install
 npm run validate   # Schema + 坐标/日期/隐私/重复候选校验
 npm test           # 本地测试
 npm run build      # 生成 dist/、miniprogram/data/、review/data/、data/manifest/
+npm run e2e        # 全流程端到端模拟（临时仓库，不联网）
+npm run check      # validate + test + build + e2e
 ```
+
+测试覆盖说明见 [docs/testing.md](docs/testing.md)：包含数据校验、云函数 mock、小程序页面模拟、全流程 E2E 模拟与性能缓存验证。
 
 ### 小程序
 
@@ -104,3 +108,4 @@ npm run build      # 生成 dist/、miniprogram/data/、review/data/、data/mani
 - [docs/privacy.md](docs/privacy.md) — 个人主体边界、定位与隐私
 - [docs/runbook.md](docs/runbook.md) — 停止投稿、停止发布、回滚、撤店、轮换 Token
 - [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md) — 第一版数据研究记录
+- [docs/testing.md](docs/testing.md) — 测试、云函数/小程序模拟与 E2E 验证

@@ -13,6 +13,9 @@
   margin-top: 8rpx;
   flex: 0 0 auto;
 }
+.recent-row {
+  margin-top: 4rpx;
+}
 .section-title {
   font-size: 26rpx;
   color: #5d6b62;

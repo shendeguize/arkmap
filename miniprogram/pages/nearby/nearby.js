@@ -10,6 +10,16 @@ const {
 
 const LEVEL_WEIGHT = { main: 0, many: 1, some: 2, formerly: 3, unknown: 4, none: 5 };
 const VERIFY_WEIGHT = { reviewed: 0, published: 0, corroborated: 1, dormant: 2 };
+const LEVEL_FILTERS = [
+  { value: 'all', label: '全部' },
+  { value: 'some-plus', label: '有方舟谷+' },
+  { value: 'main-many', label: '主营/较多' },
+];
+const RADIUS_FILTERS = [
+  { value: 0, label: '不限距离' },
+  { value: 3, label: '3km 内' },
+  { value: 10, label: '10km 内' },
+];
 
 function sortStores(stores, hasLocation) {
   return [...stores].sort((a, b) => {
@@ -37,11 +47,18 @@ Page({
     error: '',
     locationState: 'idle',
     hasLocation: false,
+    locationText: '未定位，按推荐排序',
     source: 'bundled',
     stale: false,
     version: '',
     updatedAt: '',
     visibleCount: 0,
+    totalCount: 0,
+    levelFilter: 'all',
+    radiusFilter: 0,
+    levelFilters: LEVEL_FILTERS,
+    radiusFilters: RADIUS_FILTERS,
+    skeletonItems: [1, 2, 3],
   },
 
   onLoad() {
@@ -63,8 +80,10 @@ Page({
       const city = getApp().globalData.city || config.defaultCity;
       const result = await data.loadCityData(city);
       this.cityPkg = result.cityPkg;
+      this.city = city;
       this.loaded = true;
-      const stores = (result.cityPkg.stores || []).map((store) => ({
+      const userLoc = getApp().globalData.lastLocation;
+      const baseStores = (result.cityPkg.stores || []).map((store) => ({
         ...store,
         distance: null,
         distanceText: '',
@@ -73,12 +92,28 @@ Page({
         statusLabel: STATUS_LABELS[store.status] || store.status,
         productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
       }));
-      const userLoc = getApp().globalData.lastLocation;
-      if (userLoc) {
-        this.applyStores(stores, userLoc, result, city);
-      } else {
-        this.applyStores(stores, null, result, city);
-      }
+      this.allStores = baseStores.map((store) => this.withDistance(store, userLoc));
+      this.setData(
+        {
+          city,
+          cityName: result.cityPkg.city_name || city,
+          loading: false,
+          error: '',
+          source: result.source,
+          stale: Boolean(result.stale),
+          version: result.manifest.version,
+          updatedAt: result.cityPkg.updated_at || result.manifest.generated_at,
+          hasLocation: Boolean(userLoc),
+          locationState: userLoc ? 'granted' : 'idle',
+          locationText: userLoc ? '已按距离排序' : '未定位，按推荐排序',
+          mapCenter: userLoc
+            ? { lat: userLoc.latitude, lng: userLoc.longitude }
+            : this.cityCenter(baseStores),
+          mapScale: userLoc ? 13 : 12,
+          totalCount: baseStores.length,
+        },
+        () => this.applyFilters()
+      );
     } catch (err) {
       this.setData({
         loading: false,
@@ -87,13 +122,36 @@ Page({
     }
   },
 
-  applyStores(stores, userLoc, result, city) {
-    const withDistance = stores.map((store) => {
-      if (!userLoc) return store;
-      const km = geo.haversineKm(userLoc.latitude, userLoc.longitude, store.latitude, store.longitude);
-      return { ...store, distance: km, distanceText: geo.formatDistance(km) };
+  cityCenter(stores) {
+    const list = stores && stores.length ? stores : this.cityPkg?.stores || [];
+    if (!list.length) return { lat: 31.2304, lng: 121.4737 };
+    return {
+      lat: list.reduce((sum, s) => sum + s.latitude, 0) / list.length,
+      lng: list.reduce((sum, s) => sum + s.longitude, 0) / list.length,
+    };
+  },
+
+  withDistance(store, loc) {
+    if (!loc) return { ...store, distance: null, distanceText: '' };
+    const km = geo.haversineKm(loc.latitude, loc.longitude, store.latitude, store.longitude);
+    return { ...store, distance: km, distanceText: geo.formatDistance(km) };
+  },
+
+  applyFilters() {
+    const { levelFilter, radiusFilter, hasLocation } = this.data;
+    const filtered = (this.allStores || []).filter((store) => {
+      if (levelFilter === 'some-plus' && !['some', 'many', 'main'].includes(store.arknights_level)) {
+        return false;
+      }
+      if (levelFilter === 'main-many' && !['main', 'many'].includes(store.arknights_level)) {
+        return false;
+      }
+      if (hasLocation && radiusFilter > 0 && (store.distance == null || store.distance > radiusFilter)) {
+        return false;
+      }
+      return true;
     });
-    const sorted = sortStores(withDistance, Boolean(userLoc));
+    const sorted = sortStores(filtered, hasLocation);
     const topMarkers = sorted.slice(0, 50);
     const markers = topMarkers.map((store, index) => ({
       id: index,
@@ -111,30 +169,10 @@ Page({
         fontSize: 12,
       },
     }));
-    const center = userLoc
-      ? { lat: userLoc.latitude, lng: userLoc.longitude }
-      : {
-          lat: (result.cityPkg.stores || []).reduce((sum, s) => sum + s.latitude, 0) /
-            Math.max(1, (result.cityPkg.stores || []).length) || 31.2304,
-          lng: (result.cityPkg.stores || []).reduce((sum, s) => sum + s.longitude, 0) /
-            Math.max(1, (result.cityPkg.stores || []).length) || 121.4737,
-        };
     this.setData({
-      city,
-      cityName: result.cityPkg.city_name || city,
       stores: sorted,
       markers,
       markerStores: topMarkers,
-      mapCenter: center,
-      mapScale: userLoc ? 13 : 12,
-      loading: false,
-      error: '',
-      hasLocation: Boolean(userLoc),
-      locationState: userLoc ? 'granted' : this.data.locationState,
-      source: result.source,
-      stale: Boolean(result.stale),
-      version: result.manifest.version,
-      updatedAt: result.cityPkg.updated_at || result.manifest.generated_at,
       visibleCount: sorted.length,
     });
   },
@@ -150,19 +188,27 @@ Page({
       type: 'gcj02',
       success: (loc) => {
         getApp().globalData.lastLocation = { latitude: loc.latitude, longitude: loc.longitude };
-        const stores = (this.data.stores || []).map((s) => ({ ...s }));
-        const result = {
-          cityPkg: this.cityPkg,
-          manifest: { version: this.data.version, generated_at: this.data.updatedAt },
-          source: this.data.source,
-          stale: this.data.stale,
-        };
-        this.setData({ locationState: 'granted' });
-        this.applyStores(stores, getApp().globalData.lastLocation, result, this.data.city);
+        this.allStores = (this.allStores || []).map((store) =>
+          this.withDistance(store, getApp().globalData.lastLocation)
+        );
+        this.setData(
+          {
+            locationState: 'granted',
+            hasLocation: true,
+            locationText: '已按距离排序',
+            mapCenter: { lat: loc.latitude, lng: loc.longitude },
+            mapScale: 13,
+          },
+          () => this.applyFilters()
+        );
         wx.showToast({ title: '已按距离排序', icon: 'none' });
       },
       fail: () => {
-        this.setData({ locationState: 'denied', hasLocation: false });
+        this.setData({
+          locationState: 'denied',
+          hasLocation: false,
+          locationText: '未授权定位，可手动选城市',
+        });
         wx.showToast({ title: '未授权定位，可手动选城市', icon: 'none' });
       },
     });
@@ -170,8 +216,40 @@ Page({
 
   clearLocation() {
     getApp().globalData.lastLocation = null;
-    this.setData({ hasLocation: false, locationState: 'idle' });
-    this.load();
+    this.allStores = (this.allStores || []).map((store) =>
+      this.withDistance(store, null)
+    );
+    this.setData(
+      {
+        hasLocation: false,
+        locationState: 'idle',
+        radiusFilter: 0,
+        locationText: '未定位，按推荐排序',
+        mapCenter: this.cityCenter(this.allStores),
+        mapScale: 12,
+      },
+      () => this.applyFilters()
+    );
+  },
+
+  setLevelFilter(e) {
+    const value = e.currentTarget.dataset.value;
+    if (!value || value === this.data.levelFilter) return;
+    this.setData({ levelFilter: value }, () => this.applyFilters());
+  },
+
+  setRadiusFilter(e) {
+    const value = Number(e.currentTarget.dataset.value) || 0;
+    if (!this.data.hasLocation) {
+      wx.showToast({ title: '先使用我的位置，才能按距离筛选', icon: 'none' });
+      return;
+    }
+    if (value === this.data.radiusFilter) return;
+    this.setData({ radiusFilter: value }, () => this.applyFilters());
+  },
+
+  clearFilters() {
+    this.setData({ levelFilter: 'all', radiusFilter: 0 }, () => this.applyFilters());
   },
 
   onMarkerTap(e) {

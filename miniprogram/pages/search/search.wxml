@@ -24,16 +24,38 @@
         placeholder="{{mode === 'box' ? '例如：52.0、通行认证、拉普兰德' : '例如：百联ZX、三月兽、通行证'}}"
         confirm-type="search"
         bindinput="onInput"
+        bindconfirm="onConfirm"
       />
       <button wx:if="{{query}}" class="btn btn-ghost btn-small clear-btn" bindtap="clearQuery">清除</button>
+    </view>
+    <view wx:if="{{!query && recentSearches.length > 0}}" class="recent-row">
+      <view class="list-head" style="margin: 14rpx 0 8rpx;">
+        <text>最近搜索</text>
+        <text class="link" bindtap="clearRecent">清空</text>
+      </view>
+      <view class="chip-row" style="margin-bottom: 0;">
+        <view
+          wx:for="{{recentSearches}}"
+          wx:key="*this"
+          class="chip"
+          data-query="{{item}}"
+          bindtap="useRecent"
+        >{{item}}</view>
+      </view>
     </view>
     <view class="small" style="margin-top: 8rpx;">
       数据版本 {{version}} · 更新于 {{updatedAt}} · {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">正在读取搜索数据…</view>
-  <view wx:elif="{{error}}" class="card">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card" wx:for="{{skeletonItems}}" wx:key="*this">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line tiny"></view>
+    </view>
+  </block>
+  <view wx:elif="{{error}}" class="card error-card">
     <view class="card-title">加载失败</view>
     <view class="card-sub">{{error}}</view>
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
@@ -41,11 +63,14 @@
 
   <block wx:elif="{{mode === 'store'}}">
     <view class="section-title">{{stores.length}} 家门店</view>
-    <view wx:if="{{stores.length === 0}}" class="empty">没有匹配的门店，换个关键词试试。</view>
+    <view wx:if="{{stores.length === 0}}" class="empty">
+      <view>没有匹配的门店，换个关键词试试。</view>
+      <view class="small" style="margin-top: 10rpx;">可以试试“百联ZX”“三月兽”“通行证”。</view>
+    </view>
     <view
       wx:for="{{stores}}"
       wx:key="id"
-      class="card"
+      class="card card-press"
       data-id="{{item.id}}"
       bindtap="openStore"
     >
@@ -65,11 +90,14 @@
 
   <block wx:else>
     <view class="section-title">{{boxes.length}} 个盒号 / 系列</view>
-    <view wx:if="{{boxes.length === 0}}" class="empty">没有匹配的盒号或干员，换个关键词试试。</view>
+    <view wx:if="{{boxes.length === 0}}" class="empty">
+      <view>没有匹配的盒号或干员，换个关键词试试。</view>
+      <view class="small" style="margin-top: 10rpx;">可以试试“52.0”“通行认证”“拉普兰德”。</view>
+    </view>
     <view
       wx:for="{{boxes}}"
       wx:key="id"
-      class="card"
+      class="card card-press"
       data-id="{{item.id}}"
       bindtap="selectBox"
     >

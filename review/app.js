@@ -8,6 +8,8 @@ const state = {
   overview: null,
   pending: null,
   issues: [],
+  loading: true,
+  issuesError: '',
   quickFilter: "all",
   publishedFilter: "all",
 };
@@ -130,13 +132,16 @@ function pendingStoreCard(store) {
       <div class="tag-row">${tags}</div>
       <p class="card-text">${esc(store.mall)}${store.floor ? " · " + esc(store.floor) : ""}<br />${esc(store.address)}</p>
       <p class="card-text">${esc(store.notes || "")}</p>
-      <div class="card-meta">${store.source_count || (store.sources || []).length} 条来源 · ${age == null ? "日期未知" : `核对于 ${age} 天前`}</div>
+      <div class="card-meta">${store.source_count || (store.sources || []).length} 条来源 · ${
+        age == null ? "日期未知" : age <= 0 ? "今天核对" : `${age} 天前核对`
+      }</div>
       <div class="card-actions">
         ${sourceLink(source)}
         <a class="btn" href="${esc(issueFormLink("update-store.yml", `[信息修正] ${store.name}`))}" target="_blank" rel="noopener noreferrer">提供第二来源</a>
         <a class="btn" href="${esc(issueFormLink("observation.yml", `[目击记录] ${store.name}`))}" target="_blank" rel="noopener noreferrer">我也见过</a>
         <a class="btn" href="${esc(issueFormLink("closure-move.yml", `[闭店/搬迁] ${store.name}`))}" target="_blank" rel="noopener noreferrer">已搬迁/闭店</a>
       </div>
+      <p class="card-note">不确定也是正常选项，可以直接跳过，不需要解释。</p>
     </article>`;
 }
 
@@ -195,6 +200,27 @@ function quickItems() {
   return items;
 }
 
+function skeletonCards(count = 3) {
+  return Array.from({ length: count })
+    .map(
+      () => `
+      <article class="card skeleton-card" aria-hidden="true">
+        <div class="card-top"><h3>占位</h3><span class="card-meta">—</span></div>
+        <div class="tag-row">${tag("占位")}</div>
+        <p class="card-text">占位</p>
+        <div class="card-actions"><span class="btn">占位</span></div>
+      </article>`
+    )
+    .join("");
+}
+
+function renderSkeletons() {
+  $("quick-list").innerHTML = skeletonCards(4);
+  $("source-list").innerHTML = skeletonCards(2);
+  $("duplicate-list").innerHTML = skeletonCards(1);
+  $("published-list").innerHTML = skeletonCards(3);
+}
+
 function matchesQuick(item, filter) {
   if (filter === "all") return true;
   const names =
@@ -210,6 +236,17 @@ function matchesQuick(item, filter) {
 
 function renderQuick() {
   const items = quickItems().filter((item) => matchesQuick(item, state.quickFilter));
+  const all = quickItems();
+  const counts = {
+    all: all.length,
+    "need-source": all.filter((i) => matchesQuick(i, "need-source")).length,
+    "need-confirmation": all.filter((i) => matchesQuick(i, "need-confirmation")).length,
+    freshness: all.filter((i) => matchesQuick(i, "freshness")).length,
+    duplicate: all.filter((i) => matchesQuick(i, "duplicate")).length,
+  };
+  for (const btn of $("quick-filters").querySelectorAll("button[data-filter]")) {
+    btn.dataset.count = String(counts[btn.dataset.filter] ?? 0);
+  }
   $("quick-list").innerHTML = items
     .map((item) =>
       item.kind === "issue"
@@ -249,8 +286,22 @@ function renderStats() {
   $("stat-visible").textContent = overview?.counts?.visible_stores ?? "—";
   $("stat-pending").textContent = overview?.pending_store_count ?? "—";
   $("stat-issues").textContent = state.issues.length;
+  for (const el of document.querySelectorAll(".skeleton-text")) el.classList.remove("skeleton-text");
   $("repo-link").href = CFG.repoUrl;
   $("footer-repo").href = CFG.repoUrl;
+  const freshness = overview?.freshness || {};
+  const pills = [
+    ["近 7 天", (freshness.recent || 0) + (freshness.recent_intel || 0)],
+    ["8～30 天", freshness.confirm_before_visit || 0],
+    ["历史信息", freshness.historical || 0],
+    ["待核实门店", overview?.pending_store_count ?? 0],
+  ];
+  $("freshness-bar").innerHTML = pills
+    .map(
+      ([label, value]) =>
+        `<span class="freshness-pill">${esc(label)} <strong>${esc(value)}</strong></span>`
+    )
+    .join("");
 }
 
 function bindFilters() {
@@ -306,12 +357,14 @@ async function fetchIssues() {
     return issues;
   } catch (err) {
     console.warn("无法读取 GitHub Issues，将只展示本地待核实数据", err);
+    state.issuesError = String(err.message || err);
     return [];
   }
 }
 
 async function main() {
   bindFilters();
+  renderSkeletons();
   try {
     const [overview, pending] = await Promise.all([
       fetchJson("data/overview.json"),
@@ -321,10 +374,21 @@ async function main() {
     state.pending = pending;
   } catch (err) {
     console.error(err);
-    $("quick-list").innerHTML = `<p class="empty">无法读取协作台数据文件，请确认已运行 npm run build 并部署 review/。</p>`;
+    state.loading = false;
+    $("loading-note").hidden = true;
+    $("error-banner").hidden = false;
+    $("error-banner").textContent =
+      "无法读取协作台数据文件，请确认已运行 npm run build 并部署 review/。" + String(err.message || err);
     return;
   }
   state.issues = await fetchIssues();
+  state.loading = false;
+  $("loading-note").hidden = true;
+  if (state.issuesError) {
+    $("error-banner").hidden = false;
+    $("error-banner").textContent =
+      "GitHub Issues 暂时读取失败（可能受未认证 API 限额影响）；本地待核实门店数据仍可正常使用。";
+  }
   renderStats();
   renderQuick();
   renderSources();

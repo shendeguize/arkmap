@@ -31,6 +31,8 @@
     </header>
 
     <main class="wrap">
+      <div class="error-banner" id="error-banner" role="alert" hidden></div>
+      <div class="loading-note" id="loading-note" role="status">正在读取协作台数据…</div>
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow">开放协作 · 自愿参与 · 无人负责 · 自动降级</p>
@@ -44,12 +46,13 @@
             <a class="btn primary" href="#quick">看看可以顺手确认什么</a>
             <a class="btn" id="repo-link" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">打开 GitHub 仓库</a>
           </div>
+          <div class="freshness-bar" id="freshness-bar" aria-label="数据新鲜度摘要"></div>
         </div>
         <div class="stats" id="stats" aria-live="polite">
-          <div class="stat"><span class="stat-num" id="stat-version">—</span><span class="stat-label">数据版本</span></div>
-          <div class="stat"><span class="stat-num" id="stat-visible">—</span><span class="stat-label">地图门店</span></div>
-          <div class="stat"><span class="stat-num" id="stat-pending">—</span><span class="stat-label">待核实门店</span></div>
-          <div class="stat"><span class="stat-num" id="stat-issues">—</span><span class="stat-label">开放投稿</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-version">—</span><span class="stat-label">数据版本</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-visible">—</span><span class="stat-label">地图门店</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-pending">—</span><span class="stat-label">待核实门店</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-issues">—</span><span class="stat-label">开放投稿</span></div>
         </div>
       </section>
 
@@ -60,11 +63,11 @@
             <p class="muted">默认优先展示一分钟能完成的小事；已处理的会由 Actions 检查并提示“已由社区完成”。</p>
           </div>
           <div class="filters" id="quick-filters" aria-label="筛选">
-            <button class="chip active" data-filter="all">全部</button>
-            <button class="chip" data-filter="need-source">缺来源</button>
-            <button class="chip" data-filter="need-confirmation">待确认</button>
-            <button class="chip" data-filter="freshness">可能过期</button>
-            <button class="chip" data-filter="duplicate">疑似重复</button>
+            <button class="chip active" data-filter="all" data-count="">全部</button>
+            <button class="chip" data-filter="need-source" data-count="">缺来源</button>
+            <button class="chip" data-filter="need-confirmation" data-count="">待确认</button>
+            <button class="chip" data-filter="freshness" data-count="">可能过期</button>
+            <button class="chip" data-filter="duplicate" data-count="">疑似重复</button>
           </div>
         </div>
         <div id="quick-list" class="card-grid"></div>
@@ -157,6 +160,7 @@
           · <a href="https://github.com/shendeguize/arkmap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a>
           · <a href="https://github.com/shendeguize/arkmap/blob/main/docs/privacy.md" target="_blank" rel="noopener">隐私说明</a>
         </p>
+        <p>协作台为纯静态页面，不存放任何 Token；写操作全部跳转 GitHub Issue。</p>
       </div>
     </footer>
 

@@ -6,8 +6,18 @@
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">正在读取数据说明…</view>
-  <view wx:elif="{{error}}" class="card">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+    </view>
+  </block>
+  <view wx:elif="{{error}}" class="card error-card">
     <view class="card-title">加载失败</view>
     <view class="card-sub">{{error}}</view>
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
@@ -25,7 +35,7 @@
       </view>
       <view class="divider"></view>
       <view class="info-row"><text class="info-key">正式地图门店</text><text class="info-val">{{storeCount}} 家</text></view>
-      <view class="info-row"><text class="info-key">目击/情报记录</text><text class="info-val">{{observationCount}} 条</text></view>
+      <view class="info-row"><text class="info-key">正式地图目击</text><text class="info-val">{{observationCount}} 条（不含单来源）</text></view>
       <view class="info-row"><text class="info-key">城市包更新</text><text class="info-val">{{updatedAt}}</text></view>
       <view class="info-row"><text class="info-key">数据生成时间</text><text class="info-val">{{generatedAt}}</text></view>
       <view class="small" style="margin-top: 12rpx;">

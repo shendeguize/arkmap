@@ -1,3 +1,6 @@
+.store-page {
+  padding-bottom: 0;
+}
 .info-row {
   display: flex;
   justify-content: space-between;

@@ -10,11 +10,12 @@ import { applySubmissionToData } from './lib/apply.mjs';
 const DAILY_PUBLISH_LIMIT = 20;
 
 function parseArgs(argv) {
-  const args = { event: process.env.GITHUB_EVENT_PATH, dryRun: true };
+  const args = { event: process.env.GITHUB_EVENT_PATH, dryRun: true, noPush: false };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--event') args.event = argv[++i];
     else if (argv[i] === '--apply') args.dryRun = false;
     else if (argv[i] === '--dry-run') args.dryRun = true;
+    else if (argv[i] === '--no-push') args.noPush = true;
   }
   return args;
 }
@@ -213,7 +214,7 @@ async function main() {
   }
   let commitHash = 'unknown';
   try {
-    git('push');
+    if (!args.noPush) git('push');
     commitHash = git('rev-parse', '--short', 'HEAD');
   } catch (err) {
     await comment(

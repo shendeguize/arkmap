@@ -13,6 +13,8 @@ Page({
     loading: true,
     error: '',
     query: '',
+    recentSearches: [],
+    skeletonItems: [1, 2, 3],
     mode: 'store',
     allStores: [],
     allBoxes: [],
@@ -27,10 +29,12 @@ Page({
   },
 
   onLoad() {
+    this.loadRecent();
     this.load();
   },
 
   onShow() {
+    this.loadRecent();
     try {
       const q = wx.getStorageSync('arkmap:searchQuery');
       if (q) {
@@ -41,6 +45,27 @@ Page({
     } catch (err) {
       // ignore
     }
+  },
+
+  loadRecent() {
+    try {
+      const list = wx.getStorageSync('arkmap:recentSearches');
+      if (Array.isArray(list)) this.setData({ recentSearches: list.slice(0, 5) });
+    } catch (err) {
+      // ignore
+    }
+  },
+
+  saveRecent(value) {
+    const q = String(value || '').trim();
+    if (!q) return;
+    const next = [q, ...(this.data.recentSearches || []).filter((x) => x !== q)].slice(0, 5);
+    try {
+      wx.setStorageSync('arkmap:recentSearches', next);
+    } catch (err) {
+      // ignore
+    }
+    this.setData({ recentSearches: next });
   },
 
   async load() {
@@ -93,6 +118,27 @@ Page({
     this.setData({ query: e.detail.value || '', selectedBox: null, boxStores: [] }, () => this.runSearch());
   },
 
+  onConfirm(e) {
+    const q = (e && e.detail && e.detail.value) || this.data.query;
+    this.saveRecent(q);
+    this.setData({ query: q || '' }, () => this.runSearch());
+  },
+
+  useRecent(e) {
+    const q = e.currentTarget.dataset.query;
+    if (!q) return;
+    this.setData({ query: q, selectedBox: null, boxStores: [] }, () => this.runSearch());
+  },
+
+  clearRecent() {
+    try {
+      wx.removeStorageSync('arkmap:recentSearches');
+    } catch (err) {
+      // ignore
+    }
+    this.setData({ recentSearches: [] });
+  },
+
   clearQuery() {
     this.setData({ query: '', selectedBox: null, boxStores: [] }, () => this.runSearch());
   },
@@ -107,6 +153,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     const box = this.data.allBoxes.find((b) => b.id === id);
     if (!box) return;
+    this.saveRecent(this.data.query);
     const boxStores = search
       .storesForBox(this.cityPkg, box.id)
       .map((store) => ({
@@ -124,6 +171,7 @@ Page({
 
   openStore(e) {
     const id = e.currentTarget.dataset.id;
+    this.saveRecent(this.data.query);
     if (id) wx.navigateTo({ url: '/pages/store/store?id=' + encodeURIComponent(id) });
   },
 });

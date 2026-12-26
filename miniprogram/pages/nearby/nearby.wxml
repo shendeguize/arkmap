@@ -11,12 +11,18 @@
       <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
     </view>
     <view class="small" style="margin-top: 12rpx;">
-      位置只在本地用于距离计算，不会上传或保存。
+      位置只在本地用于距离计算，不会上传或保存。拒绝定位后仍可手动选择城市。
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">正在读取城市数据…</view>
-  <view wx:elif="{{error}}" class="card">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card" wx:for="{{skeletonItems}}" wx:key="*this">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line tiny"></view>
+    </view>
+  </block>
+  <view wx:elif="{{error}}" class="card error-card">
     <view class="card-title">加载失败</view>
     <view class="card-sub">{{error}}</view>
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
@@ -25,41 +31,79 @@
     <view class="card">
       <view class="row-between">
         <view>
-          <view class="card-title">{{visibleCount}} 家门店</view>
+          <view class="card-title">{{visibleCount}} / {{totalCount}} 家门店</view>
           <view class="small">数据版本 {{version}} · 更新于 {{updatedAt}}</view>
         </view>
         <view class="tag {{stale ? 'tag-warn' : 'tag-good'}}">
           {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}{{stale ? ' · 可能过期' : ''}}
         </view>
       </view>
-      <view class="small" style="margin-top: 8rpx;">
-        正式地图只展示多来源印证、已核实或已发布的信息；单来源门店在社区协作台等待补充。
+      <view class="row wrap" style="margin-top: 12rpx;">
+        <view class="pill">{{locationText}}</view>
+        <view class="pill">只展示多来源/已核实门店</view>
       </view>
     </view>
 
-    <map
-      wx:if="{{markers.length > 0}}"
-      class="map"
-      latitude="{{mapCenter.lat}}"
-      longitude="{{mapCenter.lng}}"
-      scale="{{mapScale}}"
-      markers="{{markers}}"
-      show-location="{{hasLocation}}"
-      bindmarkertap="onMarkerTap"
-    ></map>
+    <view class="map-shell" wx:if="{{markers.length > 0}}">
+      <map
+        class="map"
+        latitude="{{mapCenter.lat}}"
+        longitude="{{mapCenter.lng}}"
+        scale="{{mapScale}}"
+        markers="{{markers}}"
+        show-location="{{hasLocation}}"
+        bindmarkertap="onMarkerTap"
+      ></map>
+    </view>
+
+    <view class="card">
+      <view class="list-head">
+        <text>按方舟相关度筛选</text>
+        <text wx:if="{{levelFilter !== 'all' || radiusFilter > 0}}" class="link" bindtap="clearFilters">清除筛选</text>
+      </view>
+      <view class="chip-row">
+        <view
+          wx:for="{{levelFilters}}"
+          wx:key="value"
+          class="chip {{levelFilter === item.value ? 'chip-active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="setLevelFilter"
+        >{{item.label}}</view>
+      </view>
+      <block wx:if="{{hasLocation}}">
+        <view class="list-head" style="margin-top: 6rpx;">
+          <text>按距离筛选</text>
+        </view>
+        <view class="chip-row">
+          <view
+            wx:for="{{radiusFilters}}"
+            wx:key="value"
+            class="chip {{radiusFilter === item.value ? 'chip-active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="setRadiusFilter"
+          >{{item.label}}</view>
+        </view>
+      </block>
+    </view>
+
+    <view class="list-head">
+      <text>门店列表</text>
+      <text>{{locationText}}</text>
+    </view>
 
     <view wx:if="{{stores.length === 0}}" class="empty">
-      这个城市暂时没有进入正式地图的门店。可以到社区协作台补充来源。
+      <view>没有符合当前筛选的门店。</view>
+      <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
     </view>
 
     <view
       wx:for="{{stores}}"
       wx:key="id"
-      class="card store-card"
+      class="card store-card card-press"
       data-id="{{item.id}}"
       bindtap="openStore"
     >
-      <view class="row-between">
+      <view class="row-top">
         <view class="card-title">{{item.name}}</view>
         <view wx:if="{{item.distanceText}}" class="distance">{{item.distanceText}}</view>
       </view>

@@ -4,8 +4,18 @@
     <view class="hero-sub">首版只准备了上海；其他城市会随着社区自发维护逐步增加。地图可能不完整，部分城市可能长期不更新，这不等于项目失败。</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">正在读取城市列表…</view>
-  <view wx:elif="{{error}}" class="card">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line tiny"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+    </view>
+  </block>
+  <view wx:elif="{{error}}" class="card error-card">
     <view class="card-title">加载失败</view>
     <view class="card-sub">{{error}}</view>
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>

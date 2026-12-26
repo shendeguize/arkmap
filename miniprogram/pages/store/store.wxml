@@ -1,6 +1,17 @@
-<view class="page safe-bottom">
-  <view wx:if="{{loading}}" class="empty">正在读取门店详情…</view>
-  <view wx:elif="{{error}}" class="card">
+<view class="page store-page">
+  <block wx:if="{{loading}}">
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line"></view>
+      <view class="skeleton skeleton-line tiny"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="skeleton skeleton-line short"></view>
+      <view class="skeleton skeleton-line"></view>
+    </view>
+  </block>
+  <view wx:elif="{{error}}" class="card error-card">
     <view class="card-title">暂时看不到这家店</view>
     <view class="card-sub">{{error}}</view>
     <view class="small" style="margin-top: 12rpx;">可以到 GitHub 社区协作台查看单来源记录，或提交补充来源。</view>
@@ -22,10 +33,8 @@
         <view class="tag">坐标精度：{{precisionLabel}}</view>
       </view>
       <view class="row wrap" style="margin-top: 16rpx;">
-        <button class="btn btn-primary btn-small" bindtap="openLocation">地图导航</button>
         <button class="btn btn-small" bindtap="copyAddress">复制地址</button>
-        <button class="btn btn-small" bindtap="submitObservation">补充目击</button>
-        <button class="btn btn-small" bindtap="submitCorrection">纠错/补充来源</button>
+        <button class="btn btn-small" open-type="share">分享门店</button>
       </view>
       <view class="small" style="margin-top: 12rpx;">
         最近核对 {{store.last_verified_at}} · {{sources.length}} 条来源 · {{observations.length}} 条目击
@@ -102,4 +111,10 @@
       </view>
     </view>
   </block>
+  <view class="sticky-space"></view>
+  <view class="sticky-bar" wx:if="{{!loading && !error && store}}">
+    <button class="btn btn-primary" bindtap="openLocation">地图导航</button>
+    <button class="btn" bindtap="submitObservation">补充目击</button>
+    <button class="btn" bindtap="submitCorrection">纠错</button>
+  </view>
 </view>
