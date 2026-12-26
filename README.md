@@ -50,29 +50,44 @@ arkmap/
 │  ├─ catalog/boxes/        # 一个盒号一个 JSON
 │  └─ manifest/             # 构建清单与新鲜度报告
 ├─ schemas/                 # JSON Schema
-├─ scripts/                 # 校验、构建、投稿处理、维护脚本
+├─ cmd/arkmap/              # Go CLI 入口（validate/build/issue/apply/maintain/serve/e2e）
+├─ internal/arkmap/         # Go 核心：Schema 校验、构建、Issue 状态机、云函数模拟、HTTP 服务
+├─ scripts/                 # 历史 Node 脚本（仅兼容/JS 测试保留；生产自动化已迁移 Go）
 ├─ review/                  # GitHub Pages 社区协作台（纯静态）
 ├─ miniprogram/             # 微信小程序（原生 JS + WXML + WXSS）
 ├─ cloudfunctions/          # submitStoreIssue 云函数
 ├─ .github/                 # Issue Forms 与 Actions 工作流
 ├─ docs/                    # 配置、Schema、隐私、应急、研究记录
-└─ tests/                   # node:test 测试
+├─ tests/                   # node:test：小程序页面模拟 + 云函数 JS 模拟
+└─ go.mod
 ```
 
 ## 本地开发
 
-需要 Node.js 24+（CI 使用 Node 24）。
+**主工具链为 Go 1.23+**（数据校验、构建、Issue 入库、维护、链接检查、部署与 E2E 模拟全部由 Go CLI 完成）。
+Node.js 24+ 仅用于微信小程序/云函数的 JS 模拟测试与历史脚本兼容。
 
 ```bash
-npm install
-npm run validate   # Schema + 坐标/日期/隐私/重复候选校验
-npm test           # 本地测试
-npm run build      # 生成 dist/、miniprogram/data/、review/data/、data/manifest/
-npm run e2e        # 全流程端到端模拟（临时仓库，不联网）
-npm run check      # validate + test + build + e2e
+npm install        # 仅 JS 测试需要
+npm run validate   # Go：Schema + 坐标/日期/隐私/重复候选校验
+npm run build      # Go：生成 dist/、miniprogram/data/、review/data/、data/manifest/
+npm test           # go test ./... + node --test tests/*.test.mjs
+npm run e2e        # Go：全流程端到端模拟（临时仓库，不联网）
+npm run check      # validate + build + test + e2e
+npm run serve      # Go：本地 HTTP 服务（协作台 + /dist/ 数据 + /api/submit 模拟）
 ```
 
-测试覆盖说明见 [docs/testing.md](docs/testing.md)：包含数据校验、云函数 mock、小程序页面模拟、全流程 E2E 模拟与性能缓存验证。
+也可以直接使用 Go CLI：
+
+```bash
+go test ./...
+go run ./cmd/arkmap validate
+go run ./cmd/arkmap build
+go run ./cmd/arkmap e2e
+go run ./cmd/arkmap serve --addr 127.0.0.1:8787
+```
+
+测试覆盖说明见 [docs/testing.md](docs/testing.md)：包含 Go 数据/构建/Issue/云函数/HTTP 服务测试、JS 小程序页面模拟、全流程 E2E 模拟与性能缓存验证。
 
 ### 小程序
 

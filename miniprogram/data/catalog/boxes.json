@@ -1,18 +1,21 @@
 {
-  "version": "2026.12.26-1b23c696",
-  "generated_at": "2026-12-26T12:21:34.508Z",
+  "version": "2026.12.26-0e6393a3",
+  "generated_at": "2026-12-26T14:10:19Z",
   "boxes": [
     {
       "id": "box-pass-24",
       "series": "通行认证",
       "box_no": "24.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证24.0（再贩）",
+      "product_type": "pass",
       "status": "reprint",
+      "operators_note": "每期7位干员、普通/精英二共14款，每款概率1/14，整盒全套14款；具体名单以官方为准。",
       "designs_per_box": 14,
       "operators_per_series": 7,
       "probability": "1/14",
       "box_spec": "14包/盒",
-      "operators_note": "每期7位干员、普通/精英二共14款，每款概率1/14，整盒全套14款；具体名单以官方为准。",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "S18 2026-11-05 视频提到24.0再贩。",
       "sources": [
         {
           "type": "official_account",
@@ -23,18 +26,18 @@
           "accessed_at": "2026-12-26",
           "note": "提到通行认证56.0（新品）、24.0（再贩）、44.0（再贩）；每期7位干员、普通/精英二共14款，每款概率1/14，整盒全套14款。"
         }
-      ],
-      "notes": "S18 2026-11-05 视频提到24.0再贩。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-26",
       "series": "通行认证",
       "box_no": "26.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证26.0",
+      "product_type": "pass",
       "status": "on_sale",
       "release_date": "2025-08-20",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "S21 2025-08-20 微博提到罗德岛夏日补给快闪店上新通行认证26.0盲盒亚克力挂件。",
       "sources": [
         {
           "type": "official_account",
@@ -45,19 +48,19 @@
           "accessed_at": "2026-12-26",
           "note": "提到通行认证26.0盲盒亚克力挂件。"
         }
-      ],
-      "notes": "S21 2025-08-20 微博提到罗德岛夏日补给快闪店上新通行认证26.0盲盒亚克力挂件。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-43",
       "series": "通行认证",
       "box_no": "43.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证43.0",
+      "product_type": "pass",
       "status": "on_sale",
       "release_date": "2026-09-25",
       "box_spec": "14包/盒",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "UPGAME官方旗舰店商品页显示通行认证43.0，14包/盒。",
       "sources": [
         {
           "type": "official_account",
@@ -68,16 +71,14 @@
           "accessed_at": "2026-12-26",
           "note": "商品页显示通行认证43.0，14包/盒。"
         }
-      ],
-      "notes": "UPGAME官方旗舰店商品页显示通行认证43.0，14包/盒。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-44",
       "series": "通行认证",
       "box_no": "44.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证44.0（再贩）",
+      "product_type": "pass",
       "status": "reprint",
       "operators": [
         "塔露拉",
@@ -89,6 +90,8 @@
       "operators_per_series": 7,
       "probability": "1/14",
       "box_spec": "14包/盒",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "S18 2026-11-05 视频提到44.0再贩。",
       "sources": [
         {
           "type": "official_account",
@@ -99,18 +102,18 @@
           "accessed_at": "2026-12-26",
           "note": "提到通行认证56.0（新品）、24.0（再贩）、44.0（再贩）；每期7位干员、普通/精英二共14款，每款概率1/14，整盒全套14款。"
         }
-      ],
-      "notes": "S18 2026-11-05 视频提到44.0再贩。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-52",
       "series": "通行认证",
       "box_no": "52.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
+      "product_type": "pass",
       "status": "on_sale",
       "release_date": "2026-08-29",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
       "sources": [
         {
           "type": "official_account",
@@ -121,18 +124,18 @@
           "accessed_at": "2026-12-26",
           "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
         }
-      ],
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-55",
       "series": "通行认证",
       "box_no": "55.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证55.0",
+      "product_type": "pass",
       "status": "preorder",
       "release_date": "2026-10-18",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "Bilibili会员购商品页显示通行认证55.0，预售开始2026.10.18。",
       "sources": [
         {
           "type": "official_account",
@@ -143,21 +146,21 @@
           "accessed_at": "2026-12-26",
           "note": "商品页显示通行认证55.0盲盒亚克力挂件，预售开始2026.10.18。"
         }
-      ],
-      "notes": "Bilibili会员购商品页显示通行认证55.0，预售开始2026.10.18。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     },
     {
       "id": "box-pass-56",
       "series": "通行认证",
       "box_no": "56.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证56.0",
+      "product_type": "pass",
       "status": "on_sale",
       "designs_per_box": 14,
       "operators_per_series": 7,
       "probability": "1/14",
       "box_spec": "14包/盒",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "S18 2026-11-05 视频提到56.0为新品；具体发售日与名单以官方为准。",
       "sources": [
         {
           "type": "official_account",
@@ -168,10 +171,7 @@
           "accessed_at": "2026-12-26",
           "note": "提到通行认证56.0（新品）、24.0（再贩）、44.0（再贩）；每期7位干员、普通/精英二共14款，每款概率1/14，整盒全套14款。"
         }
-      ],
-      "notes": "S18 2026-11-05 视频提到56.0为新品；具体发售日与名单以官方为准。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     }
   ]
 }

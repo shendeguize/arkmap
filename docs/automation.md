@@ -55,10 +55,10 @@ pages.yml 部署 review/ 社区协作台
 
 ## 安全设计
 
-- **权限检查**：`apply-issue.mjs` 通过 GitHub API 检查操作者权限，仅允许 `triage` / `write` / `maintain` / `admin`；不依赖前端隐藏按钮。
+- **权限检查**：Go `apply-issue` 通过 GitHub API 检查操作者权限，仅允许 `triage` / `write` / `maintain` / `admin`；不依赖前端隐藏按钮。
 - **防重复发布**：检查 Issue 是否已有 `status/published`，并检查 `data/` 中是否已有 `review.source_issue === issue.number`；重复触发直接评论并关闭。
 - **批准后正文修改**：发布时把解析后的 payload 哈希写入 `review.approved_payload_hash`；Issue 编辑事件会撤销确认状态。
-- **每日上限**：`apply-issue.mjs` 统计当日 `review.published_at` 记录数，达到 20 条后暂停自动发布并评论说明。
+- **每日上限**：Go `apply-issue` 统计当日 `review.published_at` 记录数，达到 20 条后暂停自动发布并评论说明。
 - **并发**：`publish-approved` 使用全局 concurrency group 串行处理；`issue-intake` 按 Issue 号并发。
 - **不可信输入**：Issue 标题/正文只作为 JSON 解析，不拼接进 Shell 命令；Actions 不请求用户提交的任意 URL。
 - **最小权限**：校验任务只读；发布任务仅在有权限标签事件时运行；云存储凭证只在构建/发布任务中使用；Pages 不放 Token。
@@ -71,9 +71,9 @@ pages.yml 部署 review/ 社区协作台
 npm run validate
 npm test
 npm run build
-node scripts/maintain.mjs --apply
-node scripts/check-links.mjs --apply
-node scripts/sync-labels.mjs --repo shendeguize/arkmap
+go run ./cmd/arkmap maintain --apply
+go run ./cmd/arkmap check-links --apply
+go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap
 ```
 
 修改 Schema、Actions、脚本属于维护者职责，请通过 PR 审核，不开放给普通数据 Issue 自动发布。

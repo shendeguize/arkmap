@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "scripts/**"
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
       - "schemas/**"
       - "tests/**"
       - "package.json"
@@ -23,6 +26,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: npm ci
       - run: npm run validate
       - run: npm test

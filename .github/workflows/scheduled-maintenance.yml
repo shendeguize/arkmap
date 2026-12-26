@@ -20,20 +20,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          go-version-file: go.mod
       - name: Expire/downgrade stale data and write freshness report
-        run: node scripts/maintain.mjs --apply
+        run: go run ./cmd/arkmap maintain --apply
       - name: Rebuild datasets
-        run: npm run build
+        run: go run ./cmd/arkmap build
       - name: Check source links (non-blocking)
-        run: node scripts/check-links.mjs --apply
+        run: go run ./cmd/arkmap check-links --apply
         continue-on-error: true
       - name: Archive long-untouched community issues
-        run: node scripts/archive-issues.mjs --apply
+        run: go run ./cmd/arkmap archive-issues --apply
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Commit maintenance changes

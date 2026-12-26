@@ -16,13 +16,11 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          go-version-file: go.mod
       - name: Validate issue and update labels
-        run: node scripts/issue-intake.mjs --event "$GITHUB_EVENT_PATH"
+        run: go run ./cmd/arkmap issue-intake --event "$GITHUB_EVENT_PATH"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARKMAP_NOW: ${{ github.event.issue.updated_at }}

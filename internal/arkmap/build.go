@@ -1,0 +1,435 @@
+package arkmap
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+type BuildResult struct {
+	Version       string `json:"version"`
+	VisibleStores int    `json:"visible_stores"`
+	PendingStores int    `json:"pending_stores"`
+	Observations  int    `json:"observations"`
+	Boxes         int    `json:"boxes"`
+	GeneratedAt   string `json:"generated_at"`
+}
+
+func FreshnessFor(observedAt string, now time.Time) string {
+	days, ok := DaysBetweenString(observedAt, TodayString(now))
+	if !ok {
+		return "historical"
+	}
+	if days <= ObservationRecentDays {
+		return "recent"
+	}
+	if days <= ObservationRecentIntelDays {
+		return "recent-intel"
+	}
+	if days <= ObservationConfirmDays {
+		return "confirm-before-visit"
+	}
+	return "historical"
+}
+
+func summarizeStore(store Store, observations []Observation) StoreSummary {
+	var boxIDs []string
+	seen := map[string]bool{}
+	obsCount := 0
+	for _, o := range observations {
+		if o.StoreID != store.ID {
+			continue
+		}
+		obsCount++
+		for _, id := range o.BoxIDs {
+			if !seen[id] {
+				seen[id] = true
+				boxIDs = append(boxIDs, id)
+			}
+		}
+	}
+	if boxIDs == nil {
+		boxIDs = []string{}
+	}
+	return StoreSummary{
+		ID:                  store.ID,
+		Name:                store.Name,
+		City:                store.City,
+		CityName:            store.CityName,
+		Mall:                store.Mall,
+		Floor:               store.Floor,
+		Address:             store.Address,
+		Latitude:            store.Latitude,
+		Longitude:           store.Longitude,
+		CoordinatePrecision: store.CoordinatePrecision,
+		Status:              store.Status,
+		ArknightsLevel:      store.ArknightsLevel,
+		ProductTypes:        store.ProductTypes,
+		Verification:        store.Verification,
+		LastVerifiedAt:      store.LastVerifiedAt,
+		UpdatedAt:           store.UpdatedAt,
+		SourceCount:         len(UniqueSources(store.Sources)),
+		ObservationCount:    obsCount,
+		BoxIDs:              boxIDs,
+	}
+}
+
+func summarizeObservation(obs Observation, now time.Time) Observation {
+	obs.Freshness = FreshnessFor(obs.ObservedAt, now)
+	return obs
+}
+
+type PendingStore struct {
+	Store
+	Observations []Observation `json:"observations"`
+}
+
+type PendingData struct {
+	GeneratedAt  string         `json:"generated_at"`
+	Version      string         `json:"version"`
+	Stores       []PendingStore `json:"stores"`
+	Observations []Observation  `json:"observations"`
+}
+
+type Overview struct {
+	GeneratedAt       string                  `json:"generated_at"`
+	Version           string                  `json:"version"`
+	Counts            ManifestCounts          `json:"counts"`
+	Cities            map[string]ManifestCity `json:"cities"`
+	VisibleStores     []StoreSummary          `json:"visible_stores"`
+	PendingStoreCount int                     `json:"pending_store_count"`
+	Freshness         map[string]int          `json:"freshness"`
+}
+
+type Bundled struct {
+	Manifest Manifest               `json:"manifest"`
+	Catalog  BoxCatalog             `json:"catalog"`
+	Cities   map[string]CityPackage `json:"cities"`
+	Stores   map[string]StoreDetail `json:"stores"`
+}
+
+func sortedCityKeys() []string {
+	keys := make([]string, 0, len(CityNames))
+	for k := range CityNames {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func BuildAll(root string, now time.Time) (BuildResult, error) {
+	data, err := LoadData(root)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	validation, err := ValidateData(root, data, now)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	if len(validation.Errors) > 0 {
+		return BuildResult{}, fmt.Errorf("data validation failed:\n  - %s", strings.Join(validation.Errors, "\n  - "))
+	}
+	cloned := cloneData(data)
+	stores := cloned.Stores
+	observations := cloned.Observations
+	boxes := cloned.Boxes
+	for i := range stores {
+		stores[i].Sources = UniqueSources(stores[i].Sources)
+	}
+	for i := range boxes {
+		boxes[i].Sources = UniqueSources(boxes[i].Sources)
+	}
+	if observations == nil {
+		observations = []Observation{}
+	}
+
+	var visibleStores, pendingStores []Store
+	for _, s := range stores {
+		if VisibleVerifications[s.Verification] && s.Status != "closed" {
+			visibleStores = append(visibleStores, s)
+		} else {
+			pendingStores = append(pendingStores, s)
+		}
+	}
+	visibleIDs := map[string]bool{}
+	for _, s := range visibleStores {
+		visibleIDs[s.ID] = true
+	}
+	var visibleObs, pendingObs []Observation
+	for _, o := range observations {
+		if visibleIDs[o.StoreID] {
+			visibleObs = append(visibleObs, o)
+		} else {
+			pendingObs = append(pendingObs, o)
+		}
+	}
+
+	version := strings.ReplaceAll(TodayString(now), "-", ".") + "-" + ShortHash(StableStringify(map[string]any{
+		"stores":       stores,
+		"observations": observations,
+		"boxes":        boxes,
+	}), 8)
+	generatedAt := NowISO(now)
+
+	boxCatalog := BoxCatalog{Version: version, GeneratedAt: generatedAt, Boxes: boxes}
+	catalogContent, err := MarshalJSONIndent(boxCatalog)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	catalogSha := SHA256Hex(string(catalogContent))
+
+	type cityEntry struct {
+		pkg     CityPackage
+		content []byte
+		sha     string
+		size    int
+	}
+	cityPackages := map[string]cityEntry{}
+	for _, city := range sortedCityKeys() {
+		cityName := CityNames[city]
+		var cityStores []Store
+		for _, s := range visibleStores {
+			if s.City == city {
+				cityStores = append(cityStores, s)
+			}
+		}
+		var cityObs []Observation
+		for _, o := range visibleObs {
+			for _, s := range stores {
+				if s.ID == o.StoreID && s.City == city {
+					cityObs = append(cityObs, o)
+					break
+				}
+			}
+		}
+		cityUpdatedAt := generatedAt
+		var updatedDates []string
+		for _, s := range cityStores {
+			updatedDates = append(updatedDates, s.UpdatedAt)
+		}
+		sort.Strings(updatedDates)
+		if len(updatedDates) > 0 && updatedDates[len(updatedDates)-1] != "" {
+			cityUpdatedAt = updatedDates[len(updatedDates)-1]
+		}
+		summaries := make([]StoreSummary, 0, len(cityStores))
+		for _, s := range cityStores {
+			summaries = append(summaries, summarizeStore(s, observations))
+		}
+		obsSummaries := make([]Observation, 0, len(cityObs))
+		for _, o := range cityObs {
+			obsSummaries = append(obsSummaries, summarizeObservation(o, now))
+		}
+		pkg := CityPackage{
+			City:             city,
+			CityName:         cityName,
+			Version:          version,
+			GeneratedAt:      generatedAt,
+			UpdatedAt:        cityUpdatedAt,
+			StoreCount:       len(cityStores),
+			ObservationCount: len(cityObs),
+			Stores:           summaries,
+			Observations:     obsSummaries,
+		}
+		content, err := MarshalJSONIndent(pkg)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		cityPackages[city] = cityEntry{pkg: pkg, content: content, sha: SHA256Hex(string(content)), size: len(content)}
+	}
+
+	manifest := Manifest{
+		Version:     version,
+		GeneratedAt: generatedAt,
+		Counts: ManifestCounts{
+			Stores:        len(stores),
+			VisibleStores: len(visibleStores),
+			Observations:  len(observations),
+			Boxes:         len(boxes),
+			Cities:        len(CityNames),
+		},
+		Cities: map[string]ManifestCity{},
+		Catalog: ManifestCatalog{
+			File:     "catalog/boxes.json",
+			SHA256:   catalogSha,
+			BoxCount: len(boxes),
+		},
+	}
+	for _, city := range sortedCityKeys() {
+		entry := cityPackages[city]
+		manifest.Cities[city] = ManifestCity{
+			Name:       CityNames[city],
+			File:       "cities/" + city + ".json",
+			SHA256:     entry.sha,
+			Size:       entry.size,
+			StoreCount: entry.pkg.StoreCount,
+			UpdatedAt:  entry.pkg.UpdatedAt,
+			Version:    version,
+		}
+	}
+	if errs, err := ValidateManifest(root, manifest); err != nil {
+		return BuildResult{}, err
+	} else if len(errs) > 0 {
+		return BuildResult{}, fmt.Errorf("manifest validation failed: %s", strings.Join(errs, "; "))
+	}
+
+	distDir := filepath.Join(root, "dist")
+	if err := os.RemoveAll(distDir); err != nil {
+		return BuildResult{}, err
+	}
+	manifestContent, err := MarshalJSONIndent(manifest)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(distDir, "manifest.json"), manifestContent); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(distDir, "catalog", "boxes.json"), catalogContent); err != nil {
+		return BuildResult{}, err
+	}
+	for _, city := range sortedCityKeys() {
+		if err := writeFile(filepath.Join(distDir, "cities", city+".json"), cityPackages[city].content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	storeDetails := map[string]StoreDetail{}
+	for _, store := range visibleStores {
+		var storeObs []Observation
+		var storeBoxes []Box
+		for _, o := range observations {
+			if o.StoreID == store.ID {
+				storeObs = append(storeObs, summarizeObservation(o, now))
+			}
+		}
+		for _, b := range boxes {
+			for _, o := range observations {
+				if o.StoreID == store.ID && containsString(o.BoxIDs, b.ID) {
+					storeBoxes = append(storeBoxes, b)
+					break
+				}
+			}
+		}
+		if storeObs == nil {
+			storeObs = []Observation{}
+		}
+		if storeBoxes == nil {
+			storeBoxes = []Box{}
+		}
+		detail := StoreDetail{Store: store, Observations: storeObs, Boxes: storeBoxes}
+		storeDetails[store.ID] = detail
+		content, err := MarshalJSONIndent(detail)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		if err := writeFile(filepath.Join(distDir, "stores", store.ID+".json"), content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+
+	miniData := filepath.Join(root, "miniprogram", "data")
+	if err := os.RemoveAll(miniData); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(miniData, "manifest.json"), manifestContent); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(miniData, "catalog", "boxes.json"), catalogContent); err != nil {
+		return BuildResult{}, err
+	}
+	for _, city := range sortedCityKeys() {
+		if err := writeFile(filepath.Join(miniData, "cities", city+".json"), cityPackages[city].content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	for id, detail := range storeDetails {
+		content, err := MarshalJSONIndent(detail)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		if err := writeFile(filepath.Join(miniData, "stores", id+".json"), content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	bundled := Bundled{
+		Manifest: manifest,
+		Catalog:  boxCatalog,
+		Cities:   map[string]CityPackage{},
+		Stores:   storeDetails,
+	}
+	for _, city := range sortedCityKeys() {
+		bundled.Cities[city] = cityPackages[city].pkg
+	}
+	bundledJSON, err := MarshalJSONCompact(bundled)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(miniData, "bundled.js"), []byte("module.exports = "+string(bundledJSON)+";\n")); err != nil {
+		return BuildResult{}, err
+	}
+
+	reviewData := filepath.Join(root, "review", "data")
+	if err := os.RemoveAll(reviewData); err != nil {
+		return BuildResult{}, err
+	}
+	pending := PendingData{
+		GeneratedAt:  generatedAt,
+		Version:      version,
+		Stores:       make([]PendingStore, 0, len(pendingStores)),
+		Observations: make([]Observation, 0, len(pendingObs)),
+	}
+	for _, s := range pendingStores {
+		var storeObs []Observation
+		for _, o := range observations {
+			if o.StoreID == s.ID {
+				storeObs = append(storeObs, summarizeObservation(o, now))
+			}
+		}
+		if storeObs == nil {
+			storeObs = []Observation{}
+		}
+		pending.Stores = append(pending.Stores, PendingStore{Store: s, Observations: storeObs})
+	}
+	for _, o := range pendingObs {
+		pending.Observations = append(pending.Observations, summarizeObservation(o, now))
+	}
+	if err := WriteJSON(filepath.Join(reviewData, "pending.json"), pending); err != nil {
+		return BuildResult{}, err
+	}
+	overview := Overview{
+		GeneratedAt:       generatedAt,
+		Version:           version,
+		Counts:            manifest.Counts,
+		Cities:            manifest.Cities,
+		VisibleStores:     make([]StoreSummary, 0, len(visibleStores)),
+		PendingStoreCount: len(pendingStores),
+		Freshness: map[string]int{
+			"recent":               0,
+			"recent-intel":         0,
+			"confirm-before-visit": 0,
+			"historical":           0,
+		},
+	}
+	for _, s := range visibleStores {
+		overview.VisibleStores = append(overview.VisibleStores, summarizeStore(s, observations))
+	}
+	for _, o := range observations {
+		overview.Freshness[FreshnessFor(o.ObservedAt, now)]++
+	}
+	if err := WriteJSON(filepath.Join(reviewData, "overview.json"), overview); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(root, "data", "manifest", "manifest.json"), manifestContent); err != nil {
+		return BuildResult{}, err
+	}
+
+	return BuildResult{
+		Version:       version,
+		VisibleStores: len(visibleStores),
+		PendingStores: len(pendingStores),
+		Observations:  len(observations),
+		Boxes:         len(boxes),
+		GeneratedAt:   generatedAt,
+	}, nil
+}

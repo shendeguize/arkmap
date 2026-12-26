@@ -55,9 +55,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。",
-      "freshness": "historical"
+      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。"
     },
     {
       "id": "obs-sh-013",
@@ -75,9 +75,9 @@
       "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
       "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "freshness": "historical"
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。"
     }
   ],
   "boxes": [
@@ -86,8 +86,11 @@
       "series": "通行认证",
       "box_no": "52.0",
       "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
+      "product_type": "pass",
       "status": "on_sale",
       "release_date": "2026-08-29",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
       "sources": [
         {
           "type": "official_account",
@@ -98,10 +101,7 @@
           "accessed_at": "2026-12-26",
           "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
         }
-      ],
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "product_type": "pass",
-      "updated_at": "2026-12-26T00:00:00Z"
+      ]
     }
   ]
 }

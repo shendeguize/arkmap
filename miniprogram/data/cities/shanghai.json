@@ -1,8 +1,8 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.26-1b23c696",
-  "generated_at": "2026-12-26T12:21:34.508Z",
+  "version": "2026.12.26-0e6393a3",
+  "generated_at": "2026-12-26T14:10:19Z",
   "updated_at": "2026-12-26T00:00:00Z",
   "store_count": 30,
   "observation_count": 14,
@@ -757,9 +757,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。",
-      "freshness": "historical"
+      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。"
     },
     {
       "id": "obs-sh-002",
@@ -776,9 +776,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称樱漫书店为上海盲抽通行证最多的地方，立牌多，有官网已下架谷子。",
-      "freshness": "historical"
+      "notes": "S3 称樱漫书店为上海盲抽通行证最多的地方，立牌多，有官网已下架谷子。"
     },
     {
       "id": "obs-sh-003",
@@ -793,9 +793,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称萌果酱有整合运动cafe联动谷子。",
-      "freshness": "historical"
+      "notes": "S3 称萌果酱有整合运动cafe联动谷子。"
     },
     {
       "id": "obs-sh-004",
@@ -811,9 +811,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称Animate有茶会cafe和其他谷子。",
-      "freshness": "historical"
+      "notes": "S3 称Animate有茶会cafe和其他谷子。"
     },
     {
       "id": "obs-sh-005",
@@ -829,9 +829,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称模玩熊提供原价谷子、品质有保障。",
-      "freshness": "historical"
+      "notes": "S3 称模玩熊提供原价谷子、品质有保障。"
     },
     {
       "id": "obs-sh-006",
@@ -847,9 +847,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称猫受屋有古早谷子。",
-      "freshness": "historical"
+      "notes": "S3 称猫受屋有古早谷子。"
     },
     {
       "id": "obs-sh-007",
@@ -865,9 +865,9 @@
       "source_url": "https://www.thepaper.cn/newsDetail_forward_29506925",
       "source_author": "蓝鲸新闻 陆鹏鹏（澎湃号·湃客转载）",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S2 称新世界城4F谷子店产品包括明日方舟、原神、初音未来等；潮玩星球有周边店与主题餐厅。",
-      "freshness": "historical"
+      "notes": "S2 称新世界城4F谷子店产品包括明日方舟、原神、初音未来等；潮玩星球有周边店与主题餐厅。"
     },
     {
       "id": "obs-sh-008",
@@ -882,9 +882,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4669962837005747064",
       "source_author": "锐目视界",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题。",
-      "freshness": "historical"
+      "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题。"
     },
     {
       "id": "obs-sh-009",
@@ -900,9 +900,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称五角场万达广场楼下三月兽是舟谷爱好者必去。",
-      "freshness": "historical"
+      "notes": "S3 称五角场万达广场楼下三月兽是舟谷爱好者必去。"
     },
     {
       "id": "obs-sh-010",
@@ -918,9 +918,9 @@
       "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称大学路Animate与百联店风格相似、人少谷多、余留款式更多。",
-      "freshness": "historical"
+      "notes": "S3 称大学路Animate与百联店风格相似、人少谷多、余留款式更多。"
     },
     {
       "id": "obs-sh-011",
@@ -936,9 +936,9 @@
       "source_url": "https://baijiahao.baidu.com/s?id=1883172860544670570&wfr=spider&for=pc",
       "source_author": "新民晚报/上观新闻（百家号转载）",
       "verification": "community-reported",
+      "freshness": "confirm-before-visit",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。",
-      "freshness": "confirm-before-visit"
+      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。"
     },
     {
       "id": "obs-sh-012",
@@ -953,9 +953,9 @@
       "source_url": "https://yrd.huanqiu.com/article/4ULFNeuTpa9",
       "source_author": "环球网",
       "verification": "community-reported",
+      "freshness": "confirm-before-visit",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S10 称漫魂发售的《明日方舟》限量周边不到一小时售罄。",
-      "freshness": "confirm-before-visit"
+      "notes": "S10 称漫魂发售的《明日方舟》限量周边不到一小时售罄。"
     },
     {
       "id": "obs-sh-013",
@@ -973,9 +973,9 @@
       "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
       "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "freshness": "historical"
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。"
     },
     {
       "id": "obs-sh-015",
@@ -993,9 +993,9 @@
       "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
       "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
       "verification": "community-reported",
+      "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。",
-      "freshness": "historical"
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
     }
   ]
 }

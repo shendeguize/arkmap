@@ -7,6 +7,9 @@ on:
       - "data/**"
       - "schemas/**"
       - "scripts/**"
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
       - "miniprogram/data/**"
       - "review/data/**"
       - "package.json"
@@ -28,6 +31,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: npm ci
       - run: npm run validate
       - run: npm test
@@ -40,7 +46,7 @@ jobs:
           path: dist/
           retention-days: 14
       - name: Deploy static data (optional)
-        run: node scripts/deploy-cloud.mjs
+        run: go run ./cmd/arkmap deploy-cloud
         env:
           ARKMAP_CLOUD_STORAGE_BASE_URL: ${{ secrets.ARKMAP_CLOUD_STORAGE_BASE_URL }}
           ARKMAP_CLOUD_STORAGE_TOKEN: ${{ secrets.ARKMAP_CLOUD_STORAGE_TOKEN }}

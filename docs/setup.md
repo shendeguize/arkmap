@@ -14,7 +14,7 @@
 
 - GitHub 免费组织（可选）：给自愿协作者 Triage 权限，不开放代码写权限
 - GitHub Pages 社区协作台（纯静态，无 Token）
-- 自定义标签同步：`node scripts/sync-labels.mjs --repo shendeguize/arkmap`
+- 自定义标签同步：`go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap`
 
 ## 小程序配置
 
@@ -40,12 +40,12 @@
 
 ## GitHub Actions Secrets（云存储发布，可选）
 
-`scripts/deploy-cloud.mjs` 提供通用 HTTP PUT 上传适配器：
+`go run ./cmd/arkmap deploy-cloud` 提供通用 HTTP PUT 上传适配器：
 
 - `ARKMAP_CLOUD_STORAGE_BASE_URL`：静态数据上传根地址（如你的云存储上传网关）；
 - `ARKMAP_CLOUD_STORAGE_TOKEN`：对应 Bearer Token。
 
-未配置时工作流会输出 skip，不影响构建与测试。拿到微信云开发/云存储凭证后，也可以把 `deploy-cloud.mjs` 替换为官方 CLI/API 上传方式，保持权限仅允许上传静态数据、不管理其他云资源。
+未配置时工作流会输出 skip，不影响构建与测试。拿到微信云开发/云存储凭证后，也可以把 Go 部署命令替换为官方 CLI/API 上传方式，保持权限仅允许上传静态数据、不管理其他云资源。
 
 ## GitHub Pages
 
@@ -57,7 +57,7 @@
 ## 标签与权限
 
 ```bash
-node scripts/sync-labels.mjs --repo shendeguize/arkmap
+go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap
 ```
 
 - 普通玩家：只能创建 Issue / 评论；
@@ -82,7 +82,8 @@ node scripts/sync-labels.mjs --repo shendeguize/arkmap
 ```bash
 npm install
 npm run check
-node scripts/maintain.mjs            # 干跑新鲜度报告
-node scripts/check-links.mjs         # 可选：来源链接检查
-node scripts/sync-labels.mjs --dry-run --repo shendeguize/arkmap
+go run ./cmd/arkmap maintain         # 干跑新鲜度报告
+go run ./cmd/arkmap check-links      # 可选：来源链接检查
+go run ./cmd/arkmap sync-labels --dry-run --repo shendeguize/arkmap
+go run ./cmd/arkmap serve            # 可选：本地 Go HTTP 服务/模拟投稿
 ```

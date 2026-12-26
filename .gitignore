@@ -7,3 +7,6 @@ project.private.config.json
 .env.*
 !.env.example
 issue-result.json
+/arkmap
+/bin/
+coverage.out

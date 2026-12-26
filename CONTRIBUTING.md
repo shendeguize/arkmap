@@ -46,7 +46,7 @@
 
 ```bash
 npm install
-npm run check   # validate + test + build
+npm run check   # Go validate/build/e2e + Go/JS tests
 ```
 
 数据文件的来源、日期、坐标、隐私格式与疑似重复都会被校验。`npm run build` 会同步更新 `miniprogram/data/`、`review/data/` 与 `data/manifest/`。

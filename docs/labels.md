@@ -59,8 +59,8 @@
 
 ## 同步标签
 
-标签定义保存在 `scripts/lib/constants.mjs`。创建仓库后运行：
+标签定义保存在 `internal/arkmap/constants.go`（历史 `scripts/lib/constants.mjs` 保留用于 JS 测试）。创建仓库后运行：
 
 ```bash
-node scripts/sync-labels.mjs --repo shendeguize/arkmap
+go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap
 ```

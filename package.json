@@ -1,17 +1,23 @@
 {
   "name": "arkmap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "明日方舟非官方玩家共建谷店地图：数据、自动化与微信小程序",
   "license": "MIT",
   "scripts": {
-    "validate": "node scripts/validate-data.mjs",
-    "build": "node scripts/build-datasets.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "maintain": "node scripts/maintain.mjs",
-    "e2e": "node scripts/e2e-simulate.mjs",
-    "check": "npm run validate && npm run test && npm run build && npm run e2e"
+    "validate": "go run ./cmd/arkmap validate",
+    "build": "go run ./cmd/arkmap build",
+    "maintain": "go run ./cmd/arkmap maintain",
+    "e2e": "go run ./cmd/arkmap e2e",
+    "serve": "go run ./cmd/arkmap serve",
+    "test:go": "go test ./...",
+    "test:js": "node --test tests/*.test.mjs",
+    "test": "npm run test:go && npm run test:js",
+    "check": "npm run validate && npm run build && npm run test && npm run e2e",
+    "legacy:validate": "node scripts/validate-data.mjs",
+    "legacy:build": "node scripts/build-datasets.mjs",
+    "legacy:e2e": "node scripts/e2e-simulate.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",
