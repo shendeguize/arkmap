@@ -104,9 +104,11 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 - 投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。
 - 协作台：启用 GitHub Pages 后为 `https://shendeguize.github.io/arkmap/`（纯静态，不放任何 Token）。
+- 隐私政策：https://shendeguize.github.io/arkmap/privacy.html
+- 用户协议：https://shendeguize.github.io/arkmap/terms.html
 - 标签与状态机：[docs/labels.md](docs/labels.md)、[docs/automation.md](docs/automation.md)。
 - 贡献规则：[CONTRIBUTING.md](CONTRIBUTING.md)。
-- 隐私说明：[docs/privacy.md](docs/privacy.md)。
+- 隐私说明：[docs/privacy.md](docs/privacy.md)；公开页面：[privacy.html](https://shendeguize.github.io/arkmap/privacy.html)、[terms.html](https://shendeguize.github.io/arkmap/terms.html)。
 - 应急与回滚：[docs/runbook.md](docs/runbook.md)。
 
 ## 许可
@@ -124,3 +126,5 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 - [docs/runbook.md](docs/runbook.md) — 停止投稿、停止发布、回滚、撤店、轮换 Token
 - [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md) — 第一版数据研究记录
 - [docs/testing.md](docs/testing.md) — 测试、云函数/小程序模拟与 E2E 验证
+- [docs/launch-checklist.md](docs/launch-checklist.md) — 上线检查清单
+- [docs/wechat-registration.md](docs/wechat-registration.md) — 微信小程序注册、备案、云开发与审核指引

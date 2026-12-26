@@ -5,5 +5,6 @@ module.exports = {
   dataBaseUrl: '',
   cloudEnv: '',
   repoUrl: 'https://github.com/shendeguize/arkmap',
+  siteUrl: 'https://shendeguize.github.io/arkmap',
   defaultCity: 'shanghai',
 };

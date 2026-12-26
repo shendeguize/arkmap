@@ -1,5 +1,9 @@
 # 配置与上线准备
 
+公开页面：协作台 https://shendeguize.github.io/arkmap/ · 隐私政策 https://shendeguize.github.io/arkmap/privacy.html · 用户协议 https://shendeguize.github.io/arkmap/terms.html
+
+完整上线步骤见 [launch-checklist.md](launch-checklist.md) 与 [wechat-registration.md](wechat-registration.md)。
+
 首版缺少凭证时只做本地构建与测试，不实际部署。下面按优先级列出需要准备/配置的内容。
 
 ## P0 账号与平台

@@ -83,7 +83,8 @@
       </view>
       <view class="row wrap" style="margin-top: 16rpx;">
         <button class="btn btn-small" data-url="{{schemaUrl}}" bindtap="copyLink">复制数据说明链接</button>
-        <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私说明链接</button>
+        <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私政策链接</button>
+        <button class="btn btn-small" data-url="{{termsUrl}}" bindtap="copyLink">复制用户协议链接</button>
         <button class="btn btn-small" data-url="{{licenseUrl}}" bindtap="copyLink">复制数据许可链接</button>
       </view>
     </view>

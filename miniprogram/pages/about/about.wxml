@@ -22,7 +22,10 @@
     <view class="small">
       不需要登录，不保存 OpenID，不收集手机号/微信号/通讯录。定位只在你主动点击“使用我的位置”时申请一次，坐标仅在本机用于计算距离，不会上传、不写日志、不生成轨迹。拒绝定位后仍可手动选择城市。投稿不要求上传图片，也不收集当前位置。
     </view>
-    <button class="btn btn-small" style="margin-top: 14rpx;" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私说明链接</button>
+    <view class="row wrap" style="margin-top: 14rpx;">
+      <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私政策链接</button>
+      <button class="btn btn-small" data-url="{{termsUrl}}" bindtap="copyLink">复制用户协议链接</button>
+    </view>
   </view>
 
   <view class="card">

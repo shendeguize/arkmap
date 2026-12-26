@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1e6b4c" />
+    <title>隐私政策 · arkmap</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="index.html">
+          <span class="brand-mark">A</span>
+          <span class="brand-text">
+            <strong>arkmap</strong>
+            <span>明日方舟非官方玩家共建谷店地图</span>
+          </span>
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="index.html#quick">可以顺手确认</a>
+          <a href="index.html#sources">缺来源</a>
+          <a href="index.html#published">最近数据</a>
+          <a href="index.html#about">协作规则</a>
+          <a href="terms.html">用户协议</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <article class="panel legal">
+        <p class="eyebrow">最后更新：2026-12-26</p>
+        <h2>隐私政策</h2>
+        <p class="legal-lead">
+          arkmap 是一个非官方玩家信息查询工具，与鹰角网络 / 明日方舟官方无关。
+          我们尽量少收集信息：不要求登录，不建立用户账号体系，不收集手机号、微信号、通讯录、邮箱、身份证或精确的当前位置轨迹。
+        </p>
+
+        <h3>1. 我们处理哪些信息</h3>
+        <ul>
+          <li>
+            <strong>定位信息（仅在你主动点击时）</strong>：只有你点击“使用我的位置”时，小程序才会申请一次
+            <code>wx.getLocation</code>，坐标仅在你的手机本地用于计算与门店的距离、排序和地图显示，不会上传、不会写入服务器日志、不会生成轨迹。
+            拒绝定位后仍可手动选择城市和使用搜索、来源等功能。
+          </li>
+          <li>
+            <strong>地图选点</strong>：投稿页的“从地图选择位置”用于选择<strong>门店位置</strong>，不是你的当前位置；该门店坐标会随投稿公开展示。
+          </li>
+          <li>
+            <strong>投稿线索</strong>：你在投稿页或 GitHub Issue 中主动填写的门店名称、商场/楼层、地址、门店坐标、商品类型、盒号、探访日期、公开来源链接、补充说明等，会进入公开的 GitHub Issue，并在审核通过后进入公开数据。请不要在投稿中填写手机号、微信号、OpenID、邮箱、身份证号或你的当前位置。
+          </li>
+          <li>
+            <strong>OpenID 的加盐哈希</strong>：使用小程序内投稿时，云函数会从微信平台获得调用者的 OpenID，仅用于防刷限流和请求幂等；服务端只保存加盐哈希、请求 ID、当日计数、结果与过期时间（最多 7 天），不保存原始 OpenID，也不读取头像、昵称或手机号。
+          </li>
+          <li>
+            <strong>平台运行日志</strong>：微信小程序、微信云开发等平台可能按其规则记录必要的调用与安全日志；我们不会用这些日志建立用户画像或做广告追踪。
+          </li>
+          <li>
+            <strong>不收集的内容</strong>：我们不要求上传图片、不读取相册/通讯录、不收集手机号/微信号/邮箱/身份证，不接入广告或第三方统计 SDK，不做用户行为追踪。
+          </li>
+        </ul>
+
+        <h3>2. 使用目的</h3>
+        <ul>
+          <li>提供门店查询、搜索、距离排序、地图导航与数据来源展示；</li>
+          <li>接收社区投稿、防刷限流、幂等处理与内容安全校验；</li>
+          <li>审核、纠错、撤下与安全审计，以及履行法律法规要求的义务。</li>
+        </ul>
+
+        <h3>3. 第三方与公开数据</h3>
+        <ul>
+          <li>
+            投稿会通过 GitHub API 创建<strong>公开 Issue</strong>，公开数据与协作台也托管在 GitHub；这些内容对公众可见，并受 GitHub 自身规则约束。
+          </li>
+          <li>小程序使用微信云开发运行云函数、数据库与内容安全接口；相关处理同时受微信平台规则约束。</li>
+          <li>地图导航会调用微信提供的地图/位置能力；具体由微信平台处理。</li>
+          <li>我们不会出售、出租或向广告商提供你的信息。</li>
+        </ul>
+
+        <h3>4. 存储与保留期限</h3>
+        <ul>
+          <li>定位坐标只在设备本地内存中使用，页面退出或清除缓存后不再保留；</li>
+          <li>OpenID 哈希、请求 ID、限流计数与幂等结果最多保留 7 天，并配置过期清理；</li>
+          <li>公开 Issue 与结构化数据会在项目存续期间保留，直至被纠错、撤下或删除；</li>
+          <li>首版没有用户账号，因此不存在账号注销流程；如需删除你提交的公开线索，请通过 GitHub Issue 联系我们。</li>
+        </ul>
+
+        <h3>5. 你的权利</h3>
+        <p>
+          你可以通过 GitHub Issue 请求查询、更正、删除你提交的公开线索，或撤回对某条内容的展示；
+          你也可以随时拒绝定位权限、清除小程序本地缓存或停止使用本工具。
+          为避免恶意冒用，我们可能需要在公开 Issue 中核实请求与对应线索的关联。
+        </p>
+
+        <h3>6. 未成年人</h3>
+        <p>
+          本工具不面向 14 周岁以下儿童单独收集个人信息。如你是未成年人，请在监护人指导下使用；
+          请勿在公开投稿中填写任何个人或家庭信息。
+        </p>
+
+        <h3>7. 安全</h3>
+        <p>
+          我们采取最小权限、云函数环境变量保管密钥、前端不放 Token、隐私格式检查、内容安全检查、自动降级与回滚等措施。
+          但互联网服务不存在绝对安全，请勿在公开投稿中填写敏感信息。
+        </p>
+
+        <h3>8. 政策更新</h3>
+        <p>
+          我们可能因功能或法规变化更新本政策；更新后会修改页面顶部的“最后更新”日期。
+          如变更涉及重要处理方式，我们会在协作台或小程序内以合理方式提示。
+        </p>
+
+        <h3>9. 联系我们</h3>
+        <p>
+          隐私、纠错、撤下或侵权相关问题，请通过
+          <a href="https://github.com/shendeguize/arkmap/issues" target="_blank" rel="noopener">GitHub Issues</a>
+          联系维护者；我们会尽量在合理期限内处理。
+        </p>
+
+        <p class="legal-note">
+          另请阅读 <a href="terms.html">用户协议</a>。本页面为公开可访问的隐私政策文本，实际个人信息处理以本页面及小程序内说明为准。
+        </p>
+      </article>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。数据来自公开来源与社区投稿，不承诺实时或完整。</p>
+        <p>
+          <a href="index.html">返回协作台</a>
+          · <a href="terms.html">用户协议</a>
+          · <a href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">GitHub 仓库</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

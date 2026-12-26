@@ -18,7 +18,8 @@ Page({
     precision: { store: 0, mall: 0, area: 0 },
     repoUrl: config.repoUrl,
     schemaUrl: config.repoUrl + '/blob/main/docs/data-schema.md',
-    privacyUrl: config.repoUrl + '/blob/main/docs/privacy.md',
+    privacyUrl: config.siteUrl + '/privacy.html',
+    termsUrl: config.siteUrl + '/terms.html',
     licenseUrl: config.repoUrl + '/blob/main/docs/license-data.md',
   },
 
