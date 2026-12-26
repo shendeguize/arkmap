@@ -37,6 +37,11 @@ pages.yml 部署 review/ 社区协作台
 | `scheduled-maintenance.yml` | 每周一 03:00 UTC / 手动 | 过期降级、新鲜度报告、可选链接检查、归档长期未处理 Issue、提交维护变更 | `contents: write`, `issues: write` |
 | `pages.yml` | push 到 main（review/data/scripts）或手动 | 构建并部署 `review/` 到 GitHub Pages | `pages: write`, `id-token: write` |
 
+> 注意：用 `GITHUB_TOKEN` 推送的提交不会自动触发新的工作流（GitHub 的限制）。
+> 因此 `publish-approved.yml` 与 `scheduled-maintenance.yml` 在提交后会显式
+> `workflow_dispatch` 触发 `build-deploy-data.yml` 与 `pages.yml`（两者都声明了
+> `actions: write`），确保云端数据与协作台同步更新。
+
 ## 标签状态机
 
 详细标签见 [labels.md](labels.md)。

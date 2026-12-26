@@ -7,6 +7,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 jobs:
   publish:
@@ -33,3 +34,9 @@ jobs:
         run: node scripts/apply-issue.mjs --event "$GITHUB_EVENT_PATH" --apply
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Trigger data build and Pages deploy
+        run: |
+          gh workflow run build-deploy-data.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

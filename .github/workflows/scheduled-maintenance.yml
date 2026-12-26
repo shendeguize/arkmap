@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 jobs:
   maintain:
@@ -46,3 +47,9 @@ jobs:
           else
             echo "no changes"
           fi
+      - name: Trigger data build and Pages deploy
+        run: |
+          gh workflow run build-deploy-data.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
