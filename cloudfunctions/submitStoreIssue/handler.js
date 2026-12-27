@@ -8,6 +8,8 @@ const PENDING_MESSAGE = '投稿正在处理中，请勿重复提交，请稍后�
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const RECORD_TTL_MS = 7 * 86400000;
 const MAX_TX_ATTEMPTS = 10;
+const LEGACY_OPENID_SALT = 'arkmap-local-salt';
+const DEFAULT_GITHUB_REPO = 'shendeguize/arkmap';
 
 class UserFacingError extends Error {}
 // 明确确定请求未发送到 GitHub（如配置缺失、429 重试耗尽），可安全释放预占。
@@ -27,6 +29,7 @@ function createHandler(deps) {
     cloud,
     db,
     httpsRequest,
+    logger = console,
     env = process.env,
     now = () => new Date(),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -66,8 +69,31 @@ function createHandler(deps) {
     throw lastErr;
   }
 
+  function resolveOpenIdSalt() {
+    const salt = env.OPENID_HASH_SALT;
+    if (typeof salt !== 'string' || !salt.trim() || salt.trim() === LEGACY_OPENID_SALT) {
+      throw new DefinitelyUnsentError('未配置有效的 OPENID_HASH_SALT');
+    }
+    return salt;
+  }
+
+  function resolveGitHubToken() {
+    const token = env.GITHUB_ISSUE_TOKEN;
+    if (typeof token !== 'string' || !token.trim()) {
+      throw new DefinitelyUnsentError('未配置 GITHUB_ISSUE_TOKEN');
+    }
+    return token;
+  }
+
+  function resolveGitHubRepo() {
+    const repo = env.GITHUB_REPO === undefined ? DEFAULT_GITHUB_REPO : env.GITHUB_REPO;
+    if (typeof repo !== 'string' || !repo.trim() || !REPO_RE.test(repo)) {
+      throw new DefinitelyUnsentError('GITHUB_REPO 配置不合法');
+    }
+    return repo;
+  }
+
   async function checkContentSecurity(text, openid) {
-    if (env.ARKMAP_SKIP_SECURITY === '1') return;
     let res;
     try {
       const payload = { content: String(text || '').slice(0, 2500) };
@@ -86,10 +112,8 @@ function createHandler(deps) {
   }
 
   async function createGitHubIssue(e) {
-    const token = env.GITHUB_ISSUE_TOKEN;
-    const repo = env.GITHUB_REPO || 'shendeguize/arkmap';
-    if (!token) throw new DefinitelyUnsentError('未配置 GITHUB_ISSUE_TOKEN');
-    if (!REPO_RE.test(repo)) throw new DefinitelyUnsentError('GITHUB_REPO 配置不合法');
+    const token = resolveGitHubToken();
+    const repo = resolveGitHubRepo();
     const payload = JSON.stringify({
       title: lib.buildIssueTitle(e),
       body: lib.buildIssueBody(e),
@@ -137,7 +161,10 @@ function createHandler(deps) {
     const wxContext = cloud.getWXContext() || {};
     const openid = wxContext.OPENID;
     if (!openid) return { ok: false, code: 'NO_IDENTITY', message: '无法获取调用身份' };
-    const openidHash = lib.hashOpenId(openid, env.OPENID_HASH_SALT || 'arkmap-local-salt');
+    // 配置缺失/误配必须在任何内容上送、数据库预占与公开 Issue 之前安全失败。
+    const openidHash = lib.hashOpenId(openid, resolveOpenIdSalt());
+    resolveGitHubToken();
+    resolveGitHubRepo();
 
     return withUserLock(`openid:${openidHash}`, async () => {
       await checkContentSecurity(
@@ -215,7 +242,12 @@ function createHandler(deps) {
       }
       return await handleSubmission(event);
     } catch (err) {
-      if (env.ARKMAP_SILENT_ERRORS !== '1') console.error(err);
+      if (env.ARKMAP_SILENT_ERRORS !== '1') {
+        let category = 'internal';
+        if (err instanceof UserFacingError) category = 'user_facing';
+        else if (err instanceof DefinitelyUnsentError) category = 'unsent';
+        logger.error(`submitStoreIssue failure: ${category}`);
+      }
       const isUserFacing = err instanceof UserFacingError;
       return {
         ok: false,

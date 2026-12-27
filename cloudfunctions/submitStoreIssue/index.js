@@ -5,8 +5,8 @@
  * 环境变量：
  * - GITHUB_ISSUE_TOKEN: 细粒度 Token，仅对公开主仓库 Issues: write
  * - GITHUB_REPO: 默认 shendeguize/arkmap
- * - OPENID_HASH_SALT: OpenID 哈希盐（不要提交到仓库）
- * - ARKMAP_SKIP_SECURITY=1 仅用于本地/联调跳过内容安全接口
+ * - OPENID_HASH_SALT: OpenID 哈希盐（必须配置，不可为空白或旧公开默认值）
+ * - 内容安全检测始终启用，不提供环境变量跳过开关
  */
 const cloud = require('wx-server-sdk');
 const https = require('https');

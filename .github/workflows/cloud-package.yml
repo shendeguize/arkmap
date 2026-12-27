@@ -1,0 +1,119 @@
+name: Cloud function package
+
+# 仅由云函数标签 cloud-vX.Y.Z 触发：校验严格版本、标签提交与 main 历史，运行完整
+# 现有测试，并独立打包两个云函数源码 zip（不含 node_modules）。只读工作流：
+# 不创建 GitHub Release、不上传微信、不部署云函数，不使用仓库 Secret。
+on:
+  push:
+    tags:
+      - "cloud-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify cloud function tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Ensure origin/main is available
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +main:refs/remotes/origin/main
+          git rev-parse --verify "refs/tags/${TAG}^{commit}"
+      - name: Verify cloud tag is formal semver and on main
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node scripts/release/package-cloud.mjs \
+            --verify-only \
+            --tag "$TAG" \
+            --root . \
+            --main-ref origin/main \
+            --github-output "$GITHUB_OUTPUT"
+
+  package:
+    name: Test, build and package cloud functions
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ needs.verify.outputs.tag }}
+      commit: ${{ needs.verify.outputs.commit }}
+      manifest_sha256: ${{ steps.package.outputs.manifest_sha256 }}
+      checksums_sha256: ${{ steps.package.outputs.checksums_sha256 }}
+      getMapData_sha256: ${{ steps.package.outputs.getMapData_sha256 }}
+      submitStoreIssue_sha256: ${{ steps.package.outputs.submitStoreIssue_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Ensure origin/main is available
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +main:refs/remotes/origin/main
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install cloud function dependencies
+        run: npm ci --prefix cloudfunctions/submitStoreIssue
+      - name: Validate, test, e2e and build
+        run: |
+          set -euo pipefail
+          npm run validate
+          npm test
+          npm run e2e
+          npm run build
+      - name: Package cloud function source zips
+        id: package
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+        run: |
+          set -euo pipefail
+          node scripts/release/package-cloud.mjs \
+            --root . \
+            --tag "$TAG" \
+            --out cloud-out \
+            --main-ref origin/main \
+            --commit "$COMMIT" \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload cloud function package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arkmap-cloudfunctions-${{ needs.verify.outputs.tag }}
+          path: cloud-out/
+          retention-days: 30
+          if-no-files-found: error

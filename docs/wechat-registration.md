@@ -1,6 +1,6 @@
 # 微信小程序注册与上线指引
 
-最后更新：2026-12-27
+最后更新：2026-12-28
 
 > 说明：小程序注册、实名核验、人脸核验、协议签署、备案提交和微信认证需要你本人操作；我可以在旁边逐步指导、帮你准备文案/配置/代码，并检查审核材料，但不能代替你完成身份核验或签署协议。
 
@@ -66,23 +66,41 @@
 
 ## 六、云开发配置（完整投稿能力）
 
-1. 在微信开发者工具中开通云开发，获取环境 ID。
-2. 填入：
+> 以下为云运行准备步骤，具体配置仅由管理员在微信云开发控制台/开发者工具操作；**未实际部署和真机验收前不得勾选完成**，不预设后台或真机通过。预检/只读就绪检查、测试或模拟器通过均**不等于实际部署或上线**；不声称 PG Document、云开发环境或内容安全权限已开通或已验收。
+
+1. 在微信开发者工具中开通云开发，获取环境 ID；由管理员填入目标环境：
 
 ```js
 // miniprogram/config.js
 cloudEnv: '你的云开发环境 ID'
 ```
 
-实测当前 `cloudEnv` 已填为 dev 环境 ID，`project.config.json` 也已填入 AppID（非 `touristappid`）；dev 环境已部署 `submitStoreIssue`（Active），但云端代码版本、环境变量、数据库集合与内容安全权限尚未核对，需在云开发控制台确认或重新部署。
+不在文档记录具体账户、环境或部署状态。
 
-3. 在开发者工具中右键 `cloudfunctions/submitStoreIssue` → 上传并部署（云端安装依赖）。
-4. 云开发控制台 → 云函数 → `submitStoreIssue` → 配置环境变量：
-   - `GITHUB_ISSUE_TOKEN`：GitHub fine-grained PAT，仅对 `shendeguize/arkmap` 有 Issues: write
-   - `GITHUB_REPO`：`shendeguize/arkmap`
-   - `OPENID_HASH_SALT`：随机长字符串
-5. 云开发数据库创建集合 `submission_limits`，权限设为客户端不可读写，仅云函数访问；为 `expireAt` 建 TTL 索引（当前代码按 7 天设置 `expireAt`，索引与实际过期清理尚未验证，上线前需在控制台配置并验收；验收前不对外承诺固定天数自动删除）。
-6. 确认 `security.msgSecCheck` openapi 权限已开通。
+2. 数据库与 PG Document 准备：
+   - PG Document 控制台未开通时，先由管理员在控制台确认开通条件与是否需要切换；未开通前不得把 PG Document 相关能力视为已具备或已验收。
+   - PG Document 为**环境级接管**，切换会影响该环境内现有集合/数据、权限、索引与访问方式；切换前由管理员确认备份、迁移兼容与回退方案。
+   - **已有个人版无需预设再购**，是否符合条件或需调整套餐以控制台提示与官方计费说明为准。
+   - 云函数使用 `wx-server-sdk` 数据库 API（含 `runTransaction`）；官方文档说明 PG Document 支持 `runTransaction`，但目标环境实际可用性、事务冲突行为与性能需部署后实测确认，不断言其绝对不可用，也不预设一定兼容。
+3. 在开发者工具中右键 `cloudfunctions/submitStoreIssue` → 上传并部署（云端安装依赖）；部署后核对代码版本、入口配置和日志。
+4. 云开发控制台 → 云函数 → `submitStoreIssue` → 配置环境变量（真实敏感值仅由管理员在控制台设置，不要发送到聊天、Issue/PR、日志或提交到代码库）：
+   - `GITHUB_ISSUE_TOKEN`：GitHub fine-grained PAT，仅对 `shendeguize/arkmap` 有 Issues: write，仅用于云函数创建投稿 Issue，不赋予 contents/Actions 写权限；
+   - `GITHUB_REPO`：`shendeguize/arkmap`；
+   - `OPENID_HASH_SALT`：独立随机长字符串，必须配置且不得使用旧默认值，不要提交到仓库；配置或修改盐值前须核查 `submission_limits` 历史 pending/幂等记录与公开仓库已生成 Issue，确认无未处理记录后再变更，避免旧哈希键不可达导致重复发送；
+   - 内容安全检测始终启用、异常即拒绝提交，不提供环境变量跳过开关，不得用任何变量绕过检测；
+   - 缺少/空白/旧默认 `OPENID_HASH_SALT`、缺少/空白 `GITHUB_ISSUE_TOKEN`、非法/空白 `GITHUB_REPO` 时，云函数在内容安全上送、数据库预占与 GitHub 请求之前返回通用失败（不预占、不建 Issue；缺凭据期间重放同样仅提示失败）；管理员恢复配置后，应保留原表单并使用原 `requestId` 重试成功，无需生成新 `requestId`。
+5. 云开发数据库创建集合 `submission_limits`：
+   - 权限设为**客户端不可读写**，仅云函数服务端访问；如切换 PG Document，接管后须重新核对权限规则。
+   - 云函数为限流/幂等记录写入 `expireAt`，当前代码按当前时间 + 7 天写入 `Date` 日期；PG Document 接管后 `expireAt` 的实际字段/日期类型与索引能力需管理员在控制台实际确认，公开索引列举不含 TTL，既不能断言 TTL 绝对不可用，也不能视为已配置。
+   - TTL 索引与实际过期清理尚未验证；未验证前不得承诺固定天数自动清理，实际清理以运行环境配置为准，必要时由管理员在控制台人工清理。
+6. 由管理员在控制台确认 `security.msgSecCheck` openapi 权限是否已开通，未确认前不得视为已开通或已验收；内容安全检测始终启用（fail-closed）。
+7. 真实投稿会创建公开 GitHub Issue：校验与内容安全通过后，云函数直接在公开仓库 `shendeguize/arkmap` 创建 Issue，对公众可见；是否采纳或进入地图数据由维护者确认，不保证采纳或展示。联调/真机测试不得填写真实个人信息，也不要向公开 Issue 写入敏感信息。
+
+### 密钥与凭证分离
+
+- **GitHub Actions 微信开发版上传密钥** `WECHAT_MINIPROGRAM_PRIVATE_KEY`：仅用于受保护 `production` 审批后的可选上传 job（仅上传开发版，不提审、不发布，见 [tag-release.md](tag-release.md)），不放入小程序前端、云函数环境变量或仓库文件。
+- **投稿云函数 Token** `GITHUB_ISSUE_TOKEN`：仅在微信云开发控制台设为云函数环境变量，仅由 `submitStoreIssue` 使用，不放入 GitHub Actions、小程序前端或仓库。
+- 两者不得复用或混用，须分别按最小权限保存与轮换；真实敏感值只由管理员在对应控制台/GitHub Secrets 设置，不要上传到聊天、Issue/PR、日志或代码库。
 
 ## 七、隐私保护指引与接口权限
 
@@ -106,9 +124,9 @@ cloudEnv: '你的云开发环境 ID'
 
 ## 八、开发者工具编译与真机预览
 
-1. 安装微信开发者工具，使用管理员/开发者微信登录（实测本机 CLI 已登录；可用 `cli islogin` 确认）。
+1. 安装微信开发者工具，使用管理员/开发者微信登录（可用 `cli islogin` 确认登录状态）。
 2. 导入仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 和 `cloudfunctionRoot`）。
-3. 确认 `project.config.json` 已填 AppID、非 `touristappid`（实测已填）。
+3. 由管理员确认 `project.config.json` 已填正式 AppID、非 `touristappid`（不在文档记录具体值或账户状态）。
 4. 编译并在真机预览（真机验收尚未执行，完整流程见 [testing.md](testing.md)）：
    - 谷店/地图、搜索、门店详情、投稿、来源、关于
    - 隐私政策/用户协议链接可复制/访问
@@ -116,7 +134,7 @@ cloudEnv: '你的云开发环境 ID'
    - 门店详情“地图导航”可交由微信地图打开（无坐标时按钮禁用/提示）
    - 投稿页无地图选点与经纬度输入；新店与搬迁仅填地址即可通过校验
    - 投稿成功/失败/隐私拒绝/限流提示（需实际联调确认）
-5. 模拟器冒烟（不替代真机）：CLI 已登录，`tests/wechat-smoke.mjs` 8 项通过（见 [testing.md](testing.md)）。
+5. 模拟器冒烟（不替代真机）：可按 [testing.md](testing.md) 执行，是否通过以实际运行结果为准，不在文档记录账户状态。
 
 常用 CLI（macOS 路径）：
 
@@ -147,7 +165,9 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 - 隐私指引与实际不一致（仍声明定位/选点、未说明投稿直接公开范围、OpenID 或导航交由微信处理）→ 按第七节无定位版本修改
 - `app.json` 如遗留 `chooseLocation`/`scope.userLocation` 声明或后台仍保留历史定位接口申请 → 移除声明并同步后台，不沿用旧定位/选点申请短文
 - 云函数校验与投稿页字段不一致（如强制坐标或拒绝仅填地址）→ 上线前统一后端校验与页面字段，否则相关类型会校验失败
-- 限流记录 `expireAt` 的 TTL 索引未配置或未验收 → 上线前配置并验收，对外文案不得承诺固定天数自动清理
+- 限流记录 `expireAt` 的日期/索引能力未确认或未验收 → 上线前在控制台实际确认并验收，未验证 TTL 不得承诺固定天数自动清理
+- 盐值配置/变更未核查历史 pending 与已生成公开 Issue → 修改 `OPENID_HASH_SALT` 前先核对 `submission_limits` 记录与公开 Issue，避免旧键失效导致重复发送；缺凭据期间重放仅提示失败，恢复后需用原 `requestId` 重试
+- 密钥混用或泄露风险 → 微信上传密钥与投稿 `GITHUB_ISSUE_TOKEN` 分离、仅管理员在控制台设置，不写入聊天、Issue/PR 或代码库
 - 页面出现测试数据、调试入口、无效链接 → 提交前清理
 - 未完成备案/认证 → 按后台要求补齐
 

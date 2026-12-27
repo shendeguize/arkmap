@@ -42,6 +42,15 @@ node scripts/check-cloud-runtime.mjs --env <生产环境ID>
 - `WECHAT_MINIPROGRAM_PRIVATE_KEY` 只出现在上传 step 的 `env`，不写入 artifact、日志或仓库；上传脚本对输出脱敏。
 - 各 job 权限最小化；`contents: write` 仅在 `release` job。
 
+## 云函数源码包标签（`.github/workflows/cloud-package.yml`）
+
+- 仅由 `push` 标签 `cloud-vX.Y.Z` 触发（例如 `cloud-v0.3.2`），不响应分支、PR 或客户端 `vX.Y.Z` 标签；严格校验正式语义版本、根 `package.json` 版本一致、当前标签提交等于 HEAD 且位于 `origin/main` 历史。标签版本只读取提交中的 `package.json`，工作区未提交改动不能绕过。
+- 只读工作流：`permissions: contents: read`，`fetch-depth: 0` 且 `persist-credentials: false`；不使用仓库 Secret，不创建 GitHub Release、不调用 `miniprogram-ci`、不上传微信、不部署云函数。
+- 运行完整现有检查：`go-version-file: go.mod`、`npm ci`、`npm ci --prefix cloudfunctions/submitStoreIssue`、`npm run validate`、`npm test`、`npm run e2e`、`npm run build`。
+- `scripts/release/package-cloud.mjs` 按固定白名单分别打包 `getMapData` 与 `submitStoreIssue` 源码 zip（zip 内文件位于包根目录，入口为根目录 `index.js`；`package-lock.json` 仅存在时打包；不包含 `node_modules`，由官方 CLI 部署时云端安装依赖）。打包前扫描禁止文件/敏感内容并拒绝软链、`.env*`、私钥/证书、日志、非白名单文件、路径穿越及与标签提交不一致的工作区改动。
+- 产物上传为 Actions artifact `arkmap-cloudfunctions-<tag>`，包含两个 zip、`cloud-package-manifest.json`（标签/提交/逐文件 SHA256）和 `SHA256SUMS.txt`；下载后可在空目录核对 `SHA256SUMS.txt` 并解压到独立目录再校验逐文件哈希。
+- 失败与重跑：标签格式/版本/main 历史校验失败时修正后重新打标签；源码或测试失败、禁止文件/软链扫描失败时无产物上传；输出目录已存在拒绝覆盖。本工作流不会自动部署或发布，需由维护者下载 artifact 后按官方微信开发者工具/CLI 流程人工处理。
+
 ## 失败与重跑路径
 
 - `verify` 失败（版本不一致/标签不在 main）：修正 `package.json` 或删除并重建正确标签后重新触发。

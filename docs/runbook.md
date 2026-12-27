@@ -13,10 +13,15 @@
 云函数在创建 GitHub Issue 前先做数据库事务预占（`submission_limits` 集合）；GitHub 返回 5xx、超时或响应丢失时**无法确定 Issue 是否已创建**，因此不自动释放预占，后续同一 `requestId` 返回 `PENDING`（“投稿正在处理中，请勿重复提交，请稍后重试”），不再重复发送。处理步骤：
 
 1. 在仓库 Issues 按投稿标题/时间与 `type/*`、`city/*` 筛选，确认是否已生成对应公开 Issue（避免重复创建）；
-2. 已生成：确认 Issue 字段与隐私无异常后按正常标签流程处理，无需重发；预占记录会随 `expireAt`（7 天）TTL 清理；
+2. 已生成：确认 Issue 字段与隐私无异常后按正常标签流程处理，无需重发；云函数写入的 `expireAt` 为当前时间 + 7 天 `Date`，但 TTL 索引与实际过期清理尚未验证，不得依赖自动删除，必要时由管理员在云开发控制台人工核查/清理；
 3. 未生成：请投稿人稍后重试（前端失败会恢复表单快照并保留原 `requestId`，同一内容再次提交仍会命中 pending；需换内容或重新打开投稿页才会生成新 `requestId`）；如需立即解除，可在云开发控制台 `submission_limits` 中删除对应的 `req_<十六进制>` 文档，并把对应 `daily_<十六进制>` 文档的 `count` 减 1（无该文档则删除），**仅确认 Issue 未创建后操作**；
 4. 数据库事务持续不可用时云函数直接拒绝提交、不发送 GitHub（提示“服务暂不可用，请稍后重试”），检查 `submission_limits` 集合是否存在、云函数数据库权限与事务配额；
-5. 2026-12-27 官方 CLI 增量部署已验证 dev 环境：回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变，函数 Active；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`（含不存在日期），未建 Issue。以上仅验证开发环境输入校验；真实云数据库事务行为与 TTL 策略、环境变量、有效投稿及人工核查流程尚未验收，上线前须在 dev 环境按成功/限流/幂等/5xx pending 各联调一次；事务预占 + `reservation.js` 目前仅 Node mock 验证（45 项通过）。
+5. 2026-12-27 官方 CLI 增量部署已验证 dev 环境：回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变，函数 Active；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`（含不存在日期），未建 Issue。以上仅验证开发环境输入校验；真实云数据库事务行为与 TTL 策略、环境变量、有效投稿及人工核查流程尚未验收，上线前须在 dev 环境按成功/限流/幂等/5xx pending 各联调一次；事务预占 + `reservation.js` 目前仅 Node mock 验证（2026-12-28：`cloud.test.mjs` 40 项 + `reservation.test.mjs` 14 项，共 54 项通过）。
+
+### 修改 `OPENID_HASH_SALT` 与缺凭据期间重试
+
+- `openidHash = sha256(OPENID_HASH_SALT:openid)`，同时用于 `submission_limits` 的 `daily_*` / `req_*` 文档 ID、每日限流与 `requestId` 幂等键。**修改盐值前必须先核查历史 pending/幂等记录与已生成的公开 Issue**：在云开发控制台核对 `submission_limits` 中对应 `req_*` / `daily_*` 记录，并在公开仓库按 `[小程序投稿]` 与 `source/miniprogram` 核查是否已生成对应 Issue；确认无未处理 pending 或已生成 Issue 后再改盐，避免旧哈希键不可达导致重复发送/重复创建公开 Issue。
+- `OPENID_HASH_SALT` 缺失、纯空格或旧公开默认值、`GITHUB_ISSUE_TOKEN` 缺失/纯空格、`GITHUB_REPO` 非法/纯空格时，云函数在内容安全上送、数据库预占与 GitHub 请求之前返回通用失败（不内容检测、不预占、不建 Issue；缺凭据期间重放同样仅提示失败，不产生 pending）。管理员恢复正确配置后，应使用原表单保留的 `requestId` 重试（无需新 `requestId`），幂等与限流保持原行为。
 
 ## 2. 停止自动发布
 
@@ -85,6 +90,7 @@ git push origin main
 | 凭证 | 轮换步骤 |
 |---|---|
 | `GITHUB_ISSUE_TOKEN`（云函数） | GitHub Settings → Developer settings → Fine-grained tokens → 撤销旧 Token → 新建仅对 `shendeguize/arkmap` 拥有 Issues: write 的 Token → 更新云函数环境变量 |
+| `OPENID_HASH_SALT`（云函数） | 仅在核查 `submission_limits` 历史 pending/幂等记录与已生成公开 Issue 后于云开发控制台更新，避免改盐后旧键不可达导致重复发送；恢复配置后使用原 `requestId` 重试 |
 | `ARKMAP_CLOUD_STORAGE_TOKEN`（Actions Secrets） | 在存储/上传服务端轮换 → 更新 GitHub 仓库 Secrets → 重新运行 `build-deploy-data.yml` |
 | 微信云开发密钥 | 微信云开发控制台重新生成/调整权限 → 更新相关环境变量 |
 | GitHub 账号/组织权限 | 撤销异常协作者 Triage 权限；检查 Actions、Deploy keys、Webhooks、第三方 OAuth 授权 |
@@ -122,5 +128,5 @@ git push origin main
 
 - GitHub Pages 部署失败：在 Actions 中重跑 `Deploy community hub`，或禁用 `pages.yml` 保留 GitHub Issue 入口；
 - Pages 数据就绪检查（`map-data/` 未上线或回退到内置数据都判未就绪）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap`（2026-12-27 随 `02d8b71` 上线后实测 `ready=true`，`version=2026.12.27-0e6393a3`，`details=30/30`、`requests=33`、`source=remote` 非回退；上线前历史记录：`ready=false`、`map-data/manifest.json` 404；本地可用 `node scripts/pages-data.mjs --source dist --hub review --out .pages-site` 后 `--verify .pages-site` 核对打包）；
-- 本地发布就绪检查（只读，输出脱敏 JSON）：`node scripts/release-readiness.mjs`（2026-12-27 实测 `verdict=not_ready`、`ok=true`、`blockers=0`，`manual=24`、`unknown=2`、`passed=16`、`failed=0`；`CLOUD_ENV_DEV_MANUAL_REVIEW` 为人工确认项：dev 环境名称需管理员人工确认是否可用于正式发布；`dataBaseUrl` 为空的早期记录会报 `DATA_BASE_URL_EMPTY`、`BUILTIN_FALLBACK_USED`；已增加 `getMapData` 配置/文件/无依赖校验与无定位调用/权限校验，缺失或发现定位调用/声明即阻塞）；核对线上 map-data 用 `node scripts/release-readiness.mjs --online --base-url https://shendeguize.github.io/arkmap`（当前 `ok=true`、`blockers=0`，`manual=24`、`unknown=1`、`passed=17`、`failed=0`；线上版本 `2026.12.27-0e6393a3` 新于本地内置 `2026.12.26-0e6393a3`，按新版本合法放行 `remoteNewer=true`、`stale=false`、30/30 详情）；加 `--github` 时只读分页核对仓库级变量列表，列表完整且 `ARKMAP_AUTO_REVIEW` 未设置时报告仓库级未设置（人工项 `AUTO_REVIEW_REPO_VAR_UNSET`）并保留组织级/环境级未知（`AUTO_REVIEW_ORG_SCOPE_UNKNOWN`）；查询失败或列表不完整仅记 `AUTO_REVIEW_REMOTE_UNKNOWN`，不伪造结论；真机三项标记保持 pending，`deviceEvidence.present=false`；
+- 本地发布就绪检查（只读，输出脱敏 JSON）：`node scripts/release-readiness.mjs`（2026-12-27 实测 `verdict=not_ready`、`ok=true`、`blockers=0`，`manual=24`、`unknown=2`、`passed=16`、`failed=0`；`CLOUD_ENV_DEV_MANUAL_REVIEW` 为人工确认项：dev 环境名称需管理员人工确认是否可用于正式发布；`dataBaseUrl` 为空的早期记录会报 `DATA_BASE_URL_EMPTY`、`BUILTIN_FALLBACK_USED`；已增加 `getMapData` 配置/文件/无依赖校验与无定位调用/权限校验，缺失或发现定位调用/声明即阻塞）；核对线上 map-data 用 `node scripts/release-readiness.mjs --online --base-url https://shendeguize.github.io/arkmap`（当前 `ok=true`、`blockers=0`，`manual=24`、`unknown=1`、`passed=17`、`failed=0`；线上版本 `2026.12.27-0e6393a3` 新于本地内置 `2026.12.26-0e6393a3`，按新版本合法放行 `remoteNewer=true`、`stale=false`、30/30 详情）；加 `--github` 时只读分页核对仓库级变量列表，列表完整且 `ARKMAP_AUTO_REVIEW` 未设置时报告仓库级未设置（人工项 `AUTO_REVIEW_REPO_VAR_UNSET`）并保留组织级/环境级未知（`AUTO_REVIEW_ORG_SCOPE_UNKNOWN`）；查询失败或列表不完整仅记 `AUTO_REVIEW_REMOTE_UNKNOWN`，不伪造结论；真机三项标记保持 pending，`deviceEvidence.present=false`；以上输出为当时只读记录，当前结果以实际运行输出为准；预检/就绪检查 `ok=true`、`blockers=0` 不等于实际部署或上线，`verdict=not_ready` 与人工/真机项保持待办，不声称 PG Document、云开发环境或 `security.msgSecCheck` 权限已开通或已验收，不弱化门槛；
 - 协作台不存放 Token；若发现 XSS/异常内容，先回滚 `review/` 到上一提交并重新部署。

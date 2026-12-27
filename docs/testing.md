@@ -38,7 +38,9 @@ Go 代码全部使用标准库，无第三方依赖，可离线构建；JSON Sch
   - 同一 `requestId` 幂等；同一 OpenID 每日 5 次限流；隐私字段拒绝；内容安全接口风险拒绝；
   - GitHub API 首次 500 不重试（避免重复创建 Issue），429 时重试一次；
   - 事务预占（`reservation.js`：`reserve` / `finish` / `release`）：双实例并发同一 `requestId` 只创建一次 Issue，另一实例返回 `PENDING`（“投稿正在处理中，请勿重复提交，请稍后重试”）；并发不同 `requestId` 不超过每日上限；幂等记录按 OpenID 隔离；
-  - 明确未发送的失败（未配置 Token、429 重试耗尽）释放预占并回退计数，可用同一 `requestId` 重试成功；
+  - 配置安全校验：`OPENID_HASH_SALT` 缺失/纯空格/旧公开默认 `arkmap-local-salt`、`GITHUB_ISSUE_TOKEN` 缺失/空白、`GITHUB_REPO` 非法/空白时，在内容安全上送、数据库预占与 GitHub 请求之前返回通用失败（不泄露配置名或令牌），不产生预占/不建 Issue；`ARKMAP_SKIP_SECURITY=1` 不会跳过真实内容安全检测；异常日志仅输出固定类别；
+  - 明确未发送的失败（429 重试耗尽）释放预占并回退计数，可用同一 `requestId` 重试成功；缺失/空白/旧默认盐、缺失/空白 Token 等在预占前安全失败，不产生待释放预占，管理员恢复配置后用原 `requestId` 重试即可成功；
+  - 已配置盐与 Token 时，内容失败不预占，正常与重复请求保持原行为；缺省 `GITHUB_REPO` 沿用默认合法仓库；
   - 5xx 或网络异常属于**不确定结果**：不释放预占，后续同一 `requestId` 返回 `PENDING` 且不再调用 GitHub（人工核查与清理见 [runbook.md](runbook.md)）；
   - 限流/预约数据库异常或事务不可用时拒绝提交且不发送、缺少调用身份时拒绝、GitHub 失败不泄露内部错误或令牌；`-502004`（集合数量超限）、集合不存在等服务异常不按“文档不存在”误判，拒绝且不发送 GitHub；
   - 真实 SDK 经 `get` 返回的文档带只读 `_id` 字段；`finish` / `release` 写回前剔除 `_id` / `_openid`，不将只读字段写回数据库（文档不存在仍按未找到处理）；
@@ -46,9 +48,9 @@ Go 代码全部使用标准库，无第三方依赖，可离线构建；JSON Sch
   - 换行注入/非法日期/非有限坐标/异常来源链接拦截、Issue 标题层级不可伪造；
   - 限流提示不再引导跳转 GitHub；搬迁 / 目击投稿正文与 intake 解析契约一致。
 
-实测（2026-12-27）：`node --test tests/cloud.test.mjs tests/reservation.test.mjs` 共 **45 项通过**（`cloud.test.mjs` 31 项 + `reservation.test.mjs` 14 项，fail=0）。
+实测（2026-12-28）：`node --test tests/cloud.test.mjs tests/reservation.test.mjs` 共 **54 项通过**（`cloud.test.mjs` 40 项 + `reservation.test.mjs` 14 项，fail=0）。
 
-> 以上均为 Node 内存 mock，**不等于真实云开发环境已验证**：`handler.js` / `index.js` 已接入数据库事务预占（`reservation.js` 写入 `submission_limits` 的 `daily_*` / `req_*` 文档，`expireAt` 为 7 天后），但真实云数据库事务与并发冲突重试、集合与 `expireAt` TTL 索引策略均尚未验证。
+> 以上均为 Node 内存 mock，**不等于真实云开发环境已验证**：`handler.js` / `index.js` 已接入数据库事务预占（`reservation.js` 写入 `submission_limits` 的 `daily_*` / `req_*` 文档，`expireAt` 为当前时间 + 7 天 `Date`），但真实云数据库事务与并发冲突重试、集合与 `expireAt` TTL 索引策略均尚未验证；代码写入的 `expireAt` 不能视为自动清理承诺，必要时人工清理。`openidHash`（含盐）同时用于 `daily_*`/`req_*` 键与幂等，修改 `OPENID_HASH_SALT` 前须核查历史 pending 与已生成公开 Issue，避免重复发送。
 
 #### 开发环境云函数部署与输入校验（2026-12-27）
 
@@ -64,7 +66,7 @@ Go 代码全部使用标准库，无第三方依赖，可离线构建；JSON Sch
 
 `cloudfunctions/getMapData`（`index.js` / `lib.js` / `package.json`，无第三方依赖）只读转发已发布公开数据：仅接受 `manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径，固定向 `https://shendeguize.github.io/arkmap/map-data/` 发起 HTTPS 请求，拒绝重定向/非 200/超 2 MB/超时（5 秒）/结构非法响应，不读取或记录用户数据；进程内缓存 60 秒、最多 64 条，失败不缓存。小程序 `miniprogram/config.js` 配置 `dataCloudFunction: 'getMapData'` 后优先调用，失败依次回退 `dataBaseUrl` HTTPS、本地缓存与内置数据（`dataBaseUrl` 为空时仍只用内置数据）。云函数调用使用 `cloudEnv` 对应的独立云开发环境，不依赖 request 合法域名；直接 HTTPS 回退路径仍受 request 合法域名限制（当前直连域名未配置，不影响经云函数的远程更新）。
 
-- 单元/集成：`node --test tests/get-map-data.test.mjs` 共 13 项，其中 12 项通过、1 项默认跳过（真实读取已发布源的联网项需 `ARKMAP_RUN_ONLINE_TESTS=1` 单独运行；其余覆盖正常四类数据、非法路径拒绝且不触网、超时、重定向/超限、无效 JSON、结构校验、缓存命中/过期/失败不缓存、缓存上限、投稿函数文件未改动）。
+- 单元/集成：`node --test tests/get-map-data.test.mjs` 共 13 项，其中 1 项默认跳过（真实读取已发布源的联网项需 `ARKMAP_RUN_ONLINE_TESTS=1` 单独运行；其余覆盖正常四类数据、非法路径拒绝且不触网、超时、重定向/超限、无效 JSON、结构校验、缓存命中/过期/失败不缓存、缓存上限、投稿函数文件未改动）；应在干净提交的隔离副本上验证为 12 项通过、1 项默认跳过，工作树未提交改动时不得将该一致性检查记为通过。
 - 部署与模拟器实测（2026-12-27）：已部署到当前 dev 云环境并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；在独立副本开启 `urlCheck=true` 的微信官方模拟器中真实 `callFunction` 成功——公网版本 `2026.12.27-0e6393a3`、30 门店、7 盒号、`store-sh-050` 详情两条目击（`obs-sh-011`、`obs-sh-012`），非法路径返回 `INVALID_PATH` 被拒。
 - 页面实测（2026-12-27）：微信官方模拟器、隔离副本、`urlCheck=true` 冷启动，远程数据命中（`source=remote`、`stale=false`），版本 `2026.12.27-0e6393a3`、30 家门店；门店 `store-sh-050` 两条目击、搜索“三月兽”命中 2 家、盒号 `52.0` 命中 1 条，未捕获异常 0。直连 `https://shendeguize.github.io` 域名仍未配置（不影响云函数通道远程更新）；真机未验收。
 - 限制：仅 dev 环境模拟器验证，正式环境部署、真机 `callFunction`、调用量/费用告警与页面整体验收未执行；模拟器结果不替代真机或页面验收。部署、缓存、限额/费用与手工检查步骤见 [runbook.md](runbook.md) 第 7 节。
@@ -97,7 +99,7 @@ ARKMAP_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 ```
 
 实测记录（2026-12-27）：
-- CLI 已登录；模拟器冒烟 `PASS 10 checks`（`console=0 exception=0`，数据 `source=bundled`，版本 `2026.12.26-0e6393a3`；`cloudConfigured=true`）。
+- CLI 已登录；模拟器冒烟 `PASS 10 checks`（2026-12-27 历史记录，当时脚本版本；当前 `tests/wechat-smoke.mjs` 含 16 个 `check(` 调用，2026-12-28 未重新运行模拟器，实际结果以当时运行输出为准；当时 `console=0 exception=0`，数据 `source=bundled`，版本 `2026.12.26-0e6393a3`；`cloudConfigured=true`）。
 - 远程数据联调（2026-12-27，`dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`）：微信官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测命中远程（`source=remote`、`stale=false`，版本 `2026.12.27-0e6393a3`、30 家门店；`store-sh-050` 两条目击、搜索“三月兽”2 家、盒号 `52.0` 命中 1 条、未捕获异常 0）。直连 `https://shendeguize.github.io` 仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径，不阻断经 `getMapData` 的远程更新）；真机仍未验收。
 - `cli preview` 已生成开发预览包/预览图（日志显示 `preview` 成功，包体约 176.7 KB），但尚未用真机扫码走查；**开发预览与模拟器均不算真机验收**。
 
@@ -130,7 +132,7 @@ ARKMAP_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 ### 4. 线上/界面验证
 
 - Pages 协作台可用 headless Chrome 截图或浏览器检查；已验证首屏统计、微任务卡片、待核实来源、最近数据、移动端导航与骨架加载。
-- 微信开发者工具：CLI 已登录，项目 AppID 已填（非 `touristappid`），`cloudEnv` 已填（当前为 dev 环境）；模拟器冒烟 10 项已通过。
+- 微信开发者工具：CLI 登录、项目 AppID（非 `touristappid`）与 `cloudEnv`（当前为 dev 环境）状态以管理员本机实际检查为准；模拟器冒烟脚本当前含 16 个检查项，2026-12-27 历史记录为 `PASS 10 checks`（当时脚本版本），2026-12-28 未重新运行模拟器，当前是否通过以管理员实际运行输出为准。
 - dev 环境云函数：2026-12-27 官方 CLI 增量部署后 Active，回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`（含不存在日期），未建 Issue；详见上文“开发环境云函数部署与输入校验”。
 - 真机、云函数实际联调（成功/隐私拒绝/限流/幂等/内容安全/5xx pending）与后台审核发布链路仍待完成，见上文“真实开发者工具模拟器与真机验收”。
 - 自动审核工作流（.github/workflows/auto-review.yml）与 CLI `auto-review` / `rollback-auto` 已本地接入，默认关闭（需仓库变量 `ARKMAP_AUTO_REVIEW=1`），尚未在远端启用或演练。
@@ -147,7 +149,7 @@ node --test tests/pages-data.test.mjs tests/map-endpoint.test.mjs
 node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap
 ```
 
-实测（2026-12-27）：`tests/pages-data.test.mjs` 与 `tests/map-endpoint.test.mjs` 共 16 项通过（本地临时 HTTP 验证 `source=remote`、`stale=false`）。
+实测（2026-12-28）：`tests/pages-data.test.mjs` 与 `tests/map-endpoint.test.mjs` 共 17 项通过（`pages-data.test.mjs` 10 项 + `map-endpoint.test.mjs` 7 项，本地临时 HTTP 验证 `source=remote`、`stale=false`）。
 - 上线前历史记录（2026-12-27）：线上就绪检查输出 `ready=false dataBaseUrl=https://shendeguize.github.io/arkmap/map-data ... FAIL manifest 未就绪：source=bundled stale=true HTTP 404`，当时线上 Pages 尚未部署 `map-data/`，小程序 `dataBaseUrl` 为空并走内置兜底。
 - 上线后（2026-12-27，`02d8b71`）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap` 输出 `ready=true dataBaseUrl=https://shendeguize.github.io/arkmap/map-data version=2026.12.27-0e6393a3 cities=shanghai(source=remote,stores=30,observations=14,version=2026.12.27-0e6393a3) catalog=remote/7 details=30/30 requests=33`，公网数据走远程非回退（`source=remote`、`stale=false`）。`miniprogram/config.js` 的 `dataBaseUrl` 默认指向该地址；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`（版本 `2026.12.27-0e6393a3`、30 家门店）；直连域名仍未配置为 request 合法域名（不影响云函数通道远程更新）；真机未验收。
 
@@ -165,7 +167,8 @@ node --test tests/release-readiness.test.mjs
 - 当前（2026-12-27，含 getMapData 配置/文件/无依赖校验与无定位调用/权限校验）：本地 `ok=true`、`readyForRelease=false`、`verdict=not_ready`、`blockers=0`、`manual=24`、`unknown=2`、`passed=16`、`failed=0`（`CLOUD_ENV_DEV_MANUAL_REVIEW` 为人工确认项；真机三项待办）；`--online --github --base-url https://shendeguize.github.io/arkmap`：`ok=true`、`verdict=not_ready`、`blockers=0`、`manual=25`、`unknown=1`、`passed=17`、`failed=0`，线上版本 `2026.12.27-0e6393a3` 新于本地内置 `2026.12.26-0e6393a3`，按新版本合法放行（`mapData.remoteNewer=true`、`stale=false`、30/30 详情、`errors=[]`）；`deviceEvidence.present=false`（3 项 `status:pending`）。
 - 检查项说明：`map-cloud-function-config` 要求 `miniprogram/config.js` 的 `dataCloudFunction` 为 `getMapData`；`map-cloud-function-package` 要求 `cloudfunctions/getMapData/package.json` 存在且无第三方依赖；`map-cloud-function-files` 要求 `index.js`、`lib.js`、`package.json` 齐全；`miniprogram-location` 扫描 `miniprogram/` 下的定位 API 调用（`wx.getLocation`、`wx.chooseLocation`、`wx.getFuzzyLocation`、`wx.startLocationUpdate*`、`wx.onLocationChange`、`wx.choosePoi`）、`requiredPrivateInfos` / `scope.userLocation` 声明及 `app.json` 的 `permission` / `requiredPrivateInfos`；`miniprogram-app-json` 校验 `app.json` 可解析且 `pages` 含入口 `pages/nearby/nearby`。任一发现即阻塞。
 - `--github` 语义：只读分页拉取仓库级 Actions 变量列表并校验 `total_count` 与条目数一致。列表完整且不存在 `ARKMAP_AUTO_REVIEW` → 人工项 `AUTO_REVIEW_REPO_VAR_UNSET`（仅说明仓库级未设置）+ 未知项 `AUTO_REVIEW_ORG_SCOPE_UNKNOWN`（组织级/环境级变量可能覆盖，未核对，不伪造通过、不宣称自动审核已关闭）；查询失败、404、分页/结构不完整 → 仅 `AUTO_REVIEW_REMOTE_UNKNOWN`（`enabled=null`），不宣称未设置。实测（2026-12-27）：仓库变量列表完整取回且 `ARKMAP_AUTO_REVIEW` 未设置，输出仓库级 unset 与组织级未知，`unknown=1`。
-- 说明：在未安装云函数 `node_modules` 的干净副本中，`release-readiness` 会另报 `CLOUD_DEPS_MISSING`（需在副本内安装云函数依赖）；原工作区实测为上述 `blockers=0`。输出为脱敏 JSON（不输出完整 `cloudEnv` / AppID / 密钥）；`tests/release-readiness.test.mjs` 23 项通过（含少真机证据不得报告可上线、线上新版本合法放行、旧数据/回退/依赖包缺失均阻塞、dev 环境仅人工确认项、getMapData 配置/文件/依赖缺失负例、定位调用/权限声明负例、远端变量作用域与查询异常不伪造结论）。
+- 说明：在未安装云函数 `node_modules` 的干净副本中，`release-readiness` 会另报 `CLOUD_DEPS_MISSING`（需在副本内安装云函数依赖）；原工作区实测为上述 `blockers=0`。输出为脱敏 JSON（不输出完整 `cloudEnv` / AppID / 密钥）；`tests/release-readiness.test.mjs` 23 项通过（2026-12-28 复跑 23 项通过；含少真机证据不得报告可上线、线上新版本合法放行、旧数据/回退/依赖包缺失均阻塞、dev 环境仅人工确认项、getMapData 配置/文件/依赖缺失负例、定位调用/权限声明负例、远端变量作用域与查询异常不伪造结论）。
+- 预检/只读就绪检查（`ok=true`、`blockers=0`）、测试通过或模拟器通过均**不等于实际部署或上线**：当前 `verdict=not_ready`，真机与人工项保持待办；不声称 PG Document、云开发环境、`security.msgSecCheck` 权限已开通或已验收，不弱化上线门槛。
 
 ## 说明
 

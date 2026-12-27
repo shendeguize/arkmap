@@ -171,10 +171,18 @@ function makeHarness(options = {}) {
       body: JSON.stringify({ number: 42, html_url: 'https://github.com/shendeguize/arkmap/issues/42' }),
     };
   };
+  const logs = [];
+  const logger = options.logger || {
+    error: (msg) => logs.push(msg),
+    warn: (msg) => logs.push(msg),
+    info: (msg) => logs.push(msg),
+    log: (msg) => logs.push(msg),
+  };
   const handler = createHandler({
     cloud,
     db,
     httpsRequest,
+    logger,
     env: {
       GITHUB_ISSUE_TOKEN: 'test-token',
       GITHUB_REPO: 'shendeguize/arkmap',
@@ -185,7 +193,7 @@ function makeHarness(options = {}) {
     now: options.now || (() => NOW),
     sleep: async () => {},
   });
-  return { handler, db, calls };
+  return { handler, db, calls, logs };
 }
 
 function makeInstance(db, options = {}) {
@@ -292,7 +300,7 @@ test('云函数：GitHub API 429 时重试一次', async () => {
   assert.equal(calls.length, 2);
 });
 
-test('云函数：GitHub 失败返回通用提示，不泄露内部错误或令牌', async () => {
+test('云函数：缺少 Token 时早拒并返回通用提示，不泄露配置名或令牌', async () => {
   const { handler } = makeHarness({ env: { GITHUB_ISSUE_TOKEN: '' } });
   const res = await handler.main(baseEvent());
   assert.equal(res.ok, false);
@@ -553,13 +561,16 @@ test('云函数：两实例并发同一 requestId 只创建一次 Issue，另一
   assert.equal(githubCalls, 1);
 });
 
-test('云函数：明确未发送的失败（未配置 Token）释放预占，可重试成功', async () => {
+test('云函数：缺少 Token 时在预占前安全失败，不产生待释放预占', async () => {
   const db = makeDb();
   const broken = makeHarness({ db, env: { GITHUB_ISSUE_TOKEN: '' } });
   const failed = await broken.handler.main(baseEvent({ requestId: 'req-release-1' }));
   assert.equal(failed.ok, false);
   assert.equal(failed.code, 'INTERNAL_ERROR');
   assert.equal(failed.message, '提交失败，请稍后重试');
+  assert.equal(db._stats.transactions, 0);
+  assert.equal(db._snapshot('submission_limits').size, 0);
+  assert.equal(broken.calls.length, 0);
   const fixed = makeHarness({ db });
   const ok = await fixed.handler.main(baseEvent({ requestId: 'req-release-1' }));
   assert.equal(ok.ok, true);
@@ -658,12 +669,13 @@ test('云函数：真实 _id 写回——成功路径 finish 与未发送失败�
   const replay = await ok.handler.main(baseEvent({ requestId: 'req-id-write-1' }));
   assert.equal(replay.duplicate, true);
 
-  // 未配置 Token 属明确未发送，release 需在真实 get 返回 _id 时正确回退 daily 计数。
+  // 429 重试耗尽属真实明确未发送，release 需在真实 get 返回 _id 时正确回退 daily 计数。
   const db2 = makeDb();
-  const broken = makeHarness({ db: db2, env: { GITHUB_ISSUE_TOKEN: '' } });
+  const broken = makeHarness({ db: db2, failStatuses: [429, 429] });
   const failed = await broken.handler.main(baseEvent({ requestId: 'req-id-release-1' }));
   assert.equal(failed.ok, false);
   assert.equal(failed.code, 'INTERNAL_ERROR');
+  assert.equal(db2._snapshot('submission_limits').size, 0);
   const fixed = makeHarness({ db: db2 });
   const retried = await fixed.handler.main(baseEvent({ requestId: 'req-id-release-1' }));
   assert.equal(retried.ok, true);
@@ -723,6 +735,189 @@ test('云函数：上海 00-08 点投稿按上海自然日通过，TTL 仍为绝
   assert.ok(daily, '限流日键应使用上海自然日');
   for (const doc of docs) {
     assert.equal(new Date(doc.expireAt).getTime(), fixed.getTime() + 7 * 86400000);
+  }
+});
+
+test('云函数：缺少、纯空格或旧公开默认盐时安全失败，不上送内容/不预占/不建 Issue', async () => {
+  for (const salt of [undefined, '', '   ', 'arkmap-local-salt', ' arkmap-local-salt ']) {
+    let securityCalls = 0;
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      env: { OPENID_HASH_SALT: salt },
+      securityHandler: async () => {
+        securityCalls += 1;
+        return { errCode: 0, result: { suggest: 'pass' } };
+      },
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false, `salt=${JSON.stringify(salt)}`);
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.equal(res.message, '提交失败，请稍后重试');
+    assert.ok(!res.message.includes('OPENID_HASH_SALT'));
+    assert.ok(!res.message.includes('arkmap-local-salt'));
+    assert.equal(securityCalls, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.equal(db._snapshot('submission_limits').size, 0);
+    assert.equal(harness.calls.length, 0);
+  }
+});
+
+test('云函数：Token 缺失或纯空格时安全失败，不上送内容/不预占/不建 Issue', async () => {
+  for (const token of [undefined, '', '   \t\n']) {
+    let securityCalls = 0;
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      env: { GITHUB_ISSUE_TOKEN: token },
+      securityHandler: async () => {
+        securityCalls += 1;
+        return { errCode: 0, result: { suggest: 'pass' } };
+      },
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false, `token=${JSON.stringify(token)}`);
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.equal(res.message, '提交失败，请稍后重试');
+    assert.ok(!res.message.includes('GITHUB_ISSUE_TOKEN'));
+    assert.equal(securityCalls, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.equal(db._snapshot('submission_limits').size, 0);
+    assert.equal(harness.calls.length, 0);
+  }
+});
+
+test('云函数：误配 ARKMAP_SKIP_SECURITY=1 不会跳过真实内容安全检测', async () => {
+  let securityCalls = 0;
+  const risky = makeHarness({
+    env: { ARKMAP_SKIP_SECURITY: '1' },
+    securityHandler: async () => {
+      securityCalls += 1;
+      return { errCode: 0, result: { suggest: 'risky' } };
+    },
+  });
+  const res = await risky.handler.main(baseEvent());
+  assert.equal(securityCalls, 1);
+  assert.equal(res.ok, false);
+  assert.match(res.message, /内容安全检测未通过/);
+  assert.equal(risky.calls.length, 0);
+
+  // 即使配置跳过开关，内容安全接口异常也必须 fail-closed。
+  const db = makeDb();
+  const broken = makeHarness({
+    db,
+    env: { ARKMAP_SKIP_SECURITY: '1' },
+    securityHandler: async () => {
+      throw new Error('openapi timeout');
+    },
+  });
+  const failed = await broken.handler.main(baseEvent());
+  assert.equal(failed.ok, false);
+  assert.match(failed.message, /内容安全检测暂不可用/);
+  assert.equal(db._stats.transactions, 0);
+  assert.equal(broken.calls.length, 0);
+});
+
+test('云函数：已配置盐与 Token 时内容失败不预占，正常与重复请求保持原行为', async () => {
+  const db = makeDb();
+  const risky = makeHarness({
+    db,
+    securityResponse: { errCode: 0, result: { suggest: 'review' } },
+  });
+  const rejected = await risky.handler.main(baseEvent({ requestId: 'req-cfg-check-1' }));
+  assert.equal(rejected.ok, false);
+  assert.equal(db._stats.transactions, 0);
+  assert.equal(risky.calls.length, 0);
+
+  const ok = makeHarness({ db });
+  const first = await ok.handler.main(baseEvent({ requestId: 'req-cfg-check-1' }));
+  assert.equal(first.ok, true);
+  assert.equal(first.issue_number, 42);
+  const second = await ok.handler.main(baseEvent({ requestId: 'req-cfg-check-1' }));
+  assert.equal(second.ok, true);
+  assert.equal(second.duplicate, true);
+  assert.equal(ok.calls.length, 1);
+});
+
+test('云函数：GITHUB_REPO 非法或显式空白时在内容上送/预占前早拒，缺省沿用合法默认仓库', async () => {
+  for (const repo of ['', '   ', 'bad repo', 'owner', 'owner/repo/extra', 'https://github.com/a/b', 'a/b\nc']) {
+    let securityCalls = 0;
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      env: { GITHUB_REPO: repo },
+      securityHandler: async () => {
+        securityCalls += 1;
+        return { errCode: 0, result: { suggest: 'pass' } };
+      },
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false, `repo=${JSON.stringify(repo)}`);
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.equal(res.message, '提交失败，请稍后重试');
+    assert.ok(!res.message.includes(repo || 'GITHUB_REPO'));
+    assert.equal(securityCalls, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.equal(db._snapshot('submission_limits').size, 0);
+    assert.equal(harness.calls.length, 0);
+  }
+
+  const defaulted = makeHarness({ env: { GITHUB_REPO: undefined } });
+  const ok = await defaulted.handler.main(baseEvent());
+  assert.equal(ok.ok, true);
+  assert.equal(defaulted.calls.length, 1);
+  assert.equal(defaulted.calls[0].url, 'https://api.github.com/repos/shendeguize/arkmap/issues');
+});
+
+test('云函数：异常日志仅输出固定类别，不泄露原始错误/外部响应/投稿内容/身份/凭据', async () => {
+  const sensitive = {
+    token: 'ghp_superSecretTokenValue123',
+    salt: 'super-secret-salt-value',
+    openid: 'oSensitiveOpenIdValue123',
+    content: '投稿敏感内容文本',
+    response: 'raw-external-response-body',
+  };
+  const cases = [
+    {
+      name: 'https 抛错携带凭据与响应',
+      options: {
+        env: { GITHUB_ISSUE_TOKEN: sensitive.token, OPENID_HASH_SALT: sensitive.salt },
+        httpsHandler: async () => {
+          throw new Error(JSON.stringify(sensitive));
+        },
+      },
+      expected: 'submitStoreIssue failure: internal',
+    },
+    {
+      name: '内容安全抛错携带投稿内容与身份',
+      options: {
+        openid: sensitive.openid,
+        securityHandler: async () => {
+          throw new Error(`${sensitive.content} ${sensitive.openid}`);
+        },
+      },
+      expected: 'submitStoreIssue failure: user_facing',
+    },
+    {
+      name: '配置非法携带环境值',
+      options: {
+        env: { GITHUB_REPO: 'invalid-repo-value' },
+      },
+      expected: 'submitStoreIssue failure: unsent',
+    },
+  ];
+  for (const { name, options, expected } of cases) {
+    const harness = makeHarness({ ...options, env: { ARKMAP_SILENT_ERRORS: '0', ...(options.env || {}) } });
+    const res = await harness.handler.main(baseEvent({ notes: sensitive.content }));
+    assert.equal(res.ok, false, name);
+    assert.deepEqual(harness.logs, [expected], name);
+    const logged = harness.logs.join('\n');
+    for (const value of Object.values(sensitive)) {
+      assert.ok(!logged.includes(value), `${name} 泄露 ${value}`);
+    }
+    for (const key of ['Error', 'stack', 'GITHUB_ISSUE_TOKEN', 'OPENID_HASH_SALT', 'OPENID', 'test-openid']) {
+      assert.ok(!logged.includes(key), `${name} 泄露 ${key}`);
+    }
   }
 });
 
