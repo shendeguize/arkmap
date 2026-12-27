@@ -42,7 +42,7 @@ gh workflow disable build-deploy-data.yml --repo shendeguize/arkmap
 - 原始事件：工作流直接把原始 `GITHUB_EVENT_PATH` 传给 `go run ./cmd/arkmap auto-review --event "$GITHUB_EVENT_PATH" --apply`，不生成派生事件；Go CLI 自行 GET 最新 Issue 与原始事件核对，写入前再次严格 GET 核验，不一致则跳过且不写入/不评论；
 - 下游：仅当 CLI 输出 `published=true` 时才派发 `build-deploy-data.yml` 与 `pages.yml`；
 - 关闭：把仓库变量 `ARKMAP_AUTO_REVIEW` 设为 `0`/删除，或把 `ARKMAP_AUTO_DAILY_LIMIT` 设为 `0`；关闭后 `auto-publish` 被跳过，新投稿留在人工路径，`auto-review.yml` 回退仍可用；已发布数据按回退步骤处理；
-- 回退某次自动发布（仅接受该 Issue 的 `data: auto-publish issue #N (...)` 提交）：在 Actions 手动运行 `auto-review.yml`（`workflow_dispatch`，输入 Issue 号与自动发布提交哈希），或本地执行 `go run ./cmd/arkmap rollback-auto --issue <N> --commit <HASH> --apply`（先不加 `--apply` 预览）；随后重新触发 `build-deploy-data.yml` 与 `pages.yml`。
+- 回退某次自动发布（仅接受该 Issue 的 `data: auto-publish issue #N (...)` 提交）：在 Actions 手动运行 `auto-review.yml`（`workflow_dispatch`，输入 Issue 号与自动发布提交哈希），或本地执行 `go run ./cmd/arkmap rollback-auto --issue <N> --commit <HASH> --apply`（先不加 `--apply` 预览）；仅逆转该提交对原始事实文件（`data/stores/`、`data/observations/`、`data/catalog/boxes/` 下 `.json`）的改动并重建产物，不整提交 `git revert`；相关路径（`data`、`miniprogram/data`、`review/data`）有未提交改动或原始事实已被后续修改/删除（冲突）时拒绝且不写入；自动开关停用后仍可手动回退。回退后重新触发 `build-deploy-data.yml` 与 `pages.yml`。该回退尚未在真实线上演练（仅本地/测试验证）。
 
 ## 3. 恢复上一版数据
 
