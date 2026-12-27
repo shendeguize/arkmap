@@ -31,8 +31,9 @@ const STATUS_LABELS = {
   unknown: '状态待确认',
 };
 
+// 盒号状态描述商品本身是否发售，不暗示门店有货
 const BOX_STATUS_LABELS = {
-  on_sale: '在售/已上架',
+  on_sale: '已发售',
   preorder: '预售',
   reprint: '再贩',
   announced: '已公布',

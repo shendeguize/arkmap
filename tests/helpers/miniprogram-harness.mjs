@@ -175,7 +175,7 @@ export function loadPage(pagePath, options = {}) {
   const mock = options.wxMock || createWxMock(options.wxOptions || {});
   globalThis.wx = mock.wx;
   const app = {
-    globalData: { city: 'shanghai', lastLocation: null, ...(options.appData || {}) },
+    globalData: { city: 'shanghai', ...(options.appData || {}) },
   };
   globalThis.getApp = () => app;
   let captured = null;

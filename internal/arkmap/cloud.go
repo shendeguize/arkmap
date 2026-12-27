@@ -134,7 +134,7 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	}
 	if e.Latitude != nil || e.Longitude != nil {
 		if e.Latitude == nil || e.Longitude == nil {
-			errs = append(errs, "经纬度必须是数字")
+			errs = append(errs, "经纬度必须成对填写")
 		} else if isNaNOrInf(*e.Latitude) || isNaNOrInf(*e.Longitude) {
 			errs = append(errs, "经纬度必须是有限数字")
 		} else if b, ok := CityBounds[e.City]; ok && !IsInBounds(*e.Latitude, *e.Longitude, b) {
@@ -147,9 +147,6 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 		}
 		if e.Address == "" {
 			errs = append(errs, "请填写地址")
-		}
-		if e.Latitude == nil || e.Longitude == nil {
-			errs = append(errs, "请填写经纬度")
 		}
 		if !containsString(cloudAllowedLevels, e.ArknightsLevel) {
 			errs = append(errs, "请选择方舟相关度")
@@ -169,9 +166,6 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	if e.Type == "move" {
 		if e.Address == "" {
 			errs = append(errs, "搬迁请填写新地址")
-		}
-		if e.Latitude == nil || e.Longitude == nil {
-			errs = append(errs, "搬迁请填写新经纬度")
 		}
 	}
 	return errs

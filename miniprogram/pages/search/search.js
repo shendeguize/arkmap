@@ -69,6 +69,11 @@ Page({
 
   onShow() {
     this.loadRecent();
+    const city = getApp().globalData.city || config.defaultCity;
+    if (this.loaded && city !== this.city) {
+      this.setData({ selectedBox: null, boxStores: [] });
+      this.load();
+    }
     try {
       const q = wx.getStorageSync('arkmap:searchQuery');
       if (q) {

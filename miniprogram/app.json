@@ -21,18 +21,12 @@
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/nearby/nearby", "text": "附近" },
+      { "pagePath": "pages/nearby/nearby", "text": "谷店" },
       { "pagePath": "pages/search/search", "text": "搜索" },
       { "pagePath": "pages/sources/sources", "text": "来源" },
       { "pagePath": "pages/about/about", "text": "关于" }
     ]
   },
-  "permission": {
-    "scope.userLocation": {
-      "desc": "用于附近地图展示和距离计算，投稿门店坐标（含手动输入）会公开"
-    }
-  },
-  "requiredPrivateInfos": ["getLocation", "chooseLocation"],
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

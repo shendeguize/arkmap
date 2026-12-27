@@ -9,15 +9,6 @@
     </view>
   </view>
 
-  <view class="locate-row">
-    <button class="btn btn-primary btn-small" bindtap="locate" loading="{{locationState === 'loading'}}">
-      {{locationState === 'loading' ? '定位中' : hasLocation ? '重新定位' : (locationState === 'idle' ? '使用我的位置' : '重试定位')}}
-    </button>
-    <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
-  </view>
-  <view class="locate-hint">定位仅用于在本机显示位置和计算距离，不上传。</view>
-  <view wx:if="{{locationState === 'denied'}}" class="locate-hint locate-fallback">拒绝定位仍可手动选城市。</view>
-
   <block wx:if="{{loading}}">
     <view class="skeleton-card" wx:for="{{skeletonItems}}" wx:key="*this">
       <view class="skeleton skeleton-line short"></view>
@@ -43,7 +34,6 @@
         longitude="{{mapCenter.lng}}"
         scale="{{mapScale}}"
         markers="{{markers}}"
-        show-location="{{hasLocation}}"
         bindmarkertap="onMarkerTap"
       ></map>
     </view>
@@ -63,29 +53,31 @@
           bindtap="toggleVerifyFilter"
         >多来源或已核实</view>
       </view>
-      <view wx:if="{{hasLocation}}" class="chip-row">
+      <view wx:if="{{mallFilters.length > 1}}" class="chip-row">
         <view
-          wx:for="{{radiusFilters}}"
+          wx:for="{{mallFilters}}"
           wx:key="value"
-          class="chip {{radiusFilter === item.value ? 'chip-active' : ''}}"
+          class="chip {{mallFilter === item.value ? 'chip-active' : ''}}"
           data-value="{{item.value}}"
-          bindtap="setRadiusFilter"
+          bindtap="setMallFilter"
         >{{item.label}}</view>
       </view>
-      <view wx:if="{{levelFilter !== 'all' || radiusFilter > 0 || verifyFilter !== 'all'}}" class="small">
+      <view wx:if="{{levelFilter !== 'all' || mallFilter !== 'all' || verifyFilter !== 'all'}}" class="small">
         <text class="link" bindtap="clearFilters">清除筛选</text>
       </view>
     </view>
 
     <view class="list-head">
       <text>{{visibleCount}} 家门店</text>
-      <text>{{locationText}}</text>
     </view>
     <view class="small risk-note">目击记录非实时库存，到店前请先确认</view>
 
     <view wx:if="{{stores.length === 0}}" class="empty">
-      <view>没有符合当前筛选的门店</view>
-      <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
+      <view wx:if="{{totalCount === 0}}">当前城市暂无门店</view>
+      <block wx:else>
+        <view>没有符合当前筛选的门店</view>
+        <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
+      </block>
     </view>
 
     <view
@@ -97,7 +89,6 @@
     >
       <view class="row-top">
         <view class="card-title">{{item.name}}</view>
-        <view wx:if="{{item.distanceText}}" class="distance">{{item.distanceText}}</view>
       </view>
       <view class="row wrap" style="margin-top: 10rpx;">
         <view class="tag tag-good">{{item.levelLabel}}</view>

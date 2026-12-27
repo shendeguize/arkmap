@@ -18,10 +18,8 @@ const EXPECTED_STORES = bundled.cities.shanghai.store_count;
 const EXPECTED_BOXES = bundled.catalog.boxes.length;
 const EXPECTED_OBSERVATIONS = bundled.cities.shanghai.observation_count;
 
-test('小程序模拟：附近页加载门店、定位排序、标记点击跳转详情', async () => {
-  const mock = createWxMock({
-    location: { latitude: 31.2371, longitude: 121.4833 },
-  });
+test('小程序模拟：附近页加载门店、按等级/核实排序、标记点击跳转详情', async () => {
+  const mock = createWxMock({});
   const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
   page.onLoad();
   await flush(3);
@@ -30,16 +28,31 @@ test('小程序模拟：附近页加载门店、定位排序、标记点击跳�
   assert.equal(page.data.stores.length, EXPECTED_STORES);
   assert.equal(page.data.markers.length, EXPECTED_STORES);
   assert.equal(page.data.visibleCount, EXPECTED_STORES);
+  assert.equal(page.data.totalCount, EXPECTED_STORES);
 
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, true);
-  assert.ok(page.data.stores[0].distance <= 0.5, '最近门店应在 500 米内');
-  assert.ok(page.data.stores[0].distance <= page.data.stores[1].distance);
+  // 无定位版：页面不再提供定位/距离能力，也不调用位置接口
+  assert.equal(typeof page.locate, 'undefined');
+  assert.equal(typeof page.setRadiusFilter, 'undefined');
+  assert.equal(page.data.hasLocation, undefined);
+  assert.equal(page.data.locationState, undefined);
+  assert.equal(calls.getLocation.length, 0);
+  assert.equal(calls.chooseLocation.length, 0);
+  assert.ok(page.data.stores.every((s) => s.distance === undefined));
+  assert.ok(page.data.mallFilters.length > 1, '应按门店商圈生成手选筛选项');
 
+  const rank = { main: 0, many: 1, some: 2, formerly: 3, unknown: 4, none: 5 };
+  const weights = page.data.stores.map((s) => rank[s.arknights_level] ?? 9);
+  assert.deepEqual(weights, [...weights].sort((a, b) => a - b), '门店应按方舟相关度排序');
+  assert.ok(['main', 'many'].includes(page.data.stores[0].arknights_level));
+  assert.ok(page.data.stores.every((s) => s.verifyDateText && typeof s.trusted === 'boolean'));
+
+  const firstMarkerStore = page.data.markerStores[0];
+  assert.equal(firstMarkerStore.id, page.data.stores[0].id);
+  assert.equal(page.data.markers[0].title, firstMarkerStore.name);
   page.onMarkerTap({ markerId: 0 });
-  assert.ok(calls.navigateTo.length === 1);
+  assert.equal(calls.navigateTo.length, 1);
   assert.match(calls.navigateTo[0].url, /^\/pages\/store\/store\?id=store-sh-/);
+  assert.ok(calls.navigateTo[0].url.includes(firstMarkerStore.id));
 
   page.openStore({ currentTarget: { dataset: { id: 'store-sh-002' } } });
   assert.match(calls.navigateTo[1].url, /store-sh-002/);
@@ -49,326 +62,273 @@ test('小程序模拟：附近页加载门店、定位排序、标记点击跳�
   assert.equal(calls.switchTab[0].url, '/pages/search/search');
 });
 
-test('小程序模拟：附近页定位说明保留仅本机用途与不上传', () => {
-  const wxml = fs.readFileSync(
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../miniprogram/pages/nearby/nearby.wxml'),
-    'utf8'
+test('小程序模拟：附近页无定位入口与距离文案，保留商圈手选与时效提示', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const wxml = fs.readFileSync(path.join(root, 'miniprogram/pages/nearby/nearby.wxml'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'miniprogram/pages/nearby/nearby.js'), 'utf8');
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, 'miniprogram/app.json'), 'utf8'));
+  assert.doesNotMatch(
+    wxml,
+    /locate-hint|locate-row|使用我的位置|重新定位|取消定位|radius|距离|show-location|仅用于在本机/
   );
-  assert.match(wxml, /仅用于在本机/);
-  assert.match(wxml, /显示位置/);
-  assert.match(wxml, /计算距离/);
-  assert.match(wxml, /不上传/);
-  assert.doesNotMatch(wxml, /位置只在本地用于距离计算/);
-  assert.doesNotMatch(wxml, /；/);
+  assert.doesNotMatch(
+    js,
+    /wx\.getLocation|wx\.chooseLocation|lastLocation|locationState|hasLocation|radiusFilter|setRadiusFilter|locate\s*\(/
+  );
+  assert.equal(appJson.permission, undefined);
+  assert.equal(appJson.requiredPrivateInfos, undefined);
+  assert.match(wxml, /mallFilters/);
+  assert.match(wxml, /bindtap="setMallFilter"/);
+  assert.match(wxml, /非实时库存/);
+  assert.match(wxml, /到店前请先确认/);
+  assert.match(wxml, /多来源或已核实/);
+  assert.match(wxml, /当前城市暂无门店/);
+  assert.match(wxml, /没有符合当前筛选的门店/);
+  assert.match(wxml, /清除筛选/);
 });
 
-test('小程序模拟：未授权定位时降级为手动城市列表', async () => {
+test('小程序模拟：无定位数据时仍可按商圈手选筛选并进入城市列表', async () => {
   const mock = createWxMock({});
   const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
   page.onLoad();
   await flush(3);
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'denied');
-  assert.ok(calls.showToast.some((t) => String(t.title).includes('未授权定位')));
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
-});
-
-test('小程序模拟：定位平台拒绝/不可用时提示定位暂不可用并可手动选城市', async () => {
-  const mock = createWxMock({});
-  mock.wx.getLocation = (opts) => {
-    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail api scope is not declared in the privacy agreement' });
-  };
-  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
-  page.onLoad();
-  await flush(3);
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.match(page.data.locationText, /定位暂不可用/);
-  assert.match(page.data.locationText, /手动选城市/);
-  assert.ok(calls.showToast.some((t) => String(t.title).includes('定位暂不可用')));
-  assert.ok(!calls.showToast.some((t) => String(t.title).includes('未授权定位')));
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.equal(page.data.mallFilter, 'all');
+  const mall = page.data.mallFilters[1].value;
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  assert.equal(page.data.mallFilter, mall);
+  assert.ok(page.data.stores.length > 0 && page.data.stores.length < EXPECTED_STORES);
+  assert.ok(page.data.stores.every((s) => s.mall === mall));
+  assert.equal(page.data.visibleCount, page.data.stores.length);
+  assert.equal(page.data.markers.length, page.data.stores.length);
+  assert.equal(page.data.totalCount, EXPECTED_STORES);
+  assert.equal(calls.getLocation.length, 0);
   page.goCities();
   assert.equal(calls.navigateTo[0].url, '/pages/cities/cities');
 });
 
-test('小程序模拟：系统定位失败也按定位暂不可用处理', async () => {
-  const mock = createWxMock({});
-  mock.wx.getLocation = (opts) => {
-    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail:ERROR_NOCELL&WIFI_LOCATIONSWITCHOFF' });
-  };
-  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+test('小程序模拟：商圈筛选项去重自门店数据，忽略无效/重复选择并可恢复全部', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
   page.onLoad();
   await flush(3);
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.ok(calls.showToast.some((t) => String(t.title).includes('定位暂不可用')));
-  assert.ok(!calls.showToast.some((t) => String(t.title).includes('未授权定位')));
-});
-
-test('小程序模拟：明确用户拒绝定位时才提示未授权', async () => {
-  const mock = createWxMock({});
-  mock.wx.getLocation = (opts) => {
-    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail auth deny' });
-  };
-  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
-  page.onLoad();
-  await flush(3);
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'denied');
-  assert.match(page.data.locationText, /未授权定位/);
-  assert.ok(calls.showToast.some((t) => String(t.title).includes('未授权定位')));
-});
-
-test('小程序模拟：重定位失败清除旧坐标距离筛选，回页不残留旧定位', async () => {
-  const mock = createWxMock({ location: { latitude: 31.2371, longitude: 121.4833 } });
-  const { page, app } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
-  page.onLoad();
-  await flush(3);
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, true);
-  assert.ok(app.globalData.lastLocation);
-  page.setRadiusFilter({ currentTarget: { dataset: { value: 3 } } });
-  assert.ok(page.data.stores.length > 0);
-  assert.ok(page.data.stores.every((s) => s.distance <= 3));
-
-  mock.wx.getLocation = (opts) => {
-    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail api scope is not declared in the privacy agreement' });
-  };
-  page.locate();
-  await flush(2);
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.equal(page.data.radiusFilter, 0);
-  assert.equal(app.globalData.lastLocation, null);
+  assert.deepEqual(page.data.mallFilters[0], { value: 'all', label: '全部商圈' });
+  const values = page.data.mallFilters.slice(1).map((item) => item.value);
+  assert.equal(new Set(values).size, values.length, '商圈选项应去重');
+  const expectedMalls = [...new Set(page.allStores.map((s) => s.mall).filter(Boolean))];
+  assert.deepEqual(values, expectedMalls);
+  const mall = values[values.length - 1];
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  assert.ok(page.data.stores.every((s) => s.mall === mall));
+  const before = page.data.stores.length;
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  assert.equal(page.data.stores.length, before, '重复选择同一商圈不应改变结果');
+  page.setMallFilter({ currentTarget: { dataset: {} } });
+  assert.equal(page.data.mallFilter, mall, '无效商圈值应被忽略');
+  page.setMallFilter({ currentTarget: { dataset: { value: 'all' } } });
+  assert.equal(page.data.mallFilter, 'all');
   assert.equal(page.data.stores.length, EXPECTED_STORES);
-  assert.ok(page.data.stores.every((s) => s.distance == null && s.distanceText === ''));
-  assert.deepEqual(page.data.mapCenter, page.cityCenter(page.allStores));
-  assert.notEqual(page.data.mapCenter.lat, 31.2371);
-  assert.equal(page.data.mapScale, 12);
-
-  page.onShow();
-  await flush(3);
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.radiusFilter, 0);
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
-  assert.ok(page.data.stores.every((s) => s.distance == null && s.distanceText === ''));
 });
 
-test('小程序模拟：定位超时按暂不可用降级并忽略迟到回调', async (t) => {
-  const mock = createWxMock({});
-  const pending = [];
-  mock.wx.getLocation = (opts) => {
-    pending.push(opts);
-  };
-  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
-    wxMock: mock,
-    config: { dataBaseUrl: '', cloudEnv: '' },
-  });
+test('小程序模拟：等级筛选按相关度生效并忽略无效/重复选择', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
   page.onLoad();
   await flush(3);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  page.locate();
-  page.locate();
-  assert.equal(pending.length, 1, '定位中重复点击不应重复调用');
-  assert.equal(page.data.locationState, 'loading');
-
-  t.mock.timers.tick(14999);
-  assert.equal(page.data.locationState, 'loading');
-  assert.equal(calls.showToast.length, 0);
-
-  t.mock.timers.tick(1);
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationText, '定位暂不可用，可手动选城市');
-  assert.ok(calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
-  assert.ok(!calls.showToast.some((s) => String(s.title).includes('未授权定位')));
-  assert.equal(app.globalData.lastLocation, null);
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
-
-  // 超时后迟到的成功/失败回调都不应污染状态
-  pending[0].success({ latitude: 31.2371, longitude: 121.4833 });
-  pending[0].fail({ errMsg: 'getLocation:fail timeout' });
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(app.globalData.lastLocation, null);
-  assert.equal(calls.showToast.length, 1);
-});
-
-test('小程序模拟：定位成功清除超时定时器且不再触发超时提示', async (t) => {
-  const mock = createWxMock({});
-  let pending = null;
-  mock.wx.getLocation = (opts) => {
-    pending = opts;
-  };
-  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
-    wxMock: mock,
-    config: { dataBaseUrl: '', cloudEnv: '' },
-  });
-  page.onLoad();
-  await flush(3);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  page.locate();
-  assert.equal(page.data.locationState, 'loading');
-  pending.success({ latitude: 31.2371, longitude: 121.4833 });
-  assert.equal(page.data.locationState, 'granted');
-  assert.equal(page.data.hasLocation, true);
-  assert.deepEqual(app.globalData.lastLocation, { latitude: 31.2371, longitude: 121.4833 });
-  assert.ok(calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
-
-  t.mock.timers.tick(20000);
-  assert.equal(page.data.locationState, 'granted');
-  assert.equal(page.data.hasLocation, true);
-  assert.ok(!calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
-});
-
-test('小程序模拟：取消定位或卸载后忽略迟到回调并清理定时器', async (t) => {
-  const mock = createWxMock({});
-  const pending = [];
-  mock.wx.getLocation = (opts) => {
-    pending.push(opts);
-  };
-  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
-    wxMock: mock,
-    config: { dataBaseUrl: '', cloudEnv: '' },
-  });
-  page.onLoad();
-  await flush(3);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  page.locate();
-  const first = pending[0];
-  page.clearLocation();
-  assert.equal(page.data.locationState, 'idle');
-  first.success({ latitude: 31.2371, longitude: 121.4833 });
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(app.globalData.lastLocation, null);
-  t.mock.timers.tick(20000);
-  assert.equal(calls.showToast.length, 0);
-
-  page.locate();
-  const second = pending[1];
-  page.onUnload();
-  second.success({ latitude: 31.2371, longitude: 121.4833 });
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(app.globalData.lastLocation, null);
-  t.mock.timers.tick(20000);
-  assert.equal(calls.showToast.length, 0);
-  assert.notEqual(page.data.locationState, 'granted');
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(app.globalData.lastLocation, null);
-});
-
-test('小程序模拟：切换城市后迟到的定位结果不污染新城市页面', async (t) => {
-  const mock = createWxMock({});
-  const pending = [];
-  mock.wx.getLocation = (opts) => {
-    pending.push(opts);
-  };
-  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
-    wxMock: mock,
-    config: { dataBaseUrl: '', cloudEnv: '' },
-  });
-  page.onLoad();
-  await flush(3);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  page.locate();
-  // 模拟城市页 chooseCity：改全局城市并清空定位
-  app.globalData.city = 'beijing';
-  app.globalData.lastLocation = null;
-  pending[0].success({ latitude: 31.2371, longitude: 121.4833 });
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'idle');
-  assert.equal(app.globalData.lastLocation, null);
-  assert.ok(!calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
-  t.mock.timers.tick(20000);
-  assert.ok(!calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
-
-  // 切城后重新定位，旧请求回调（含明确拒绝）也应被忽略
-  app.globalData.city = 'shanghai';
-  page.locate();
-  const second = pending[1];
-  app.globalData.city = 'beijing';
-  app.globalData.lastLocation = null;
-  second.fail({ errMsg: 'getLocation:fail auth deny' });
-  assert.equal(page.data.hasLocation, false);
-  assert.equal(page.data.locationState, 'idle');
-  assert.ok(!calls.showToast.some((s) => String(s.title).includes('未授权定位')));
-});
-
-test('小程序模拟：定位超时后仍可再次点击定位（不残留并发锁）', async (t) => {
-  const mock = createWxMock({});
-  const pending = [];
-  mock.wx.getLocation = (opts) => {
-    pending.push(opts);
-  };
-  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
-    wxMock: mock,
-    config: { dataBaseUrl: '', cloudEnv: '' },
-  });
-  page.onLoad();
-  await flush(3);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-
-  page.locate();
-  t.mock.timers.tick(15000);
-  assert.equal(page.data.locationState, 'unavailable');
-  assert.equal(pending.length, 1);
-
-  page.locate();
-  assert.equal(pending.length, 2);
-  pending[1].success({ latitude: 31.2371, longitude: 121.4833 });
-  assert.equal(page.data.locationState, 'granted');
-  assert.equal(page.data.hasLocation, true);
-  assert.deepEqual(app.globalData.lastLocation, { latitude: 31.2371, longitude: 121.4833 });
-  assert.ok(calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
-
-  // 超时前第一次请求的迟到失败回调不应覆盖成功状态
-  pending[0].fail({ errMsg: 'getLocation:fail timeout' });
-  assert.equal(page.data.locationState, 'granted');
-  assert.equal(page.data.hasLocation, true);
-});
-
-test('小程序模拟：附近页等级/距离筛选与清除筛选', async () => {
-  const mock = createWxMock({ location: { latitude: 31.2371, longitude: 121.4833 } });
-  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
-  page.onLoad();
-  await flush(3);
-
-  // 未定位时按距离筛选应提示先定位
-  page.setRadiusFilter({ currentTarget: { dataset: { value: 3 } } });
-  assert.ok(calls.showToast.some((t) => /先定位/.test(String(t.title)) && /距离筛选/.test(String(t.title))));
-  assert.equal(page.data.radiusFilter, 0);
-
   page.setLevelFilter({ currentTarget: { dataset: { value: 'main-many' } } });
-  assert.ok(page.data.stores.length > 0);
+  const mainMany = page.data.stores.length;
+  assert.ok(mainMany > 0);
   assert.ok(page.data.stores.every((s) => ['main', 'many'].includes(s.arknights_level)));
+  page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
+  const somePlus = page.data.stores.length;
+  assert.ok(somePlus > mainMany);
+  assert.ok(page.data.stores.every((s) => ['some', 'many', 'main'].includes(s.arknights_level)));
+  page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
+  assert.equal(page.data.stores.length, somePlus);
+  page.setLevelFilter({ currentTarget: { dataset: {} } });
+  assert.equal(page.data.levelFilter, 'some-plus');
+  page.setLevelFilter({ currentTarget: { dataset: { value: 'all' } } });
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+});
+
+test('小程序模拟：商圈/等级/已核实组合筛选后清除筛选恢复全部', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  const mall = page.data.mallFilters.slice(1).find((item) =>
+    page.allStores.some(
+      (s) => s.mall === item.value && ['some', 'many', 'main'].includes(s.arknights_level)
+    )
+  ).value;
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
+  const combined = page.data.stores.length;
+  assert.ok(combined > 0);
+  assert.ok(
+    page.data.stores.every((s) => s.mall === mall && ['some', 'many', 'main'].includes(s.arknights_level))
+  );
   page.toggleVerifyFilter();
   assert.equal(page.data.verifyFilter, 'verified');
+  assert.ok(page.data.stores.every((s) => s.trusted));
+  assert.ok(page.data.stores.length <= combined);
   page.clearFilters();
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
-
-  page.locate();
-  await flush(2);
-  page.setRadiusFilter({ currentTarget: { dataset: { value: 3 } } });
-  assert.ok(page.data.stores.length > 0);
-  assert.ok(page.data.stores.every((s) => s.distance <= 3));
-  page.clearFilters();
-  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.equal(page.data.mallFilter, 'all');
   assert.equal(page.data.levelFilter, 'all');
   assert.equal(page.data.verifyFilter, 'all');
-  assert.equal(page.data.radiusFilter, 0);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+});
+
+test('小程序模拟：同城回页与下拉刷新保留筛选，切换城市后重置并重建商圈选项', async () => {
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  const mall = page.data.mallFilters[1].value;
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
+  const filteredCount = page.data.stores.length;
+  page.onShow();
+  await flush(3);
+  assert.equal(page.data.mallFilter, mall, '同城 onShow 应保留商圈筛选');
+  assert.equal(page.data.levelFilter, 'some-plus');
+  assert.equal(page.data.stores.length, filteredCount);
+  await page.onPullDownRefresh();
+  assert.equal(calls.stopPullDownRefresh, 1);
+  assert.equal(page.data.mallFilter, mall, '同城下拉刷新应保留商圈筛选');
+  assert.equal(page.data.levelFilter, 'some-plus');
+  assert.equal(page.data.stores.length, filteredCount);
+
+  page.city = 'beijing';
+  app.globalData.city = 'shanghai';
+  page.onShow();
+  await flush(3);
+  assert.equal(page.data.mallFilter, 'all', '切换城市后应重置商圈筛选');
+  assert.equal(page.data.levelFilter, 'all');
+  assert.equal(page.data.verifyFilter, 'all');
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.equal(page.data.mallFilters[0].value, 'all');
+});
+
+test('小程序模拟：筛选无结果时展示空态并保留地图中心回退，清除筛选恢复', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  page.setMallFilter({ currentTarget: { dataset: { value: '不存在的商圈' } } });
+  assert.equal(page.data.stores.length, 0);
+  assert.equal(page.data.markers.length, 0);
+  assert.equal(page.data.visibleCount, 0);
+  assert.equal(page.data.totalCount, EXPECTED_STORES);
+  assert.deepEqual(page.data.mapCenter, page.cityCenter(page.allStores));
+  page.clearFilters();
+  assert.equal(page.data.mallFilter, 'all');
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+});
+
+test('小程序模拟：商圈筛选后地图中心与标记随结果同步', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  const mall = page.data.mallFilters[1].value;
+  page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
+  assert.ok(page.data.stores.length > 0);
+  assert.equal(page.data.markers.length, page.data.stores.length);
+  assert.deepEqual(page.data.markerStores.map((s) => s.id), page.data.stores.map((s) => s.id));
+  const center = page.cityCenter(page.data.stores);
+  assert.ok(Math.abs(page.data.mapCenter.lat - center.lat) < 1e-9);
+  assert.ok(Math.abs(page.data.mapCenter.lng - center.lng) < 1e-9);
+  page.clearFilters();
+  const allCenter = page.cityCenter(page.data.stores);
+  assert.ok(Math.abs(page.data.mapCenter.lat - allCenter.lat) < 1e-9);
+  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+});
+
+test('小程序模拟：标记最多 50 个且按筛选排序映射到门店', async () => {
+  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  const sample = page.allStores[0];
+  const many = [];
+  for (let i = 0; i < 60; i++) {
+    many.push({
+      ...sample,
+      id: 'many-' + String(i).padStart(2, '0'),
+      name: '测试店 ' + i,
+      mall: i % 2 === 0 ? '甲商场' : '乙商场',
+      arknights_level: i < 10 ? 'main' : i < 40 ? 'many' : 'some',
+      verification: 'corroborated',
+      trusted: true,
+      last_verified_at: '2026-12-26',
+    });
+  }
+  page.allStores = many;
+  page.setData({ mallFilter: 'all', levelFilter: 'all', verifyFilter: 'all' }, () => page.applyFilters());
+  assert.equal(page.data.stores.length, 60);
+  assert.equal(page.data.markers.length, 50);
+  assert.equal(page.data.markerStores.length, 50);
+  assert.deepEqual(page.data.markers.map((m) => m.id), Array.from({ length: 50 }, (_, i) => i));
+  assert.deepEqual(
+    page.data.markerStores.map((s) => s.id),
+    page.data.stores.slice(0, 50).map((s) => s.id)
+  );
+  assert.equal(page.data.markers[49].title, page.data.stores[49].name);
+  page.onMarkerTap({ markerId: 49 });
+  assert.ok(calls.navigateTo[0].url.includes(page.data.stores[49].id));
+});
+
+test('小程序模拟：门店按相关度、核实级别与最近核对时间稳定排序', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: createWxMock({}) });
+  page.onLoad();
+  await flush(3);
+  const sample = page.allStores[0];
+  const make = (id, arknights_level, verification, last_verified_at) => ({
+    ...sample,
+    id,
+    name: id,
+    mall: '测试商圈',
+    arknights_level,
+    verification,
+    trusted: ['reviewed', 'published', 'corroborated'].includes(verification),
+    last_verified_at,
+  });
+  page.allStores = [
+    make('a', 'main', 'dormant', '2026-01-01'),
+    make('b', 'many', 'reviewed', '2026-01-01'),
+    make('c', 'many', 'published', '2026-02-01'),
+    make('d', 'some', 'reviewed', '2026-03-01'),
+    make('e', 'some', 'corroborated', '2026-03-01'),
+    make('f', 'some', 'corroborated', '2026-04-01'),
+    make('g', 'unknown', 'reviewed', '2026-01-01'),
+  ];
+  page.setData({ mallFilter: 'all', levelFilter: 'all', verifyFilter: 'all' }, () => page.applyFilters());
+  assert.deepEqual(page.data.stores.map((s) => s.id), ['a', 'c', 'b', 'd', 'f', 'e', 'g']);
+});
+
+test('小程序模拟：城市无门店时展示空态且商圈筛选仅保留全部', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  });
+  const data = loadMiniModule('utils/data.js');
+  const original = data.loadCityData;
+  data.loadCityData = async () => ({
+    cityPkg: { city_name: '测试空城', stores: [], updated_at: '2026-12-26T00:00:00Z' },
+    manifest: { version: 'test-empty', generated_at: '2026-12-26T00:00:00Z' },
+    source: 'bundled',
+    stale: false,
+  });
+  try {
+    page.onLoad();
+    await flush(3);
+    assert.equal(page.data.loading, false);
+    assert.equal(page.data.error, '');
+    assert.equal(page.data.cityName, '测试空城');
+    assert.equal(page.data.totalCount, 0);
+    assert.equal(page.data.visibleCount, 0);
+    assert.equal(page.data.stores.length, 0);
+    assert.equal(page.data.markers.length, 0);
+    assert.deepEqual(page.data.mallFilters, [{ value: 'all', label: '全部商圈' }]);
+    assert.deepEqual(page.data.mapCenter, { lat: 31.2304, lng: 121.4737 });
+    assert.equal(page.data.updatedAt, '2026-12-26');
+  } finally {
+    data.loadCityData = original;
+  }
 });
 
 test('小程序模拟：附近页“已核实”筛选只保留可信门店，再次点击或清除筛选恢复全部', async () => {
@@ -480,14 +440,17 @@ test('小程序模拟：搜索页最近搜索记录与快捷复用', async () =>
   assert.deepEqual(page.data.recentSearches, []);
 });
 
-test('小程序模拟：投稿页本地校验、位置选择与未配置云环境时保留表单并提示稍后重试', async () => {
-  const mock = createWxMock({
-    chooseLocation: {
-      address: '上海市黄浦区模拟路 1 号',
-      latitude: 31.2385,
-      longitude: 121.484,
-    },
-  });
+test('小程序模拟：投稿页无选点/坐标输入，仅填地址即可校验，未配置云环境时保留表单并提示稍后重试', async () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const wxml = fs.readFileSync(path.join(root, 'miniprogram/pages/submit/submit.wxml'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'miniprogram/pages/submit/submit.js'), 'utf8');
+  assert.doesNotMatch(wxml, /chooseLocation|手动填写坐标|输入坐标|data-field="latitude"|data-field="longitude"/);
+  assert.doesNotMatch(js, /wx\.chooseLocation|chooseLocation\s*\(/);
+  assert.match(wxml, /data-field="name"/);
+  assert.match(wxml, /data-field="address"/);
+  assert.match(js, /无需填写坐标/);
+
+  const mock = createWxMock({});
   const { page, calls } = loadPage('pages/submit/submit.js', {
     wxMock: mock,
     config: { cloudEnv: '' },
@@ -495,10 +458,13 @@ test('小程序模拟：投稿页本地校验、位置选择与未配置云环�
   page.onLoad({ type: 'new-store' });
   await flush(2);
   assert.equal(page.data.cloudConfigured, false);
+  assert.equal(page.data.form.latitude, '');
+  assert.equal(page.data.form.longitude, '');
+  assert.equal(typeof page.chooseLocation, 'undefined');
 
-  // 空表单校验失败
   const errors = page.validate();
-  assert.ok(errors.length > 0);
+  assert.ok(errors.includes('请填写门店名称'));
+  assert.ok(errors.includes('请填写地址'));
   await page.submit();
   assert.ok(calls.showModal.some((m) => m.title === '还需要补充'));
   assert.ok(page.data.errors.length > 0);
@@ -507,14 +473,19 @@ test('小程序模拟：投稿页本地校验、位置选择与未配置云环�
   assert.deepEqual(page.data.errors, []);
   page.onFieldInput({ currentTarget: { dataset: { field: 'mall' } }, detail: { value: '模拟商场' } });
   page.onFieldInput({ currentTarget: { dataset: { field: 'floor' } }, detail: { value: '2F' } });
-  page.chooseLocation();
+  page.onFieldInput({
+    currentTarget: { dataset: { field: 'address' } },
+    detail: { value: '上海市黄浦区模拟路 1 号' },
+  });
   page.onProductsChange({ detail: { value: ['official_goods', 'pass'] } });
   page.onFieldInput({
     currentTarget: { dataset: { field: 'source_url' } },
     detail: { value: 'https://example.com/mini-sim' },
   });
   page.onPrivacyChange({ detail: { value: ['ack'] } });
-  assert.deepEqual(page.validate(), []);
+  assert.deepEqual(page.validate(), [], '不填写经纬度也应通过本地校验');
+  assert.equal(calls.getLocation.length, 0);
+  assert.equal(calls.chooseLocation.length, 0);
 
   await page.submit();
   await flush(2);
@@ -523,12 +494,15 @@ test('小程序模拟：投稿页本地校验、位置选择与未配置云环�
   assert.match(fallbackModal.content, /稍后重试/);
   assert.equal(calls.setClipboardData.length, 0);
   assert.equal(page.data.form.name, '模拟谷店');
+  assert.equal(page.data.form.address, '上海市黄浦区模拟路 1 号');
   assert.equal(page.data.form.source_url, 'https://example.com/mini-sim');
   assert.equal(page.data.form.privacy_ack, true);
+  assert.equal(page.data.form.latitude, '');
+  assert.equal(page.data.form.longitude, '');
   assert.equal(page.data.submitting, false);
 });
 
-test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函数', async () => {
+test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函数且不伪造坐标', async () => {
   const mock = createWxMock({
     cloudResult: { ok: true, issue_number: 77 },
   });
@@ -540,10 +514,14 @@ test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函�
   await flush(2);
   assert.equal(page.data.cloudConfigured, true);
   page.onFieldInput({ currentTarget: { dataset: { field: 'name' } }, detail: { value: '云函数模拟谷店' } });
-  page.onFieldInput({ currentTarget: { dataset: { field: 'address' } }, detail: { value: '上海市黄浦区模拟路 2 号' } });
-  page.onFieldInput({ currentTarget: { dataset: { field: 'latitude' } }, detail: { value: '31.2385' } });
-  page.onFieldInput({ currentTarget: { dataset: { field: 'longitude' } }, detail: { value: '121.484' } });
-  page.onFieldInput({ currentTarget: { dataset: { field: 'source_url' } }, detail: { value: 'https://example.com/mini-cloud' } });
+  page.onFieldInput({
+    currentTarget: { dataset: { field: 'address' } },
+    detail: { value: '上海市黄浦区模拟路 2 号' },
+  });
+  page.onFieldInput({
+    currentTarget: { dataset: { field: 'source_url' } },
+    detail: { value: 'https://example.com/mini-cloud' },
+  });
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(3);
@@ -552,9 +530,16 @@ test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函�
   assert.ok(init && init.opts.env === 'test-env');
   assert.equal(call.opts.name, 'submitStoreIssue');
   assert.equal(call.opts.data.name, '云函数模拟谷店');
+  assert.equal(call.opts.data.address, '上海市黄浦区模拟路 2 号');
   assert.equal(call.opts.data.privacy_ack, true);
+  assert.equal(call.opts.data.latitude, undefined, '不得伪造纬度');
+  assert.equal(call.opts.data.longitude, undefined, '不得伪造经度');
+  assert.equal(call.opts.data.coordinate_precision, undefined, '无坐标时不应携带精度');
+  assert.equal(calls.getLocation.length, 0);
+  assert.equal(calls.chooseLocation.length, 0);
   assert.equal(page.data.submitting, false);
   assert.equal(page.data.form.name, '');
+  assert.equal(page.data.form.address, '');
   const okModal = calls.showModal.find((m) => m.title === '提交成功');
   assert.ok(okModal);
   assert.equal(okModal.content, '投稿编号：#77');

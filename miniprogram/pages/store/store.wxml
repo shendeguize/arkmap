@@ -29,8 +29,9 @@
           {{verifyLabel}}
         </view>
       </view>
-      <view class="store-location">{{store.mall}}{{store.floor ? ' · ' + store.floor : ''}}</view>
-      <view class="small store-address">{{store.address}}</view>
+      <view wx:if="{{store.mall || store.floor}}" class="store-location">{{store.mall}}{{store.floor ? ' · ' + store.floor : ''}}</view>
+      <view wx:if="{{store.address}}" class="small store-address">{{store.address}}</view>
+      <view wx:else class="small store-address">暂无地址</view>
       <view wx:if="{{precisionLabel === '门店位置'}}" class="notice location-notice">导航到门店位置，到店以现场为准</view>
       <view wx:elif="{{precisionLabel === '大致区域'}}" class="notice location-notice">位置为大致区域，到店以现场为准</view>
       <view wx:else class="notice location-notice">导航到商场，进店请按楼层查找，到店以现场为准</view>
@@ -47,13 +48,15 @@
       <view class="card-title">门店信息</view>
       <view class="info-row"><text class="info-key">方舟相关度</text><text class="info-val">{{levelLabel}}</text></view>
       <view class="info-row"><text class="info-key">商品类型</text><text class="info-val">{{productsText || '待核实'}}</text></view>
-      <view class="info-row"><text class="info-key">营业状态</text><text class="info-val">{{statusLabel}}</text></view>
+      <view class="info-row"><text class="info-key">门店状态</text><text class="info-val">{{statusLabel}}</text></view>
+      <view class="field-hint">状态非实时，到店前请先确认</view>
       <view wx:if="{{notesText}}" class="small store-notes">备注：{{notesText}}</view>
     </view>
 
-    <view class="card" wx:if="{{observations.length > 0}}">
+    <view class="card">
       <view class="card-title">近期目击</view>
       <view class="card-sub">目击只代表当时见过，不代表现在有货</view>
+      <view wx:if="{{observations.length === 0}}" class="small">暂无目击记录</view>
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">
           <view class="tag {{item.freshnessTone === 'good' ? 'tag-good' : 'tag-warn'}}">{{item.freshnessLabel}}</view>
@@ -68,8 +71,9 @@
       </view>
     </view>
 
-    <view class="card" wx:if="{{boxes.length > 0}}">
+    <view class="card">
       <view class="card-title">盒号信息</view>
+      <view wx:if="{{boxes.length === 0}}" class="small">暂无盒号信息</view>
       <view
         wx:for="{{boxes}}"
         wx:key="id"
@@ -92,6 +96,7 @@
     <view class="card">
       <view class="card-title">来源</view>
       <view class="card-sub">只整理事实、日期与公开链接，不复制原文和图片</view>
+      <view wx:if="{{sources.length === 0}}" class="small">暂无公开来源</view>
       <block wx:for="{{sources}}" wx:key="url">
         <view wx:if="{{showAllSources || index < 2}}" class="source-item">
           <view class="source-title">{{item.title}}</view>
@@ -110,7 +115,7 @@
   </block>
   <view class="sticky-space"></view>
   <view class="sticky-bar" wx:if="{{!loading && !error && store}}">
-    <button class="btn btn-primary" bindtap="openLocation">地图导航</button>
+    <button class="btn btn-primary" bindtap="openLocation" disabled="{{!store.latitude || !store.longitude}}">地图导航</button>
     <button class="btn" bindtap="submitObservation">补充目击</button>
     <button class="btn" bindtap="submitCorrection">纠错</button>
   </view>

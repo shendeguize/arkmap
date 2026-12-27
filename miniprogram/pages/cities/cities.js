@@ -46,7 +46,6 @@ Page({
     const city = e.currentTarget.dataset.city;
     if (!city) return;
     getApp().globalData.city = city;
-    getApp().globalData.lastLocation = null;
     try {
       wx.setStorageSync('arkmap:currentCity', city);
     } catch (err) {

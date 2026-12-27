@@ -1,0 +1,129 @@
+# 公开来源增量跟进（离线可运行）
+
+目标：上一轮来源跟进任务超时后，先建立最小可用的本地增量导入与去重闭环，
+再以只读工作流承载后续 dry-run；不联网抓取、不自动发布、不提交、不推送。
+
+## 文件
+
+- `scripts/research/source-follow.mjs`：候选校验、受信来源白名单、隐私扫描、去重与可选 `--apply` 导入。
+- `scripts/research/follow-inbox/`：本地候选 JSON 收件箱（默认空，`README.md` 说明格式）。
+- `.github/workflows/source-follow.yml`：每周一 03:30 UTC / 手动触发的只读 dry-run。
+- `tests/source-follow.test.mjs`：离线测试，仅在 `mktemp` 临时副本中写入。
+
+## 工作流权限与安全边界
+
+- `permissions: { contents: read }`（顶层与 job 均只读）；`persist-credentials: false`。
+- 无 `secrets` / `GITHUB_TOKEN`，无 `git commit/push`，无 `gh` 写入、无 Issue/PR、无自动发布或 Pages 派发。
+- 仅执行 `node scripts/research/source-follow.mjs --input scripts/research/follow-inbox --dry-run`，不写 `data/`。
+- `timeout-minutes: 5`，并发组 `source-follow` 不取消进行中任务。
+- 无 `pull_request` / `pull_request_target` 触发。
+
+## 本地使用
+
+```bash
+# 默认 dry-run：只校验、去重并打印 JSON 报告
+node scripts/research/source-follow.mjs --input scripts/research/follow-inbox --dry-run
+
+# 显式写入（仅追加 data/observations/ 的 community-reported 记录，不触碰门店/盒号）
+node scripts/research/source-follow.mjs --input scripts/research/follow-inbox --apply --report /tmp/source-follow-report.json
+```
+
+测试（必须在独立临时副本运行，避免在原目录产生写入）：
+
+```bash
+tmp=$(mktemp -d)
+cp -R . "$tmp/arkmap"
+(cd "$tmp/arkmap" && node --test tests/source-follow.test.mjs)
+```
+
+## 候选格式
+
+```json
+{
+  "candidates": [
+    {
+      "store_id": "store-sh-001",
+      "product_types": ["official_goods"],
+      "box_ids": [],
+      "observed_at": "2026-12-26",
+      "source": {
+        "type": "news_article",
+        "title": "公开来源标题",
+        "url": "https://www.thepaper.cn/newsDetail_forward_...",
+        "author": "公开作者",
+        "published_at": "2026-12-26",
+        "note": "仅结构化事实与链接"
+      },
+      "notes": "可选补充"
+    }
+  ]
+}
+```
+
+- 门店可用 `store_id`，或 `store_name`（+可选 `city`）且必须唯一匹配。
+- 盒号可用 `box_ids`（目录内 ID）或 `box_nos`（如 `"52"` / `"52.0"`，必须在目录内）。
+- 拒绝：非 `https`、带凭据或非标准端口、非受信域名、手机号/身份证/OpenID/邮箱等隐私内容、
+  非法或未来日期、未知门店/盒号、非法类型、超长字段。
+- 受信域名白名单在 `scripts/research/source-follow.mjs` 的 `TRUSTED_HOSTS` /
+  `TRUSTED_HOST_SUFFIXES` 中维护，仅包含现有数据已使用的公开平台；新增需代码审查。
+
+## 去重规则
+
+- URL 规范化（小写主机、去 `#`、去 `utm_*`/`spm`/`wfr` 等追踪参数、排序查询参数、去尾斜杠）后：
+  与现有 `data/` 中门店/盒号/目击来源链接重复则跳过；批内重复 URL 也跳过。
+- 组合键 `store_id|observed_at|box_ids|product_types` 与现有目击或批内候选重复则跳过。
+- 导入记录固定 `verification: "community-reported"`，按现有 Go 新鲜度阈值（≤1/7/30 天）写入 `freshness`；
+  不修改门店核验日期、不提升门店可见性、不写盒号目录，仍需现有审核流程人工确认。
+
+## 已知限制与风险
+
+- 离线导入（`source-follow.mjs`）本身不联网；自动发现由 `follow.mjs` 仅访问硬编码可信端点或现有门店来源 URL，其余候选仍需人工以 JSON 放入收件箱。
+- `--apply` 在本地写入后仍需运行 `npm run check` / `npm run build` 并人工审核，未接入自动发布。
+- 白名单为静态域名集合，不校验页面内容真实性；来源内容真伪仍需人工核对。
+- 工作流尚未在远端启用或演练（仅本地静态护栏测试）。
+
+## 自动发现（follow.mjs）
+
+在离线导入之上，`scripts/research/follow.mjs` 提供只读自动发现：
+
+- **硬编码可信端点**：仅 `OFFICIAL_ENDPOINTS` 中列出的公开端点（当前为明日方舟官网情报中心
+  `https://ak.hypergryph.com/news`，公开页面，实测无可用 RSS：常见 RSS 路径 404/307，
+  `robots.txt` 404）；CLI 不接受任意 URL，禁止重定向（`redirect: "manual"`，3xx 直接拒绝）、
+  仅接受 200、8 秒超时、1 MB 响应上限、串行请求、最小请求间隔 1500ms。
+- **现有门店来源变化跟踪**：对 `data/stores` 中已收录且通过受信域名白名单校验的来源 URL
+  计算内容哈希，按最近检查时间轮转，每次最多 `--max-store-urls`（默认 5）个；输出
+  `new` / `unchanged` / `changed` 状态，不保存正文。
+- **关键词与链接去重**：解析官网页面内嵌 `LATEST.list`，按关键词（通行认证/线下/周边/快闪/
+  联动/门店/预售/复刻/谷子/谷店/盲盒/亚克力）筛选；已存在于 `data/` 的来源链接不重复产出；
+  游标记录已见链接与标题哈希，标题变化标记 `title_changed`，新条目标记 `new`。
+- **6h 增量与 Actions cache 游标**：工作流每 6 小时运行一次（cron `30 */6 * * *`），
+  `--min-interval-hours 6` 跳过 6 小时内已检查的来源；游标 `.follow-cursor/state.json`
+  通过 `actions/cache/restore@v4` / `actions/cache/save@v4` 持久化；公开候选写入
+  `$RUNNER_TEMP/source-follow-candidates.json`，通过 `actions/upload-artifact@v4` 输出供人工审。
+- **权限与边界**：工作流仍为 `permissions: { contents: read }`，无 secrets、无 token、无 git
+  提交/推送、无 Issue/PR、无自动发布、无 Pages 派发；输出仅为公开候选 artifact。
+- **私人收件箱**：`scripts/research/follow-inbox/*.private.json` 被 `.gitignore` 忽略，且
+  `source-follow.mjs` 读取目录时显式跳过 `*.private.json`；自动发现不读取收件箱，也不把
+  正文或收件箱内容写入日志/输出（报告仅包含公开 URL、标题、关键词与哈希前 12 位）。
+- **受限来源**：需要登录、验证码或反爬的站点（如小红书站内、微博详情页等）不做自动抓取，
+  仍由人工整理为公开候选放入收件箱（`*.json`）后离线 dry-run。
+
+### 本地运行（只读，可写临时游标/输出）
+
+```bash
+tmp=$(mktemp -d)
+node scripts/research/follow.mjs \
+  --cursor "$tmp/state.json" \
+  --output "$tmp/candidates.json" \
+  --min-interval-hours 6 --min-interval-ms 1500 --max-store-urls 5
+```
+
+### 实测（2026-12-27，只读联网一次）
+
+- 官方端点 `https://ak.hypergryph.com/news`：HTTP 200（无重定向），页面标题“情报中心 - 明日方舟”，
+  内嵌 `LATEST.list` 可解析；`follow.mjs` 实测 `requests=1 candidates=2 changes=0 errors=0`，
+  候选示例 `https://ak.hypergryph.com/news/2804`（《明日方舟》制作组通讯#72期，2026-12-22，命中“复刻”）。
+- 常见 RSS 路径核验：`/rss.xml`、`/feed`、`/feed.xml` 均 404；`/news/rss` 为 307 重定向（已按策略拒绝）；
+  `https://ak.hypergryph.com/robots.txt` 404。
+- 现有门店来源变化跟踪：`--no-official --max-store-urls 1` 实测 `requests=1 changes=1 errors=0`，
+  检查 `https://baijiahao.baidu.com/s?for=pc&id=1858093782128482649` 得到内容哈希 `76f6e2c2ecdb`（`status=new`）。

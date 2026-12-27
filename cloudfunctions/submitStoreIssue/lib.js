@@ -145,7 +145,11 @@ function validateInput(event, now = new Date()) {
     if (!Array.isArray(e.box_nos) || e.box_nos.length > 10) errors.push('盒号数量过多');
     else if (e.box_nos.some((b) => typeof b !== 'string' || b.length > 20)) errors.push('盒号格式不合法');
   }
-  if (e.latitude !== undefined || e.longitude !== undefined) {
+  const hasLatitude = e.latitude !== undefined;
+  const hasLongitude = e.longitude !== undefined;
+  if (hasLatitude !== hasLongitude) {
+    errors.push('经纬度必须成对填写');
+  } else if (hasLatitude) {
     if (typeof e.latitude !== 'number' || typeof e.longitude !== 'number') {
       errors.push('经纬度必须是数字');
     } else if (!Number.isFinite(e.latitude) || !Number.isFinite(e.longitude)) {
@@ -166,7 +170,6 @@ function validateInput(event, now = new Date()) {
   if (e.type === 'new-store') {
     if (!e.name) errors.push('请填写门店名称');
     if (!e.address) errors.push('请填写地址');
-    if (typeof e.latitude !== 'number' || typeof e.longitude !== 'number') errors.push('请填写经纬度');
     if (!ALLOWED_LEVELS.includes(e.arknights_level)) errors.push('请选择方舟相关度');
     if (!Array.isArray(e.product_types) || e.product_types.length === 0) errors.push('请至少选择一种商品类型');
   }
@@ -178,7 +181,6 @@ function validateInput(event, now = new Date()) {
   }
   if (e.type === 'move') {
     if (!e.address) errors.push('搬迁请填写新地址');
-    if (typeof e.latitude !== 'number' || typeof e.longitude !== 'number') errors.push('搬迁请填写新经纬度');
   }
   return errors;
 }

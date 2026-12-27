@@ -33,7 +33,7 @@
       </view>
       <view class="trust-row">
         <view class="tag">单来源</view>
-        <view class="trust-text">暂不进入地图，等补充第二个独立来源。</view>
+        <view class="trust-text">暂不进入地图，等第二个来源。</view>
       </view>
     </view>
 
@@ -42,7 +42,7 @@
         <view class="card-title">更新与时效</view>
         <view class="small">更新于 {{updatedAt}}</view>
       </view>
-      <view class="card-sub">目击只代表某个时间见过或抽到过，不等于现在有现货，到店前请先确认。</view>
+      <view class="card-sub">目击只代表见过或抽到过，不等于现在有现货，到店前请先确认。</view>
     </view>
 
     <view class="card">
@@ -59,29 +59,11 @@
           <view class="fresh-item"><view class="fresh-num">{{freshness.confirmBeforeVisit}}</view><view class="small">8～30 天</view></view>
           <view class="fresh-item"><view class="fresh-num">{{freshness.historical}}</view><view class="small">超过 30 天</view></view>
         </view>
-        <view class="small">
-          超过 90 天未核对的门店会标为历史信息，只降低排序，不代表闭店。到店前请先确认。
-        </view>
-        <view class="divider"></view>
         <view class="info-row"><text class="info-key">{{cityName}}收录</text><text class="info-val">{{storeCount}} 家门店 · {{observationCount}} 条目击</text></view>
-        <view class="info-row"><text class="info-key">门店位置</text><text class="info-val">{{precision.store}} 家</text></view>
-        <view class="info-row"><text class="info-key">商场或建筑位置</text><text class="info-val">{{precision.mall}} 家</text></view>
-        <view class="info-row"><text class="info-key">大致区域</text><text class="info-val">{{precision.area}} 家</text></view>
-        <view class="small" style="margin-top: 10rpx;">
-          门店位置用于地图定位和导航。部分门店先标到商场或建筑，部分只标到大致区域，到店前请以现场为准。
-        </view>
+        <view class="small">门店位置用于地图标记和导航。</view>
         <view class="divider"></view>
-        <view class="sub-title">版权与来源</view>
-        <view class="small">
-          只整理事实、日期与公开链接，不批量搬运笔记和图片，也不使用官方 Logo、角色立绘或官方商品图。第三方内容不随本项目许可授权。不承诺实时库存、全国覆盖或所有投稿都会被处理，地图可能不完整。
-        </view>
-        <view class="sub-title">反馈与撤下</view>
-        <view class="small">
-          发现错误、过期、侵权或需要撤下的内容，可在 GitHub Issues 反馈。
-        </view>
-        <view class="divider"></view>
+        <view class="small">发现错误或需撤下，请在 GitHub Issues 反馈。</view>
         <view class="row wrap">
-          <button class="btn btn-small" data-url="{{schemaUrl}}" bindtap="copyLink">复制数据说明链接</button>
           <button class="btn btn-small" data-url="{{issuesUrl}}" bindtap="copyLink">复制反馈链接</button>
           <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私政策链接</button>
           <button class="btn btn-small" data-url="{{termsUrl}}" bindtap="copyLink">复制用户协议链接</button>

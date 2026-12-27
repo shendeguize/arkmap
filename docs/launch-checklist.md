@@ -33,8 +33,8 @@
 
 - [x] AppID → `project.config.json` 的 `appid`（实测已填，非 `touristappid`）
 - [ ] 小程序名称、头像/图标、简介、截图等审核素材
-- [ ] 用户隐私保护指引（定位、云函数、公开 Issue、内容安全等与实际一致）
-- [ ] `getLocation` / `chooseLocation` 接口权限
+- [ ] 用户隐私保护指引（不读取当前位置、无定位/地图选点权限、云函数、公开 Issue、内容安全等与实际一致）
+- [ ] 小程序接口权限与隐私保护指引核对：无定位版不申请 `getLocation` / `chooseLocation`，`app.json` 不声明位置权限与 `requiredPrivateInfos`（待后台核对）
 
 ### 云开发（完整上线需要）
 
@@ -59,7 +59,7 @@
 
 - [x] 微信开发者工具编译无报错、无 `touristappid`（模拟器冒烟 10 项通过，console/exception=0；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`、版本 `2026.12.27-0e6393a3`、30 家门店、未捕获异常 0，见 [testing.md](testing.md)）
 - [ ] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；`cli preview` 开发预览包已生成但未真机走查，模拟器仅覆盖只读浏览与表单本地交互） <!-- device:preview status:pending -->
-- [ ] 拒绝定位后仍可手动选城市和搜索（Node 模拟通过，真机未验收） <!-- device:denied status:pending -->
+- [ ] 禁用位置后仍可浏览谷店列表、搜索、手动选城市和门店详情（Node 模拟通过，真机未验收） <!-- device:denied status:pending -->
 - [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（仅 Node mock 45 项通过；dev 云函数仅验证 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期且未建 Issue；成功/隐私拒绝/限流/幂等/内容安全/5xx pending 真实联调未执行，真实数据库事务与 TTL 未验证）
 - [ ] 自动审核工作流（`auto-review.yml`）与 `rollback-auto` 回退演练（已本地接入、单元测试通过；默认关闭未启用，未在远端演练）
 - [ ] 审核材料中说明：非官方玩家工具、无交易/无公开社区、数据来源与时效、纠错撤下入口

@@ -17,6 +17,24 @@ const TYPE_OPTIONS = [
 
 const MANUAL_STORE_LABEL = '找不到门店，手动填写名称';
 
+const SUBMIT_TIMEOUT_MS = 15000;
+
+const PRIVACY_PATTERNS = [
+  { label: '手机号', re: /(^|[^0-9])1[3-9][0-9](?:[ -]?[0-9]{4}){2}(?![0-9])/ },
+  { label: '身份证号', re: /(^|[^0-9])[0-9]{17}[0-9Xx](?![0-9])/ },
+  { label: 'OpenID/wxid', re: /(openid|wxid[_-])/i },
+  { label: '邮箱', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/ },
+];
+
+function privacyFindings(text) {
+  const out = [];
+  if (typeof text !== 'string' || !text) return out;
+  for (const item of PRIVACY_PATTERNS) {
+    if (item.re.test(text) && !out.includes(item.label)) out.push(item.label);
+  }
+  return out;
+}
+
 const PRECISION_OPTIONS = [
   { value: 'mall', label: '商场/建筑' },
   { value: 'store', label: '门店' },
@@ -40,7 +58,6 @@ function publicFieldsFor(type) {
     return [
       '投稿类型、关联门店',
       '新商场、新楼层、新地址',
-      '新定位坐标与定位精度',
       '方舟相关度、商品类型、盒号',
       ...sourceFields,
     ];
@@ -56,8 +73,7 @@ function publicFieldsFor(type) {
   }
   return [
     '投稿类型',
-    '门店名称、商场、楼层、地址',
-    '门店或商场定位坐标与定位精度',
+    '门店名称、商场、楼层、地址（无需填写坐标）',
     '方舟相关度、商品类型、盒号',
     ...sourceFields,
   ];
@@ -102,7 +118,6 @@ Page({
     storeLabel: '请选择门店',
     manualStoreName: false,
     locationName: '',
-    showManualCoords: false,
     showRenameStore: false,
     submitting: false,
     errors: [],
@@ -382,41 +397,13 @@ Page({
     const field = e.currentTarget.dataset.field;
     if (!field) return;
     if (this.data.form.type === 'observation' && (field === 'mall' || field === 'floor')) return;
-    const patch = { ['form.' + field]: e.detail.value, errors: [] };
-    if (field === 'latitude' || field === 'longitude') patch.locationName = '';
+    const value = e.detail.value;
+    const patch = { ['form.' + field]: value, errors: [] };
     this.setData(patch);
-  },
-
-  toggleManualCoords() {
-    this.setData({ showManualCoords: !this.data.showManualCoords });
   },
 
   toggleRenameStore() {
     this.setData({ showRenameStore: !this.data.showRenameStore });
-  },
-
-  chooseLocation() {
-    wx.chooseLocation({
-      success: (res) => {
-        const form = {
-          ...this.data.form,
-          address: res.address || this.data.form.address,
-          latitude: String(res.latitude),
-          longitude: String(res.longitude),
-          coordinate_precision: 'store',
-        };
-        this.setData({
-          form,
-          precisionIndex: 1,
-          precisionLabel: '门店',
-          locationName: res.name || '',
-          errors: [],
-        });
-      },
-      fail: () => {
-        wx.showToast({ title: '未选择地点，可重试或手动填写坐标', icon: 'none' });
-      },
-    });
   },
 
   validate() {
@@ -424,25 +411,38 @@ Page({
     const errors = [];
     const needStore = ['update', 'observation', 'closure', 'move'].includes(f.type);
     if (needStore && !f.store_id && !f.name) errors.push('请选择门店或填写门店名称');
+    const trimmed = (value) => String(value || '').trim();
     if (f.type === 'new-store') {
-      if (!f.name) errors.push('请填写门店名称');
-      if (!f.address) errors.push('请填写地址');
-      if (!f.latitude || !f.longitude) errors.push('请在地图上选择地点，或手动填写坐标');
+      if (!trimmed(f.name)) errors.push('请填写门店名称');
+      if (!trimmed(f.address)) errors.push('请填写地址');
       if (!f.arknights_level) errors.push('请选择方舟相关度');
     }
     if (['new-store', 'update', 'observation'].includes(f.type) && (!f.product_types || f.product_types.length === 0)) {
       errors.push('请至少选择一种商品类型');
     }
     if (f.type === 'move') {
-      if (!f.address) errors.push('请填写新地址');
-      if (!f.latitude || !f.longitude) errors.push('请在地图上选择新地点，或手动填写坐标');
+      if (!trimmed(f.address)) errors.push('请填写新地址');
     }
-    const lat = Number(f.latitude);
-    const lng = Number(f.longitude);
-    if (f.latitude !== '' && (!Number.isFinite(lat) || lat < -90 || lat > 90)) errors.push('纬度格式不正确');
-    if (f.longitude !== '' && (!Number.isFinite(lng) || lng < -180 || lng > 180)) errors.push('经度格式不正确');
+    const latRaw = trimmed(f.latitude);
+    const lngRaw = trimmed(f.longitude);
+    const lat = Number(latRaw);
+    const lng = Number(lngRaw);
+    if (latRaw !== '' && (!Number.isFinite(lat) || lat < -90 || lat > 90)) errors.push('纬度格式不正确');
+    if (lngRaw !== '' && (!Number.isFinite(lng) || lng < -180 || lng > 180)) errors.push('经度格式不正确');
     if (!f.visited_at || !/^\d{4}-\d{2}-\d{2}$/.test(f.visited_at)) errors.push('请选择探访日期');
-    if (!f.source_url || !/^https?:\/\//i.test(f.source_url)) errors.push('请填写以 http:// 或 https:// 开头的公开链接');
+    if (!trimmed(f.source_url) || !/^https?:\/\/[^\s]+$/i.test(trimmed(f.source_url))) {
+      errors.push('请填写以 http:// 或 https:// 开头的公开链接');
+    }
+    const findings = [];
+    for (const key of Object.keys(f)) {
+      if (key === 'requestId' || key === 'product_types') continue;
+      for (const item of privacyFindings(f[key])) {
+        if (!findings.includes(item)) findings.push(item);
+      }
+    }
+    if (findings.length > 0) {
+      errors.push('内容疑似包含隐私信息（' + findings.join('、') + '），请删除后再提交');
+    }
     if (!f.privacy_ack) errors.push('请勾选隐私确认');
     return errors;
   },
@@ -492,17 +492,22 @@ Page({
       return;
     }
     const f = this.data.form;
+    const text = (value) => String(value || '').trim();
+    const latRaw = text(f.latitude);
+    const lngRaw = text(f.longitude);
+    const hasCoords = latRaw !== '' && lngRaw !== '';
     const payload = {
       type: f.type,
       city: f.city,
-      store_id: f.store_id || undefined,
-      name: f.name,
-      mall: f.type === 'observation' ? undefined : f.mall || undefined,
-      floor: f.type === 'observation' ? undefined : f.floor || undefined,
-      address: f.address || undefined,
-      latitude: f.latitude === '' ? undefined : Number(f.latitude),
-      longitude: f.longitude === '' ? undefined : Number(f.longitude),
-      coordinate_precision: f.coordinate_precision,
+      store_id: text(f.store_id) || undefined,
+      name: text(f.name),
+      mall: f.type === 'observation' ? undefined : text(f.mall) || undefined,
+      floor: f.type === 'observation' ? undefined : text(f.floor) || undefined,
+      address: text(f.address) || undefined,
+      latitude: hasCoords ? Number(latRaw) : undefined,
+      longitude: hasCoords ? Number(lngRaw) : undefined,
+      coordinate_precision:
+        (f.type === 'new-store' || f.type === 'move') && !hasCoords ? undefined : f.coordinate_precision,
       arknights_level: f.arknights_level,
       product_types: f.product_types,
       box_nos: String(f.box_nos || '')
@@ -510,9 +515,9 @@ Page({
         .map((s) => s.trim())
         .filter(Boolean),
       visited_at: f.visited_at,
-      source_url: f.source_url,
+      source_url: text(f.source_url),
       source_type: f.source_type,
-      notes: f.notes || undefined,
+      notes: text(f.notes) || undefined,
       privacy_ack: f.privacy_ack,
       requestId: f.requestId,
     };
@@ -531,48 +536,67 @@ Page({
     try {
       if (!wx.cloud) throw new Error('提交暂不可用');
       wx.cloud.init({ env: config.cloudEnv, traceUser: false });
-      const res = await wx.cloud.callFunction({
-        name: 'submitStoreIssue',
-        data: payload,
+      const timeoutMs =
+        Number(this.submitTimeoutMs) > 0 ? Number(this.submitTimeoutMs) : SUBMIT_TIMEOUT_MS;
+      let timer = null;
+      const res = await Promise.race([
+        wx.cloud.callFunction({
+          name: 'submitStoreIssue',
+          data: payload,
+        }),
+        new Promise((resolve, reject) => {
+          timer = setTimeout(() => {
+            const timeoutError = new Error('提交超时');
+            timeoutError.code = 'TIMEOUT';
+            reject(timeoutError);
+          }, timeoutMs);
+        }),
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
       });
-      const result = (res && res.result) || {};
-      if (!result.ok) {
+      const result = res && typeof res === 'object' ? res.result : null;
+      const issueNumber = result ? Number(result.issue_number) : NaN;
+      const hasIssueNumber = Number.isInteger(issueNumber) && issueNumber > 0;
+      if (!result || result.ok !== true) {
         const error = new Error('提交失败');
-        error.code = result.code || '';
+        error.code = (result && result.code) || '';
+        throw error;
+      }
+      if (!hasIssueNumber) {
+        const error = new Error('回执无效');
+        error.code = 'INVALID_RECEIPT';
         throw error;
       }
       wx.showModal({
         title: '提交成功',
-        content: result.issue_number
-          ? '投稿编号：#' + result.issue_number
-          : '已提交，投稿编号暂未返回',
+        content: '投稿编号：#' + issueNumber,
         showCancel: false,
       });
+      const resetForm = {
+        ...this.data.form,
+        ...blankStoreFields(),
+        store_id: '',
+        name: '',
+        box_nos: '',
+        visited_at: geo.todayString(),
+        source_url: '',
+        notes: '',
+        privacy_ack: false,
+        requestId: makeRequestId(),
+      };
       this.setData(
         {
           submitting: false,
           errors: [],
           locationName: '',
-          showManualCoords: false,
           showRenameStore: false,
           manualStoreName: false,
-          form: {
-            ...this.data.form,
-            store_id: '',
-            name: '',
-            mall: '',
-            floor: '',
-            address: '',
-            latitude: '',
-            longitude: '',
-            box_nos: '',
-            source_url: '',
-            notes: '',
-            privacy_ack: false,
-            requestId: makeRequestId(),
-          },
+          form: resetForm,
         },
-        () => this.applyStoreOptions()
+        () => {
+          this.syncPickers(resetForm);
+          this.applyStoreOptions();
+        }
       );
     } catch (err) {
       this.restoreFormSnapshot(snapshot);
@@ -581,6 +605,38 @@ Page({
         wx.showModal({
           title: '投稿正在处理中',
           content: '已保留你填写的内容，请勿重复提交，请稍后重试。',
+          showCancel: false,
+        });
+        return;
+      }
+      if (err && err.code === 'TIMEOUT') {
+        wx.showModal({
+          title: '提交失败',
+          content: '提交超时，已保留你填写的内容，请稍后重试。',
+          showCancel: false,
+        });
+        return;
+      }
+      if (err && err.code === 'INVALID_RECEIPT') {
+        wx.showModal({
+          title: '提交失败',
+          content: '提交结果暂未确认，已保留你填写的内容，请稍后重试。',
+          showCancel: false,
+        });
+        return;
+      }
+      if (err && err.code === 'RATE_LIMITED') {
+        wx.showModal({
+          title: '提交失败',
+          content: '今天提交次数已达上限，明天再来吧。已保留你填写的内容。',
+          showCancel: false,
+        });
+        return;
+      }
+      if (err && err.code === 'VALIDATION_FAILED') {
+        wx.showModal({
+          title: '提交失败',
+          content: '提交内容未通过校验，已保留你填写的内容，请检查后重试。',
           showCancel: false,
         });
         return;

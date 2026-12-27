@@ -1,7 +1,13 @@
 .lead {
-  margin: 4rpx 4rpx 20rpx;
+  margin: 4rpx 4rpx 8rpx;
   color: #33423a;
   font-size: 26rpx;
+  line-height: 1.6;
+}
+.lead-note {
+  margin: 0 4rpx 20rpx;
+  color: #5d6b62;
+  font-size: 22rpx;
   line-height: 1.6;
 }
 .card {
@@ -61,4 +67,30 @@
 }
 .more-arrow.open {
   transform: rotate(-90deg);
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #e7ede7;
+}
+.action-text {
+  flex: 1;
+  min-width: 0;
+}
+.action-title {
+  color: #17201b;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.action-row .action-btn {
+  flex: 0 0 auto;
+  margin: 0;
+  width: 120rpx;
+  height: 56rpx;
+  padding: 0;
+  box-sizing: border-box;
 }

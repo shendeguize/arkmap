@@ -1,7 +1,6 @@
 App({
   globalData: {
     city: 'shanghai',
-    lastLocation: null,
   },
   onLaunch() {
     try {

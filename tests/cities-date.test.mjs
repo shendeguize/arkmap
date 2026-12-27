@@ -75,20 +75,24 @@ test('城市页：远程 manifest 的新日期同样按日期展示', async () =
   assert.equal(page.data.cities[0].version, undefined);
 });
 
-test('城市页：选择城市写入存储并清除内存定位，清缓存刷新功能保留', async () => {
+test('城市页：选择城市写入存储并回到附近页，不依赖内存定位，清缓存刷新功能保留', async () => {
   const mock = createWxMock({});
   const { page, app, storage, calls } = loadPage('pages/cities/cities.js', {
     wxMock: mock,
     config: { dataBaseUrl: '' },
-    appData: { city: 'shanghai', lastLocation: { latitude: 31.2, longitude: 121.4 } },
+    appData: { city: 'shanghai' },
   });
   page.onLoad();
   await flush(3);
+  const initialLocation = app.globalData.lastLocation;
+  assert.ok(initialLocation == null, '无定位版不应初始化内存定位');
   page.chooseCity({ currentTarget: { dataset: { city: 'shanghai' } } });
   assert.equal(storage.get('arkmap:currentCity'), 'shanghai');
   assert.equal(app.globalData.city, 'shanghai');
-  assert.equal(app.globalData.lastLocation, null);
+  assert.equal(app.globalData.lastLocation, initialLocation, '选择城市不应读写内存定位');
   assert.equal(calls.switchTab[0].url, '/pages/nearby/nearby');
+  assert.equal(calls.getLocation.length, 0);
+  assert.equal(calls.chooseLocation.length, 0);
 
   page.clearCache();
   assert.match(String(calls.showToast[0].title), /重新获取/);

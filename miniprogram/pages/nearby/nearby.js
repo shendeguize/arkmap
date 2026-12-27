@@ -1,6 +1,5 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
-const geo = require('../../utils/geo.js');
 const {
   LEVEL_LABELS,
   VERIFY_LABELS,
@@ -15,29 +14,14 @@ const LEVEL_FILTERS = [
   { value: 'some-plus', label: '有方舟谷+' },
   { value: 'main-many', label: '主营/较多' },
 ];
-const RADIUS_FILTERS = [
-  { value: 0, label: '不限距离' },
-  { value: 3, label: '3km 内' },
-  { value: 10, label: '10km 内' },
-];
-const LOCATE_TIMEOUT_MS = 15000;
-
-function isExplicitLocationDenial(err) {
-  const msg = String((err && (err.errMsg || err.message)) || '').toLowerCase();
-  return /auth\s*den(?:y|ied)/.test(msg) || /user\s*den(?:y|ied)/.test(msg);
-}
-
 function dateText(value) {
   if (typeof value !== 'string') return '';
   const raw = value.trim();
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
 }
 
-function sortStores(stores, hasLocation) {
+function sortStores(stores) {
   return [...stores].sort((a, b) => {
-    if (hasLocation && a.distance != null && b.distance != null) {
-      if (a.distance !== b.distance) return a.distance - b.distance;
-    }
     const lv = (LEVEL_WEIGHT[a.arknights_level] ?? 9) - (LEVEL_WEIGHT[b.arknights_level] ?? 9);
     if (lv !== 0) return lv;
     const vv = (VERIFY_WEIGHT[a.verification] ?? 9) - (VERIFY_WEIGHT[b.verification] ?? 9);
@@ -57,9 +41,6 @@ Page({
     mapScale: 12,
     loading: true,
     error: '',
-    locationState: 'idle',
-    hasLocation: false,
-    locationText: '推荐排序',
     source: 'bundled',
     stale: false,
     version: '',
@@ -68,9 +49,9 @@ Page({
     totalCount: 0,
     levelFilter: 'all',
     verifyFilter: 'all',
-    radiusFilter: 0,
+    mallFilter: 'all',
     levelFilters: LEVEL_FILTERS,
-    radiusFilters: RADIUS_FILTERS,
+    mallFilters: [{ value: 'all', label: '全部商圈' }],
     skeletonItems: [1, 2, 3],
   },
 
@@ -82,43 +63,23 @@ Page({
     if (this.loaded) this.load();
   },
 
-  onUnload() {
-    this.cancelPendingLocate();
-  },
-
   async onPullDownRefresh() {
     await this.load();
     wx.stopPullDownRefresh();
   },
 
-  cancelPendingLocate() {
-    if (this._locateTimer) {
-      clearTimeout(this._locateTimer);
-      this._locateTimer = null;
-    }
-    this._locatePending = false;
-    this._locateSeq = (this._locateSeq || 0) + 1;
-    return this._locateSeq;
-  },
-
-  async load() {
-    this.cancelPendingLocate();
-    const patch = { loading: true, error: '' };
-    if (this.data.locationState === 'loading') {
-      patch.locationState = this.data.hasLocation ? 'granted' : 'idle';
-    }
-    this.setData(patch);
+  async load(options = {}) {
+    const city = getApp().globalData.city || config.defaultCity;
+    const cityChanged = Boolean(this.loaded && this.city && this.city !== city);
+    const resetFilters = Boolean(options.resetFilters || !this.loaded || cityChanged);
+    this.setData({ loading: true, error: '' });
     try {
-      const city = getApp().globalData.city || config.defaultCity;
       const result = await data.loadCityData(city);
       this.cityPkg = result.cityPkg;
       this.city = city;
       this.loaded = true;
-      const userLoc = getApp().globalData.lastLocation;
       const baseStores = (result.cityPkg.stores || []).map((store) => ({
         ...store,
-        distance: null,
-        distanceText: '',
         levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
         verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
         statusLabel: STATUS_LABELS[store.status] || store.status,
@@ -126,7 +87,19 @@ Page({
         verifyDateText: dateText(store.last_verified_at) || '未知',
         trusted: ['reviewed', 'published', 'corroborated'].includes(store.verification),
       }));
-      this.allStores = baseStores.map((store) => this.withDistance(store, userLoc));
+      this.allStores = baseStores;
+      const malls = [];
+      for (const store of baseStores) {
+        if (store.mall && !malls.includes(store.mall)) malls.push(store.mall);
+      }
+      const mallFilters = [
+        { value: 'all', label: '全部商圈' },
+        ...malls.map((mall) => ({ value: mall, label: mall })),
+      ];
+      const keepMall =
+        !resetFilters && mallFilters.some((item) => item.value === this.data.mallFilter)
+          ? this.data.mallFilter
+          : 'all';
       this.setData(
         {
           city,
@@ -140,14 +113,12 @@ Page({
             dateText(result.cityPkg.updated_at) ||
             dateText(result.manifest && result.manifest.generated_at) ||
             '未知',
-          hasLocation: Boolean(userLoc),
-          locationState: userLoc ? 'granted' : 'idle',
-          locationText: userLoc ? '已按距离排序' : '推荐排序',
-          radiusFilter: userLoc ? this.data.radiusFilter : 0,
-          mapCenter: userLoc
-            ? { lat: userLoc.latitude, lng: userLoc.longitude }
-            : this.cityCenter(baseStores),
-          mapScale: userLoc ? 13 : 12,
+          levelFilter: resetFilters ? 'all' : this.data.levelFilter,
+          verifyFilter: resetFilters ? 'all' : this.data.verifyFilter,
+          mallFilter: keepMall,
+          mallFilters,
+          mapCenter: this.cityCenter(baseStores),
+          mapScale: 12,
           totalCount: baseStores.length,
         },
         () => this.applyFilters()
@@ -169,15 +140,12 @@ Page({
     };
   },
 
-  withDistance(store, loc) {
-    if (!loc) return { ...store, distance: null, distanceText: '' };
-    const km = geo.haversineKm(loc.latitude, loc.longitude, store.latitude, store.longitude);
-    return { ...store, distance: km, distanceText: geo.formatDistance(km) };
-  },
-
   applyFilters() {
-    const { levelFilter, verifyFilter, radiusFilter, hasLocation } = this.data;
+    const { levelFilter, verifyFilter, mallFilter } = this.data;
     const filtered = (this.allStores || []).filter((store) => {
+      if (mallFilter !== 'all' && store.mall !== mallFilter) {
+        return false;
+      }
       if (levelFilter === 'some-plus' && !['some', 'many', 'main'].includes(store.arknights_level)) {
         return false;
       }
@@ -187,12 +155,10 @@ Page({
       if (verifyFilter === 'verified' && !store.trusted) {
         return false;
       }
-      if (hasLocation && radiusFilter > 0 && (store.distance == null || store.distance > radiusFilter)) {
-        return false;
-      }
       return true;
     });
-    const sorted = sortStores(filtered, hasLocation);
+    const sorted = sortStores(filtered);
+    const mapCenter = this.cityCenter(sorted.length ? sorted : this.allStores || []);
     const topMarkers = sorted.slice(0, 50);
     const markers = topMarkers.map((store, index) => ({
       id: index,
@@ -214,110 +180,9 @@ Page({
       stores: sorted,
       markers,
       markerStores: topMarkers,
+      mapCenter,
       visibleCount: sorted.length,
     });
-  },
-
-  locate() {
-    if (this._locatePending || this.data.locationState === 'loading') return;
-    if (!this.cityPkg) {
-      wx.showToast({ title: '门店信息还在加载', icon: 'none' });
-      return;
-    }
-    const seq = this.cancelPendingLocate();
-    const startedCity = getApp().globalData.city || config.defaultCity;
-    this._locatePending = true;
-    this.setData({ locationState: 'loading' });
-
-    const cityChanged = () => (getApp().globalData.city || config.defaultCity) !== startedCity;
-    const settle = () => {
-      if (!this._locatePending || this._locateSeq !== seq) return false;
-      this._locatePending = false;
-      if (this._locateTimer) {
-        clearTimeout(this._locateTimer);
-        this._locateTimer = null;
-      }
-      return true;
-    };
-    const applySuccess = (loc) => {
-      if (!settle()) return;
-      if (cityChanged()) {
-        this.setData({ locationState: this.data.hasLocation ? 'granted' : 'idle' });
-        return;
-      }
-      getApp().globalData.lastLocation = { latitude: loc.latitude, longitude: loc.longitude };
-      this.allStores = (this.allStores || []).map((store) =>
-        this.withDistance(store, getApp().globalData.lastLocation)
-      );
-      this.setData(
-        {
-          locationState: 'granted',
-          hasLocation: true,
-          locationText: '已按距离排序',
-          mapCenter: { lat: loc.latitude, lng: loc.longitude },
-          mapScale: 13,
-        },
-        () => this.applyFilters()
-      );
-      wx.showToast({ title: '已按距离排序', icon: 'none' });
-    };
-    const applyFailure = (err) => {
-      if (!settle()) return;
-      if (cityChanged()) {
-        this.setData({ locationState: this.data.hasLocation ? 'granted' : 'idle' });
-        return;
-      }
-      const denied = isExplicitLocationDenial(err);
-      const text = denied ? '未授权定位，可手动选城市' : '定位暂不可用，可手动选城市';
-      getApp().globalData.lastLocation = null;
-      this.allStores = (this.allStores || []).map((store) => this.withDistance(store, null));
-      this.setData(
-        {
-          locationState: denied ? 'denied' : 'unavailable',
-          hasLocation: false,
-          radiusFilter: 0,
-          locationText: text,
-          mapCenter: this.cityCenter(this.allStores),
-          mapScale: 12,
-        },
-        () => this.applyFilters()
-      );
-      wx.showToast({ title: text, icon: 'none' });
-    };
-
-    this._locateTimer = setTimeout(() => {
-      this._locateTimer = null;
-      applyFailure(null);
-    }, LOCATE_TIMEOUT_MS);
-
-    try {
-      wx.getLocation({
-        type: 'gcj02',
-        success: applySuccess,
-        fail: applyFailure,
-      });
-    } catch (err) {
-      applyFailure(err);
-    }
-  },
-
-  clearLocation() {
-    this.cancelPendingLocate();
-    getApp().globalData.lastLocation = null;
-    this.allStores = (this.allStores || []).map((store) =>
-      this.withDistance(store, null)
-    );
-    this.setData(
-      {
-        hasLocation: false,
-        locationState: 'idle',
-        radiusFilter: 0,
-        locationText: '推荐排序',
-        mapCenter: this.cityCenter(this.allStores),
-        mapScale: 12,
-      },
-      () => this.applyFilters()
-    );
   },
 
   setLevelFilter(e) {
@@ -326,14 +191,10 @@ Page({
     this.setData({ levelFilter: value }, () => this.applyFilters());
   },
 
-  setRadiusFilter(e) {
-    const value = Number(e.currentTarget.dataset.value) || 0;
-    if (!this.data.hasLocation) {
-      wx.showToast({ title: '先定位才能按距离筛选', icon: 'none' });
-      return;
-    }
-    if (value === this.data.radiusFilter) return;
-    this.setData({ radiusFilter: value }, () => this.applyFilters());
+  setMallFilter(e) {
+    const value = e.currentTarget.dataset.value;
+    if (!value || value === this.data.mallFilter) return;
+    this.setData({ mallFilter: value }, () => this.applyFilters());
   },
 
   toggleVerifyFilter() {
@@ -344,7 +205,7 @@ Page({
   },
 
   clearFilters() {
-    this.setData({ levelFilter: 'all', verifyFilter: 'all', radiusFilter: 0 }, () => this.applyFilters());
+    this.setData({ levelFilter: 'all', verifyFilter: 'all', mallFilter: 'all' }, () => this.applyFilters());
   },
 
   onMarkerTap(e) {
@@ -367,10 +228,6 @@ Page({
 
   goSearch() {
     wx.switchTab({ url: '/pages/search/search' });
-  },
-
-  goSources() {
-    wx.switchTab({ url: '/pages/sources/sources' });
   },
 
   onShareAppMessage() {

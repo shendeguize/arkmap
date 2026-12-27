@@ -16,6 +16,7 @@
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
   </view>
   <block wx:else>
+    <view wx:if="{{cities.length === 0}}" class="empty">暂无可选城市</view>
     <view
       wx:for="{{cities}}"
       wx:key="key"

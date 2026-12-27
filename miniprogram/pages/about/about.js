@@ -1,4 +1,5 @@
 const config = require('../../config.js');
+const data = require('../../utils/data.js');
 
 Page({
   data: {
@@ -14,7 +15,44 @@ Page({
   },
 
   copyLink(e) {
-    const url = e.currentTarget.dataset.url;
-    if (url) wx.setClipboardData({ data: url });
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const url = dataset.url;
+    if (!url) {
+      wx.showToast({ title: '暂无可复制的链接', icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: url,
+      fail: () => {
+        wx.showToast({ title: '复制失败，请稍后重试', icon: 'none' });
+      },
+    });
+  },
+
+  clearLocalData() {
+    wx.showModal({
+      title: '清理本机数据',
+      content: '将清除本机保存的城市、搜索记录与地图数据，不会影响已公开的投稿，也不会修改微信授权设置。',
+      confirmText: '清理',
+      success: (res) => {
+        if (res && res.confirm) this.confirmClearLocalData();
+      },
+      fail: () => {
+        wx.showToast({ title: '操作失败，请稍后重试', icon: 'none' });
+      },
+    });
+  },
+
+  confirmClearLocalData() {
+    try {
+      data.clearCache();
+      const app = getApp();
+      if (app && app.globalData) {
+        app.globalData.city = config.defaultCity;
+      }
+      wx.showToast({ title: '已清理本机数据', icon: 'none' });
+    } catch (err) {
+      wx.showToast({ title: '清理失败，请稍后重试', icon: 'none' });
+    }
   },
 });

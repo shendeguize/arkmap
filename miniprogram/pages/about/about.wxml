@@ -2,6 +2,7 @@
   <view class="lead">
     arkmap 是玩家整理的《明日方舟》非官方谷店地图。
   </view>
+  <view class="lead-note">信息来自公开来源与玩家投稿，可能过期，到店前请以现场为准。</view>
 
   <view class="card">
     <view class="entries">
@@ -31,32 +32,24 @@
     </view>
     <view wx:if="{{showMore}}">
       <view class="divider"></view>
-      <view class="sub-title">说明</view>
       <view class="small">
-        arkmap 是非官方玩家工具，与鹰角网络 / 明日方舟官方无关，不提供登录、交易、评论或私信，也不承诺实时库存。
-      </view>
-      <view class="sub-title">定位</view>
-      <view class="small">
-        只有你主动点击“使用我的位置”或“重新定位”时，才会获取一次定位。坐标只在本机内存中用于距离排序和地图显示，不上传、不写日志；拒绝定位仍可手动选择城市。
-      </view>
-      <view class="sub-title">定位清除</view>
-      <view class="small">
-        点击“取消定位”、切换城市、重新定位失败或彻底关闭小程序后会清除定位；仅退出附近页或切到后台不会清除。
-      </view>
-      <view class="sub-title">投稿</view>
-      <view class="small">
-        投稿不需要登录，请勿填写个人信息或你的当前位置。投稿中的门店或商场位置会随投稿公开。
+        这是非官方玩家工具，与鹰角网络及《明日方舟》官方无关。目击记录不代表实时库存，到店前请先确认。
       </view>
       <view class="small" style="margin-top: 10rpx;">
-        为防止重复提交和频繁投稿，我们会使用经过处理的账号标识。
+        我们不读取你的当前位置。导航由微信提供。
       </view>
-      <view class="sub-title">投稿公开内容</view>
-      <view class="small">
-        投稿内容会进入公开页面，审核通过后公开展示，包括门店名称、地址、门店或商场位置、盒号、探访日期、公开来源链接和补充说明。投稿页不会自动使用你的当前位置，地图选点只用于选择门店或商场位置，所选位置会随投稿公开。
+      <view class="small" style="margin-top: 10rpx;">
+        报料会直接公开在 GitHub，可能包含所选门店的位置。请勿填写个人信息。审核通过后才会更新地图。为防止重复提交和滥用，我们使用经处理的账号标识。
       </view>
-      <view class="sub-title">版权与许可</view>
-      <view class="small">
-        代码以 MIT 许可开放，项目自行整理的结构化数据以 CC BY 4.0 许可开放。第三方商品图片、笔记、官方美术和带非商业限制的数据库不随本项目许可授权。不使用官方 Logo、角色立绘或官方商品图作为项目素材。
+      <view class="action-row">
+        <view class="action-text">
+          <view class="action-title">清理本机数据</view>
+          <view class="small">清理本机数据会删除已选城市、搜索记录和地图缓存，不会删除公开报料。</view>
+        </view>
+        <button class="btn btn-small action-btn" bindtap="clearLocalData">清理</button>
+      </view>
+      <view class="small" style="margin-top: 10rpx;">
+        代码以 MIT 许可开放，数据以 CC BY 4.0 许可开放；第三方内容不随本项目许可授权。
       </view>
     </view>
   </view>

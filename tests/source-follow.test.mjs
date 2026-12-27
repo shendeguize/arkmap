@@ -1,0 +1,517 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  canonicalizeUrl,
+  isTrustedHost,
+  runSourceFollow,
+  validatePublicSourceUrl,
+} from '../scripts/research/source-follow.mjs';
+import { validateData } from '../scripts/lib/validate.mjs';
+import { loadData } from '../scripts/lib/io.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = path.join(ROOT, 'scripts/research/source-follow.mjs');
+const NOW = new Date('2026-12-27T12:00:00Z');
+
+function makeRoot(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-source-follow-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(path.join(ROOT, 'data'), path.join(dir, 'data'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'schemas'), path.join(dir, 'schemas'), { recursive: true });
+  return dir;
+}
+
+function writeBatch(dir, name, candidates) {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, JSON.stringify({ candidates }, null, 2) + '\n');
+  return file;
+}
+
+function candidate(overrides = {}) {
+  return {
+    store_id: 'store-sh-001',
+    product_types: ['official_goods'],
+    box_ids: [],
+    observed_at: '2026-12-26',
+    source: {
+      type: 'news_article',
+      title: '公开来源线索',
+      url: 'https://www.thepaper.cn/newsDetail_forward_99999999',
+      author: '公开作者',
+      published_at: '2026-12-26',
+      note: '仅用于离线测试',
+    },
+    notes: '离线测试候选',
+    ...overrides,
+  };
+}
+
+test('来源 URL 校验：仅受信公开 https 域名，拒绝 http/凭据/非白名单/追踪参数规范化', () => {
+  assert.equal(isTrustedHost('www.thepaper.cn'), true);
+  assert.equal(isTrustedHost('evil.example.com'), false);
+  assert.equal(validatePublicSourceUrl('https://www.thepaper.cn/newsDetail_forward_1').ok, true);
+  assert.equal(validatePublicSourceUrl('http://www.thepaper.cn/newsDetail_forward_1').ok, false);
+  assert.equal(validatePublicSourceUrl('https://user:pass@www.thepaper.cn/a').ok, false);
+  assert.equal(validatePublicSourceUrl('https://www.thepaper.cn:8443/a').ok, false);
+  assert.equal(validatePublicSourceUrl('https://evil.example.com/a').ok, false);
+  assert.equal(validatePublicSourceUrl('https://weibo.com.evil.example/a').ok, false);
+  assert.equal(validatePublicSourceUrl('javascript:alert(1)').ok, false);
+  const normalized = canonicalizeUrl(
+    'https://www.bilibili.com/video/BV1xx/?utm_source=share&spm_id_from=1&b=2&a=1#frag'
+  );
+  assert.equal(normalized, 'https://www.bilibili.com/video/BV1xx?a=1&b=2');
+});
+
+test('dry-run：合法候选仅进入计划，不写入 data/ 且不修改门店/盒号', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  writeBatch(input, 'batch.json', [candidate()]);
+  const beforeStores = fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8');
+  const beforeObs = fs.readdirSync(path.join(root, 'data/observations')).sort();
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.mode, 'dry-run');
+  assert.equal(report.scanned, 1);
+  assert.equal(report.accepted, 1);
+  assert.equal(report.applied, 0);
+  assert.equal(report.planned[0].id, 'obs-sh-017');
+  assert.deepEqual(fs.readdirSync(path.join(root, 'data/observations')).sort(), beforeObs);
+  assert.equal(fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8'), beforeStores);
+});
+
+test('apply：追加 community-reported 目击并通过现有数据校验，二次运行幂等', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  writeBatch(input, 'batch.json', [candidate()]);
+  const report = runSourceFollow({ root, input, apply: true, now: NOW });
+  assert.equal(report.accepted, 1);
+  assert.equal(report.applied, 1);
+  const file = path.join(root, 'data/observations/obs-sh-017.json');
+  const obs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(obs.id, 'obs-sh-017');
+  assert.equal(obs.store_id, 'store-sh-001');
+  assert.equal(obs.verification, 'community-reported');
+  assert.equal(obs.freshness, 'recent');
+  assert.equal(obs.source_url, 'https://www.thepaper.cn/newsDetail_forward_99999999');
+  assert.equal(obs.product_types[0], 'official_goods');
+  const validation = validateData(loadData(root), { root, now: NOW });
+  assert.deepEqual(validation.errors, []);
+
+  const second = runSourceFollow({ root, input, apply: true, now: NOW });
+  assert.equal(second.accepted, 0);
+  assert.equal(second.applied, 0);
+  assert.equal(second.duplicates.length, 1);
+  assert.match(second.duplicates[0].reason, /来源链接已存在/);
+});
+
+test('去重：现有 URL（含追踪参数）、批内 URL、现有与批内 门店/日期/商品组合', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  writeBatch(input, 'batch.json', [
+    // 现有来源链接，仅多了 utm 参数与结尾斜杠，应规范化后判重
+    candidate({
+      source: {
+        type: 'news_article',
+        title: '重复来源',
+        url: 'https://www.jiemian.com/article/11984362.html/?utm_source=test#top',
+      },
+    }),
+    // 批内第一条有效候选
+    candidate(),
+    // 批内重复 URL
+    candidate({
+      source: {
+        type: 'news_article',
+        title: '批内重复',
+        url: 'https://www.thepaper.cn/newsDetail_forward_99999999?spm=1',
+      },
+    }),
+    // 与现有 obs-sh-001 同门店/日期/商品组合，但 URL 不同
+    candidate({
+      store_id: 'store-sh-001',
+      observed_at: '2024-09-12',
+      product_types: ['official_goods'],
+      box_ids: [],
+      source: {
+        type: 'news_article',
+        title: '组合重复',
+        url: 'https://www.thepaper.cn/newsDetail_forward_88888888',
+      },
+    }),
+  ]);
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.accepted, 1);
+  assert.equal(report.duplicates.length, 3);
+  assert.match(report.duplicates[0].reason, /已存在于现有数据/);
+  assert.match(report.duplicates[1].reason, /批内重复来源/);
+  assert.match(report.duplicates[2].reason, /组合已存在/);
+});
+
+test('拒绝：非白名单/非 https/隐私/非法日期/未知门店盒号/字段超长', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const base = candidate().source;
+  writeBatch(input, 'batch.json', [
+    candidate({ source: { ...base, url: 'https://evil.example.com/a' } }),
+    candidate({ source: { ...base, url: 'http://www.thepaper.cn/a' } }),
+    candidate({ notes: '联系人电话 13800138000' }),
+    candidate({ source: { ...base, title: '联系 test@example.com' } }),
+    candidate({ observed_at: '2026-02-30' }),
+    candidate({ observed_at: '2027-01-01' }),
+    candidate({ store_id: 'store-sh-999' }),
+    candidate({ box_ids: ['box-not-exist'] }),
+    candidate({ store_id: undefined, store_name: '不存在的门店XYZ' }),
+    candidate({ product_types: [] }),
+    candidate({ product_types: ['invalid'] }),
+    candidate({ source: { ...base, type: 'invalid' } }),
+    candidate({ source: { ...base, url: 'https://www.thepaper.cn/' + 'a'.repeat(520) } }),
+    null,
+  ]);
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.accepted, 0);
+  assert.equal(report.rejected.length, 14);
+  const reasons = report.rejected.map((r) => r.reason).join('\n');
+  assert.match(reasons, /白名单/);
+  assert.match(reasons, /https/);
+  assert.match(reasons, /隐私/);
+  assert.match(reasons, /observed_at/);
+  assert.match(reasons, /晚于今天/);
+  assert.match(reasons, /门店不存在/);
+  assert.match(reasons, /未知盒号/);
+  assert.match(reasons, /找不到匹配门店/);
+  assert.match(reasons, /product_types/);
+  assert.match(reasons, /source.type/);
+  assert.match(reasons, /500/);
+  assert.match(reasons, /JSON 对象/);
+});
+
+test('门店按名称唯一匹配与盒号规范化，batch 顺序稳定生成递增 ID', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  writeBatch(input, 'batch.json', [
+    candidate({
+      store_id: undefined,
+      store_name: '三月兽（百联ZX创趣场店）',
+      box_nos: ['52'],
+      product_types: ['pass'],
+      source: {
+        type: 'official_account',
+        title: '盒号目击',
+        url: 'https://weibo.com/6415159095/ABC123',
+      },
+    }),
+    candidate({
+      store_id: 'store-sh-002',
+      observed_at: '2026-12-01',
+      source: {
+        type: 'web_note',
+        title: '第二条线索',
+        url: 'https://www.bilibili.com/video/BV1test123/',
+      },
+    }),
+  ]);
+  const report = runSourceFollow({ root, input, apply: true, now: NOW });
+  assert.equal(report.accepted, 2);
+  assert.equal(report.planned[0].id, 'obs-sh-017');
+  assert.equal(report.planned[1].id, 'obs-sh-018');
+  const first = JSON.parse(fs.readFileSync(path.join(root, 'data/observations/obs-sh-017.json'), 'utf8'));
+  assert.equal(first.store_id, 'store-sh-001');
+  assert.deepEqual(first.box_ids, ['box-pass-52']);
+  const second = JSON.parse(fs.readFileSync(path.join(root, 'data/observations/obs-sh-018.json'), 'utf8'));
+  assert.equal(second.freshness, 'confirm-before-visit');
+  const validation = validateData(loadData(root), { root, now: NOW });
+  assert.deepEqual(validation.errors, []);
+});
+
+test('CLI：--dry-run 输出报告不落盘，--apply --report 在临时副本中生效', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  writeBatch(input, 'batch.json', [candidate()]);
+  const out = execFileSync(
+    process.execPath,
+    [SCRIPT, '--root', root, '--input', input, '--dry-run', '--now', NOW.toISOString()],
+    { encoding: 'utf8' }
+  );
+  const report = JSON.parse(out);
+  assert.equal(report.mode, 'dry-run');
+  assert.equal(report.accepted, 1);
+  assert.equal(fs.existsSync(path.join(root, 'data/observations/obs-sh-017.json')), false);
+
+  const reportFile = path.join(root, 'report.json');
+  execFileSync(
+    process.execPath,
+    [SCRIPT, '--root', root, '--input', input, '--apply', '--report', reportFile, '--now', NOW.toISOString()],
+    { encoding: 'utf8' }
+  );
+  const saved = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+  assert.equal(saved.mode, 'apply');
+  assert.equal(saved.applied, 1);
+  assert.equal(fs.existsSync(path.join(root, 'data/observations/obs-sh-017.json')), true);
+});
+
+test('工作流护栏：只读权限、受信来源、无密钥、无自动发布/写入/提交', () => {
+  const text = fs.readFileSync(path.join(ROOT, '.github/workflows/source-follow.yml'), 'utf8');
+  assert.match(text, /^permissions:\n  contents: read$/m);
+  const job = text.slice(text.indexOf('jobs:'));
+  assert.match(job, /permissions:\n      contents: read/);
+  assert.doesNotMatch(text, /contents:\s*write|issues:\s*write|actions:\s*write|pull-requests:\s*write/);
+  assert.doesNotMatch(text, /secrets\.|GITHUB_TOKEN|GH_TOKEN/);
+  assert.doesNotMatch(text, /git (push|commit)|gh workflow|gh issue|gh pr|create-pull-request|publish|deploy/i);
+  assert.doesNotMatch(text, /pull_request_target|pull_request:/);
+  assert.doesNotMatch(text, /--apply/);
+  assert.match(text, /persist-credentials: false/);
+  assert.match(text, /node scripts\/research\/source-follow\.mjs --input scripts\/research\/follow-inbox --dry-run/);
+  assert.match(text, /timeout-minutes: 5/);
+  assert.match(text, /concurrency:\n  group: source-follow/);
+});
+
+// ---- 自动发现（follow.mjs）离线测试 ----
+
+import {
+  DEFAULTS,
+  OFFICIAL_ENDPOINTS,
+  fetchPublicPage,
+  matchKeywords,
+  parseOfficialNews,
+  runDiscovery,
+} from '../scripts/research/follow.mjs';
+
+function makeDiscoverRoot(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-follow-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(path.join(ROOT, 'data'), path.join(dir, 'data'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'schemas'), path.join(dir, 'schemas'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts/research/follow-inbox'), { recursive: true });
+  return dir;
+}
+
+function officialHtml(items) {
+  const json = JSON.stringify({ LATEST: { list: items } });
+  return `<html><script>self.__next_f.push([1,"e:${json.replace(/"/g, '\\"')}"])</script></html>`;
+}
+
+function mockResponse({ status = 200, body = '' }) {
+  const buf = Buffer.from(body, 'utf8');
+  return {
+    status,
+    body: {
+      getReader() {
+        let done = false;
+        return {
+          async read() {
+            if (done) return { done: true, value: undefined };
+            done = true;
+            return { done: false, value: new Uint8Array(buf) };
+          },
+          async cancel() {},
+        };
+      },
+    },
+  };
+}
+
+test('官方端点硬编码且只允许可信域名，解析内嵌 LATEST.list 与关键词匹配', () => {
+  assert.equal(OFFICIAL_ENDPOINTS.length, 1);
+  assert.equal(OFFICIAL_ENDPOINTS[0].url, 'https://ak.hypergryph.com/news');
+  assert.equal(OFFICIAL_ENDPOINTS[0].host, 'ak.hypergryph.com');
+  assert.ok(OFFICIAL_ENDPOINTS[0].maxBytes <= 1024 * 1024);
+  assert.ok(OFFICIAL_ENDPOINTS[0].timeoutMs <= 10000);
+  const html = officialHtml([
+    { cid: '8560', title: '通行认证 56.0 线下门店开售 &amp; 快闪', displayTime: 1796184000, brief: '活动说明' },
+    { cid: '8560', title: '重复条目', displayTime: 1796184000, brief: '' },
+    { cid: '100', title: '普通公告', displayTime: 1796184000, brief: '与周边无关' },
+    { cid: 'bad', title: '非法 ID' },
+    { cid: '101', title: '' },
+  ]);
+  const items = parseOfficialNews(html);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, '8560');
+  assert.equal(items[0].url, 'https://ak.hypergryph.com/news/8560');
+  assert.match(items[0].title, /通行认证 56.0 线下门店开售 & 快闪/);
+  assert.equal(items[0].published_at, new Date(1796184000 * 1000).toISOString().slice(0, 10));
+  assert.deepEqual(parseOfficialNews('<html>no data</html>'), []);
+  assert.deepEqual(parseOfficialNews(''), []);
+  assert.deepEqual(matchKeywords('通行认证 线下快闪', ['通行认证', '周边']), ['通行认证']);
+  assert.deepEqual(matchKeywords('无关内容', ['周边']), []);
+});
+
+test('fetchPublicPage：禁止重定向、拒绝非 200/超时/超限，正常响应返回哈希', async () => {
+  const redirect = await fetchPublicPage('https://ak.hypergryph.com/news', {
+    fetchImpl: async () => mockResponse({ status: 302, body: '' }),
+  });
+  assert.equal(redirect.ok, false);
+  assert.match(redirect.reason, /redirect/);
+  const notFound = await fetchPublicPage('https://ak.hypergryph.com/news', {
+    fetchImpl: async () => mockResponse({ status: 404, body: '' }),
+  });
+  assert.equal(notFound.ok, false);
+  assert.match(notFound.reason, /404/);
+  const timeout = await fetchPublicPage('https://ak.hypergryph.com/news', {
+    fetchImpl: async () => {
+      const err = new Error('aborted');
+      err.name = 'TimeoutError';
+      throw err;
+    },
+  });
+  assert.equal(timeout.ok, false);
+  assert.match(timeout.reason, /timeout/);
+  const tooBig = await fetchPublicPage('https://ak.hypergryph.com/news', {
+    maxBytes: 4,
+    fetchImpl: async () => mockResponse({ status: 200, body: '0123456789' }),
+  });
+  assert.equal(tooBig.ok, false);
+  assert.match(tooBig.reason, /大小上限/);
+  const ok = await fetchPublicPage('https://ak.hypergryph.com/news', {
+    fetchImpl: async () => mockResponse({ status: 200, body: officialHtml([{ cid: '1', title: '通行认证' }]) }),
+  });
+  assert.equal(ok.ok, true);
+  assert.match(ok.hash, /^[0-9a-f]{64}$/);
+});
+
+test('runDiscovery：增量发现公开候选、链接去重、内容变更、6h 游标与频率限制', async (t) => {
+  const root = makeDiscoverRoot(t);
+  const cursorPath = path.join(root, '.follow-cursor/state.json');
+  const outputPath = path.join(root, 'out/candidates.json');
+  let calls = [];
+  let page = officialHtml([
+    { cid: '8560', title: '通行认证 56.0 线下门店开售', displayTime: 1796184000, brief: '快闪活动' },
+    { cid: '100', title: '普通公告', displayTime: 1796184000, brief: '无关' },
+  ]);
+  let storeBody = 'store page v1';
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, redirect: init.redirect });
+    if (url === 'https://ak.hypergryph.com/news') return mockResponse({ status: 200, body: page });
+    return mockResponse({ status: 200, body: `${storeBody}:${url}` });
+  };
+  const first = await runDiscovery({
+    root,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    maxStoreUrls: 15,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  assert.equal(first.candidates.length, 1);
+  assert.equal(first.candidates[0].url, 'https://ak.hypergryph.com/news/8560');
+  assert.equal(first.candidates[0].change, 'new');
+  assert.equal(first.candidates[0].first_seen, true);
+  assert.equal(first.changes.length, 15);
+  assert.ok(first.changes.every((c) => c.status === 'new'));
+  assert.ok(calls.every((c) => c.redirect === 'manual'));
+  assert.ok(calls.length <= 16);
+  const saved = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+  assert.equal(saved.candidates.length, 1);
+  assert.equal(fs.existsSync(cursorPath), true);
+
+  // 6 小时内再次运行：全部跳过，不发起请求
+  calls = [];
+  const throttled = await runDiscovery({
+    root,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    maxStoreUrls: 15,
+    now: new Date('2026-12-27T13:00:00Z'),
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(throttled.requests, 0);
+  assert.ok(throttled.skipped.length >= 1);
+
+  // 超过 6 小时：标题变化产出 title_changed 候选，未变的不重复，门店页面变化标记 changed
+  storeBody = 'store page v2';
+  page = officialHtml([
+    { cid: '8560', title: '通行认证 56.0 线下门店开售（更新）', displayTime: 1796184000, brief: '快闪活动' },
+    { cid: '8561', title: '新增快闪活动', displayTime: 1796185000, brief: '周边' },
+  ]);
+  calls = [];
+  const second = await runDiscovery({
+    root,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    maxStoreUrls: 15,
+    now: new Date('2026-12-27T18:30:00Z'),
+  });
+  assert.ok(calls.length <= 16);
+  assert.equal(second.candidates.length, 2);
+  assert.ok(second.candidates.some((c) => c.url.endsWith('/8560') && c.change === 'title_changed'));
+  assert.ok(second.candidates.some((c) => c.url.endsWith('/8561') && c.change === 'new'));
+  assert.equal(second.changes.length, 15);
+  assert.ok(second.changes.every((c) => c.status === 'changed'));
+});
+
+test('runDiscovery：现有来源已收录 URL 不重复产出，受限来源仅手动收件箱，私人收件箱文件被忽略', async (t) => {
+  const root = makeDiscoverRoot(t);
+  const cursorPath = path.join(root, '.follow-cursor/state.json');
+  const html = officialHtml([
+    { cid: '1', title: '通行认证 56.0', displayTime: 1796184000, brief: '门店' },
+  ]);
+  // 把官网新闻链接加入现有数据来源，模拟已收录
+  const storeFile = path.join(root, 'data/stores/store-sh-001.json');
+  const store = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+  store.sources.push({
+    type: 'official_site',
+    title: '明日方舟官网情报中心',
+    url: 'https://ak.hypergryph.com/news/1',
+    accessed_at: '2026-12-26',
+  });
+  fs.writeFileSync(storeFile, JSON.stringify(store, null, 2) + '\n');
+  const report = await runDiscovery({
+    root,
+    cursorPath,
+    fetchImpl: async () => mockResponse({ status: 200, body: html }),
+    minIntervalMs: 0,
+    maxStoreUrls: 0,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  assert.equal(report.candidates.length, 0);
+  assert.equal(report.changes.length, 0);
+
+  // 私人收件箱文件与受限来源 JSON 不参与自动发现，也不会被 source-follow 读取
+  const inbox = path.join(root, 'scripts/research/follow-inbox');
+  const privateFile = path.join(inbox, 'notes.private.json');
+  fs.writeFileSync(privateFile, JSON.stringify({ candidates: [candidate({ notes: '私人内容' })] }));
+  const normalFile = path.join(inbox, 'manual.json');
+  fs.writeFileSync(normalFile, JSON.stringify({ candidates: [] }));
+  const followReport = runSourceFollow({ root, input: inbox, apply: false, now: NOW });
+  assert.equal(followReport.scanned, 0);
+  assert.equal(followReport.accepted, 0);
+  const report2 = await runDiscovery({
+    root,
+    cursorPath: path.join(root, '.follow-cursor/state2.json'),
+    fetchImpl: async () => mockResponse({ status: 200, body: html }),
+    minIntervalMs: 0,
+    maxStoreUrls: 0,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  assert.equal(report2.candidates.length, 0);
+});
+
+test('工作流护栏（发现）：6h 定时、只读权限、cache 游标、artifact 候选、无密钥/写入/自动发布', () => {
+  const text = fs.readFileSync(path.join(ROOT, '.github/workflows/source-follow.yml'), 'utf8');
+  assert.match(text, /cron: "30 \*\/6 \* \* \*"/);
+  assert.match(text, /permissions:\n  contents: read/);
+  assert.doesNotMatch(text, /contents:\s*write|issues:\s*write|actions:\s*write|pull-requests:\s*write/);
+  assert.doesNotMatch(text, /secrets\.|GITHUB_TOKEN|GH_TOKEN/);
+  assert.doesNotMatch(text, /git (push|commit)|gh workflow|gh issue|gh pr|create-pull-request|publish|deploy/i);
+  assert.doesNotMatch(text, /--apply|--input\s+\S+\.private\.json/);
+  assert.match(text, /actions\/cache\/restore@v4/);
+  assert.match(text, /actions\/cache\/save@v4/);
+  assert.match(text, /actions\/upload-artifact@v4/);
+  assert.match(text, /--min-interval-hours 6/);
+  assert.match(text, /--min-interval-ms 1500/);
+  assert.match(text, /--max-store-urls 5/);
+  assert.match(text, /node scripts\/research\/follow\.mjs/);
+  assert.doesNotMatch(text, /run:.*https?:\/\//);
+  const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  assert.match(ignore, /follow-inbox\/\*\.private\.json/);
+  assert.match(ignore, /\.follow-cursor\//);
+});

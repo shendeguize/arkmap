@@ -67,18 +67,10 @@
       </block>
     </block>
 
-    <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'move'}}">
+    <block wx:if="{{form.type !== 'new-store' && form.type !== 'move'}}">
       <view class="form-section-title">定位</view>
       <view class="field">
-        <view class="row wrap">
-          <button class="btn btn-primary btn-small" bindtap="chooseLocation">在地图上选择地点</button>
-          <button class="btn btn-ghost btn-small" bindtap="toggleManualCoords">{{showManualCoords ? '收起手动填写' : '手动填写坐标'}}</button>
-        </view>
-        <view wx:if="{{form.latitude && form.longitude}}" class="selected-place">
-          <view class="selected-place-title">{{locationName || '已选地点'}}</view>
-          <view class="small">{{precisionLabel}} · 所选地点会随投稿公开。</view>
-        </view>
-        <view wx:else class="field-hint">请选择门店或商场地点，所选地点会随投稿公开。</view>
+        <view class="field-hint">定位沿用所选门店的已有坐标，提交前会随公开字段一并披露。</view>
       </view>
       <view class="field">
         <view class="field-label">定位精度</view>
@@ -86,16 +78,6 @@
           <view class="picker">{{precisionLabel}}</view>
         </picker>
       </view>
-      <block wx:if="{{showManualCoords}}">
-        <view class="field">
-          <view class="field-label">纬度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
-          <input class="input" type="digit" value="{{form.latitude}}" data-field="latitude" bindinput="onFieldInput" placeholder="例如：31.2371" />
-        </view>
-        <view class="field">
-          <view class="field-label">经度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
-          <input class="input" type="digit" value="{{form.longitude}}" data-field="longitude" bindinput="onFieldInput" placeholder="例如：121.4833" />
-        </view>
-      </block>
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update'}}">
@@ -134,8 +116,7 @@
     </view>
     <view class="field">
       <view class="field-label">公开来源链接 *</view>
-      <input class="input" value="{{form.source_url}}" data-field="source_url" bindinput="onFieldInput" placeholder="https://..." />
-      <view class="field-hint">只填写公开链接。</view>
+      <input class="input" value="{{form.source_url}}" data-field="source_url" bindinput="onFieldInput" placeholder="只填写 http(s) 公开链接" />
     </view>
     <view class="field">
       <view class="field-label">来源类型 *</view>
@@ -159,7 +140,7 @@
       <checkbox-group bindchange="onPrivacyChange">
         <label class="checkbox-row">
           <checkbox value="ack" checked="{{form.privacy_ack}}" color="#1e6b4c" />
-          <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号等联系方式或个人信息</text>
+          <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号、邮箱等联系方式或个人信息</text>
         </label>
       </checkbox-group>
     </view>

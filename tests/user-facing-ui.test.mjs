@@ -41,16 +41,23 @@ test('用户界面：六个页面不再展示版本、数据来源、生成时�
   }
 });
 
-test('用户界面：附近页精简提示保留定位用途与时效免责声明，核验日期仅在详情展示', async () => {
+test('用户界面：附近页无定位/距离提示，保留商圈手选与时效免责声明，核验日期仅在详情展示', async () => {
   const wxml = readWxml('nearby/nearby');
-  assert.match(wxml, /仅用于在本机/);
-  assert.match(wxml, /显示位置/);
-  assert.match(wxml, /计算距离/);
-  assert.match(wxml, /不上传/);
+  assert.doesNotMatch(
+    wxml,
+    /仅用于在本机|显示位置|计算距离|不上传|locate-hint|locate-row|radius|距离|使用我的位置|重新定位|取消定位/
+  );
   assert.match(wxml, /非实时库存/);
   assert.match(wxml, /到店前请先确认/);
   assert.match(wxml, /已核实/);
+  assert.match(wxml, /mallFilters/);
+  assert.match(wxml, /bindtap="setMallFilter"/);
   assert.doesNotMatch(wxml, /核验日期|verifyDateText/, '附近列表不再展示核验日期');
+  const nearbyJs = fs.readFileSync(path.join(MINI, 'pages/nearby/nearby.js'), 'utf8');
+  assert.doesNotMatch(
+    nearbyJs,
+    /wx\.getLocation|wx\.chooseLocation|lastLocation|locationState|hasLocation|radiusFilter|setRadiusFilter/
+  );
   const storeWxml = readWxml('store/store');
   assert.match(storeWxml, /最近核对 \{\{verifyDateText\}\}/, '核验日期移至门店详情');
   assert.match(storeWxml, /核验日期 \{\{item\.accessedText\}\}/, '来源核验日期保留在门店详情');
@@ -60,10 +67,14 @@ test('用户界面：附近页精简提示保留定位用途与时效免责声�
     wxMock: mock,
     config: { dataBaseUrl: '' },
   });
-  page.locate();
-  assert.ok(calls.showToast.some((t) => /还在加载/.test(String(t.title))));
+  assert.equal(typeof page.locate, 'undefined');
+  assert.equal(typeof page.setRadiusFilter, 'undefined');
   page.onLoad();
   await flush(3);
+  assert.equal(calls.getLocation.length, 0);
+  assert.equal(calls.chooseLocation.length, 0);
+  assert.equal(page.data.mallFilter, 'all');
+  assert.ok(page.data.mallFilters.length > 1, '应提供手选商圈筛选');
   assert.ok(page.data.stores.every((s) => s.verifyDateText));
   assert.ok(page.data.stores.every((s) => s.trusted === ['reviewed', 'published', 'corroborated'].includes(s.verification)));
 });
@@ -184,22 +195,33 @@ test('用户界面：来源与关于页保留必要披露且不加载数据版�
   assert.match(aboutWxss, /\.entry button\.btn\.entry-copy\s*\{[^}]*margin:\s*0 0 0 auto;/);
   assert.match(aboutWxss, /\.entry button\.btn\.entry-copy\s*\{[^}]*flex-shrink:\s*0;/);
   assert.match(aboutWxml, /非官方/);
-  assert.match(aboutWxml, /与鹰角网络 \/ 明日方舟官方无关/);
-  assert.match(aboutWxml, /不承诺实时库存/);
-  assert.match(aboutWxml, /主动点击/);
-  assert.match(aboutWxml, /不上传/);
-  assert.match(aboutWxml, /拒绝定位/);
-  assert.match(aboutWxml, /手动选择城市/);
-  assert.match(aboutWxml, /会清除定位/);
-  assert.match(aboutWxml, /不会清除/);
-  assert.match(aboutWxml, /投稿不需要登录/);
+  assert.match(aboutWxml, /非官方玩家工具/);
+  assert.match(aboutWxml, /与鹰角网络及《明日方舟》官方无关/);
+  assert.match(aboutWxml, /目击记录不代表实时库存/);
+  assert.match(aboutWxml, /我们不读取你的当前位置/);
+  assert.match(aboutWxml, /导航由微信提供/);
+  assert.match(aboutWxml, /报料会直接公开在 GitHub/);
+  assert.match(aboutWxml, /可能包含所选门店的位置/);
   assert.match(aboutWxml, /请勿填写个人信息/);
-  assert.match(aboutWxml, /门店或商场位置/);
-  assert.match(aboutWxml, /会随投稿公开/);
-  assert.match(aboutWxml, /经过处理的账号标识/);
+  assert.match(aboutWxml, /审核通过后才会更新地图/);
+  assert.match(aboutWxml, /经处理的账号标识/);
+  assert.match(aboutWxml, /清理本机数据会删除已选城市、搜索记录和地图缓存/);
+  assert.match(aboutWxml, /不会删除公开报料/);
   assert.match(aboutWxml, /隐私政策/);
   assert.match(aboutWxml, /用户协议/);
   assert.match(aboutWxml, /纠错、反馈与撤下/);
+  for (const stale of [
+    /主动点击/,
+    /拒绝定位/,
+    /会清除定位/,
+    /地图上选择地点/,
+    /使用我的位置|重新定位|取消定位/,
+    /getLocation|chooseLocation/,
+    /不保存原始账号标识|仅短期保留|实际清理情况以当前运行为准/,
+    /不会清除已公开的投稿|也不会修改微信授权设置/,
+  ]) {
+    assert.doesNotMatch(aboutWxml, stale, `关于页不应保留旧定位文案：${stale}`);
+  }
 
   const about = loadPage('pages/about/about.js', { wxMock: createWxMock({}) });
   assert.equal(typeof about.page.onLoad, 'undefined');

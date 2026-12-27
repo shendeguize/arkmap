@@ -56,6 +56,10 @@ Page({
   },
 
   async load() {
+    if (!this.data.id) {
+      this.setData({ loading: false, error: '缺少门店信息，请返回重试', showAllSources: false });
+      return;
+    }
     this.setData({ loading: true, error: '', showAllSources: false });
     try {
       const result = await data.getStoreDetail(this.data.id);
@@ -149,11 +153,19 @@ Page({
   openLocation() {
     const store = this.data.store;
     if (!store) return;
+    const hasLat = store.latitude !== null && store.latitude !== undefined && store.latitude !== '';
+    const hasLng = store.longitude !== null && store.longitude !== undefined && store.longitude !== '';
+    const latitude = Number(store.latitude);
+    const longitude = Number(store.longitude);
+    if (!hasLat || !hasLng || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      wx.showToast({ title: '暂无可用的门店坐标', icon: 'none' });
+      return;
+    }
     wx.openLocation({
-      latitude: store.latitude,
-      longitude: store.longitude,
-      name: store.name,
-      address: store.address,
+      latitude,
+      longitude,
+      name: store.name || '',
+      address: store.address || '',
       scale: 18,
       fail: () => {
         wx.showToast({ title: '无法打开地图导航', icon: 'none' });
@@ -162,13 +174,39 @@ Page({
   },
 
   copyAddress() {
-    if (!this.data.store) return;
-    wx.setClipboardData({ data: this.data.store.address });
+    const store = this.data.store;
+    if (!store) return;
+    const address = String(store.address || '').trim();
+    if (!address) {
+      wx.showToast({ title: '暂无地址可复制', icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: address,
+      success: () => {
+        wx.showToast({ title: '地址已复制', icon: 'none' });
+      },
+      fail: () => {
+        wx.showToast({ title: '复制失败，请手动选择地址', icon: 'none' });
+      },
+    });
   },
 
   copySource(e) {
-    const url = e.currentTarget.dataset.url;
-    if (url) wx.setClipboardData({ data: url });
+    const url = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.url) || '').trim();
+    if (!url) {
+      wx.showToast({ title: '暂无来源链接可复制', icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: url,
+      success: () => {
+        wx.showToast({ title: '来源链接已复制', icon: 'none' });
+      },
+      fail: () => {
+        wx.showToast({ title: '复制失败，请手动打开来源', icon: 'none' });
+      },
+    });
   },
 
   submitCorrection() {

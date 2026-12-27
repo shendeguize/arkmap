@@ -1,0 +1,62 @@
+name: Source follow (read-only discovery)
+
+on:
+  schedule:
+    - cron: "30 */6 * * *"
+  workflow_dispatch:
+
+# 只读：不写仓库、不建 Issue/PR、不发布数据；只把公开候选作为 artifact 供人工审。
+permissions:
+  contents: read
+
+concurrency:
+  group: source-follow
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore discovery cursor
+        uses: actions/cache/restore@v4
+        with:
+          path: .follow-cursor
+          key: source-follow-cursor-${{ github.run_id }}
+          restore-keys: |
+            source-follow-cursor-
+      - name: Discover public candidates from fixed trusted endpoints (read-only)
+        env:
+          CURSOR_FILE: .follow-cursor/state.json
+          CANDIDATE_FILE: ${{ runner.temp }}/source-follow-candidates.json
+        run: |
+          node scripts/research/follow.mjs \
+            --cursor "$CURSOR_FILE" \
+            --output "$CANDIDATE_FILE" \
+            --min-interval-hours 6 \
+            --min-interval-ms 1500 \
+            --max-store-urls 5
+      - name: Save discovery cursor
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .follow-cursor
+          key: source-follow-cursor-${{ github.run_id }}
+      - name: Upload public candidates for manual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-follow-candidates
+          path: ${{ runner.temp }}/source-follow-candidates.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Validate and deduplicate public source candidates (dry-run)
+        run: node scripts/research/source-follow.mjs --input scripts/research/follow-inbox --dry-run

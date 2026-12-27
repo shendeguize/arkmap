@@ -119,6 +119,43 @@ func TestCloudJSParity(t *testing.T) {
 	coords.Latitude, coords.Longitude = &outLat, &outLng
 	cases = append(cases, coords)
 
+	noCoordsNew := cloudFixture()
+	noCoordsNew.RequestID = "req-parity-nocoord-new"
+	noCoordsNew.Latitude, noCoordsNew.Longitude = nil, nil
+	cases = append(cases, noCoordsNew)
+
+	noCoordsMove := cloudFixture()
+	noCoordsMove.RequestID = "req-parity-nocoord-move"
+	noCoordsMove.Type = "move"
+	noCoordsMove.StoreID = "store-sh-001"
+	noCoordsMove.Latitude, noCoordsMove.Longitude = nil, nil
+	cases = append(cases, noCoordsMove)
+
+	halfLatNew := cloudFixture()
+	halfLatNew.RequestID = "req-parity-halflat-new"
+	onlyLat, onlyLng := 31.2385, 121.484
+	halfLatNew.Latitude, halfLatNew.Longitude = &onlyLat, nil
+	cases = append(cases, halfLatNew)
+
+	halfLngNew := cloudFixture()
+	halfLngNew.RequestID = "req-parity-halflng-new"
+	halfLngNew.Latitude, halfLngNew.Longitude = nil, &onlyLng
+	cases = append(cases, halfLngNew)
+
+	halfLatMove := cloudFixture()
+	halfLatMove.RequestID = "req-parity-halflat-move"
+	halfLatMove.Type = "move"
+	halfLatMove.StoreID = "store-sh-001"
+	halfLatMove.Latitude, halfLatMove.Longitude = &onlyLat, nil
+	cases = append(cases, halfLatMove)
+
+	halfLngMove := cloudFixture()
+	halfLngMove.RequestID = "req-parity-halflng-move"
+	halfLngMove.Type = "move"
+	halfLngMove.StoreID = "store-sh-001"
+	halfLngMove.Latitude, halfLngMove.Longitude = nil, &onlyLng
+	cases = append(cases, halfLngMove)
+
 	inputs := make([]cloudParityEvent, len(cases))
 	for i, e := range cases {
 		inputs[i] = cloudParityEvent{Event: cloudParityMarshal(t, e), Now: nowStr}

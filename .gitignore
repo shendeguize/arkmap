@@ -10,3 +10,5 @@ issue-result.json
 /arkmap
 /bin/
 coverage.out
+scripts/research/follow-inbox/*.private.json
+.follow-cursor/

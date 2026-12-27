@@ -61,7 +61,11 @@
       <view class="section-title">{{stores.length}} 家门店</view>
       <view wx:if="{{stores.length === 0}}" class="empty">
         <view>没有匹配的门店，换个关键词试试</view>
-        <view class="small empty-hint">可以试试“百联ZX”“三月兽”“通行证”</view>
+        <view class="chip-row recent-chips empty-hint">
+          <view class="chip" data-query="百联ZX" bindtap="useRecent">百联ZX</view>
+          <view class="chip" data-query="三月兽" bindtap="useRecent">三月兽</view>
+          <view class="chip" data-query="通行证" bindtap="useRecent">通行证</view>
+        </view>
       </view>
       <view
         wx:for="{{stores}}"
@@ -83,7 +87,37 @@
       <view class="section-title">{{boxes.length}} 个盒号</view>
       <view wx:if="{{boxes.length === 0}}" class="empty">
         <view>没有匹配的盒号或干员，换个关键词试试</view>
-        <view class="small empty-hint">可以试试“52.0”“通行认证”“拉普兰德”</view>
+        <view class="chip-row recent-chips empty-hint">
+          <view class="chip" data-query="52.0" bindtap="useRecent">52.0</view>
+          <view class="chip" data-query="通行认证" bindtap="useRecent">通行认证</view>
+          <view class="chip" data-query="拉普兰德" bindtap="useRecent">拉普兰德</view>
+        </view>
+      </view>
+      <view wx:if="{{selectedBox}}" class="card selected-box">
+        <view class="row-between">
+          <view class="card-title">盒号 {{selectedBox.box_no}}</view>
+          <button class="btn btn-ghost btn-small" bindtap="clearSelectedBox">收起</button>
+        </view>
+        <view class="card-sub">{{selectedBox.series}} · {{selectedBox.statusLabel}}</view>
+        <view wx:if="{{selectedBox.operatorsNoteText}}" class="small box-meta">{{selectedBox.operatorsNoteText}}</view>
+        <view wx:if="{{boxStores.length === 0}}" class="small selected-empty">
+          暂时没有门店记录过这个盒号
+        </view>
+        <view
+          wx:for="{{boxStores}}"
+          wx:key="id"
+          class="box-store"
+          data-id="{{item.id}}"
+          bindtap="openStore"
+        >
+          <view class="row-between">
+            <view class="store-name">{{item.name}}</view>
+            <view class="tag tag-good">{{item.levelLabel}}</view>
+          </view>
+          <view class="small">
+            {{item.locationText}} · {{item.observationText}}
+          </view>
+        </view>
       </view>
       <view
         wx:for="{{boxes}}"
@@ -102,32 +136,6 @@
         <view class="small link box-link">查看见过此盒号的门店 →</view>
       </view>
 
-      <view wx:if="{{selectedBox}}" class="card selected-box">
-        <view class="row-between">
-          <view class="card-title">盒号 {{selectedBox.box_no}}</view>
-          <button class="btn btn-ghost btn-small" bindtap="clearSelectedBox">收起</button>
-        </view>
-        <view class="card-sub">{{selectedBox.series}} · {{selectedBox.statusLabel}}</view>
-        <view wx:if="{{selectedBox.operatorsNoteText}}" class="small box-meta">{{selectedBox.operatorsNoteText}}</view>
-        <view wx:if="{{boxStores.length === 0}}" class="small selected-empty">
-          暂时没有门店记录过这个盒号，可以提交目击。
-        </view>
-        <view
-          wx:for="{{boxStores}}"
-          wx:key="id"
-          class="box-store"
-          data-id="{{item.id}}"
-          bindtap="openStore"
-        >
-          <view class="row-between">
-            <view class="store-name">{{item.name}}</view>
-            <view class="tag tag-good">{{item.levelLabel}}</view>
-          </view>
-          <view class="small">
-            {{item.locationText}} · {{item.observationText}}
-          </view>
-        </view>
-      </view>
     </block>
   </block>
 </view>

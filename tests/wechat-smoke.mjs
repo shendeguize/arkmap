@@ -105,9 +105,20 @@ async function main() {
     assert.ok(cityName, '附近页应展示城市切换入口');
     assert.equal(normalizeText(await cityName.text()), '上海');
     assert.ok(await page.$('.search-entry'), '附近页应展示搜索入口');
-    const locateHint = await page.$('.locate-hint');
-    assert.ok(locateHint, '附近页应展示定位用途提示');
-    assert.match(normalizeText(await locateHint.text()), /仅用于在本机.*不上传/);
+    assert.equal(await page.$('.locate-hint'), null, '无定位版不应展示定位用途提示');
+    assert.equal(await page.$('.locate-row'), null, '无定位版不应展示定位按钮');
+    const nearbyRoot = await page.$('.page');
+    const nearbyText = normalizeText(await nearbyRoot.text());
+    assert.ok(
+      !/使用我的位置|重新定位|取消定位|定位中|仅用于在本机|计算距离/.test(nearbyText),
+      '附近页不应出现定位/距离文案'
+    );
+    assert.ok(!nearbyText.includes('距离'), '附近页不应展示距离筛选或距离文案');
+    const mallChips = await page.$$('.filter-bar .chip');
+    assert.ok(mallChips.length >= 2, '附近页应提供等级/商圈/已核实筛选');
+    const chipTexts = await Promise.all(mallChips.map(async (c) => normalizeText(await c.text())));
+    assert.ok(chipTexts.includes('全部商圈'), '应提供“全部商圈”手选筛选项');
+    assert.ok(chipTexts.includes('多来源或已核实'), '应保留已核实筛选');
     const riskNote = await page.$('.risk-note');
     assert.ok(riskNote, '附近页应展示时效提示');
     assert.ok(normalizeText(await riskNote.text()).includes('目击记录非实时库存，到店前请先确认'));
@@ -133,7 +144,7 @@ async function main() {
     assert.ok(card050.includes('2 条目击'), '附近卡片应展示目击数量');
     check(
       '附近页',
-      `path=${page.path} city=${normalizeText(await cityName.text())} 可见=${nearby.visibleCount}/${nearby.totalCount} source=${nearby.source} version=${nearby.version} updatedAt=${nearby.updatedAt}`
+      `path=${page.path} city=${normalizeText(await cityName.text())} 可见=${nearby.visibleCount}/${nearby.totalCount} source=${nearby.source} version=${nearby.version} updatedAt=${nearby.updatedAt} 定位入口=无 商圈筛选=${chipTexts.filter((t) => t !== '全部商圈').length}`
     );
     check('附近页-卡片时效', `卡片=${nearTexts.length} 050=${card050.slice(-80)} 核验日期=不展示`);
 
@@ -408,14 +419,20 @@ async function main() {
     }
     assert.equal(aboutData.showMore, false, '关于页更多说明默认折叠');
     aboutText = normalizeText(await (await page.$('.page')).text());
-    assert.ok(!aboutText.includes('与鹰角网络 / 明日方舟官方无关'), '折叠时隐藏更多说明');
+    assert.ok(!aboutText.includes('与鹰角网络及《明日方舟》官方无关'), '折叠时隐藏更多说明');
     await (await page.$('.more-head')).tap();
     await waitFor(async () => (await page.data('showMore')) === true, { timeout: 3000 });
     aboutText = normalizeText(await (await page.$('.page')).text());
-    assert.ok(aboutText.includes('与鹰角网络 / 明日方舟官方无关'));
-    assert.ok(aboutText.includes('会随投稿公开'));
-    assert.ok(aboutText.includes('不会清除'));
-    assert.ok(aboutText.includes('经过处理的账号标识'));
+    assert.ok(aboutText.includes('这是非官方玩家工具，与鹰角网络及《明日方舟》官方无关'));
+    assert.ok(aboutText.includes('报料会直接公开在 GitHub'));
+    assert.ok(aboutText.includes('可能包含所选门店的位置'));
+    assert.ok(aboutText.includes('请勿填写个人信息'));
+    assert.ok(aboutText.includes('审核通过后才会更新地图'));
+    assert.ok(aboutText.includes('经处理的账号标识'));
+    assert.ok(aboutText.includes('清理本机数据会删除已选城市、搜索记录和地图缓存'));
+    assert.ok(aboutText.includes('不会删除公开报料'));
+    assert.ok(aboutText.includes('MIT'));
+    assert.ok(aboutText.includes('CC BY 4.0'));
     await (await page.$('.more-head')).tap();
     await waitFor(async () => (await page.data('showMore')) === false, { timeout: 3000 });
     check('关于页', `path=${page.path} 入口=${entries.length} 版本=不展示 更多说明=可展开/收起`);
@@ -427,6 +444,10 @@ async function main() {
     const submitData = await page.data();
     assert.equal(submitData.form.type, 'new-store');
     assert.ok(Array.isArray(submitData.publicFields) && submitData.publicFields.length >= 5);
+    assert.ok(
+      submitData.publicFields.some((f) => f.includes('地址') && f.includes('无需填写坐标')),
+      '新店公开字段应说明仅填地址、无需填写坐标'
+    );
     const sections = await page.$$('.form-section-title');
     const sectionTexts = await Promise.all(sections.map(async (el) => normalizeText(await el.text())));
     assert.ok(sectionTexts.includes('将公开的字段'), '应渲染“将公开的字段”区块');
@@ -473,16 +494,14 @@ async function main() {
       `path=${page.path} 区块=${sectionTexts.join('/')} 公开字段=${submitData.publicFields.length} GitHub Issue 披露=1 按钮=${buttonTexts.join('|')} cloudConfigured=${submitData.cloudConfigured}`
     );
 
-    // 9. 表单交互：展开手动坐标、输入字段、勾选/取消隐私确认
-    const initialInputs = await page.$$('input');
-    assert.equal(initialInputs.length, 6, 'new-store 初始表单应有 6 个 input（坐标默认折叠）');
-    assert.equal(await page.data('showManualCoords'), false);
-    const manualCoordsBtn = await findButtonByText(page, '手动填写坐标');
-    assert.ok(manualCoordsBtn, '应存在“手动填写坐标”按钮');
-    await manualCoordsBtn.tap();
-    await waitFor(async () => (await page.data('showManualCoords')) === true, { timeout: 3000 });
+    // 9. 表单交互：仅填地址与门店信息（无选点/手填坐标入口），勾选/取消隐私确认
     const inputs = await page.$$('input');
-    assert.equal(inputs.length, 8, '展开手动坐标后应有 8 个 input');
+    assert.equal(inputs.length, 6, 'new-store 表单应有 6 个 input（名称/商场/楼层/地址/盒号/来源链接）');
+    assert.equal(await page.data('showManualCoords'), undefined, '无定位版不应有手填坐标折叠状态');
+    assert.equal(await page.data('form.latitude'), '', '无定位版初始纬度应为空');
+    assert.equal(await page.data('form.longitude'), '', '无定位版初始经度应为空');
+    assert.equal(await findButtonByText(page, '手动填写坐标'), null, '不应存在“手动填写坐标”按钮');
+    assert.equal(await findButtonByText(page, '在地图上选择地点'), null, '不应存在地图选点按钮');
     const setInput = async (input, field, value) => {
       await input.input(value);
       await waitFor(async () => (await page.data('form.' + field)) === value, { timeout: 3000 });
@@ -490,11 +509,11 @@ async function main() {
     await setInput(inputs[0], 'name', '冒烟测试门店');
     await setInput(inputs[1], 'mall', '冒烟测试商场');
     await setInput(inputs[2], 'floor', '1F');
-    await setInput(inputs[4], 'latitude', '31.2385');
-    await setInput(inputs[5], 'longitude', '121.484');
-    await setInput(inputs[6], 'box_nos', '52.0');
-    await setInput(inputs[7], 'source_url', 'https://example.com/wechat-smoke');
+    await setInput(inputs[4], 'box_nos', '52.0');
+    await setInput(inputs[5], 'source_url', 'https://example.com/wechat-smoke');
     assert.equal(await page.data('form.address'), '', '地址保持为空以触发本地校验');
+    assert.equal(await page.data('form.latitude'), '', '不应填写纬度');
+    assert.equal(await page.data('form.longitude'), '', '不应填写经度');
     const getPrivacyLabel = async () => (await page.$$('label.checkbox-row')).at(-1);
     let privacy = await getPrivacyLabel();
     await privacy.tap();
@@ -504,7 +523,7 @@ async function main() {
     await waitFor(async () => (await page.data('form.privacy_ack')) === false, { timeout: 3000 });
     check(
       '表单交互',
-      '展开手动坐标并输入门店名/商场/楼层/经纬度/盒号/来源链接成功，隐私确认可勾选与取消'
+      '无选点/坐标输入，输入门店名/商场/楼层/盒号/来源链接成功，隐私确认可勾选与取消'
     );
 
     // 10. 校验拦截：未填地址/未勾选隐私时仅本地校验，不触发云函数
@@ -551,6 +570,8 @@ async function main() {
       assert.ok(pageErrors.includes('请填写地址'), '校验错误应包含地址');
       assert.equal(cloudCalls, 0, '校验拦截时不应调用云函数');
       assert.equal(await page.data('form.name'), '冒烟测试门店', '校验失败应保留已填内容');
+      assert.equal(await page.data('form.latitude'), '', '校验拦截时不应补填纬度');
+      assert.equal(await page.data('form.longitude'), '', '校验拦截时不应补填经度');
       check(
         '投稿校验拦截',
         `modal=${validationModal.title} 错误=${pageErrors.join('；')} 云函数调用=${cloudCalls}${cloudHookFailed ? '（云函数拦截桩未挂载）' : ''}`
