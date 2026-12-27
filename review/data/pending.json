@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-27T17:28:12Z",
-  "version": "2026.12.28-32979e0c",
+  "generated_at": "2026-12-27T18:22:46Z",
+  "version": "2026.12.28-e34bfee6",
   "stores": [
     {
       "id": "store-sh-007",
@@ -56,7 +56,7 @@
       ],
       "verification": "community-reported",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "sources": [
         {
           "type": "web_note",
@@ -68,7 +68,7 @@
           "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
         }
       ],
-      "notes": "S3 列于百联ZX 4F，原价谷子/稀缺款式。",
+      "notes": "S3 列于百联ZX 4F。",
       "observations": []
     },
     {
@@ -91,7 +91,7 @@
       ],
       "verification": "community-reported",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "sources": [
         {
           "type": "news_article",
@@ -103,7 +103,7 @@
           "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
         }
       ],
-      "notes": "S1 称北座 animate cafe；主题咖啡联动较多，是否售卖方舟商品以当期活动为准。",
+      "notes": "S1 称北座 animate cafe；是否售卖方舟商品以当期活动为准。",
       "observations": []
     },
     {
@@ -161,7 +161,7 @@
       ],
       "verification": "community-reported",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "sources": [
         {
           "type": "web_note",
@@ -173,7 +173,7 @@
           "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
         }
       ],
-      "notes": "S13 称北座6F广博潮玩，谷子量多、冷门IP。",
+      "notes": "S13 称北座6F广博潮玩。",
       "observations": []
     },
     {

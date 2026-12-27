@@ -1,0 +1,278 @@
+name: Release tag
+
+# 仅由正式语义版本标签 vX.Y.Z 触发：
+# 1) verify：校验标签/版本/提交且标签提交在 main 历史中；
+# 2) build：全量测试、构建、打包（zip + SHA256SUMS + release-manifest.json）并运行
+#    发布门槛检查（--online）。即使真机证据缺失，仍成功产出可下载发布包；
+# 3) release：使用最小 contents:write 权限自动创建 GitHub Release（禁止覆盖已有
+#    Release），附发布包、校验和、清单与 docs/releases/<tag>.md；微信尚未上架；
+# 4) upload-wechat-dev（可选）：仅当 gate ready 且仓库变量
+#    ARKMAP_WECHAT_UPLOAD_ENABLED=true 且受保护的 production 环境审批通过后，
+#    才将开发版本上传到微信（只调用 miniprogram-ci upload，不提审、不正式发布）。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Ensure origin/main is available
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +main:refs/remotes/origin/main
+          git rev-parse --verify "refs/tags/${TAG}^{commit}"
+      - name: Verify tag is formal semver and on main
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node scripts/release/verify-tag.mjs \
+            --tag "$TAG" \
+            --root . \
+            --main-ref origin/main \
+            --github-output "$GITHUB_OUTPUT"
+
+  build:
+    name: Test, build, package and gate
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ needs.verify.outputs.tag }}
+      version: ${{ needs.verify.outputs.version }}
+      commit: ${{ needs.verify.outputs.commit }}
+      gate_ready: ${{ steps.gate.outputs.ready }}
+      gate_reasons: ${{ steps.gate.outputs.reasons }}
+      data_version: ${{ steps.gate.outputs.data_version }}
+      artifact_sha256: ${{ steps.package.outputs.artifact_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install cloud function dependencies
+        run: npm ci --prefix cloudfunctions/submitStoreIssue
+      - name: Validate, test, e2e and build
+        run: |
+          set -euo pipefail
+          npm run validate
+          npm test
+          npm run e2e
+          npm run build
+      - name: Package miniprogram artifact
+        id: package
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+        run: |
+          set -euo pipefail
+          node scripts/release/package-artifact.mjs \
+            --root . \
+            --tag "$TAG" \
+            --out release-out \
+            --commit "$COMMIT" \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Release gate (online, non-blocking for packaging)
+        id: gate
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+        run: |
+          set -euo pipefail
+          gate_status=0
+          node scripts/release/gate.mjs \
+            --root . \
+            --tag "$TAG" \
+            --version "$VERSION" \
+            --commit "$COMMIT" \
+            --online \
+            --out gate-report.json \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY" || gate_status=$?
+          # 门槛未通过（含真机证据缺失）不阻塞发布包产出；上传 job 会读取 ready 并拒绝上传。
+          if [ "$gate_status" -ne 0 ]; then
+            if [ -f gate-report.json ]; then
+              echo "Gate check reported not-ready (exit ${gate_status}); continuing without upload." >&2
+            else
+              echo "Gate check failed to produce a report (exit ${gate_status})." >&2
+              exit "$gate_status"
+            fi
+          fi
+      - name: Upload release package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arkmap-release-package
+          path: release-out/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload gate report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arkmap-release-gate
+          path: gate-report.json
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download release package
+        uses: actions/download-artifact@v4
+        with:
+          name: arkmap-release-package
+          path: release-out
+      - name: Verify artifact and release notes exist
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "invalid release tag" >&2
+            exit 1
+          fi
+          test -f "release-out/arkmap-miniprogram-${TAG}.zip"
+          test -f "release-out/SHA256SUMS.txt"
+          test -f "release-out/release-manifest.json"
+          test -f "docs/releases/${TAG}.md"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          {
+            echo "> **微信状态：尚未在微信小程序上架，也未提交审核。** 本 Release 仅为可追溯构建产物。"
+            echo
+            cat "docs/releases/${TAG}.md"
+            echo
+            echo "---"
+            echo "本 Release 由 GitHub Actions 从标签 \`${TAG}\` 自动创建；未覆盖任何已有 Release。"
+          } > "${RUNNER_TEMP}/release-notes.md"
+      - name: Create release (no overwrite)
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "arkmap ${TAG}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            "release-out/arkmap-miniprogram-${TAG}.zip" \
+            "release-out/SHA256SUMS.txt" \
+            "release-out/release-manifest.json"
+
+  upload-wechat-dev:
+    name: Upload WeChat dev build (optional)
+    needs: [verify, build]
+    if: >-
+      needs.build.outputs.gate_ready == 'true' &&
+      vars.ARKMAP_WECHAT_UPLOAD_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download release package
+        uses: actions/download-artifact@v4
+        with:
+          name: arkmap-release-package
+          path: release-out
+      - name: Download gate report
+        uses: actions/download-artifact@v4
+        with:
+          name: arkmap-release-gate
+          path: gate-out
+      - name: Install release tooling
+        run: npm ci --prefix scripts/release
+      - name: Upload WeChat development version
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_file="$(mktemp "${RUNNER_TEMP}/arkmap-wechat-key.XXXXXX")"
+          cleanup() {
+            rm -f "$key_file"
+          }
+          trap cleanup EXIT
+          if [ -z "${WECHAT_MINIPROGRAM_PRIVATE_KEY:-}" ]; then
+            echo "Missing secret WECHAT_MINIPROGRAM_PRIVATE_KEY; refusing upload." >&2
+            exit 1
+          fi
+          printf '%s\n' "$WECHAT_MINIPROGRAM_PRIVATE_KEY" > "$key_file"
+          node scripts/release/upload.mjs \
+            --artifact release-out \
+            --gate-report gate-out/gate-report.json \
+            --tag "$TAG" \
+            --version "$VERSION" \
+            --commit "$COMMIT" \
+            --key-path "$key_file" \
+            --out upload-out \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY"

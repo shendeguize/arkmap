@@ -19,7 +19,7 @@
   ],
   "verification": "corroborated",
   "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "updated_at": "2026-12-27T18:22:09Z",
   "sources": [
     {
       "type": "news_article",
@@ -58,7 +58,7 @@
       "note": "什么值得买页面含 AI 摘要；仅作辅助线索，关键信息以现场/官方为准。"
     }
   ],
-  "notes": "S1 称模玩熊全国首家线下店；S4 称2F Kuma toys；S5 摘要提到L6模玩熊卡牌店，可能为同品牌不同区域/楼层，以现场为准。",
+  "notes": "S1 列模玩熊；S4 称2F Kuma toys；S5 摘要提到L6模玩熊卡牌店，可能为同品牌不同区域/楼层，以现场为准。",
   "observations": [
     {
       "id": "obs-sh-005",
@@ -75,8 +75,7 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称模玩熊提供原价谷子、品质有保障。"
+      "updated_at": "2026-12-27T18:05:56Z"
     }
   ],
   "boxes": []

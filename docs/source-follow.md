@@ -100,8 +100,22 @@ cp -R . "$tmp/arkmap"
   `--min-interval-hours 6` 跳过 6 小时内已检查的来源；游标 `.follow-cursor/state.json`
   通过 `actions/cache/restore@v4` / `actions/cache/save@v4` 持久化；公开候选写入
   `$RUNNER_TEMP/source-follow-candidates.json`，通过 `actions/upload-artifact@v4` 输出供人工审。
+- **相邻运行延迟容差**：工作流保持 `cron: "30 */6 * * *"` 不增加频率；`follow.mjs` 新增
+  `--min-interval-tolerance-minutes`（默认 60，工作流传 60），判定是否跳过时使用
+  `间隔 - min(容差, 间隔/2)`。例如上次 12:30 完成、本次因调度延迟到 17:50（5h20m）时不再被
+  `min_interval_hours` 误跳过；容差上限为间隔一半，避免频繁重复抓取。`--min-interval-hours 6`
+  仍保留在命令行中。
+- **首次哈希不是新消息**：门店来源 `changes[]` 增加 `baseline: true/false`；首次记录内容哈希
+  （`status: "new"`）仅作基线建档，不算来源出现新消息；只有已有基线且哈希变化
+  （`status: "changed"`）才计入真正变化。
+- **GitHub Step Summary**：工作流新增只读步骤 `Write run summary (safe counts only)`，运行
+  `scripts/research/follow-summary.mjs --input "$CANDIDATE_FILE" >> "$GITHUB_STEP_SUMMARY"`，
+  输出运行时间、有效候选（首次发现/标题变化）、首次建档与真正变化区别、跳过/受限/失败、
+  覆盖表（门店/官方端点/清单）及人工渠道范围（小红书、公众号、仅人工门店 URL 数）。摘要
+  只包含计数、白名单来源 ID、原因代码与状态，不输出外部页面标题/正文/URL、令牌或原始错误
+  文本；报告缺失时输出安全占位说明，不执行任何远端文本。
 - **权限与边界**：工作流仍为 `permissions: { contents: read }`，无 secrets、无 token、无 git
-  提交/推送、无 Issue/PR、无自动发布、无 Pages 派发；输出仅为公开候选 artifact。
+  提交/推送、无 Issue/PR、无自动发布、无 Pages 派发；输出仅为公开候选 artifact 与 Step Summary。
 - **私人收件箱**：`scripts/research/follow-inbox/*.private.json` 被 `.gitignore` 忽略，且
   `source-follow.mjs` 读取目录时显式跳过 `*.private.json`；自动发现不读取收件箱，也不把
   正文或收件箱内容写入日志/输出（报告仅包含公开 URL、标题、关键词与哈希前 12 位）。

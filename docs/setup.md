@@ -30,7 +30,7 @@
    - 云函数通道：`dataCloudFunction: 'getMapData'`（dev 环境已部署，官方模拟器隔离副本 `urlCheck=true` 下 `callFunction` 与页面冷启动均已实测远程命中 `source=remote`），走 `cloudEnv` 对应的云开发环境，不依赖 request 合法域名，但仍需核对云端函数版本、费用/调用量告警，并完成正式环境部署与真机验收。
    - 直接 HTTPS 通道：需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名；当前尚未配置，仅影响直接 HTTPS 回退路径，配置后需在 `urlCheck=true` 下重新核对。
 6. 正式环境把 `dataBaseUrl` 设为静态数据根地址（云存储/CDN 域名，需在小程序后台配置合法域名）。
-7. 在 `app.json` 中已声明 `scope.userLocation` 说明与 `requiredPrivateInfos: ["getLocation", "chooseLocation"]`；请按微信后台要求申请定位接口权限，并保证隐私指引与实际一致。
+7. 当前为无定位版：`miniprogram/app.json` 未声明 `permission`（`scope.userLocation`）或 `requiredPrivateInfos`，页面不调用 `wx.getLocation`、`wx.chooseLocation` 等定位/选点接口；不要申请或声明定位接口权限，隐私保护指引按“不读取当前位置、不提供自动定位、距离排序或地图选点”填写，后台如仍保留历史定位接口申请应撤回或按无定位说明更新。以后如业务确需定位/选点，须先完成合规前置条件：更新隐私政策、用户协议与小程序隐私保护指引，确认主体/类目/备案等平台要求并写明用户授权用途，向微信后台申请并通过对应接口权限（`getLocation`/`chooseLocation`、`requiredPrivateInfos` 与 `scope.userLocation` 说明）审核后，再同步修改代码、`app.json`、测试与文档；未获批准前不得提前声明或调用（`scripts/release-readiness.mjs` 会将定位调用或权限声明判为阻塞）。
 8. 首版不开放图片上传、登录、评论、交易；不要额外添加这些入口。
 
 ## 云开发配置（投稿链路）
@@ -77,7 +77,7 @@ go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap
 
 - 用户隐私保护指引；
 - 用户服务协议；
-- 定位用途说明；
+- 无定位版隐私说明（不读取当前位置，不提供自动定位、距离排序或地图选点；不申请定位/选点接口权限）；如未来业务申请定位/选点接口，须先完成上述合规与微信后台审批前置条件；
 - 信息来源与时效说明；
 - 非官方玩家工具声明；
 - 门店纠错与内容撤下方式；

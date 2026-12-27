@@ -57,6 +57,7 @@ export const DEFAULTS = {
   minIntervalMs: 1500,
   maxStoreUrls: 20,
   minIntervalHours: 6,
+  minIntervalToleranceMinutes: 60,
 };
 
 export function matchKeywords(text, keywords) {
@@ -285,11 +286,37 @@ function collectStoreSourceUrls(data) {
   return [...urls].sort();
 }
 
-function withinInterval(lastCheckedAt, now, minIntervalHours) {
+// 仅人工复核平台（不自动抓取）：单独统计，供摘要展示人工渠道范围。
+function collectManualOnlyStoreUrls(data) {
+  const urls = new Set();
+  for (const store of data.stores) {
+    for (const source of store.sources || []) {
+      let parsed = null;
+      try {
+        parsed = new URL(source.url);
+      } catch {
+        continue;
+      }
+      if (!isManualOnlyHost(parsed.hostname)) continue;
+      urls.add(canonicalizeUrl(source.url) || source.url);
+    }
+  }
+  return [...urls].sort();
+}
+
+/**
+ * 是否处于最小检查间隔内。toleranceMinutes 为定时任务相邻运行的延迟容差
+ * （例如 6h cron 因调度延迟导致两次运行仅间隔 5h20m，不应跳过），
+ * 容差最多为间隔的一半，避免把间隔缩短到失控。
+ */
+export function withinInterval(lastCheckedAt, now, minIntervalHours, toleranceMinutes = 0) {
   if (!minIntervalHours || minIntervalHours <= 0 || !lastCheckedAt) return false;
   const last = Date.parse(lastCheckedAt);
   if (!Number.isFinite(last)) return false;
-  return now.getTime() - last < minIntervalHours * 3600 * 1000;
+  const minMs = minIntervalHours * 3600 * 1000;
+  const tolRaw = Number(toleranceMinutes);
+  const tolMs = Math.min(Number.isFinite(tolRaw) && tolRaw > 0 ? tolRaw * 60 * 1000 : 0, minMs / 2);
+  return now.getTime() - last < minMs - tolMs;
 }
 
 /**
@@ -309,6 +336,13 @@ export async function runDiscovery(options = {}) {
     options.minIntervalHours === undefined
       ? DEFAULTS.minIntervalHours
       : Number(options.minIntervalHours);
+  const minIntervalToleranceMinutes =
+    options.minIntervalToleranceMinutes === undefined
+      ? DEFAULTS.minIntervalToleranceMinutes
+      : Number(options.minIntervalToleranceMinutes);
+  const intervalTolerance = Number.isFinite(minIntervalToleranceMinutes)
+    ? Math.max(0, minIntervalToleranceMinutes)
+    : DEFAULTS.minIntervalToleranceMinutes;
   const timeoutMs = options.timeoutMs || DEFAULTS.timeoutMs;
   const maxBytes = options.maxBytes || DEFAULTS.maxBytes;
   const includeOfficial = options.includeOfficial !== false;
@@ -334,6 +368,11 @@ export async function runDiscovery(options = {}) {
     errors: [],
     restricted: [],
     coverage: null,
+    manual_channels: null,
+    config: {
+      min_interval_hours: minIntervalHours,
+      min_interval_tolerance_minutes: intervalTolerance,
+    },
   };
   const manifestSkips = [];
   const endpoints = [];
@@ -417,7 +456,7 @@ export async function runDiscovery(options = {}) {
   if (includeOfficial) {
     for (const endpoint of endpoints) {
       const prev = cursor.sources[endpoint.id] || {};
-      if (withinInterval(prev.last_checked_at, now, minIntervalHours)) {
+      if (withinInterval(prev.last_checked_at, now, minIntervalHours, intervalTolerance)) {
         report.skipped.push({ source: endpoint.id, reason: 'min_interval_hours' });
         officialSkipped += 1;
         continue;
@@ -492,7 +531,7 @@ export async function runDiscovery(options = {}) {
         report.skipped.push({ source: key, reason: 'restricted' });
         continue;
       }
-      if (withinInterval(prev.last_checked_at, now, minIntervalHours)) {
+      if (withinInterval(prev.last_checked_at, now, minIntervalHours, intervalTolerance)) {
         report.skipped.push({ source: key, reason: 'min_interval_hours' });
         continue;
       }
@@ -534,6 +573,8 @@ export async function runDiscovery(options = {}) {
       report.changes.push({
         url,
         status,
+        // baseline=true 仅表示首次内容哈希建档，不是“来源出现新消息”。
+        baseline: !prev.content_hash,
         content_hash: result.hash.slice(0, 12),
         previous_hash: prev.content_hash ? prev.content_hash.slice(0, 12) : null,
         checked_at: now.toISOString(),
@@ -562,6 +603,15 @@ export async function runDiscovery(options = {}) {
     (url) => !cursor.sources[`store:${url}`]?.last_checked_at
   );
   const manifestStats = manifestCoverage(manifest.sources);
+  const manualOnlyStoreUrls = collectManualOnlyStoreUrls(data);
+  report.manual_channels = {
+    platforms: ['www.xiaohongshu.com', 'mp.weixin.qq.com'],
+    auto_fetch: false,
+    store_urls_manual_only: manualOnlyStoreUrls.length,
+    manifest_manual_only_skipped: manifestSkips.filter(
+      (s) => s.reason === 'manual_only_platform'
+    ).length,
+  };
   report.coverage = {
     store_urls_total: allStoreUrls.length,
     store_urls_fetched: storeFetchedThisRun.size,
@@ -587,12 +637,15 @@ export async function runDiscovery(options = {}) {
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     writeJson(outputPath, {
       generated_at: report.generated_at,
+      requests: report.requests,
       candidates: report.candidates,
       changes: report.changes,
       errors: report.errors,
       restricted: report.restricted,
       skipped: report.skipped,
       coverage: report.coverage,
+      manual_channels: report.manual_channels,
+      config: report.config,
     });
   }
   return report;
@@ -604,6 +657,7 @@ function parseArgs(argv) {
     cursor: null,
     output: null,
     minIntervalHours: DEFAULTS.minIntervalHours,
+    minIntervalToleranceMinutes: DEFAULTS.minIntervalToleranceMinutes,
     minIntervalMs: DEFAULTS.minIntervalMs,
     maxStoreUrls: DEFAULTS.maxStoreUrls,
     includeOfficial: true,
@@ -621,6 +675,7 @@ function parseArgs(argv) {
     else if (arg === '--cursor') args.cursor = argv[++i];
     else if (arg === '--output') args.output = argv[++i];
     else if (arg === '--min-interval-hours') args.minIntervalHours = num(arg, argv[++i]);
+    else if (arg === '--min-interval-tolerance-minutes') args.minIntervalToleranceMinutes = num(arg, argv[++i]);
     else if (arg === '--min-interval-ms') args.minIntervalMs = num(arg, argv[++i]);
     else if (arg === '--max-store-urls') args.maxStoreUrls = num(arg, argv[++i]);
     else if (arg === '--no-store-urls') args.includeStoreUrls = false;
@@ -641,6 +696,7 @@ async function main() {
     cursorPath,
     outputPath,
     minIntervalHours: args.minIntervalHours,
+    minIntervalToleranceMinutes: args.minIntervalToleranceMinutes,
     minIntervalMs: args.minIntervalMs,
     maxStoreUrls: args.maxStoreUrls,
     includeOfficial: args.includeOfficial,

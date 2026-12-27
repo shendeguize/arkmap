@@ -19,7 +19,7 @@
   ],
   "verification": "corroborated",
   "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "updated_at": "2026-12-27T18:22:09Z",
   "sources": [
     {
       "type": "news_article",
@@ -40,7 +40,7 @@
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
     }
   ],
-  "notes": "S1 称万达广场的三月兽；S3 称五角场万达广场楼下三月兽是舟谷爱好者必去。",
+  "notes": "S1 称万达广场的三月兽；S3 称五角场万达广场楼下有三月兽。",
   "observations": [
     {
       "id": "obs-sh-009",
@@ -57,8 +57,8 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称五角场万达广场楼下三月兽是舟谷爱好者必去。"
+      "updated_at": "2026-12-27T18:05:56Z",
+      "notes": "S3 称五角场万达广场楼下有三月兽。"
     },
     {
       "id": "obs-sh-015",

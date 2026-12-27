@@ -70,6 +70,8 @@ Page({
     error: '',
     store: null,
     observations: [],
+    observationsTitle: '目击记录',
+    observationsMixed: false,
     sources: [],
     boxes: [],
     levelLabel: '',
@@ -128,6 +130,7 @@ Page({
         return {
           ...obs,
           observedText: dateText(obs.observed_at) || '未知',
+          freshnessKey: fresh.key,
           freshnessLabel: fresh.label,
           freshnessTone: fresh.tone,
           boxText: (obs.box_ids || [])
@@ -146,6 +149,12 @@ Page({
         noteText: sourceNoteText(src.note),
       }));
       const seenNotes = new Set();
+      const historicalCount = observations.filter((o) => o.freshnessKey === 'historical').length;
+      const observationsAllHistorical =
+        observations.length > 0 && historicalCount === observations.length;
+      const observationsMixed =
+        observations.length > 0 && historicalCount > 0 && historicalCount < observations.length;
+      const observationsTitle = observationsAllHistorical ? '历史目击记录' : '目击记录';
       for (const item of [...observations, ...boxes, ...sources]) {
         const key = item.notesText !== undefined ? 'notesText' : 'noteText';
         const text = item[key];
@@ -170,6 +179,8 @@ Page({
         loading: false,
         store: detail,
         observations,
+        observationsTitle,
+        observationsMixed,
         sources,
         boxes,
         levelLabel,

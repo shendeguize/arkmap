@@ -1,0 +1,10 @@
+{
+  "name": "arkmap-release-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated release packaging and WeChat dev-version upload helpers for arkmap",
+  "dependencies": {
+    "miniprogram-ci": "2.1.31"
+  }
+}

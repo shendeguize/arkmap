@@ -1,9 +1,9 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.28-32979e0c",
-  "generated_at": "2026-12-27T17:28:12Z",
-  "updated_at": "2026-12-27T17:20:45Z",
+  "version": "2026.12.28-e34bfee6",
+  "generated_at": "2026-12-27T18:22:46Z",
+  "updated_at": "2026-12-27T18:22:09Z",
   "store_count": 33,
   "observation_count": 18,
   "stores": [
@@ -54,7 +54,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 4,
       "observation_count": 1,
       "box_ids": []
@@ -103,7 +103,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 1,
       "box_ids": []
@@ -152,7 +152,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
@@ -344,7 +344,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 3,
       "observation_count": 0,
       "box_ids": []
@@ -368,7 +368,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
@@ -491,7 +491,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 1,
       "box_ids": []
@@ -736,7 +736,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 2,
       "box_ids": [
@@ -763,7 +763,7 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-27T18:22:09Z",
       "source_count": 2,
       "observation_count": 1,
       "box_ids": []
@@ -855,8 +855,8 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称樱漫书店为上海盲抽通行证最多的地方，立牌多，有官网已下架谷子。"
+      "updated_at": "2026-12-27T18:05:56Z",
+      "notes": "S3 称樱漫书店有官网已下架谷子。"
     },
     {
       "id": "obs-sh-003",
@@ -908,8 +908,7 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称模玩熊提供原价谷子、品质有保障。"
+      "updated_at": "2026-12-27T18:05:56Z"
     },
     {
       "id": "obs-sh-006",
@@ -979,8 +978,8 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称五角场万达广场楼下三月兽是舟谷爱好者必去。"
+      "updated_at": "2026-12-27T18:05:56Z",
+      "notes": "S3 称五角场万达广场楼下有三月兽。"
     },
     {
       "id": "obs-sh-010",
@@ -997,8 +996,8 @@
       "source_author": "有志气常笑的插画狮",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称大学路Animate与百联店风格相似、人少谷多、余留款式更多。"
+      "updated_at": "2026-12-27T18:05:56Z",
+      "notes": "S3 称大学路有Animate。"
     },
     {
       "id": "obs-sh-011",

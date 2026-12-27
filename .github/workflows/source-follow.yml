@@ -44,8 +44,15 @@ jobs:
             --cursor "$CURSOR_FILE" \
             --output "$CANDIDATE_FILE" \
             --min-interval-hours 6 \
+            --min-interval-tolerance-minutes 60 \
             --min-interval-ms 1500 \
             --max-store-urls 20
+      - name: Write run summary (safe counts only)
+        if: always()
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/source-follow-candidates.json
+        run: |
+          node scripts/research/follow-summary.mjs --input "$CANDIDATE_FILE" >> "$GITHUB_STEP_SUMMARY"
       - name: Save discovery cursor
         if: always()
         uses: actions/cache/save@v4

@@ -53,8 +53,9 @@
     </view>
 
     <view class="card">
-      <view class="card-title">目击记录</view>
-      <view wx:if="{{observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
+      <view class="card-title">{{observationsTitle}}</view>
+      <view wx:if="{{observationsMixed}}" class="card-sub">含历史与较新目击，请逐项查看目击日期；目击只代表当时见过，不代表现在有货</view>
+      <view wx:elif="{{observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
       <view wx:if="{{observations.length === 0}}" class="small">暂无目击记录</view>
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">

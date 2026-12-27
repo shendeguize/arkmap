@@ -94,7 +94,7 @@ test('门店详情：store-sh-050 保留目击详情且清理内部编号/采集
 });
 
 test('门店详情：空态不重复展示说明，空盒号卡片隐藏', async () => {
-  assert.match(STORE_WXML, /目击记录/);
+  assert.match(STORE_WXML, /\{\{observationsTitle\}\}/);
   assert.doesNotMatch(STORE_WXML, /近期目击/, '标题不暗示近期，保留历史目击记录');
   assert.match(STORE_WXML, /observations\.length > 0[\s\S]*目击只代表当时见过/);
   assert.match(STORE_WXML, /observations\.length === 0[\s\S]*暂无目击记录/);
@@ -132,6 +132,8 @@ test('门店详情：空态不重复展示说明，空盒号卡片隐藏', async
   await flush(3);
   assert.equal(second.page.data.error, '');
   assert.equal(second.page.data.observations.length, 0);
+  assert.equal(second.page.data.observationsTitle, '目击记录', '空态标题保持普通目击记录');
+  assert.equal(second.page.data.observationsMixed, false);
   assert.equal(second.page.data.boxes.length, 0);
   assert.equal(second.page.data.levelLabel, '待核实');
   assert.equal(second.page.data.statusLabel, '上次核对时在营');
@@ -188,7 +190,9 @@ test('门店详情：store-sh-002 历史目击保留客观信息，隐藏宣传�
   assert.equal(obs.notesText, '', '宣传评价“原价谷子、品质有保障”不得展示');
   assert.doesNotMatch(JSON.stringify(renderedTexts(page)), /品质有保障|原价谷子|商家背书/);
   assert.equal(page.data.statusLabel, '上次核对时在营');
-  assert.match(STORE_WXML, /目击记录/);
+  assert.equal(page.data.observationsTitle, '历史目击记录', '全为历史目击时标题标明历史');
+  assert.equal(page.data.observationsMixed, false);
+  assert.match(STORE_WXML, /\{\{observationsTitle\}\}/);
   assert.doesNotMatch(STORE_WXML, /近期目击/);
 });
 
@@ -203,6 +207,105 @@ test('门店详情：转述备注保留来源口吻，不改成事实陈述', as
   assert.ok(obs2);
   assert.match(obs2.notesText, /^来源称：新世界城4F谷子店产品包括明日方舟/, '保留转述口吻而非事实陈述');
   assert.doesNotMatch(obs2.notesText, /(^|\s)S\d+/);
+});
+
+test('门店详情：历史、近期、混合目击的标题与逐项日期', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-27T12:00:00Z') });
+  const base = {
+    id: 'store-copy-test',
+    name: '目击标题测试店',
+    address: '测试地址',
+    mall: '测试商场',
+    floor: '1F',
+    latitude: 31.2,
+    longitude: 121.4,
+    coordinate_precision: 'store',
+    status: 'open',
+    arknights_level: 'some',
+    verification: 'corroborated',
+    boxes: [],
+    sources: [],
+  };
+  const historical = {
+    id: 'obs-hist',
+    store_id: 'store-copy-test',
+    box_ids: [],
+    product_types: ['official_goods'],
+    observed_at: '2024-09-12',
+    source_type: 'web_note',
+    source_title: '历史来源',
+    source_url: 'https://example.com/hist',
+    notes: '',
+  };
+  const recent = {
+    id: 'obs-new',
+    store_id: 'store-copy-test',
+    box_ids: [],
+    product_types: ['pass'],
+    observed_at: '2026-12-26',
+    source_type: 'player_report',
+    source_title: '近期来源',
+    source_url: 'https://example.com/new',
+    notes: '',
+  };
+  async function loadSynthetic(observations) {
+    const { page } = loadPage('pages/store/store.js', {
+      wxMock: createWxMock({}),
+      config: { dataBaseUrl: '' },
+    });
+    const data = loadMiniModule('utils/data.js');
+    data.getStoreDetail = async () => ({
+      detail: { ...base, observations },
+      source: 'bundled',
+      stale: false,
+    });
+    data.getManifest = async () => ({ manifest: { generated_at: '2026-12-26' } });
+    data.getCatalog = async () => ({ catalog: { boxes: [] } });
+    page.onLoad({ id: base.id });
+    await flush(3);
+    return page;
+  }
+
+  const historyPage = await loadSynthetic([historical]);
+  assert.equal(historyPage.data.observationsTitle, '历史目击记录');
+  assert.equal(historyPage.data.observationsMixed, false);
+  assert.equal(historyPage.data.observations[0].observedText, '2024-09-12');
+  assert.equal(historyPage.data.observations[0].freshnessLabel, '超过 30 天，历史信息');
+
+  const recentPage = await loadSynthetic([recent]);
+  assert.equal(recentPage.data.observationsTitle, '目击记录');
+  assert.equal(recentPage.data.observationsMixed, false);
+  assert.equal(recentPage.data.observations[0].observedText, '2026-12-26');
+  assert.equal(recentPage.data.observations[0].freshnessLabel, '24 小时内');
+
+  const mixedPage = await loadSynthetic([historical, recent]);
+  assert.equal(mixedPage.data.observationsTitle, '目击记录');
+  assert.equal(mixedPage.data.observationsMixed, true);
+  const byId = Object.fromEntries(mixedPage.data.observations.map((o) => [o.id, o]));
+  assert.equal(byId['obs-hist'].observedText, '2024-09-12');
+  assert.equal(byId['obs-hist'].freshnessLabel, '超过 30 天，历史信息');
+  assert.equal(byId['obs-new'].observedText, '2026-12-26');
+  assert.equal(byId['obs-new'].freshnessLabel, '24 小时内');
+  assert.match(STORE_WXML, /observationsMixed[\s\S]*逐项查看目击日期/);
+  assert.match(STORE_WXML, /目击日期 \{\{item\.observedText\}\}/);
+});
+
+test('门店详情：源数据不含品质保证与绝对化宣传备注', () => {
+  const banned = /品质有保障|有保障|必去|最多的地方|人少谷多|余留款式|绝对|百分百|100%|全网第一|唯一|首家|稀缺|量多|较多|热门|冷门|立牌多|风格相似|主打/;
+  const dir = path.join(ROOT, 'data/observations');
+  const files = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const obs = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+    assert.doesNotMatch(obs.notes || '', banned, `${file} 备注含无依据宣传用语`);
+  }
+  const storeDir = path.join(ROOT, 'data/stores');
+  const storeFiles = fs.readdirSync(storeDir).filter((name) => name.endsWith('.json'));
+  assert.ok(storeFiles.length > 0);
+  for (const file of storeFiles) {
+    const store = JSON.parse(fs.readFileSync(path.join(storeDir, file), 'utf8'));
+    assert.doesNotMatch(store.notes || '', banned, `${file} 门店备注含无依据宣传用语`);
+  }
 });
 
 test('门店详情：重试提示真实发起请求，失败不隐藏且给出明确提示', async () => {
