@@ -4,15 +4,30 @@
 
 ## 前置配置
 
-1. 根 `package.json` 的 `version` 必须与标签版本一致（当前为 `0.3.0`，标签为 `v0.3.0`）；标签必须是正式 `vX.Y.Z`（无前导零、预发布或构建元数据）。
+1. 根 `package.json` 的 `version` 必须与标签版本一致（例如标签 `vX.Y.Z` 对应 `version` `X.Y.Z`）；标签必须是正式 `vX.Y.Z`（无前导零、预发布或构建元数据）。
 2. 标签提交必须在 `main` 历史中。
-3. `docs/releases/<tag>.md` 发布说明必须存在（例如 `docs/releases/v0.3.0.md`）。
+3. `docs/releases/<tag>.md` 发布说明必须存在（例如 `docs/releases/vX.Y.Z.md`）。
 4. 可选上传微信开发版前：
    - 配置受保护的 `production` 环境（GitHub Settings → Environments → production，设置 Required reviewers，并限制可部署标签/分支）。
    - 仓库变量 `ARKMAP_WECHAT_UPLOAD_ENABLED=true`（默认不设置即跳过上传）。
    - 仓库 Secret `WECHAT_MINIPROGRAM_PRIVATE_KEY`（微信小程序代码上传密钥 PEM）。
    - `scripts/release/package-lock.json` 已提交，供 `npm ci --prefix scripts/release` 安装 `miniprogram-ci`。
 5. 上传前需 `gate` 报告 `ready=true`（无 blockers、真机验收证据齐全、线上 `map-data` 检查通过）；任一不满足只产出发布包，不执行上传。
+
+## 云函数运行时超时核验（生产环境，只读）
+
+正式发布前，在已登录官方微信开发者工具的本机执行：
+
+```bash
+node scripts/check-cloud-runtime.mjs --env <生产环境ID>
+```
+
+- 必须显式传入 `--env`；脚本只读取 `project.config.json` 的 `appid` 并传给官方 CLI 的只读命令 `cloud env list` / `cloud functions info`，不接受外部覆盖 appid。
+- 目标环境不得含 `dev` 标识；`getMapData`、`submitStoreIssue` 必须存在且为 `Active`，缺失、非 `Active`、超时无法解析或低于建议下限均输出 `ALARM` 并以非 0 退出。
+- 超时建议下限（**项目建议，非微信官方规则**）：`getMapData >= 7` 秒、`submitStoreIssue >= 14` 秒。2026-12-28 只读实测当前可见环境为 dev（`arkmap-dev-d1giz80ck7d946161`），两个函数均为 `Active`、`timeout=3` 秒，会触发非生产环境及两条超时警报。
+- 小程序客户端请求超时分别为 `getMapData` 8 秒、投稿页 `submitStoreIssue` 15 秒；极端慢请求（冷启动、上游数据源、内容安全检测或 GitHub 响应缓慢）即使云函数达到建议阈值仍可能在客户端超时。
+- `submitStoreIssue` 超时或网络中断可能留下 `pending` 预占；客户端会保留表单与 `requestId`，同一 `requestId` 再次提交返回 `PENDING`（“请勿重复提交”）。不要自动重发或重复投稿，按 `docs/runbook.md` 人工核查 GitHub Issue 后再处理。
+- 脚本不修改已部署云函数或微信云端设置，仅本地只读核验。
 
 ## 工作流结构
 

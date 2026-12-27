@@ -49,6 +49,16 @@
   border-color: #1e6b4c;
   background: #f7fbf8;
 }
+.box-expanded {
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #e7ede7;
+}
+.box-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12rpx;
+}
 .selected-empty {
   margin-top: 10rpx;
 }

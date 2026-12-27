@@ -18,7 +18,7 @@
 
 ## 当前数据（本次构建快照）
 
-以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本与生成时间请查看 `miniprogram/data/manifest.json` 的 `version` / `generated_at`（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。本次变更见 [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md)（待发布，微信小程序尚未上架）。
+以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本与生成时间请查看 `miniprogram/data/manifest.json` 的 `version` / `generated_at`（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。本次变更见 [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md)（待发布，仅 GitHub 包，微信小程序尚未上架）。
 
 - 上海 **51** 家门店记录：
   - **33** 家多来源印证（进入正式地图，标记为“社区反馈（多来源）”或“已核实”）；
@@ -141,7 +141,8 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 ## 相关文档
 
 - [docs/setup.md](docs/setup.md) — 账号、云开发、GitHub Pages、Secrets 配置
-- [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) — v0.3.0 发布说明（待发布，微信小程序尚未上架）
+- [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md) — v0.3.1 补丁发布说明（待发布，仅 GitHub 包，微信小程序尚未上架）
+- [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) — v0.3.0 发布说明（历史记录，微信小程序尚未上架）
 - [docs/data-schema.md](docs/data-schema.md) — 数据模型、状态、新鲜度与坐标规则
 - [docs/automation.md](docs/automation.md) — Issue Forms、标签、Actions 状态机与安全
 - [docs/privacy.md](docs/privacy.md) — 个人主体边界、定位与隐私

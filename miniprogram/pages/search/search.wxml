@@ -93,36 +93,10 @@
           <view class="chip" data-query="拉普兰德" bindtap="useRecent">拉普兰德</view>
         </view>
       </view>
-      <view wx:if="{{selectedBox}}" class="card selected-box">
-        <view class="row-between">
-          <view class="card-title">盒号 {{selectedBox.box_no}}</view>
-          <button class="btn btn-ghost btn-small" bindtap="clearSelectedBox">收起</button>
-        </view>
-        <view class="card-sub">{{selectedBox.series}} · {{selectedBox.statusLabel}}</view>
-        <view wx:if="{{selectedBox.operatorsNoteText}}" class="small box-meta">{{selectedBox.operatorsNoteText}}</view>
-        <view wx:if="{{boxStores.length === 0}}" class="small selected-empty">
-          暂时没有门店记录过这个盒号
-        </view>
-        <view
-          wx:for="{{boxStores}}"
-          wx:key="id"
-          class="box-store"
-          data-id="{{item.id}}"
-          bindtap="openStore"
-        >
-          <view class="row-between">
-            <view class="store-name">{{item.name}}</view>
-            <view class="tag tag-good">{{item.levelLabel}}</view>
-          </view>
-          <view class="small">
-            {{item.locationText}} · {{item.observationText}}
-          </view>
-        </view>
-      </view>
       <view
         wx:for="{{boxes}}"
         wx:key="id"
-        class="card box-card card-press"
+        class="card box-card card-press {{selectedBox && selectedBox.id === item.id ? 'selected-box' : ''}}"
         data-id="{{item.id}}"
         bindtap="selectBox"
       >
@@ -133,9 +107,35 @@
         <view class="card-sub">{{item.series}} · {{item.name}}</view>
         <view wx:if="{{item.operatorsText}}" class="small box-meta">干员：{{item.operatorsText}}</view>
         <view wx:if="{{item.notesText}}" class="small box-meta">{{item.notesText}}</view>
-        <view class="small link box-link">查看见过此盒号的门店 →</view>
+        <view
+          wx:if="{{selectedBox && selectedBox.id === item.id}}"
+          class="box-expanded"
+        >
+          <view wx:if="{{selectedBox.operatorsNoteText}}" class="small box-meta">{{selectedBox.operatorsNoteText}}</view>
+          <view wx:if="{{boxStores.length === 0}}" class="small selected-empty">
+            暂时没有门店记录过这个盒号
+          </view>
+          <view
+            wx:for="{{boxStores}}"
+            wx:key="id"
+            class="box-store"
+            data-id="{{item.id}}"
+            catchtap="openStore"
+          >
+            <view class="row-between">
+              <view class="store-name">{{item.name}}</view>
+              <view class="tag tag-good">{{item.levelLabel}}</view>
+            </view>
+            <view class="small">
+              {{item.locationText}} · {{item.observationText}}
+            </view>
+          </view>
+          <view class="box-actions">
+            <button class="btn btn-ghost btn-small" catchtap="clearSelectedBox">收起</button>
+          </view>
+        </view>
+        <view wx:else class="small link box-link">查看见过此盒号的门店 →</view>
       </view>
-
     </block>
   </block>
 </view>

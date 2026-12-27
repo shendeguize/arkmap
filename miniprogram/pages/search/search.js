@@ -147,7 +147,14 @@ Page({
     const query = this.data.query;
     if (this.data.mode === 'box') {
       const boxes = search.searchBoxes(this.data.allBoxes, query);
-      this.setData({ boxes });
+      const selectedStillVisible =
+        this.data.selectedBox &&
+        boxes.some((box) => box.id === this.data.selectedBox.id);
+      this.setData({
+        boxes,
+        selectedBox: selectedStillVisible ? this.data.selectedBox : null,
+        boxStores: selectedStillVisible ? this.data.boxStores : [],
+      });
     } else {
       const stores = search.searchStores(this.data.allStores, query);
       this.setData({ stores });
@@ -161,7 +168,13 @@ Page({
   onConfirm(e) {
     const q = (e && e.detail && e.detail.value) || this.data.query;
     this.saveRecent(q);
-    this.setData({ query: q || '' }, () => this.runSearch());
+    const query = q || '';
+    const patch = { query };
+    if (query !== this.data.query) {
+      patch.selectedBox = null;
+      patch.boxStores = [];
+    }
+    this.setData(patch, () => this.runSearch());
   },
 
   useRecent(e) {

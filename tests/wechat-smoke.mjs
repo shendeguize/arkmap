@@ -562,6 +562,12 @@ async function main() {
     await waitFor(async () => (await page.data('query')) === '52.0', { timeout: 3000 });
     const boxes = await page.data('boxes');
     assert.ok(boxes.length >= 1, '搜索盒号 52.0 应命中');
+    const boxCards52Before = await page.$$('.box-card');
+    assert.equal(
+      boxCards52Before.length,
+      boxes.length,
+      '52.0 盒号卡片渲染数应与命中数一致，每个盒号只展示一张卡'
+    );
     const boxCard = await waitForElement(page, '.card-press');
     assert.ok(boxCard, '应存在盒号卡片');
     assert.ok(!normalizeText(await boxCard.text()).includes('核验日期'));
@@ -587,15 +593,38 @@ async function main() {
         '新版 52.0 关联门店应包含静安大悦城 store-sh-028'
       );
     }
+    const boxCards52 = await page.$$('.box-card');
+    assert.equal(boxCards52.length, boxes.length, '52.0 展开后卡片数不变');
+    const selectedCard52 = await page.$$('.box-card.selected-box');
+    assert.equal(selectedCard52.length, 1, '52.0 展开态应复用原盒号卡片，避免出现重复卡片');
     const selectedBoxEl = await waitForElement(page, '.selected-box');
     assert.ok(selectedBoxEl, '应展示盒号关联门店区块');
+    const box52CardText = normalizeText(await (await page.$('.box-card')).text());
+    assert.equal((box52CardText.match(/盒号 52\.0/g) || []).length, 1, '52.0 盒号标题只展示一次');
+    assert.equal((box52CardText.match(/已发售/g) || []).length, 1, '52.0 状态只展示一次');
+    assert.equal((box52CardText.match(/收起/g) || []).length, 1, '52.0 收起动作只展示一次');
+    assert.ok(!box52CardText.includes('查看见过此盒号的门店 →'), '52.0 展开后应隐藏门店入口动作');
+    const box52StoreEls = await page.$$('.box-store');
+    assert.equal(box52StoreEls.length, boxStores.length, '52.0 关联门店渲染数应与数据一致');
     assert.ok(
       !normalizeText(await selectedBoxEl.text()).includes('核验日期'),
       '盒号关联门店不展示核验日期'
     );
+    const collapse52Btn = await findButtonByText(page, '收起');
+    assert.ok(collapse52Btn, '52.0 展开卡片应存在收起按钮');
+    await collapse52Btn.tap();
+    await waitFor(async () => (await page.data('selectedBox')) == null, { timeout: 3000 });
+    assert.equal((await page.$$('.selected-box')).length, 0, '52.0 收起后不应保留选中卡');
+    assert.equal((await page.$$('.box-store')).length, 0, '52.0 收起后不应展示关联门店');
+    assert.equal((await page.$$('.box-card')).length, boxes.length, '52.0 收起后卡片数不变');
+    const box52Link = await page.$('.box-card .box-link');
+    assert.ok(box52Link, '52.0 收起后应恢复门店入口动作');
+    await (await page.$('.box-card')).tap();
+    await waitFor(async () => (await page.data('selectedBox')) != null, { timeout: 3000 });
+    assert.equal((await page.$$('.box-card.selected-box')).length, 1, '52.0 重新展开仍复用原卡');
     check(
       '搜索页-盒号',
-      `mode=box 查询=52.0 命中=${boxes.length} 选中=${selectedBox.name} 关联门店=${boxStores.length}(${boxStores.map((s) => s.id).join('/')}) 核验日期=不展示`
+      `mode=box 查询=52.0 命中=${boxes.length} 选中=${selectedBox.name} 关联门店=${boxStores.length}(${boxStores.map((s) => s.id).join('/')}) 卡片=${boxCards52.length} 展开收起=正常 核验日期=不展示`
     );
 
     // 5b. 盒号 54.0：新版目录存在时，应关联 store-sh-051（AKIBA GO B1）；旧版无 54.0 时明确跳过
@@ -605,10 +634,12 @@ async function main() {
         await clear54Btn.tap();
         await waitFor(async () => (await page.data('query')) === '', { timeout: 3000 });
       }
+      assert.equal((await page.$$('.box-card')).length, allBoxes.length, '清空搜索词后应展示全部盒号卡片');
       await (await page.$('.search-input')).input('54.0');
       await waitFor(async () => (await page.data('query')) === '54.0', { timeout: 3000 });
       const boxes54 = await page.data('boxes');
       assert.ok(boxes54.length >= 1, '搜索盒号 54.0 应命中');
+      assert.equal((await page.$$('.box-card')).length, boxes54.length, '54.0 命中几个盒号只渲染几张卡');
       const box54Card = await waitForElement(page, '.card-press');
       assert.ok(box54Card, '应存在 54.0 盒号卡片');
       await box54Card.tap();
@@ -626,9 +657,38 @@ async function main() {
         box54Stores.some((s) => s.id === 'store-sh-051'),
         '54.0 关联门店应包含 store-sh-051（AKIBA GO B1）'
       );
+      assert.equal((await page.$$('.box-card')).length, boxes54.length, '54.0 展开后只保留原卡片');
+      assert.equal((await page.$$('.box-card.selected-box')).length, 1, '54.0 选中卡应为原卡原位展开');
+      const search54Text = normalizeText(await (await page.$('.page')).text());
+      assert.equal((search54Text.match(/盒号 54\.0/g) || []).length, 1, '54.0 标题只应出现一次');
+      assert.equal((search54Text.match(/已发售/g) || []).length, 1, '54.0 状态只应出现一次');
+      assert.equal((search54Text.match(/收起/g) || []).length, 1, '54.0 收起动作只应出现一次');
+      assert.ok(!search54Text.includes('查看见过此盒号的门店 →'), '54.0 展开后应隐藏门店入口动作');
+      assert.equal((await page.$$('.box-store')).length, box54Stores.length, '54.0 关联门店应逐家展示');
+      assert.equal(
+        (await page.$$('.selected-box .box-store')).length,
+        box54Stores.length,
+        '54.0 关联门店应位于展开的原卡内'
+      );
+      const collapse54Btn = await findButtonByText(page, '收起');
+      assert.ok(collapse54Btn, '54.0 展开卡片应存在收起按钮');
+      await collapse54Btn.tap();
+      await waitFor(async () => (await page.data('selectedBox')) == null, { timeout: 3000 });
+      assert.equal((await page.$$('.box-card')).length, boxes54.length, '54.0 收起后卡片数不变');
+      assert.equal((await page.$$('.selected-box')).length, 0, '54.0 收起后不保留选中卡');
+      assert.equal((await page.$$('.box-store')).length, 0, '54.0 收起后不展示关联门店');
+      assert.ok(await page.$('.box-card .box-link'), '54.0 收起后恢复门店入口动作');
+      const clear54AfterBtn = await page.$('.clear-btn');
+      assert.ok(clear54AfterBtn, '54.0 搜索词下应存在清除按钮');
+      await clear54AfterBtn.tap();
+      await waitFor(async () => (await page.data('query')) === '', { timeout: 3000 });
+      const cleared54 = await page.data();
+      assert.equal(cleared54.boxes.length, allBoxes.length, '清空后恢复全部盒号');
+      assert.equal(cleared54.selectedBox, null, '清空后重置展开状态');
+      assert.equal((await page.$$('.box-card')).length, allBoxes.length, '清空后卡片列表与全部盒号一致');
       check(
         '搜索页-盒号54.0',
-        `mode=box 查询=54.0 命中=${boxes54.length} 选中=${selectedBox54.name} 关联门店=${box54Stores.length}(${box54Stores.map((s) => s.id).join('/')})`
+        `mode=box 查询=54.0 命中=${boxes54.length} 选中=${selectedBox54.name} 关联门店=${box54Stores.length}(${box54Stores.map((s) => s.id).join('/')}) 卡片=1 展开收起=正常 清空=正常`
       );
     } else {
       console.log('[smoke] skip - 搜索页-盒号54.0 :: 当前数据版本无 54.0 目录条目');

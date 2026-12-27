@@ -20,6 +20,9 @@
 - 公共数据只沉淀店名、地址、盒号、日期、来源类型与公开来源链接等结构化事实；
 - 不整篇复制探店内容，不把第三方图片作为默认门店封面；
 - 使用独立项目名称、自制图标与简单配色，不把项目包装成官方产品；
+- 图标来源：`miniprogram/assets/marker.png` 与微信头像候选均由 `scripts/generate-map-icon.mjs` 使用纯几何基元（圆、切线三角形、等距立方体与描边）程序化生成；脚本不读取旧图片或外部素材，仅使用项目深绿 `#1e6b4c` 与白色 `#ffffff`，可复现：
+  - 地图标记：`node scripts/generate-map-icon.mjs --marker miniprogram/assets/marker.png`
+  - 头像候选（仅本地备选，未上传微信后台）：`node scripts/generate-map-icon.mjs --avatar <输出路径>`
 - 页面明确标注“非官方玩家工具”，但这不替代正式授权；
 - 如权利人认为某条来源链接或事实引用不当，可通过 Issue 提出撤下/修正，维护者保留紧急撤下与回滚能力。
 
