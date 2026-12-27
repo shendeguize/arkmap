@@ -90,7 +90,8 @@ test('合法 sha256 摘要含手机号模式：城市包与盒号目录均可打
   const catalog = findPhonePatternDigest(source, 'catalog');
 
   const result = writeStagedSite({ source, hub, out });
-  assert.equal(result.version, '2026.12.26-0e6393a3');
+  const snapshotManifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
+  assert.equal(result.version, snapshotManifest.version);
 
   const manifest = readJson(path.join(out, DATA_DIR, 'manifest.json'));
   assert.equal(manifest.cities.shanghai.sha256, city.digest);

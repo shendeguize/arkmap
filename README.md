@@ -36,7 +36,7 @@ Actions 再次校验 → 写入 data/ → 构建城市包/目录 → 提交并�
 手机端定位、距离计算、搜索、排序、地图导航
 ```
 
-- **读链路**：GitHub 公开数据 → Actions 构建 `manifest.json`、城市包、门店详情、盒号目录 → 云存储/CDN → 小程序缓存；定位、距离、搜索、排序全部在手机端完成，位置不上传。
+- **读链路**：GitHub 公开数据 → Actions 构建 `manifest.json`、城市包、门店详情、盒号目录 → 云存储/CDN（或只读云函数 `getMapData` 转发）→ 小程序缓存；定位、距离、搜索、排序全部在手机端完成，位置不上传。
 - **写链路**：小程序结构化表单 → `submitStoreIssue` 云函数（限流、幂等、内容安全、转公开 Issue）→ 标签状态机 → Actions 自动入库。
 - **协作**：开放协作、自愿参与、无人负责、自动降级。没有城市负责人、排班、审核时限、KPI 或排行榜；审核权限只是能力，不是职责。
 
@@ -55,7 +55,7 @@ arkmap/
 ├─ scripts/                 # 历史 Node 脚本（仅兼容/JS 测试保留；生产自动化已迁移 Go）
 ├─ review/                  # GitHub Pages 社区协作台（纯静态）
 ├─ miniprogram/             # 微信小程序（原生 JS + WXML + WXSS）
-├─ cloudfunctions/          # submitStoreIssue 云函数
+├─ cloudfunctions/          # submitStoreIssue、getMapData 云函数
 ├─ .github/                 # Issue Forms 与 Actions 工作流
 ├─ docs/                    # 配置、Schema、隐私、应急、研究记录
 ├─ tests/                   # node:test：小程序页面模拟 + 云函数 JS 模拟
@@ -93,10 +93,11 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 1. 用微信开发者工具打开仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
 2. `project.config.json` 的 `appid` 已填入 AppID（非 `touristappid`）；仅在更换小程序账号时需要修改。
-3. `miniprogram/config.js` 的 `cloudEnv` 已填入云开发环境 ID（当前为 dev 环境）；`dataBaseUrl` 默认指向 GitHub Pages 静态数据 `https://shendeguize.github.io/arkmap/map-data`（2026-12-27 随 `02d8b71` 上线，公网版本 `2026.12.27-0e6393a3`，只读检查 30/30 详情、33 次请求、`source=remote` 非回退），按 `manifest` 版本增量下载；拉取失败先用本地缓存、无缓存再回退 `miniprogram/data/bundled.js` 内置兜底数据。2026-12-27 模拟器 `urlCheck=false` 可拉取远程 30/30 详情；隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`，需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名；真机未验收。
+3. `miniprogram/config.js` 的 `cloudEnv` 已填入云开发环境 ID（当前为 dev 环境）；`dataBaseUrl` 默认指向 GitHub Pages 静态数据 `https://shendeguize.github.io/arkmap/map-data`（2026-12-27 随 `02d8b71` 上线，公网版本 `2026.12.27-0e6393a3`，只读检查 30/30 详情、33 次请求、`source=remote` 非回退），按 `manifest` 版本增量下载；拉取失败先用本地缓存、无缓存再回退 `miniprogram/data/bundled.js` 内置兜底数据。2026-12-27 微信官方模拟器隔离副本开启 `urlCheck=true` 冷启动页面实测命中远程数据（`source=remote`、`stale=false`，版本 `2026.12.27-0e6393a3`、30 家门店）；直连 `https://shendeguize.github.io` 仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径）；真机未验收。
 4. dev 环境 `submitStoreIssue` 云函数已通过 2026-12-27 官方 CLI 增量部署并验证 Active（回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue）；仅开发环境输入校验已验证，真实数据库事务/TTL、环境变量、有效投稿与真机尚未验收。本地代码已接入数据库事务预占（`reservation.js`，Node mock 45 项通过）。部署与凭证配置见 [docs/setup.md](docs/setup.md)。
-5. 开发者工具模拟器冒烟 10 项通过、`cli preview` 已生成预览包（均不替代真机验收）；真机验收状态见 [docs/testing.md](docs/testing.md) 与 [docs/launch-checklist.md](docs/launch-checklist.md)。
-6. 低风险自动审核工作流（`.github/workflows/auto-review.yml`）与 CLI `auto-review` / `rollback-auto` 已本地接入，默认关闭（需仓库变量 `ARKMAP_AUTO_REVIEW=1`），尚未在远端启用。
+5. `cloudfunctions/getMapData` 只读数据云函数：无第三方依赖（不依赖 `wx-server-sdk`），仅接受 `manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径，固定向 `https://shendeguize.github.io/arkmap/map-data/` 发起 HTTPS 请求（拒绝重定向、非 200、超过 2 MB、超时与结构非法响应），不读取或记录用户数据；进程内缓存 60 秒、最多 64 条，失败不缓存。配置 `dataCloudFunction: 'getMapData'` 后小程序优先走云函数，失败依次回退 HTTPS、本地缓存与内置数据（`dataBaseUrl` 为空时仍只用内置数据，不发起云端或 HTTP 请求）。2026-12-27 已部署到当前 dev 云环境并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；在独立副本开启 `urlCheck=true` 的模拟器中真实 `callFunction` 成功（公网版本 `2026.12.27-0e6393a3`、30 门店、7 盒号、`store-sh-050` 详情两条目击，非法路径返回 `INVALID_PATH`）。云函数调用使用 `cloudEnv` 对应的独立云开发环境（当前为 dev 环境），不依赖 request 域名白名单，`urlCheck=true` 冷启动即可远程更新；直接 HTTPS 回退路径仍需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名（当前未配置）。2026-12-27 隔离副本 `urlCheck=true` 页面实测：门店 `store-sh-050` 两条目击、搜索“三月兽”命中 2 家、盒号 `52.0` 命中 1 条，未捕获异常 0。真机未验收，模拟器结果不替代真机验收。部署方式：开发者工具右键 `cloudfunctions/getMapData` → 上传并部署（云端安装依赖，实际无依赖）；缓存、限额/费用与手工检查见 [docs/runbook.md](docs/runbook.md) 与 [docs/testing.md](docs/testing.md)。
+6. 开发者工具模拟器冒烟 10 项通过、`cli preview` 已生成预览包（均不替代真机验收）；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`（详见第 5 条）；真机验收状态见 [docs/testing.md](docs/testing.md) 与 [docs/launch-checklist.md](docs/launch-checklist.md)。
+7. 低风险自动审核工作流（`.github/workflows/auto-review.yml`）与 CLI `auto-review` / `rollback-auto` 已本地接入，默认关闭（需仓库变量 `ARKMAP_AUTO_REVIEW=1`），尚未在远端启用。
 
 ### 数据修改
 

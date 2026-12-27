@@ -95,10 +95,25 @@ git push origin main
 
 ## 7. 费用异常
 
-- 微信云开发控制台设置/检查调用量、流量与消费告警；
-- 临时停用 `submitStoreIssue` 云函数或清空 `cloudEnv`；
+- 微信云开发控制台设置/检查调用量、流量与消费告警（`getMapData` 每次缓存未命中会触发一次云函数调用与一次公网 HTTPS 出站请求，按云函数调用次数/资源使用与外网流量计费，具体以云开发控制台套餐与账单为准；小程序端云端失败会回退 HTTPS/缓存/内置数据，不会无限重试）；
+- 临时停用 `submitStoreIssue` 云函数或清空 `cloudEnv`；`getMapData` 仅提供公开数据，必要时可在云开发控制台停用/删除该函数或从小程序配置移除 `dataCloudFunction` 并发布新版本（移除后回到 HTTPS → 缓存 → 内置回退；`dataBaseUrl` 为空时仍只用内置数据）；
 - 停止 `build-deploy-data.yml` 的云存储上传（禁用工作流或移除 Secrets）；
 - 静态数据保留上一稳定版本，不覆盖旧版本。
+
+### 只读数据云函数 `getMapData`（部署、缓存与限额/费用）
+
+- **用途**：只读转发已发布公开地图数据（`manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径），固定源 `https://shendeguize.github.io/arkmap/map-data/`，拒绝重定向/非 200/超 2 MB/超时/结构非法响应，不读取、不记录、不返回任何用户数据；无第三方依赖（不依赖 `wx-server-sdk`）。
+- **部署**：微信开发者工具右键 `cloudfunctions/getMapData` → 上传并部署（云端安装依赖，实际无依赖）；小程序端在 `miniprogram/config.js` 配置 `dataCloudFunction: 'getMapData'` 后优先调用，失败回退 `dataBaseUrl` HTTPS、本地缓存与内置数据。2026-12-27 已部署到当前 dev 云环境并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；正式环境尚未部署。云函数调用走 `cloudEnv` 对应的独立云开发环境，不依赖 request 合法域名，`urlCheck=true` 冷启动即可远程更新；直接 HTTPS 回退路径仍需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名（当前直连域名未配置，不阻断经云函数的远程更新）。
+- **缓存**：函数实例进程内缓存，TTL 60 秒、最多 64 条（超出按插入顺序淘汰），返回副本防止调用方污染，失败不缓存；实例回收/冷启动后缓存清空。小程序端另有内存缓存与本地版本缓存，`manifest` 版本不变时不重复下载详情。
+- **限额/费用注意**：云开发按调用次数、资源使用与外网出站流量计费/限流（以控制台套餐、配额与账单为准）；单实例并发与超时受云开发限制，函数内上游超时 5 秒、响应上限 2 MB；调用量异常时先在云开发控制台查看调用/流量/错误统计，再按上文停用函数或移除 `dataCloudFunction`。若触发云开发调用量上限，小程序端会回退直接 HTTPS（若已加 request 合法域名）或本地缓存/内置数据。
+- **手工检查**（云开发控制台 → 云函数 `getMapData` → 云端测试，或开发者工具模拟器）：
+  1. `{"path":"manifest.json"}` → `ok:true`，`data.version` 与公网版本一致（当前 `2026.12.27-0e6393a3`），`counts.visible_stores=30`、`boxes=7`；
+  2. `{"path":"catalog/boxes.json"}` → `ok:true`，7 个盒号，版本与 manifest 一致；
+  3. `{"path":"cities/shanghai.json"}` → `ok:true`，30 门店；
+  4. `{"path":"stores/store-sh-050.json"}` → `ok:true`，`observations` 两条（`obs-sh-011`、`obs-sh-012`）；
+  5. `{"path":"../manifest.json"}`、`{"path":"https://example.com/"}`、`{"path":"cities/beijing.json"}` → `ok:false`、`code:"INVALID_PATH"`，不触网；
+  6. 连续两次同一路径在 60 秒内应命中进程缓存（控制台调用日志/上游请求数不增加），过期后恢复拉取；上游失败不写入缓存。
+  - 2026-12-27 已在独立副本开启 `urlCheck=true` 的微信官方模拟器中完成上述真实 `callFunction` 验证（上述 1–5 结果均符合，非法路径被拒）；页面冷启动实测远程命中（`source=remote`、`stale=false`，版本 `2026.12.27-0e6393a3`、30 家门店，`store-sh-050` 两条目击、搜索“三月兽”2 家、盒号 `52.0` 命中 1 条、未捕获异常 0）；真机未验收，模拟器结果不代表真机已通过。
 
 ## 8. 站点/协作台异常
 

@@ -60,6 +60,15 @@ Go 代码全部使用标准库，无第三方依赖，可离线构建；JSON Sch
 
 `index.js` 只负责注入真实的 `wx-server-sdk` 与 HTTPS 请求；核心逻辑在 `lib.js` / `handler.js` / `reservation.js`，不依赖云环境即可测试。
 
+#### 只读数据云函数 `getMapData`（2026-12-27）
+
+`cloudfunctions/getMapData`（`index.js` / `lib.js` / `package.json`，无第三方依赖）只读转发已发布公开数据：仅接受 `manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径，固定向 `https://shendeguize.github.io/arkmap/map-data/` 发起 HTTPS 请求，拒绝重定向/非 200/超 2 MB/超时（5 秒）/结构非法响应，不读取或记录用户数据；进程内缓存 60 秒、最多 64 条，失败不缓存。小程序 `miniprogram/config.js` 配置 `dataCloudFunction: 'getMapData'` 后优先调用，失败依次回退 `dataBaseUrl` HTTPS、本地缓存与内置数据（`dataBaseUrl` 为空时仍只用内置数据）。云函数调用使用 `cloudEnv` 对应的独立云开发环境，不依赖 request 合法域名；直接 HTTPS 回退路径仍受 request 合法域名限制（当前直连域名未配置，不影响经云函数的远程更新）。
+
+- 单元/集成：`node --test tests/get-map-data.test.mjs` 共 12 项通过（正常四类数据、非法路径拒绝且不触网、超时、重定向/超限、无效 JSON、结构校验、缓存命中/过期/失败不缓存、缓存上限、真实读取已发布源、投稿函数文件未改动）。
+- 部署与模拟器实测（2026-12-27）：已部署到当前 dev 云环境并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；在独立副本开启 `urlCheck=true` 的微信官方模拟器中真实 `callFunction` 成功——公网版本 `2026.12.27-0e6393a3`、30 门店、7 盒号、`store-sh-050` 详情两条目击（`obs-sh-011`、`obs-sh-012`），非法路径返回 `INVALID_PATH` 被拒。
+- 页面实测（2026-12-27）：微信官方模拟器、隔离副本、`urlCheck=true` 冷启动，远程数据命中（`source=remote`、`stale=false`），版本 `2026.12.27-0e6393a3`、30 家门店；门店 `store-sh-050` 两条目击、搜索“三月兽”命中 2 家、盒号 `52.0` 命中 1 条，未捕获异常 0。直连 `https://shendeguize.github.io` 域名仍未配置（不影响云函数通道远程更新）；真机未验收。
+- 限制：仅 dev 环境模拟器验证，正式环境部署、真机 `callFunction`、调用量/费用告警与页面整体验收未执行；模拟器结果不替代真机或页面验收。部署、缓存、限额/费用与手工检查步骤见 [runbook.md](runbook.md) 第 7 节。
+
 #### 小程序页面模拟
 
 - `tests/helpers/miniprogram-harness.mjs`：mock `wx`、`Page`、`getApp`、`setData`、存储、定位、导航、剪贴板、云函数调用；支持模拟远端 `wx.request` 与请求计数。
@@ -89,7 +98,7 @@ ARKMAP_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 
 实测记录（2026-12-27）：
 - CLI 已登录；模拟器冒烟 `PASS 10 checks`（`console=0 exception=0`，数据 `source=bundled`，版本 `2026.12.26-0e6393a3`；`cloudConfigured=true`）。
-- 远程数据联调（2026-12-27，`dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`）：模拟器 `urlCheck=false` 拉取远程成功（30/30 详情、`source=remote`）；在隔离副本开启 `urlCheck=true` 后报 `request:fail url not in domain list` 并回退内置（`source=bundled stale=true`）。需在微信后台把 `https://shendeguize.github.io` 添加为 request 合法域名；真机仍未验收。
+- 远程数据联调（2026-12-27，`dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`）：微信官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测命中远程（`source=remote`、`stale=false`，版本 `2026.12.27-0e6393a3`、30 家门店；`store-sh-050` 两条目击、搜索“三月兽”2 家、盒号 `52.0` 命中 1 条、未捕获异常 0）。直连 `https://shendeguize.github.io` 仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径，不阻断经 `getMapData` 的远程更新）；真机仍未验收。
 - `cli preview` 已生成开发预览包/预览图（日志显示 `preview` 成功，包体约 176.7 KB），但尚未用真机扫码走查；**开发预览与模拟器均不算真机验收**。
 
 真机验收流程（尚未执行，不勾选 `launch-checklist.md` 真机项）：
@@ -140,7 +149,7 @@ node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/ark
 
 实测（2026-12-27）：`tests/pages-data.test.mjs` 与 `tests/map-endpoint.test.mjs` 共 14 项通过（本地临时 HTTP 验证 `source=remote`、`stale=false`）。
 - 上线前历史记录（2026-12-27）：线上就绪检查输出 `ready=false dataBaseUrl=https://shendeguize.github.io/arkmap/map-data ... FAIL manifest 未就绪：source=bundled stale=true HTTP 404`，当时线上 Pages 尚未部署 `map-data/`，小程序 `dataBaseUrl` 为空并走内置兜底。
-- 上线后（2026-12-27，`02d8b71`）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap` 输出 `ready=true dataBaseUrl=https://shendeguize.github.io/arkmap/map-data version=2026.12.27-0e6393a3 cities=shanghai(source=remote,stores=30,observations=14,version=2026.12.27-0e6393a3) catalog=remote/7 details=30/30 requests=33`，公网数据走远程非回退（`source=remote`、`stale=false`）。`miniprogram/config.js` 的 `dataBaseUrl` 默认指向该地址；模拟器 `urlCheck=false` 远程 30/30 详情，隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`，需在微信后台添加 `https://shendeguize.github.io` 为 request 合法域名；真机未验收。
+- 上线后（2026-12-27，`02d8b71`）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap` 输出 `ready=true dataBaseUrl=https://shendeguize.github.io/arkmap/map-data version=2026.12.27-0e6393a3 cities=shanghai(source=remote,stores=30,observations=14,version=2026.12.27-0e6393a3) catalog=remote/7 details=30/30 requests=33`，公网数据走远程非回退（`source=remote`、`stale=false`）。`miniprogram/config.js` 的 `dataBaseUrl` 默认指向该地址；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`（版本 `2026.12.27-0e6393a3`、30 家门店）；直连域名仍未配置为 request 合法域名（不影响云函数通道远程更新）；真机未验收。
 
 #### 本地发布就绪检查（release-readiness）
 

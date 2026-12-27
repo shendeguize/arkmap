@@ -176,6 +176,124 @@ function isValidStoreDetail(detail, id) {
   );
 }
 
+function errorText(err) {
+  return String((err && err.message) || err);
+}
+
+// 已配置云环境且基础库提供 wx.cloud.callFunction 时，优先通过云函数读取公开数据。
+// 空 dataBaseUrl 仍保持只读内置数据契约，不发起云端或 HTTP 请求。
+function cloudAvailable() {
+  return Boolean(
+    config.cloudEnv &&
+      config.dataCloudFunction &&
+      typeof wx !== 'undefined' &&
+      wx.cloud &&
+      typeof wx.cloud.callFunction === 'function'
+  );
+}
+
+let cloudInited = false;
+// 云数据通道由 manifest 加载开启（正常启动时 app.onLaunch 会先预加载城市数据），
+// 避免在未进入远程数据流程时（例如仅预填门店详情的独立页面）额外触发云函数。
+let cloudReady = false;
+
+function cloudUsable() {
+  return cloudAvailable() && cloudReady;
+}
+
+function ensureCloudInit() {
+  if (cloudInited) return;
+  cloudInited = true;
+  if (wx.cloud && typeof wx.cloud.init === 'function') {
+    try {
+      wx.cloud.init({ env: config.cloudEnv, traceUser: false });
+    } catch (e) {
+      // 初始化异常时交由 callFunction 结果决定是否降级
+    }
+  }
+}
+
+function cloudRequest(path, timeout = 8000) {
+  return new Promise((resolve, reject) => {
+    if (!cloudAvailable()) {
+      reject(new Error('云函数不可用'));
+      return;
+    }
+    ensureCloudInit();
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('云函数超时'));
+    }, timeout);
+    const done = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    let pending;
+    try {
+      pending = wx.cloud.callFunction({
+        name: config.dataCloudFunction,
+        data: { path },
+      });
+    } catch (err) {
+      done(reject, new Error((err && err.errMsg) || '云函数调用失败'));
+      return;
+    }
+    Promise.resolve(pending).then(
+      (res) => {
+        const result = res && res.result;
+        if (!isPlainObject(result)) {
+          done(reject, new Error('云函数响应格式无效'));
+          return;
+        }
+        if (!result.ok) {
+          done(reject, new Error('云函数返回 ' + (result.code || 'FAILED')));
+          return;
+        }
+        if (!isPlainObject(result.data)) {
+          done(reject, new Error('云函数响应内容无效'));
+          return;
+        }
+        done(resolve, result.data);
+      },
+      (err) => {
+        done(reject, new Error((err && (err.errMsg || err.message)) || '云函数调用失败'));
+      }
+    );
+  });
+}
+
+// 统一取数：云端优先，失败（含结构校验失败）回退原 HTTPS；全部失败再由调用方走缓存/内置。
+async function fetchValidated(path, validate, invalidMessage) {
+  if (!cloudUsable()) {
+    if (!baseUrl()) throw new Error('数据地址未配置');
+    const data = await request(baseUrl() + '/' + path);
+    if (!validate(data)) throw new Error(invalidMessage);
+    return { data, transport: 'http' };
+  }
+  const failures = [];
+  try {
+    const data = await cloudRequest(path);
+    if (!validate(data)) throw new Error(invalidMessage);
+    return { data, transport: 'cloud' };
+  } catch (err) {
+    failures.push('云端 ' + errorText(err));
+  }
+  if (baseUrl()) {
+    try {
+      const data = await request(baseUrl() + '/' + path);
+      if (!validate(data)) throw new Error(invalidMessage);
+      return { data, transport: 'http' };
+    } catch (err) {
+      failures.push('HTTP ' + errorText(err));
+    }
+  }
+  throw new Error(failures.join('；'));
+}
+
 function request(url, timeout = 8000) {
   return new Promise((resolve, reject) => {
     wx.request({
@@ -213,18 +331,34 @@ function baseUrl() {
   return String(config.dataBaseUrl || '').replace(/\/+$/, '');
 }
 
+// dataBaseUrl 为空时保持内置数据契约（不发起云端或 HTTP 请求）。
+function bundledMode() {
+  return !baseUrl();
+}
+
+function sourceKey() {
+  return baseUrl() || 'bundled';
+}
+
+// 记录远程数据的实际通道（cloud / http），用于验收时区分云端成功与 HTTP 证据；
+// 保持 source='remote' 兼容现有页面与就绪检查。
+function remoteMeta(transport) {
+  return { source: 'remote', transport: transport === 'cloud' ? 'cloud' : 'http' };
+}
+
 async function getManifest() {
-  return withMemory('manifest:' + (baseUrl() || 'bundled'), async () => {
-    if (!baseUrl()) {
+  return withMemory('manifest:' + sourceKey(), async () => {
+    if (bundledMode()) {
       return { manifest: bundled.manifest, source: 'bundled', stale: false };
     }
+    // manifest 是远程数据入口：确认可用云函数后，后续目录/城市/详情都优先走云端。
+    if (cloudAvailable()) cloudReady = true;
     try {
-      const remote = await request(baseUrl() + '/manifest.json');
-      if (!isValidManifest(remote)) throw new Error('无效的 manifest 响应');
-      cacheSet('manifest', { data: remote, fetchedAt: Date.now() });
-      return { manifest: remote, source: 'remote', stale: false };
+      const fetched = await fetchValidated('manifest.json', isValidManifest, '无效的 manifest 响应');
+      cacheSet('manifest', { data: fetched.data, fetchedAt: Date.now() });
+      return { manifest: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
     } catch (err) {
-      const error = String((err && err.message) || err);
+      const error = errorText(err);
       const cached = cacheGet('manifest');
       if (cached && isValidManifest(cached.data)) {
         return { manifest: cached.data, source: 'cache', stale: true, error };
@@ -242,7 +376,7 @@ async function getManifest() {
 
 async function getCatalog(manifest) {
   // 内置模式或 manifest 已回退内置数据时，直接使用内置目录，避免与远程版本混用。
-  if (!baseUrl() || manifest === bundled.manifest) {
+  if (bundledMode() || manifest === bundled.manifest) {
     return { catalog: bundled.catalog, source: 'bundled', stale: false };
   }
   const info = manifest && manifest.catalog;
@@ -268,16 +402,19 @@ async function getCatalog(manifest) {
     }
     if (cached) cacheRemove('catalog');
     try {
-      const data = await request(baseUrl() + '/' + info.file);
-      if (!isValidCatalog(data, manifest)) throw new Error('无效的盒号目录响应');
-      cacheSet('catalog', { version: versionKey, data, fetchedAt: Date.now() });
-      return { catalog: data, source: 'remote', stale: false };
+      const fetched = await fetchValidated(
+        info.file,
+        (data) => isValidCatalog(data, manifest),
+        '无效的盒号目录响应'
+      );
+      cacheSet('catalog', { version: versionKey, data: fetched.data, fetchedAt: Date.now() });
+      return { catalog: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
     } catch (err) {
       return {
         catalog: bundled.catalog,
         source: 'bundled',
         stale: true,
-        error: String((err && err.message) || err),
+        error: errorText(err),
       };
     }
   });
@@ -309,10 +446,10 @@ async function loadCityData(city) {
   if (!cityInfo) throw new Error('城市数据不存在: ' + cityKey);
   const cityVersion = cityInfo.version || manifest.version || 'bundled';
   return withMemory(
-    'city:' + cityKey + ':' + (baseUrl() || 'bundled') + ':' + cityVersion,
+    'city:' + cityKey + ':' + sourceKey() + ':' + cityVersion,
     async () => {
       const catalogResult = await getCatalog(manifest);
-      if (!baseUrl() || manifest === bundled.manifest) {
+      if (bundledMode() || manifest === bundled.manifest) {
         return bundledCityResult(cityKey, manifestResult.error);
       }
       // 目录与 manifest 版本不一致时整套回退内置，禁止把不同版本拼在一起。
@@ -343,21 +480,26 @@ async function loadCityData(city) {
       }
       if (cached) cacheRemove(cacheKey);
       try {
-        const cityPkg = await request(baseUrl() + '/' + cityInfo.file);
-        if (!isValidCityPackage(cityPkg, cityKey, cityInfo)) {
-          throw new Error('无效的城市数据响应: ' + cityKey);
-        }
-        cacheSet(cacheKey, { version: cityInfo.version, data: cityPkg, fetchedAt: Date.now() });
+        const fetched = await fetchValidated(
+          cityInfo.file,
+          (data) => isValidCityPackage(data, cityKey, cityInfo),
+          '无效的城市数据响应: ' + cityKey
+        );
+        cacheSet(cacheKey, {
+          version: cityInfo.version,
+          data: fetched.data,
+          fetchedAt: Date.now(),
+        });
         return {
           city: cityKey,
-          cityPkg,
+          cityPkg: fetched.data,
           catalog: catalogResult.catalog,
           manifest,
-          source: 'remote',
           stale: Boolean(catalogResult.stale),
+          ...remoteMeta(fetched.transport),
         };
       } catch (err) {
-        return bundledCityResult(cityKey, String((err && err.message) || err));
+        return bundledCityResult(cityKey, errorText(err));
       }
     }
   );
@@ -365,8 +507,8 @@ async function loadCityData(city) {
 
 async function getStoreDetail(id) {
   if (!id) return null;
-  return withMemory('store:' + id + ':' + (baseUrl() || 'bundled'), async () => {
-    if (!baseUrl()) {
+  return withMemory('store:' + id + ':' + sourceKey(), async () => {
+    if (bundledMode()) {
       const detail = bundled.stores && bundled.stores[id];
       return isValidStoreDetail(detail, id) ? { detail, source: 'bundled', stale: false } : null;
     }
@@ -376,12 +518,15 @@ async function getStoreDetail(id) {
       cached && isValidStoreDetail(cached.data, id) ? cached.data : null;
     if (cached && !cachedDetail) cacheRemove(cacheKey);
     try {
-      const detail = await request(baseUrl() + '/stores/' + encodeURIComponent(id) + '.json');
-      if (!isValidStoreDetail(detail, id)) throw new Error('无效的门店详情响应: ' + id);
-      cacheSet(cacheKey, { data: detail, fetchedAt: Date.now() });
-      return { detail, source: 'remote', stale: false };
+      const fetched = await fetchValidated(
+        'stores/' + encodeURIComponent(id) + '.json',
+        (data) => isValidStoreDetail(data, id),
+        '无效的门店详情响应: ' + id
+      );
+      cacheSet(cacheKey, { data: fetched.data, fetchedAt: Date.now() });
+      return { detail: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
     } catch (err) {
-      const error = String((err && err.message) || err);
+      const error = errorText(err);
       if (cachedDetail) {
         return { detail: cachedDetail, source: 'cache', stale: true, error };
       }

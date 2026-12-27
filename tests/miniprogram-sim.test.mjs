@@ -273,7 +273,7 @@ test('小程序模拟：来源页统计正确，关于页读取版本', async ()
   const about = loadPage('pages/about/about.js');
   await about.page.onLoad();
   await flush(2);
-  assert.match(about.page.data.version, /^2026\.12\.26-/);
+  assert.equal(about.page.data.version, bundled.manifest.version);
   assert.equal(about.page.data.privacyUrl, 'https://shendeguize.github.io/arkmap/privacy.html');
   assert.equal(about.page.data.termsUrl, 'https://shendeguize.github.io/arkmap/terms.html');
 });
