@@ -35,6 +35,12 @@ function loadSubmit(options) {
   return loadPage('pages/submit/submit.js', options);
 }
 
+function submitCalls(cloudCalls) {
+  return cloudCalls.filter(
+    (c) => c.type === 'callFunction' && c.opts && c.opts.name === 'submitStoreIssue'
+  );
+}
+
 test('投稿 UX：公开字段清单与隐私确认文案明确坐标会公开', async () => {
   const { page } = loadSubmit({ wxMock: createWxMock({}), config: { cloudEnv: 'test-env' } });
   page.onLoad({ type: 'new-store' });
@@ -90,7 +96,7 @@ test('投稿 UX：未确认隐私时阻止提交且不调用云函数', async ()
   await page.submit();
   await flush(1);
   assert.ok(calls.showModal.some((m) => m.title === '还需要补充' && m.content.includes('请勾选隐私确认')));
-  assert.equal(calls.cloud.filter((c) => c.type === 'callFunction').length, 0);
+  assert.equal(submitCalls(calls.cloud).length, 0);
   assert.equal(page.data.form.name, '体验测试谷店');
 });
 
@@ -141,7 +147,7 @@ test('投稿 UX：云函数异常时保留表单、提示稍后重试且可再�
   assert.equal(attempts, 2);
   const okModal = calls.showModal.find((m) => m.title === '提交成功');
   assert.equal(okModal.content, '投稿编号：#321');
-  assert.equal(calls.cloud.filter((c) => c.type === 'callFunction')[1].opts.data.requestId, requestId);
+  assert.equal(submitCalls(calls.cloud)[1].opts.data.requestId, requestId);
 });
 
 test('投稿 UX：云函数返回 ok:false 时保留表单并提示稍后重试', async () => {
@@ -183,7 +189,7 @@ test('投稿 UX：云函数返回 PENDING 时保留表单、提示处理中且�
   assert.equal(page.data.form.privacy_ack, true);
   assert.equal(page.data.form.requestId, requestId, 'PENDING 应保留原 requestId');
   assert.equal(page.data.submitting, false);
-  assert.equal(calls.cloud.filter((c) => c.type === 'callFunction').length, 1);
+  assert.equal(submitCalls(calls.cloud).length, 1);
 });
 
 test('投稿 UX：目击投稿不包含/不可修改预填的商场与楼层字段', async () => {
@@ -212,7 +218,7 @@ test('投稿 UX：目击投稿不包含/不可修改预填的商场与楼层字�
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(2);
-  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  const call = submitCalls(calls.cloud)[0];
   assert.ok(call, '应调用云函数');
   assert.equal(call.opts.data.mall, undefined, '目击投稿不应携带商场字段');
   assert.equal(call.opts.data.floor, undefined, '目击投稿不应携带楼层字段');
@@ -261,7 +267,7 @@ test('投稿 UX：切换门店会同步替换门店ID与坐标且不会错发旧
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(2);
-  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  const call = submitCalls(calls.cloud)[0];
   assert.ok(call, '应调用云函数');
   assert.equal(call.opts.data.store_id, 'store-sh-010');
   assert.equal(call.opts.data.name, '潮玩星球（新世界城周边店）');
@@ -290,7 +296,7 @@ test('投稿 UX：闭店公开字段与后端正文一致（保留载荷，正�
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(2);
-  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  const call = submitCalls(calls.cloud)[0];
   assert.ok(call, '应调用云函数');
   const payload = call.opts.data;
   assert.equal(payload.type, 'closure');
@@ -328,7 +334,7 @@ test('投稿 UX：搬迁预填门店详情后仍不携带旧坐标/旧精度', a
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(2);
-  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  const call = submitCalls(calls.cloud)[0];
   assert.ok(call, '应调用云函数');
   const payload = call.opts.data;
   assert.equal(payload.type, 'move');
@@ -360,7 +366,7 @@ test('投稿 UX：新增门店即使表单残留坐标也不携带坐标/精度'
   page.onPrivacyChange({ detail: { value: ['ack'] } });
   await page.submit();
   await flush(2);
-  const payload = calls.cloud.find((c) => c.type === 'callFunction').opts.data;
+  const payload = submitCalls(calls.cloud)[0].opts.data;
   assert.equal(payload.latitude, undefined);
   assert.equal(payload.longitude, undefined);
   assert.equal(payload.coordinate_precision, undefined);
@@ -400,7 +406,7 @@ test('投稿 UX：隐私拦截疑似 OpenID 与带凭据 URL，但放行普通 o
   assert.deepEqual(page.validate(), [], '普通 openid-guide 链接应允许提交');
   await page.submit();
   await flush(2);
-  assert.equal(calls.cloud.filter((c) => c.type === 'callFunction').length, 1);
+  assert.equal(submitCalls(calls.cloud).length, 1);
 });
 
 test('投稿 UX：今天按 UTC+8 计算并同步到表单', async () => {
@@ -436,7 +442,7 @@ test('投稿 UX：今天按 UTC+8 计算并同步到表单', async () => {
     assert.deepEqual(page.validate(), []);
     await page.submit();
     await flush(2);
-    assert.equal(calls.cloud.find((c) => c.type === 'callFunction').opts.data.visited_at, '2026-12-28');
+    assert.equal(submitCalls(calls.cloud)[0].opts.data.visited_at, '2026-12-28');
   } finally {
     globalThis.Date = RealDate;
   }

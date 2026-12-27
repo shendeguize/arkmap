@@ -6,6 +6,12 @@ const memory = {};
 const inflight = {};
 const MEMORY_TTL = 5 * 60 * 1000;
 let generation = 0;
+let manifestEpoch = 0;
+let adoptedVersion = null;
+
+function currentToken() {
+  return generation + ':' + manifestEpoch;
+}
 
 function memGet(key) {
   const entry = memory[key];
@@ -23,15 +29,23 @@ function isCacheable(value) {
   return Boolean(value) && !value.error && !value.stale;
 }
 
-function withMemory(key, loader) {
-  const cached = memGet(key);
-  if (cached) return Promise.resolve(cached);
-  if (inflight[key]) return inflight[key];
-  const token = generation;
+function withMemory(key, loader, options = {}) {
+  if (!options.force) {
+    const cached = memGet(key);
+    if (cached) return Promise.resolve(cached);
+    if (inflight[key]) return inflight[key];
+  }
+  let token = currentToken();
   const promise = Promise.resolve()
     .then(loader)
     .then((value) => {
-      if (token === generation && isCacheable(value)) memSet(key, value);
+      if (token === currentToken()) {
+        if (options.onFresh) {
+          options.onFresh(value);
+          token = currentToken();
+        }
+        if (token === currentToken() && isCacheable(value)) memSet(key, value);
+      }
       if (inflight[key] === promise) delete inflight[key];
       return value;
     })
@@ -41,6 +55,17 @@ function withMemory(key, loader) {
     });
   inflight[key] = promise;
   return promise;
+}
+
+// manifest 切版后清空数据内存缓存与在途请求，旧请求凭 token 校验不得回填。
+function adoptManifestVersion(version) {
+  if (!version || adoptedVersion === version) return;
+  adoptedVersion = version;
+  manifestEpoch++;
+  for (const key of Object.keys(memory)) delete memory[key];
+  for (const key of Object.keys(inflight)) {
+    if (key.indexOf('manifest:') !== 0) delete inflight[key];
+  }
 }
 
 function cacheGet(key) {
@@ -213,7 +238,35 @@ function ensureCloudInit() {
   }
 }
 
-function cloudRequest(path, timeout = 8000) {
+function isVersionMismatch(err) {
+  return Boolean(err && err.code === 'VERSION_MISMATCH');
+}
+
+const RETRY_CODE = 'RETRY_NEW_VERSION';
+
+function retrySignal(manifestResult) {
+  const err = new Error('版本不一致，需刷新 manifest 后重试');
+  err.code = RETRY_CODE;
+  err.manifestResult = manifestResult;
+  return err;
+}
+
+async function refreshManifestForVersion(currentVersion) {
+  const refreshed = await getManifest({ force: true });
+  const version = refreshed && refreshed.manifest && refreshed.manifest.version;
+  if (
+    refreshed &&
+    refreshed.source === 'remote' &&
+    !refreshed.stale &&
+    version &&
+    version !== currentVersion
+  ) {
+    return refreshed;
+  }
+  return null;
+}
+
+function cloudRequest(path, timeout = 8000, version) {
   return new Promise((resolve, reject) => {
     if (!cloudAvailable()) {
       reject(new Error('云函数不可用'));
@@ -234,9 +287,11 @@ function cloudRequest(path, timeout = 8000) {
     };
     let pending;
     try {
+      const event = { path };
+      if (version && path !== 'manifest.json') event.version = version;
       pending = wx.cloud.callFunction({
         name: config.dataCloudFunction,
-        data: { path },
+        data: event,
       });
     } catch (err) {
       done(reject, new Error((err && err.errMsg) || '云函数调用失败'));
@@ -250,7 +305,10 @@ function cloudRequest(path, timeout = 8000) {
           return;
         }
         if (!result.ok) {
-          done(reject, new Error('云函数返回 ' + (result.code || 'FAILED')));
+          const code = result.code || 'FAILED';
+          const err = new Error('云函数返回 ' + code);
+          err.code = code;
+          done(reject, err);
           return;
         }
         if (!isPlainObject(result.data)) {
@@ -267,7 +325,8 @@ function cloudRequest(path, timeout = 8000) {
 }
 
 // 统一取数：云端优先，失败（含结构校验失败）回退原 HTTPS；全部失败再由调用方走缓存/内置。
-async function fetchValidated(path, validate, invalidMessage) {
+async function fetchValidated(path, validate, invalidMessage, options = {}) {
+  const version = options.version;
   if (!cloudUsable()) {
     if (!baseUrl()) throw new Error('数据地址未配置');
     const data = await request(baseUrl() + '/' + path);
@@ -275,11 +334,15 @@ async function fetchValidated(path, validate, invalidMessage) {
     return { data, transport: 'http' };
   }
   const failures = [];
+  let lastCode = null;
   try {
-    const data = await cloudRequest(path);
+    const data = await cloudRequest(path, 8000, version);
     if (!validate(data)) throw new Error(invalidMessage);
     return { data, transport: 'cloud' };
   } catch (err) {
+    // 版本冲突交由上层受控刷新 manifest 后重试，不直接回退 HTTP 导致旧版本混用。
+    if (isVersionMismatch(err)) throw err;
+    if (err && err.code) lastCode = err.code;
     failures.push('云端 ' + errorText(err));
   }
   if (baseUrl()) {
@@ -288,10 +351,13 @@ async function fetchValidated(path, validate, invalidMessage) {
       if (!validate(data)) throw new Error(invalidMessage);
       return { data, transport: 'http' };
     } catch (err) {
+      if (err && err.code) lastCode = err.code;
       failures.push('HTTP ' + errorText(err));
     }
   }
-  throw new Error(failures.join('；'));
+  const error = new Error(failures.join('；'));
+  if (lastCode) error.code = lastCode;
+  throw error;
 }
 
 function request(url, timeout = 8000) {
@@ -346,35 +412,47 @@ function remoteMeta(transport) {
   return { source: 'remote', transport: transport === 'cloud' ? 'cloud' : 'http' };
 }
 
-async function getManifest() {
-  return withMemory('manifest:' + sourceKey(), async () => {
-    if (bundledMode()) {
-      return { manifest: bundled.manifest, source: 'bundled', stale: false };
-    }
-    // manifest 是远程数据入口：确认可用云函数后，后续目录/城市/详情都优先走云端。
-    if (cloudAvailable()) cloudReady = true;
-    try {
-      const fetched = await fetchValidated('manifest.json', isValidManifest, '无效的 manifest 响应');
-      cacheSet('manifest', { data: fetched.data, fetchedAt: Date.now() });
-      return { manifest: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
-    } catch (err) {
-      const error = errorText(err);
-      const cached = cacheGet('manifest');
-      if (cached && isValidManifest(cached.data)) {
-        return { manifest: cached.data, source: 'cache', stale: true, error };
+async function getManifest(options = {}) {
+  return withMemory(
+    'manifest:' + sourceKey(),
+    async () => {
+      if (bundledMode()) {
+        return { manifest: bundled.manifest, source: 'bundled', stale: false };
       }
-      if (cached) cacheRemove('manifest');
-      return {
-        manifest: bundled.manifest,
-        source: 'bundled',
-        stale: true,
-        error,
-      };
+      // manifest 是远程数据入口：确认可用云函数后，后续目录/城市/详情都优先走云端。
+      if (cloudAvailable()) cloudReady = true;
+      const token = generation;
+      try {
+        const fetched = await fetchValidated('manifest.json', isValidManifest, '无效的 manifest 响应');
+        if (token === generation) {
+          cacheSet('manifest', { data: fetched.data, fetchedAt: Date.now() });
+        }
+        return { manifest: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
+      } catch (err) {
+        const error = errorText(err);
+        const cached = cacheGet('manifest');
+        if (cached && isValidManifest(cached.data)) {
+          return { manifest: cached.data, source: 'cache', stale: true, error };
+        }
+        if (cached) cacheRemove('manifest');
+        return {
+          manifest: bundled.manifest,
+          source: 'bundled',
+          stale: true,
+          error,
+        };
+      }
+    },
+    {
+      force: Boolean(options.force),
+      onFresh: (value) => {
+        if (value && value.manifest) adoptManifestVersion(value.manifest.version);
+      },
     }
-  });
+  );
 }
 
-async function getCatalog(manifest) {
+async function getCatalog(manifest, options = {}) {
   // 内置模式或 manifest 已回退内置数据时，直接使用内置目录，避免与远程版本混用。
   if (bundledMode() || manifest === bundled.manifest) {
     return { catalog: bundled.catalog, source: 'bundled', stale: false };
@@ -389,35 +467,58 @@ async function getCatalog(manifest) {
     };
   }
   const versionKey = info.sha256 || manifest.version || 'bundled';
-  return withMemory('catalog:' + versionKey, async () => {
-    const cached = cacheGet('catalog');
-    const cacheValid =
-      cached &&
-      cached.version === versionKey &&
-      isValidCatalog(cached.data, manifest)
-        ? cached.data
-        : null;
-    if (cacheValid) {
-      return { catalog: cacheValid, source: 'cache', stale: false };
+  try {
+    return await withMemory('catalog:' + versionKey, async () => {
+      const token = currentToken();
+      const cached = cacheGet('catalog');
+      const cacheValid =
+        cached &&
+        cached.version === versionKey &&
+        isValidCatalog(cached.data, manifest)
+          ? cached.data
+          : null;
+      if (cacheValid) {
+        return { catalog: cacheValid, source: 'cache', stale: false };
+      }
+      if (cached) cacheRemove('catalog');
+      try {
+        const fetched = await fetchValidated(
+          info.file,
+          (data) => isValidCatalog(data, manifest),
+          '无效的盒号目录响应',
+          { version: manifest.version }
+        );
+        if (token === currentToken()) {
+          cacheSet('catalog', { version: versionKey, data: fetched.data, fetchedAt: Date.now() });
+        }
+        return { catalog: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
+      } catch (err) {
+        if (isVersionMismatch(err) && options.propagateMismatch) throw err;
+        if (isVersionMismatch(err) && !options.retried) {
+          const refreshed = await refreshManifestForVersion(manifest.version);
+          if (refreshed) return getCatalog(refreshed.manifest, { retried: true });
+        }
+        return {
+          catalog: bundled.catalog,
+          source: 'bundled',
+          stale: true,
+          error: errorText(err),
+        };
+      }
+    });
+  } catch (err) {
+    if (isVersionMismatch(err) && !options.retried && !options.propagateMismatch) {
+      const refreshed = await refreshManifestForVersion(manifest.version);
+      if (refreshed) return getCatalog(refreshed.manifest, { retried: true });
     }
-    if (cached) cacheRemove('catalog');
-    try {
-      const fetched = await fetchValidated(
-        info.file,
-        (data) => isValidCatalog(data, manifest),
-        '无效的盒号目录响应'
-      );
-      cacheSet('catalog', { version: versionKey, data: fetched.data, fetchedAt: Date.now() });
-      return { catalog: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
-    } catch (err) {
-      return {
-        catalog: bundled.catalog,
-        source: 'bundled',
-        stale: true,
-        error: errorText(err),
-      };
-    }
-  });
+    if (isVersionMismatch(err) && options.propagateMismatch) throw err;
+    return {
+      catalog: bundled.catalog,
+      source: 'bundled',
+      stale: true,
+      error: errorText(err),
+    };
+  }
 }
 
 function bundledCityResult(cityKey, error) {
@@ -438,105 +539,158 @@ function bundledCityResult(cityKey, error) {
   return result;
 }
 
-async function loadCityData(city) {
+async function loadCityData(city, options = {}) {
   const cityKey = city || config.defaultCity || 'shanghai';
   const manifestResult = await getManifest();
   const manifest = manifestResult.manifest;
   const cityInfo = manifest.cities && manifest.cities[cityKey];
   if (!cityInfo) throw new Error('城市数据不存在: ' + cityKey);
   const cityVersion = cityInfo.version || manifest.version || 'bundled';
-  return withMemory(
-    'city:' + cityKey + ':' + sourceKey() + ':' + cityVersion,
-    async () => {
-      const catalogResult = await getCatalog(manifest);
-      if (bundledMode() || manifest === bundled.manifest) {
-        return bundledCityResult(cityKey, manifestResult.error);
-      }
-      // 目录与 manifest 版本不一致时整套回退内置，禁止把不同版本拼在一起。
-      if (!catalogResult.catalog || catalogResult.catalog.version !== manifest.version) {
-        return bundledCityResult(
-          cityKey,
-          catalogResult.error || '盒号目录版本与 manifest 不一致'
-        );
-      }
+  let result;
+  try {
+    result = await withMemory(
+      'city:' + cityKey + ':' + sourceKey() + ':' + manifest.version + ':' + cityVersion,
+      async () => {
+        const token = currentToken();
+        const catalogResult = await getCatalog(manifest, { propagateMismatch: true });
+        if (bundledMode() || manifest === bundled.manifest) {
+          return bundledCityResult(cityKey, manifestResult.error);
+        }
+        // 目录与 manifest 版本不一致时整套回退内置，禁止把不同版本拼在一起。
+        if (!catalogResult.catalog || catalogResult.catalog.version !== manifest.version) {
+          return bundledCityResult(
+            cityKey,
+            catalogResult.error || '盒号目录版本与 manifest 不一致'
+          );
+        }
 
-      const cacheKey = 'city:' + cityKey;
-      const cached = cacheGet(cacheKey);
-      const cachedValid =
-        cached &&
-        cached.version === cityInfo.version &&
-        isValidCityPackage(cached.data, cityKey, cityInfo)
-          ? cached.data
-          : null;
-      if (cachedValid) {
-        return {
-          city: cityKey,
-          cityPkg: cachedValid,
-          catalog: catalogResult.catalog,
-          manifest,
-          source: 'cache',
-          stale: Boolean(manifestResult.stale || catalogResult.stale),
-        };
+        const cacheKey = 'city:' + cityKey;
+        const cached = cacheGet(cacheKey);
+        const cachedValid =
+          cached &&
+          cached.version === cityInfo.version &&
+          isValidCityPackage(cached.data, cityKey, cityInfo)
+            ? cached.data
+            : null;
+        if (cachedValid) {
+          return {
+            city: cityKey,
+            cityPkg: cachedValid,
+            catalog: catalogResult.catalog,
+            manifest,
+            source: 'cache',
+            stale: Boolean(manifestResult.stale || catalogResult.stale),
+          };
+        }
+        if (cached) cacheRemove(cacheKey);
+        try {
+          const fetched = await fetchValidated(
+            cityInfo.file,
+            (data) => isValidCityPackage(data, cityKey, cityInfo),
+            '无效的城市数据响应: ' + cityKey,
+            { version: manifest.version }
+          );
+          if (token === currentToken()) {
+            cacheSet(cacheKey, {
+              version: cityInfo.version,
+              data: fetched.data,
+              fetchedAt: Date.now(),
+            });
+          }
+          return {
+            city: cityKey,
+            cityPkg: fetched.data,
+            catalog: catalogResult.catalog,
+            manifest,
+            stale: Boolean(catalogResult.stale),
+            ...remoteMeta(fetched.transport),
+          };
+        } catch (err) {
+          if (isVersionMismatch(err)) throw err;
+          return bundledCityResult(cityKey, errorText(err));
+        }
       }
-      if (cached) cacheRemove(cacheKey);
-      try {
-        const fetched = await fetchValidated(
-          cityInfo.file,
-          (data) => isValidCityPackage(data, cityKey, cityInfo),
-          '无效的城市数据响应: ' + cityKey
-        );
-        cacheSet(cacheKey, {
-          version: cityInfo.version,
-          data: fetched.data,
-          fetchedAt: Date.now(),
-        });
-        return {
-          city: cityKey,
-          cityPkg: fetched.data,
-          catalog: catalogResult.catalog,
-          manifest,
-          stale: Boolean(catalogResult.stale),
-          ...remoteMeta(fetched.transport),
-        };
-      } catch (err) {
-        return bundledCityResult(cityKey, errorText(err));
-      }
+    );
+  } catch (err) {
+    if (isVersionMismatch(err) && !options.retried) {
+      const refreshed = await refreshManifestForVersion(manifest.version);
+      if (refreshed) return loadCityData(cityKey, { retried: true });
     }
-  );
+    if (isVersionMismatch(err)) return bundledCityResult(cityKey, errorText(err));
+    throw err;
+  }
+  return result;
 }
 
-async function getStoreDetail(id) {
+async function getStoreDetail(id, options = {}) {
   if (!id) return null;
-  return withMemory('store:' + id + ':' + sourceKey(), async () => {
-    if (bundledMode()) {
-      const detail = bundled.stores && bundled.stores[id];
-      return isValidStoreDetail(detail, id) ? { detail, source: 'bundled', stale: false } : null;
-    }
-    const cacheKey = 'store:' + id;
-    const cached = cacheGet(cacheKey);
-    const cachedDetail =
-      cached && isValidStoreDetail(cached.data, id) ? cached.data : null;
-    if (cached && !cachedDetail) cacheRemove(cacheKey);
-    try {
-      const fetched = await fetchValidated(
-        'stores/' + encodeURIComponent(id) + '.json',
-        (data) => isValidStoreDetail(data, id),
-        '无效的门店详情响应: ' + id
-      );
-      cacheSet(cacheKey, { data: fetched.data, fetchedAt: Date.now() });
-      return { detail: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
-    } catch (err) {
-      const error = errorText(err);
-      if (cachedDetail) {
-        return { detail: cachedDetail, source: 'cache', stale: true, error };
+  if (bundledMode()) {
+    const detail = bundled.stores && bundled.stores[id];
+    return isValidStoreDetail(detail, id) ? { detail, source: 'bundled', stale: false } : null;
+  }
+  const manifestResult = await getManifest();
+  const manifest = manifestResult.manifest;
+  const manifestVersion = (manifest && manifest.version) || '';
+  let result;
+  try {
+    result = await withMemory(
+      'store:' + id + ':' + sourceKey() + ':' + manifestVersion,
+      async () => {
+        const token = currentToken();
+        const cacheKey = 'store:' + id;
+        const cached = cacheGet(cacheKey);
+        const cachedDetail =
+          cached &&
+          cached.version === manifestVersion &&
+          manifestVersion &&
+          isValidStoreDetail(cached.data, id)
+            ? cached.data
+            : null;
+        if (cached && !cachedDetail) cacheRemove(cacheKey);
+        try {
+          const fetched = await fetchValidated(
+            'stores/' + encodeURIComponent(id) + '.json',
+            (data) => isValidStoreDetail(data, id),
+            '无效的门店详情响应: ' + id,
+            { version: manifestVersion }
+          );
+          if (token === currentToken()) {
+            cacheSet(cacheKey, {
+              version: manifestVersion,
+              data: fetched.data,
+              fetchedAt: Date.now(),
+            });
+          }
+          return { detail: fetched.data, stale: false, ...remoteMeta(fetched.transport) };
+        } catch (err) {
+          if (isVersionMismatch(err)) throw err;
+          const error = errorText(err);
+          if (cachedDetail) {
+            return { detail: cachedDetail, source: 'cache', stale: true, error };
+          }
+          const fallback = bundled.stores && bundled.stores[id];
+          if (isValidStoreDetail(fallback, id)) {
+            return { detail: fallback, source: 'bundled', stale: true, error };
+          }
+          return null;
+        }
       }
+    );
+  } catch (err) {
+    if (isVersionMismatch(err) && !options.retried) {
+      const refreshed = await refreshManifestForVersion(manifestVersion);
+      if (refreshed) return getStoreDetail(id, { retried: true });
+    }
+    if (isVersionMismatch(err)) {
       const fallback = bundled.stores && bundled.stores[id];
       if (isValidStoreDetail(fallback, id)) {
-        return { detail: fallback, source: 'bundled', stale: true, error };
+        return { detail: fallback, source: 'bundled', stale: true, error: errorText(err) };
       }
       return null;
     }
-  });
+    throw err;
+  }
+  return result;
 }
 
 function getBundledCatalog() {

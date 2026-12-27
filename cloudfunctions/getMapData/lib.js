@@ -236,28 +236,125 @@ function createHandler(deps = {}) {
   } = deps;
 
   const cache = new Map();
+  const pathGen = new Map();
+  const inflight = new Map();
+  // manifest 是版本基准：version 为最近确认的实际版本，epoch 在换版时推进。
+  const state = { manifestVersion: null, epoch: 0 };
 
-  function cacheGet(path) {
+  function genOf(path) {
+    return pathGen.get(path) || 0;
+  }
+
+  function bumpGen(path) {
+    pathGen.set(path, genOf(path) + 1);
+  }
+
+  // 换版时失效所有非 manifest 缓存，并推进 epoch 阻止并发旧请求回填。
+  function invalidateResources() {
+    for (const key of Array.from(cache.keys())) {
+      if (key !== 'manifest.json') cache.delete(key);
+    }
+    state.epoch += 1;
+  }
+
+  function manifestFresh() {
+    const entry = cache.get('manifest.json');
+    return Boolean(
+      entry &&
+        state.manifestVersion &&
+        entry.version === state.manifestVersion &&
+        now() < entry.expiresAt
+    );
+  }
+
+  function cacheGet(path, expectedVersion) {
     const entry = cache.get(path);
     if (!entry) return null;
     if (now() >= entry.expiresAt) {
       cache.delete(path);
       return null;
     }
+    if (path === 'manifest.json') {
+      if (state.manifestVersion && entry.version !== state.manifestVersion) {
+        cache.delete(path);
+        return null;
+      }
+      if (expectedVersion && entry.version !== expectedVersion) {
+        // 期望版本不符只跳过缓存，不删除仍可能对旧客户端有效的条目。
+        return null;
+      }
+      return entry.data;
+    }
+    if (state.manifestVersion && entry.version !== state.manifestVersion) {
+      cache.delete(path);
+      return null;
+    }
+    if (expectedVersion) {
+      if (entry.version !== expectedVersion) return null;
+      return entry.data;
+    }
+    // manifest 版本未知时，不把显式版本请求写入的条目返回给无版本旧客户端。
+    if (entry.version !== null) return null;
     return entry.data;
   }
 
-  function cacheSet(path, data) {
+  function cacheSet(path, data, version) {
     if (cache.has(path)) cache.delete(path);
     while (cache.size >= cacheMaxEntries) {
       cache.delete(cache.keys().next().value);
     }
-    cache.set(path, { data, expiresAt: now() + cacheTtlMs });
+    cache.set(path, { data, version: version || null, expiresAt: now() + cacheTtlMs });
+    bumpGen(path);
+  }
+
+  function applyManifest(data, token) {
+    // 已有更新的 manifest 先完成时，旧请求不得回填缓存或回退版本。
+    if (token.gen !== genOf('manifest.json')) return false;
+    const version = data.version;
+    if (
+      state.manifestVersion !== null &&
+      token.epoch !== state.epoch &&
+      version !== state.manifestVersion
+    ) {
+      return false;
+    }
+    if (state.manifestVersion !== version) {
+      invalidateResources();
+      state.manifestVersion = version;
+    }
+    cacheSet('manifest.json', data, version);
+    return true;
+  }
+
+  // 依据实际资源版本契约（manifest/catalog/city 内嵌 version；门店详情无内嵌 version，绑定 manifest 版本）
+  // 协调版本与缓存，版本不符时抛出 VERSION_MISMATCH，不把不符结果写入缓存。
+  function reconcileVersion(actual, explicitVersion, startEpoch) {
+    const current = state.manifestVersion;
+    if (actual) {
+      if (explicitVersion) {
+        if (actual !== explicitVersion) throw new FetchError('VERSION_MISMATCH');
+        // 显式版本只用于校验，绝不回退或建立全局 manifest 版本，避免任意版本污染缓存。
+        if (current && actual !== current) throw new FetchError('VERSION_MISMATCH');
+        return;
+      }
+      // 资源内嵌版本必须与当前 manifest 实际版本一致，否则视为混版本拒绝。
+      if (current && actual !== current) throw new FetchError('VERSION_MISMATCH');
+      if (current === null) {
+        invalidateResources();
+        state.manifestVersion = actual;
+      }
+      return;
+    }
+    // 无内嵌版本的资源只能绑定 manifest 实际版本。
+    if (explicitVersion) {
+      if (current !== explicitVersion) throw new FetchError('VERSION_MISMATCH');
+      if (startEpoch !== state.epoch) throw new FetchError('VERSION_MISMATCH');
+    }
   }
 
   async function fetchPath(path) {
     const url = new URL(BASE_PATH + path, BASE_ORIGIN);
-    // 纵深防御：最终请求地址必须仍在固定源与固定前缀下。
+    // 纵深防御：最终请求地址必须仍在固定源与固定前缀下；版本只做校验，绝不参与 URL 构造。
     if (url.origin !== BASE_ORIGIN || !url.pathname.startsWith(BASE_PATH)) {
       throw new FetchError('INVALID_PATH');
     }
@@ -279,14 +376,139 @@ function createHandler(deps = {}) {
     return data;
   }
 
+  async function loadManifest(expectedVersion) {
+    const cached = cacheGet('manifest.json', expectedVersion);
+    if (cached) return cached;
+    const key = 'manifest.json';
+    let pending = inflight.get(key);
+    if (!pending) {
+      const token = { gen: genOf('manifest.json'), epoch: state.epoch };
+      pending = (async () => {
+        const data = await fetchPath('manifest.json');
+        if (!applyManifest(data, token)) {
+          const current = cache.get('manifest.json');
+          if (current && now() < current.expiresAt) return current.data;
+          throw new FetchError('VERSION_MISMATCH');
+        }
+        return data;
+      })();
+      inflight.set(key, pending);
+      const clear = () => {
+        if (inflight.get(key) === pending) inflight.delete(key);
+      };
+      pending.then(clear, clear);
+    }
+    const data = await pending;
+    if (expectedVersion && data.version !== expectedVersion) {
+      throw new FetchError('VERSION_MISMATCH');
+    }
+    return data;
+  }
+
+  async function getResource(path, explicitVersion) {
+    const isStore = path.indexOf('stores/') === 0;
+    let pendingManifest = null;
+    if (
+      isStore &&
+      explicitVersion &&
+      (state.manifestVersion !== explicitVersion || !manifestFresh())
+    ) {
+      if (state.manifestVersion && explicitVersion !== state.manifestVersion) {
+        // 已知版本不符时先确认 manifest（不符会直接拒绝），不额外拉取门店详情。
+        await loadManifest(explicitVersion);
+      } else {
+        // 冷启动或同版本刷新：门店详情与 manifest 并行获取，确认版本后再校验/回填。
+        pendingManifest = loadManifest(explicitVersion);
+        pendingManifest.catch(() => {});
+      }
+    }
+    if (
+      isStore &&
+      explicitVersion &&
+      state.manifestVersion &&
+      explicitVersion !== state.manifestVersion
+    ) {
+      throw new FetchError('VERSION_MISMATCH');
+    }
+    if (isStore && !explicitVersion && state.manifestVersion && !manifestFresh()) {
+      // 无版本门店详情依赖 manifest 版本；manifest 过期时先刷新，避免旧版本持续报错或错标。
+      await loadManifest();
+    }
+    const expectedVersion = explicitVersion || state.manifestVersion || null;
+    const cached = cacheGet(path, expectedVersion);
+    if (cached) {
+      if (pendingManifest) {
+        await pendingManifest;
+        const refreshed = cacheGet(path, explicitVersion || state.manifestVersion || null);
+        if (refreshed) return refreshed;
+      } else {
+        return cached;
+      }
+    }
+    const key = explicitVersion
+      ? path + '\u0000' + explicitVersion
+      : path + '\u0000' + (expectedVersion || '') + '\u0000' + state.epoch;
+    let pending = inflight.get(key);
+    if (!pending) {
+      const token = { gen: genOf(path), epoch: state.epoch };
+      pending = (async () => {
+        let data;
+        if (pendingManifest) {
+          let manifestEpoch = null;
+          const manifestReady = pendingManifest.then(() => {
+            manifestEpoch = state.epoch;
+          });
+          const [storeData] = await Promise.all([fetchPath(path), manifestReady]);
+          data = storeData;
+          if (manifestEpoch !== null) token.epoch = manifestEpoch;
+        } else {
+          data = await fetchPath(path);
+        }
+        const actual = isNonEmptyString(data.version) ? data.version : null;
+        if (actual && !explicitVersion && state.manifestVersion && actual !== state.manifestVersion) {
+          // manifest 过期期间上游换版：刷新 manifest 确认；确认新版本后接受该资源。
+          await loadManifest();
+          if (state.manifestVersion !== actual) throw new FetchError('VERSION_MISMATCH');
+        }
+        reconcileVersion(actual, explicitVersion, token.epoch);
+        if (isStore && !actual && token.epoch !== state.epoch) {
+          // 并发换版后返回的无版本门店详情无法确认归属版本，禁止回填。
+          throw new FetchError('VERSION_MISMATCH');
+        }
+        if (isStore && !actual && explicitVersion && state.manifestVersion !== explicitVersion) {
+          throw new FetchError('VERSION_MISMATCH');
+        }
+        const entryVersion = actual || state.manifestVersion || explicitVersion || null;
+        if (token.gen === genOf(path)) {
+          cacheSet(path, data, entryVersion);
+        }
+        return data;
+      })();
+      inflight.set(key, pending);
+      const clear = () => {
+        if (inflight.get(key) === pending) inflight.delete(key);
+      };
+      pending.then(clear, clear);
+    }
+    return pending;
+  }
+
   async function main(event) {
-    const path = normalizePath(isPlainObject(event) ? event.path : undefined);
+    const ev = isPlainObject(event) ? event : {};
+    const path = normalizePath(ev.path);
     if (!path) return { ok: false, code: 'INVALID_PATH' };
-    const cached = cacheGet(path);
-    if (cached) return { ok: true, data: clone(cached) };
+    let explicitVersion = null;
+    if (ev.version !== undefined && ev.version !== null) {
+      if (!isNonEmptyString(ev.version) || ev.version.length > 128) {
+        return { ok: false, code: 'INVALID_VERSION' };
+      }
+      explicitVersion = ev.version;
+    }
     try {
-      const data = await fetchPath(path);
-      cacheSet(path, data);
+      const data =
+        path === 'manifest.json'
+          ? await loadManifest(explicitVersion)
+          : await getResource(path, explicitVersion);
       return { ok: true, data: clone(data) };
     } catch (err) {
       const code = err instanceof FetchError ? err.code : 'UPSTREAM_ERROR';
