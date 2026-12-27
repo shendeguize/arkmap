@@ -1,9 +1,11 @@
 package arkmap
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -326,6 +328,9 @@ func TestAutoChannelPublishesIdempotentlyAndRespectsLimit(t *testing.T) {
 	other := autoTestStore(t, after, "store-sh-002")
 	issue2 := autoTestIssue(952, "type/update", "status/ready")
 	issue2.Body = autoChannelUpdateBody(other, "3F")
+	if other.Floor == "3F" {
+		t.Fatalf("fixture store-sh-002 must not already be 3F")
+	}
 	eventPath2 := autoChannelEventFile(t, repo, issue2, "opened")
 	gh.setIssue(952, autoChannelPayload(*issue2, DefaultRepo, issue2.LabelNames(), nil))
 	limited, err := AutoReviewIssue(repo, eventPath2, true, true, now)
@@ -754,5 +759,174 @@ func TestAutoChannelLabeledNonReadyLabelIgnored(t *testing.T) {
 	}
 	if len(gh.requests()) != 0 {
 		t.Fatalf("non-ready label event must not call API")
+	}
+}
+
+// autoChannelCommitAt creates an empty commit with a fixed committer timestamp
+// so the Shanghai natural-day boundary can be exercised deterministically.
+func autoChannelCommitAt(t *testing.T, repo, subject string, at time.Time) {
+	t.Helper()
+	cmd := exec.Command("git", "commit", "--allow-empty", "-m", subject)
+	cmd.Dir = repo
+	cmd.Env = append(os.Environ(),
+		"GIT_AUTHOR_DATE="+at.UTC().Format(time.RFC3339),
+		"GIT_COMMITTER_DATE="+at.UTC().Format(time.RFC3339),
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git commit at %s: %v %s", at.Format(time.RFC3339), err, out)
+	}
+}
+
+func TestAutoChannelDailyQuotaUsesShanghaiNaturalDay(t *testing.T) {
+	// 2026-12-27T16:00:00Z is 2026-12-28 00:00 Asia/Shanghai.
+	shanghaiMidnight := time.Date(2026, 12, 27, 16, 0, 0, 0, time.UTC)
+	before := shanghaiMidnight.Add(-time.Second)                 // 2026-12-27 23:59:59 +08:00
+	utcMidnight := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC) // 2026-12-28 08:00 +08:00
+	after := shanghaiMidnight.Add(time.Second)
+
+	cases := []struct {
+		name      string
+		now       time.Time
+		want      int
+		wantAfter int
+	}{
+		{"before Shanghai midnight", before, 1, 1},
+		{"at Shanghai midnight", shanghaiMidnight, 0, 1},
+		{"at UTC midnight same Shanghai day", utcMidnight, 0, 1},
+		{"after Shanghai midnight", after, 0, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := autoChannelRepo(t)
+			// An automatic commit on the previous Shanghai day (UTC already 12-28).
+			autoChannelCommitAt(t, repo, autoCommitPrefix+"981 (update)", before)
+			if got := countAutoPublishes(repo, tc.now); got != tc.want {
+				t.Fatalf("count at %s = %d, want %d", tc.now.Format(time.RFC3339), got, tc.want)
+			}
+			// Adding one commit on the new Shanghai day increments the new day only.
+			autoChannelCommitAt(t, repo, autoCommitPrefix+"982 (update)", after)
+			if got := countAutoPublishes(repo, tc.now); got != tc.wantAfter {
+				t.Fatalf("count after new-day commit at %s = %d, want %d", tc.now.Format(time.RFC3339), got, tc.wantAfter)
+			}
+			// The old Shanghai day still counts only its own commit.
+			if got := countAutoPublishes(repo, before); got != 1 {
+				t.Fatalf("old Shanghai day count changed: got %d, want 1", got)
+			}
+		})
+	}
+
+	// End-to-end: a commit made at 23:59:59 Shanghai time does not consume the
+	// next Shanghai day's quota, even though its UTC date is already the next day.
+	repo := autoChannelRepo(t)
+	autoChannelCommitAt(t, repo, autoCommitPrefix+"983 (update)", before)
+	now := after
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	issue := autoTestIssue(984, "type/update", "status/ready")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	gh := newAutoChannelGitHubServer(t)
+	gh.setIssue(984, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "1")
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, issue, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Published || outcome.DailyCount != 1 {
+		t.Fatalf("new Shanghai day should publish with count 1, got %+v", outcome)
+	}
+	// The same day's second publish is limited.
+	other := autoTestStore(t, data, "store-sh-002")
+	issue2 := autoTestIssue(985, "type/update", "status/ready")
+	issue2.Body = autoChannelUpdateBody(other, "3F")
+	gh.setIssue(985, autoChannelPayload(*issue2, DefaultRepo, issue2.LabelNames(), nil))
+	limited, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, issue2, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limited.Published || !strings.Contains(limited.Skipped, "额度") {
+		t.Fatalf("expected daily limit skip on same Shanghai day, got %+v", limited)
+	}
+}
+
+func TestApplyIssueDailyLimitUsesShanghaiNaturalDay(t *testing.T) {
+	// published_at stays absolute; day comparison uses Asia/Shanghai.
+	at := "2026-12-27T16:00:00Z" // 2026-12-28 00:00 +08:00
+	if got := shanghaiDayOf(&at); got != "2026-12-28" {
+		t.Fatalf("shanghaiDayOf(%s) = %q, want 2026-12-28", at, got)
+	}
+	justBefore := "2026-12-27T15:59:59Z" // 2026-12-27 23:59:59 +08:00
+	if got := shanghaiDayOf(&justBefore); got != "2026-12-27" {
+		t.Fatalf("shanghaiDayOf(%s) = %q, want 2026-12-27", justBefore, got)
+	}
+	utcMidnight := "2026-12-28T00:00:00Z" // still 2026-12-28 in Shanghai
+	if got := shanghaiDayOf(&utcMidnight); got != "2026-12-28" {
+		t.Fatalf("shanghaiDayOf(%s) = %q, want 2026-12-28", utcMidnight, got)
+	}
+	legacy := "2026-12-28"
+	if got := shanghaiDayOf(&legacy); got != "2026-12-28" {
+		t.Fatalf("legacy date-only day changed: %q", got)
+	}
+	if got := shanghaiDayOf(nil); got != "" {
+		t.Fatalf("nil timestamp should yield empty day, got %q", got)
+	}
+
+	// Full ApplyIssue run at 2026-12-28 00:30 Shanghai (UTC still 12-27):
+	// 20 stores published on the previous Shanghai day must not block today,
+	// while 20 published today must block.
+	repo := autoChannelRepo(t)
+	now := time.Date(2026, 12, 27, 16, 30, 0, 0, time.UTC)
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevDay := "2026-12-27T15:59:59Z"
+	for i := 1; i <= 20; i++ {
+		s := autoTestStore(t, data, "store-sh-"+fmt.Sprintf("%03d", i))
+		s.Review = &Review{PublishedAt: ptr(prevDay)}
+		if err := WriteJSON(filepath.Join(repo, "data", "stores", s.ID+".json"), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gh := newAutoChannelGitHubServer(t)
+	store := autoTestStore(t, data, "store-sh-001")
+	issue := autoTestIssue(986, "type/update", "status/reviewed")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	gh.setIssue(986, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
+	t.Setenv("GITHUB_REPOSITORY", DefaultRepo)
+	t.Setenv("GITHUB_TOKEN", "")
+	outcome, err := ApplyIssue(repo, autoChannelEventFile(t, repo, issue, "labeled"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Published {
+		t.Fatalf("previous Shanghai day count must not block today, got %+v", outcome)
+	}
+
+	repo2 := autoChannelRepo(t)
+	data2, err := LoadData(repo2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	todayAt := "2026-12-27T16:00:00Z" // 2026-12-28 00:00 +08:00
+	for i := 1; i <= 20; i++ {
+		s := autoTestStore(t, data2, "store-sh-"+fmt.Sprintf("%03d", i))
+		s.Review = &Review{PublishedAt: ptr(todayAt)}
+		if err := WriteJSON(filepath.Join(repo2, "data", "stores", s.ID+".json"), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	issue2 := autoTestIssue(987, "type/update", "status/reviewed")
+	issue2.Body = autoChannelUpdateBody(autoTestStore(t, data2, "store-sh-001"), "2F")
+	gh.setIssue(987, autoChannelPayload(*issue2, DefaultRepo, issue2.LabelNames(), nil))
+	limited, err := ApplyIssue(repo2, autoChannelEventFile(t, repo2, issue2, "labeled"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limited.Published || limited.Skipped != "daily limit reached" {
+		t.Fatalf("same Shanghai day 20/20 must be limited, got %+v", limited)
 	}
 }

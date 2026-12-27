@@ -65,17 +65,29 @@ func AutoReviewDailyLimit() int {
 }
 
 // countAutoPublishes counts today's automatic publishes from local git history.
-// It only reads commit subjects, never external URLs or other repositories.
+// "Today" is the Asia/Shanghai natural day (UTC+8), derived from each commit's
+// absolute committer timestamp; it never depends on the host TZ or UTC dates.
+// It only reads commit metadata/subjects, never external URLs or other repos.
 func countAutoPublishes(root string, now time.Time) int {
 	day := TodayString(now)
-	out, err := gitRun(root, "log", "--since="+day+"T00:00:00Z",
-		"--grep=^"+autoCommitPrefix, "--format=%s")
+	out, err := gitRun(root, "log", "--grep=^"+autoCommitPrefix, "--format=%ct%x09%s")
 	if err != nil {
 		return 0
 	}
 	count := 0
 	for _, line := range strings.Split(out, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), autoCommitPrefix) {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		sec, err := strconv.ParseInt(strings.TrimSpace(parts[0]), 10, 64)
+		if err != nil {
+			continue
+		}
+		if TodayString(time.Unix(sec, 0).UTC()) != day {
+			continue
+		}
+		if strings.HasPrefix(strings.TrimSpace(parts[1]), autoCommitPrefix) {
 			count++
 		}
 	}

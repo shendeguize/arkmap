@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { loadData, writeJson } from './lib/io.mjs';
-import { validateSubmission } from './lib/validate.mjs';
+import { validateSubmission, todayString } from './lib/validate.mjs';
 import { issueToSubmission, computeIssueLabels } from './lib/issue.mjs';
-import { applySubmissionToData } from './lib/apply.mjs';
+import { applySubmissionToData, countPublishedOnDay } from './lib/apply.mjs';
 
 const DAILY_PUBLISH_LIMIT = 20;
 
@@ -90,7 +90,7 @@ async function main() {
   }
 
   const data = loadData();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayString(new Date());
   const now = new Date().toISOString();
 
   // 幂等：已发布过或数据中已记录该 Issue
@@ -131,10 +131,8 @@ async function main() {
     }
   }
 
-  // 每日自动发布上限
-  const publishedToday = [...data.stores, ...data.observations].filter(
-    (record) => record.review?.published_at?.slice(0, 10) === today
-  ).length;
+  // 每日自动发布上限（按上海自然日统计，时间戳保持绝对时间）
+  const publishedToday = countPublishedOnDay(data, today);
   if (publishedToday >= DAILY_PUBLISH_LIMIT) {
     await comment(
       repo,

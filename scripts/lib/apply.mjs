@@ -1,7 +1,7 @@
 import { CITY_NAMES, CITY_PREFIX, CITY_CENTERS } from './constants.mjs';
 import { issuePayloadHash } from './issue.mjs';
 import { uniqueSources, stableStringify, sha256 } from './io.mjs';
-import { exactNameKey } from './validate.mjs';
+import { exactNameKey, shanghaiDayOf, todayString } from './validate.mjs';
 
 export function nextId(prefix, ids) {
   let max = 0;
@@ -70,7 +70,7 @@ export function applySubmissionToData(submission, data, options = {}) {
     created_at: new Date().toISOString(),
   };
   const reviewer = options.reviewer || issue.user?.login || 'local-tester';
-  const today = options.today || new Date().toISOString().slice(0, 10);
+  const today = options.today || todayString(new Date());
   const now = options.now || new Date().toISOString();
   const payloadHash = issuePayloadHash(submission);
   const stores = structuredClone(data.stores || []);
@@ -227,6 +227,15 @@ export function applySubmissionToData(submission, data, options = {}) {
   }
 
   return { ok: false, error: `不支持的投稿类型: ${submission.type}` };
+}
+
+// Counts records published on one Asia/Shanghai natural day. Review
+// timestamps remain absolute; the day is derived in UTC+8 so UTC/Shanghai
+// midnight cannot shift the quota.
+export function countPublishedOnDay(data, day) {
+  return [...(data.stores || []), ...(data.observations || [])].filter(
+    (record) => shanghaiDayOf(record.review?.published_at) === day
+  ).length;
 }
 
 export function payloadDigest(submission) {

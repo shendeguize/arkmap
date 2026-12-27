@@ -130,6 +130,26 @@ type ApplyOutcome struct {
 	ValidationErrors []string `json:"validation_errors,omitempty"`
 }
 
+// shanghaiDayOf returns the Asia/Shanghai natural day (YYYY-MM-DD) of an
+// absolute review timestamp. Stored timestamps stay absolute (RFC3339); only
+// the day comparison uses UTC+8. Legacy date-only values are treated as-is.
+func shanghaiDayOf(value *string) string {
+	if value == nil {
+		return ""
+	}
+	raw := strings.TrimSpace(*value)
+	if raw == "" {
+		return ""
+	}
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return TodayString(t)
+	}
+	if len(raw) >= 10 {
+		return raw[:10]
+	}
+	return ""
+}
+
 func gitRun(root string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = root
@@ -232,7 +252,7 @@ func ApplyIssue(root, eventPath string, apply, noPush bool, now time.Time) (Appl
 
 	publishedToday := 0
 	for _, s := range data.Stores {
-		if s.Review != nil && s.Review.PublishedAt != nil && len(*s.Review.PublishedAt) >= 10 && (*s.Review.PublishedAt)[:10] == today {
+		if s.Review != nil && shanghaiDayOf(s.Review.PublishedAt) == today {
 			publishedToday++
 		}
 	}
