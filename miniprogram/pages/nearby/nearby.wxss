@@ -3,6 +3,63 @@
   height: 460rpx;
   display: block;
 }
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+.city-switch {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex: 0 0 auto;
+  padding: 14rpx 22rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #dfe6df;
+}
+.city-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #17201b;
+}
+.city-arrow {
+  font-size: 22rpx;
+  color: #1e6b4c;
+}
+.search-entry {
+  flex: 1;
+  padding: 14rpx 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #dfe6df;
+  color: #5d6b62;
+  font-size: 26rpx;
+}
+.locate-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.locate-hint {
+  margin: 10rpx 4rpx 0;
+  font-size: 22rpx;
+  color: #5d6b62;
+  line-height: 1.5;
+}
+.locate-fallback {
+  margin-bottom: 18rpx;
+}
+.filter-bar {
+  margin-bottom: 8rpx;
+}
+.filter-bar .chip-row {
+  margin: 0 0 10rpx;
+}
+.risk-note {
+  margin-bottom: 14rpx;
+}
 .store-card {
   padding: 22rpx;
 }

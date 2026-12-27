@@ -59,7 +59,7 @@ Page({
     error: '',
     locationState: 'idle',
     hasLocation: false,
-    locationText: '未定位，按推荐排序',
+    locationText: '推荐排序',
     source: 'bundled',
     stale: false,
     version: '',
@@ -67,6 +67,7 @@ Page({
     visibleCount: 0,
     totalCount: 0,
     levelFilter: 'all',
+    verifyFilter: 'all',
     radiusFilter: 0,
     levelFilters: LEVEL_FILTERS,
     radiusFilters: RADIUS_FILTERS,
@@ -123,6 +124,7 @@ Page({
         statusLabel: STATUS_LABELS[store.status] || store.status,
         productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
         verifyDateText: dateText(store.last_verified_at) || '未知',
+        trusted: ['reviewed', 'published', 'corroborated'].includes(store.verification),
       }));
       this.allStores = baseStores.map((store) => this.withDistance(store, userLoc));
       this.setData(
@@ -140,7 +142,7 @@ Page({
             '未知',
           hasLocation: Boolean(userLoc),
           locationState: userLoc ? 'granted' : 'idle',
-          locationText: userLoc ? '已按距离排序' : '未定位，按推荐排序',
+          locationText: userLoc ? '已按距离排序' : '推荐排序',
           radiusFilter: userLoc ? this.data.radiusFilter : 0,
           mapCenter: userLoc
             ? { lat: userLoc.latitude, lng: userLoc.longitude }
@@ -153,7 +155,7 @@ Page({
     } catch (err) {
       this.setData({
         loading: false,
-        error: '数据加载失败：' + ((err && err.message) || err),
+        error: '门店信息加载失败',
       });
     }
   },
@@ -174,12 +176,15 @@ Page({
   },
 
   applyFilters() {
-    const { levelFilter, radiusFilter, hasLocation } = this.data;
+    const { levelFilter, verifyFilter, radiusFilter, hasLocation } = this.data;
     const filtered = (this.allStores || []).filter((store) => {
       if (levelFilter === 'some-plus' && !['some', 'many', 'main'].includes(store.arknights_level)) {
         return false;
       }
       if (levelFilter === 'main-many' && !['main', 'many'].includes(store.arknights_level)) {
+        return false;
+      }
+      if (verifyFilter === 'verified' && !store.trusted) {
         return false;
       }
       if (hasLocation && radiusFilter > 0 && (store.distance == null || store.distance > radiusFilter)) {
@@ -216,7 +221,7 @@ Page({
   locate() {
     if (this._locatePending || this.data.locationState === 'loading') return;
     if (!this.cityPkg) {
-      wx.showToast({ title: '数据尚未加载完成', icon: 'none' });
+      wx.showToast({ title: '门店信息还在加载', icon: 'none' });
       return;
     }
     const seq = this.cancelPendingLocate();
@@ -307,7 +312,7 @@ Page({
         hasLocation: false,
         locationState: 'idle',
         radiusFilter: 0,
-        locationText: '未定位，按推荐排序',
+        locationText: '推荐排序',
         mapCenter: this.cityCenter(this.allStores),
         mapScale: 12,
       },
@@ -324,15 +329,22 @@ Page({
   setRadiusFilter(e) {
     const value = Number(e.currentTarget.dataset.value) || 0;
     if (!this.data.hasLocation) {
-      wx.showToast({ title: '先使用我的位置，才能按距离筛选', icon: 'none' });
+      wx.showToast({ title: '先定位才能按距离筛选', icon: 'none' });
       return;
     }
     if (value === this.data.radiusFilter) return;
     this.setData({ radiusFilter: value }, () => this.applyFilters());
   },
 
+  toggleVerifyFilter() {
+    this.setData(
+      { verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified' },
+      () => this.applyFilters()
+    );
+  },
+
   clearFilters() {
-    this.setData({ levelFilter: 'all', radiusFilter: 0 }, () => this.applyFilters());
+    this.setData({ levelFilter: 'all', verifyFilter: 'all', radiusFilter: 0 }, () => this.applyFilters());
   },
 
   onMarkerTap(e) {

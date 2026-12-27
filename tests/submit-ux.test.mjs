@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createWxMock, flush, loadPage } from './helpers/miniprogram-harness.mjs';
+import { createRequire } from 'node:module';
+import {
+  createWxMock,
+  flush,
+  loadPage,
+  makeBundledRequest,
+} from './helpers/miniprogram-harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WXML = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/submit/submit.wxml'), 'utf8');
@@ -36,9 +42,23 @@ test('投稿 UX：公开字段清单与隐私确认文案明确坐标会公开',
   assert.ok(Array.isArray(page.data.publicFields) && page.data.publicFields.length >= 5);
   assert.ok(page.data.publicFields.some((f) => f.includes('坐标')));
   assert.match(WXML, /将公开的字段/);
-  assert.match(WXML, /会随投稿公开到公开 Issue/);
+  assert.match(WXML, /会随投稿公开到 GitHub Issue/);
   assert.match(WXML, /我确认以上列出的公开字段/);
+  assert.match(WXML, /含门店或商场定位坐标/);
   assert.ok(!/位置只在本地使用/.test(WXML), '不应再声称坐标只在本地使用');
+});
+
+test('投稿 UX：精简重复内容，仅保留一处 GitHub Issue 与简短顶部提示', () => {
+  const issueMentions = WXML.match(/GitHub Issue/g) || [];
+  assert.equal(issueMentions.length, 1, 'GitHub Issue 只应在公开字段说明出现一次');
+  assert.ok(!/公开 Issue/.test(WXML), '不应再出现多处“公开 Issue”');
+  assert.match(WXML, /<view class="notice">投稿将公开，请勿填写个人信息。<\/view>/);
+  assert.ok(!/form-section-title">选择门店/.test(WXML), '不应保留重复的选择门店标题');
+  assert.ok(!/已带出/.test(WXML), '不应保留“已带出”说明');
+  assert.ok(!/selected-place-title">\{\{form\.name\}\}/.test(WXML), '门店名称只应在选择器出现一次');
+  assert.ok(!/定位 \{\{form\.latitude\}\}/.test(WXML), '首屏不应暴露原始数字坐标');
+  assert.ok(!/纬度 \{\{form\.latitude\}\}，经度/.test(WXML), '原始坐标只应在手动填写输入框出现');
+  assert.match(WXML, /<view class="field-row">[\s\S]*城市[\s\S]*投稿类型[\s\S]*<\/view>\s*<block/, '城市与类型应紧凑并排');
 });
 
 test('投稿 UX：成功仅返回投稿编号并清空表单、更换 requestId', async () => {
@@ -201,8 +221,93 @@ test('投稿 UX：目击投稿不包含/不可修改预填的商场与楼层字�
   assert.deepEqual(call.opts.data.box_nos, ['52.0']);
 });
 
-test('投稿 UX：页面移除 GitHub 降级入口与复制投稿内容按钮', () => {
-  assert.ok(!/GitHub/i.test(WXML), 'wxml 不应再出现 GitHub 降级入口');
+test('投稿 UX：保留必要公开披露，移除 GitHub 跳转降级与复制入口', () => {
+  assert.match(WXML, /会随投稿公开到 GitHub Issue/, '应披露投稿会公开到 GitHub Issue');
+  assert.ok(!/github\.com|web-view|navigateTo|openLocation/i.test(WXML), '不应包含 GitHub 跳转降级');
   assert.ok(!/bindtap="copyMarkdown"/.test(WXML));
-  assert.ok(!/copyMarkdown|copyIssueLink|buildIssueMarkdown/.test(SUBMIT_JS));
+  assert.ok(!/copyMarkdown|copyIssueLink|buildIssueMarkdown|openIssue|github\.com/i.test(SUBMIT_JS));
+});
+
+test('投稿 UX：切换门店会同步替换门店ID与坐标且不会错发旧门店信息', async () => {
+  const requestHandler = makeBundledRequest();
+  const mock = createWxMock({ request: requestHandler });
+  const { page, calls } = loadSubmit({
+    wxMock: mock,
+    config: { cloudEnv: 'test-env', dataBaseUrl: '' },
+  });
+  page.onLoad({ type: 'update' });
+  await flush(3);
+  const idxOf = (id) => page.data.storeOptions.findIndex((o) => o.id === id);
+  const idx1 = idxOf('store-sh-001');
+  const idx10 = idxOf('store-sh-010');
+  assert.ok(idx1 > 0 && idx10 > 0, '应加载真实门店选项');
+
+  page.onStoreChange({ detail: { value: idx1 } });
+  await flush(3);
+  assert.equal(page.data.form.store_id, 'store-sh-001');
+  assert.equal(page.data.form.latitude, '31.2370814');
+  assert.equal(page.data.form.longitude, '121.4832523');
+
+  page.onStoreChange({ detail: { value: idx10 } });
+  await flush(3);
+  assert.equal(page.data.form.store_id, 'store-sh-010');
+  assert.equal(page.data.form.name, '潮玩星球（新世界城周边店）');
+  assert.equal(page.data.form.mall, '新世界城');
+  assert.equal(page.data.form.latitude, '31.235026');
+  assert.equal(page.data.form.longitude, '121.473636');
+  assert.equal(page.data.storeIndex, idx10);
+
+  page.onFieldInput({ currentTarget: { dataset: { field: 'source_url' } }, detail: { value: 'https://example.com/ux-switch' } });
+  page.onPrivacyChange({ detail: { value: ['ack'] } });
+  await page.submit();
+  await flush(2);
+  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  assert.ok(call, '应调用云函数');
+  assert.equal(call.opts.data.store_id, 'store-sh-010');
+  assert.equal(call.opts.data.name, '潮玩星球（新世界城周边店）');
+  assert.equal(call.opts.data.latitude, 31.235026);
+  assert.equal(call.opts.data.longitude, 121.473636);
+});
+
+test('投稿 UX：闭店公开字段与后端正文一致（保留载荷，正文不输出地址/坐标/商场楼层）', async () => {
+  const requestHandler = makeBundledRequest();
+  const mock = createWxMock({ cloudResult: { ok: true, issue_number: 789 }, request: requestHandler });
+  const { page, calls } = loadSubmit({
+    wxMock: mock,
+    config: { cloudEnv: 'test-env', dataBaseUrl: '' },
+  });
+  page.onLoad({ type: 'closure' });
+  await flush(3);
+  const fields = page.data.publicFields.join('\n');
+  assert.match(fields, /投稿类型、关联门店/);
+  assert.match(fields, /坐标精度/, '闭店公开字段应包含后端正文会输出的坐标精度');
+  assert.ok(!/坐标\s*$/.test(fields), '闭店不公开门店坐标数值');
+  const idx = page.data.storeOptions.findIndex((o) => o.id === 'store-sh-001');
+  assert.ok(idx > 0, '应加载真实门店选项');
+  page.onStoreChange({ detail: { value: idx } });
+  await flush(3);
+  page.onFieldInput({ currentTarget: { dataset: { field: 'source_url' } }, detail: { value: 'https://example.com/ux-closure' } });
+  page.onPrivacyChange({ detail: { value: ['ack'] } });
+  await page.submit();
+  await flush(2);
+  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  assert.ok(call, '应调用云函数');
+  const payload = call.opts.data;
+  assert.equal(payload.type, 'closure');
+  assert.equal(payload.store_id, 'store-sh-001');
+  assert.equal(payload.coordinate_precision, 'mall');
+  const lib = createRequire(import.meta.url)('../cloudfunctions/submitStoreIssue/lib.js');
+  assert.deepEqual(lib.validateInput(payload), []);
+  const body = lib.buildIssueBody(payload);
+  assert.match(body, /### 反馈类型\n闭店/);
+  assert.match(body, /### 关联门店ID（可选）\nstore-sh-001/);
+  assert.match(body, /### 坐标精度\n商场\/建筑位置/);
+  assert.ok(!/### 地址|### 纬度|### 经度|### 商场或建筑|### 楼层/.test(body), '闭店正文不应输出地址/坐标/商场楼层');
+  assert.match(body, /### 方舟相关度/);
+  assert.match(body, /### 商品类型/);
+  assert.match(body, /### 探访日期/);
+  assert.match(body, /### 公开来源链接/);
+  assert.match(body, /### 来源类型/);
+  assert.ok(!/### 补充说明/.test(body), '未填写补充说明时正文不输出该节');
+  assert.ok(!/### 盒号/.test(body), '未填写盒号时正文不输出该节');
 });

@@ -1,3 +1,25 @@
 .field {
   margin-bottom: 22rpx;
 }
+.selected-place {
+  margin-top: 14rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 16rpx;
+  background: #f7fbf8;
+  border: 1rpx solid #dfe6df;
+}
+.selected-place-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #17201b;
+  margin-bottom: 4rpx;
+}
+.field-row {
+  display: flex;
+  gap: 20rpx;
+  align-items: flex-end;
+}
+.field-half {
+  flex: 1;
+  min-width: 0;
+}

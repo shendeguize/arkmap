@@ -63,8 +63,10 @@ test('城市页：远程 manifest 的新日期同样按日期展示', async () =
   });
   page.onLoad();
   await flush(5);
-  assert.equal(page.data.source, 'remote');
   assert.equal(page.data.cities[0].updatedAt, '2027-01-05');
+  assert.equal(page.data.source, undefined);
+  assert.equal(page.data.version, undefined);
+  assert.equal(page.data.cities[0].version, undefined);
 });
 
 test('城市页：选择城市写入存储并清除内存定位，清缓存刷新功能保留', async () => {
@@ -83,7 +85,8 @@ test('城市页：选择城市写入存储并清除内存定位，清缓存刷�
   assert.equal(calls.switchTab[0].url, '/pages/nearby/nearby');
 
   page.clearCache();
-  assert.equal(calls.showToast[0].title, '已清除数据缓存');
+  assert.match(String(calls.showToast[0].title), /重新获取/);
+  assert.match(String(calls.showToast[0].title), /最新数据/);
   await flush(3);
   assert.equal(page.data.loading, false);
   assert.equal(page.data.cities.length, 1);
@@ -92,9 +95,11 @@ test('城市页：选择城市写入存储并清除内存定位，清缓存刷�
 test('城市页：文案精简内部表述，保留覆盖范围与数据局限', () => {
   assert.doesNotMatch(CITIES_WXML, /这不等于项目失败/);
   assert.doesNotMatch(CITIES_WXML, /不需要先建城市负责人或排班/);
-  assert.match(CITIES_WXML, /首版只准备了上海/);
-  assert.match(CITIES_WXML, /地图可能不完整/);
-  assert.match(CITIES_WXML, /部分城市可能长期不更新/);
-  assert.match(CITIES_WXML, /任何玩家都可以在 GitHub Issue 里提交门店线索/);
-  assert.match(CITIES_WXML, /维护者再增加城市包/);
+  assert.doesNotMatch(CITIES_WXML, /数据版本/);
+  assert.doesNotMatch(CITIES_WXML, /\{\{[^}]*version/);
+  assert.match(CITIES_WXML, /刷新城市列表/);
+  assert.doesNotMatch(CITIES_WXML, /没有你所在的城市/);
+  assert.doesNotMatch(CITIES_WXML, /提交门店线索/);
+  assert.doesNotMatch(CITIES_WXML, /不会清除定位/);
+  assert.doesNotMatch(CITIES_WXML, /refresh-hint/);
 });

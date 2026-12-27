@@ -8,28 +8,73 @@ const {
 } = require('../../utils/constants.js');
 
 const TYPE_OPTIONS = [
-  { value: 'new-store', label: '新增门店', template: 'new-store.yml' },
-  { value: 'update', label: '门店信息修正', template: 'update-store.yml' },
-  { value: 'observation', label: '商品/盒号目击记录', template: 'observation.yml' },
-  { value: 'closure', label: '闭店反馈', template: 'closure-move.yml' },
-  { value: 'move', label: '搬迁反馈', template: 'closure-move.yml' },
+  { value: 'new-store', label: '新增门店' },
+  { value: 'update', label: '修正门店信息' },
+  { value: 'observation', label: '补充目击' },
+  { value: 'closure', label: '反馈闭店' },
+  { value: 'move', label: '反馈搬迁' },
 ];
 
-const PUBLIC_FIELDS = [
-  '投稿类型',
-  '关联门店ID（可选）、门店名称',
-  '商场或建筑、楼层、地址',
-  '门店/商场坐标（纬度、经度、坐标精度）',
-  '方舟相关度、商品类型、盒号（可选）',
-  '探访日期、公开来源链接、来源类型',
-  '补充说明（可选）',
-];
+const MANUAL_STORE_LABEL = '找不到门店，手动填写名称';
 
 const PRECISION_OPTIONS = [
-  { value: 'mall', label: '商场/建筑位置' },
-  { value: 'store', label: '门店位置' },
+  { value: 'mall', label: '商场/建筑' },
+  { value: 'store', label: '门店' },
   { value: 'area', label: '大致区域' },
 ];
+
+function publicFieldsFor(type) {
+  const sourceFields = ['探访日期、公开来源链接、来源类型', '补充说明（如有）'];
+  if (type === 'observation') {
+    return [
+      '投稿类型、关联门店',
+      '关联门店的信息、定位坐标与定位精度',
+      '方舟相关度、商品类型、盒号',
+      ...sourceFields,
+    ];
+  }
+  if (type === 'closure') {
+    return ['投稿类型、关联门店', '坐标精度', '方舟相关度、商品类型、盒号', ...sourceFields];
+  }
+  if (type === 'move') {
+    return [
+      '投稿类型、关联门店',
+      '新商场、新楼层、新地址',
+      '新定位坐标与定位精度',
+      '方舟相关度、商品类型、盒号',
+      ...sourceFields,
+    ];
+  }
+  if (type === 'update') {
+    return [
+      '投稿类型、关联门店',
+      '商场、楼层、地址',
+      '定位坐标与定位精度',
+      '方舟相关度、商品类型、盒号',
+      ...sourceFields,
+    ];
+  }
+  return [
+    '投稿类型',
+    '门店名称、商场、楼层、地址',
+    '门店或商场定位坐标与定位精度',
+    '方舟相关度、商品类型、盒号',
+    ...sourceFields,
+  ];
+}
+
+function blankStoreFields() {
+  return {
+    mall: '',
+    floor: '',
+    address: '',
+    latitude: '',
+    longitude: '',
+    coordinate_precision: 'mall',
+    arknights_level: 'some',
+    product_types: ['official_goods'],
+  };
+}
 
 function makeRequestId() {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -51,7 +96,14 @@ Page({
     sourceTypeIndex: 0,
     sourceTypeLabel: SOURCE_TYPE_OPTIONS[0].label,
     cloudConfigured: Boolean(config.cloudEnv),
-    publicFields: PUBLIC_FIELDS,
+    publicFields: publicFieldsFor('new-store'),
+    storeOptions: [{ id: '', name: '', label: '请选择门店' }, { id: '', manual: true, label: MANUAL_STORE_LABEL }],
+    storeIndex: 0,
+    storeLabel: '请选择门店',
+    manualStoreName: false,
+    locationName: '',
+    showManualCoords: false,
+    showRenameStore: false,
     submitting: false,
     errors: [],
     today: geo.todayString(),
@@ -86,29 +138,97 @@ Page({
     form.requestId = makeRequestId();
     if (options && options.storeId) form.store_id = decodeURIComponent(options.storeId);
     if (options && options.storeName) form.name = decodeURIComponent(options.storeName);
-    this.setData({ typeIndex, typeLabel: TYPE_OPTIONS[typeIndex].label, form }, () => {
-      if (form.store_id) this.prefillStore(form.store_id);
+    const manualStoreName = Boolean(options && options.storeName && !options.storeId);
+    this.storeList = [];
+    this.storesLoaded = false;
+    this.storeLoading = false;
+    this.setData(
+      {
+        typeIndex,
+        typeLabel: TYPE_OPTIONS[typeIndex].label,
+        form,
+        publicFields: publicFieldsFor(form.type),
+        manualStoreName,
+      },
+      () => {
+        this.applyStoreOptions();
+        if (form.type !== 'new-store') {
+          if (form.store_id) this.prefillStore(form.store_id, false);
+          else this.loadStores();
+        }
+      }
+    );
+  },
+
+  onShow() {
+    if (this.data.form && this.data.form.type !== 'new-store') this.loadStores();
+  },
+
+  async loadStores() {
+    if (this.storesLoaded || this.storeLoading) return;
+    this.storeLoading = true;
+    try {
+      const app = typeof getApp === 'function' ? getApp() : null;
+      const city = (app && app.globalData && app.globalData.city) || config.defaultCity || 'shanghai';
+      const result = await data.loadCityData(city);
+      const raw = (result && result.cityPkg && result.cityPkg.stores) || [];
+      this.storeList = raw
+        .filter((s) => s && s.id && s.name)
+        .map((s) => ({ id: s.id, name: s.name, label: s.name }));
+    } catch (err) {
+      this.storeList = [];
+    } finally {
+      this.storeLoading = false;
+      this.storesLoaded = true;
+      this.applyStoreOptions();
+    }
+  },
+
+  applyStoreOptions() {
+    const form = this.data.form || {};
+    const selectedId = form.store_id || '';
+    const selectedName = form.name || '';
+    const options = [{ id: '', name: '', label: '请选择门店' }];
+    let foundIndex = -1;
+    (this.storeList || []).forEach((store) => {
+      options.push(store);
+      if (store.id === selectedId) foundIndex = options.length - 1;
+    });
+    if (selectedId && foundIndex === -1) {
+      options.push({ id: selectedId, name: selectedName, label: selectedName || '已选门店' });
+      foundIndex = options.length - 1;
+    }
+    options.push({ id: '', manual: true, label: MANUAL_STORE_LABEL });
+    let storeIndex = foundIndex;
+    if (storeIndex < 0) storeIndex = this.data.manualStoreName ? options.length - 1 : 0;
+    this.setData({
+      storeOptions: options,
+      storeIndex,
+      storeLabel: options[storeIndex].label,
     });
   },
 
-  async prefillStore(storeId) {
+  async prefillStore(storeId, overwrite) {
     try {
       const result = await data.getStoreDetail(storeId);
       if (!result || !result.detail) return;
       const s = result.detail;
       const form = { ...this.data.form };
       if (form.type === 'new-store') return;
-      form.name = form.name || s.name;
+      if (form.store_id !== storeId) return;
+      form.name = overwrite ? s.name || form.name : form.name || s.name;
       form.mall = s.mall || '';
       form.floor = s.floor || '';
       form.address = s.address || '';
-      form.latitude = String(s.latitude);
-      form.longitude = String(s.longitude);
+      form.latitude = s.latitude != null ? String(s.latitude) : '';
+      form.longitude = s.longitude != null ? String(s.longitude) : '';
       form.coordinate_precision = s.coordinate_precision || 'mall';
       form.arknights_level = s.arknights_level || 'unknown';
-      form.product_types = s.product_types || [];
+      form.product_types = Array.isArray(s.product_types) ? s.product_types.slice() : [];
       this.syncPickers(form);
-      this.setData({ form });
+      this.setData({ form, locationName: s.name || '' }, () => {
+        if (form.store_id) this.applyStoreOptions();
+      });
     } catch (err) {
       // 预填失败不阻断手动填写
     }
@@ -145,8 +265,69 @@ Page({
   onTypeChange(e) {
     const index = Number(e.detail.value);
     const option = TYPE_OPTIONS[index] || TYPE_OPTIONS[0];
+    const prevType = this.data.form.type;
     const form = { ...this.data.form, type: option.value };
-    this.setData({ typeIndex: index, typeLabel: option.label, form });
+    let manualStoreName = this.data.manualStoreName;
+    let locationName = this.data.locationName;
+    if (prevType === 'new-store' && option.value !== 'new-store') {
+      Object.assign(form, blankStoreFields(), { store_id: '', name: '' });
+      manualStoreName = false;
+      locationName = '';
+    } else if (prevType !== 'new-store' && option.value === 'new-store') {
+      Object.assign(form, blankStoreFields(), { store_id: '', name: '' });
+      manualStoreName = false;
+      locationName = '';
+    }
+    this.syncPickers(form);
+    this.setData({
+      typeIndex: index,
+      typeLabel: option.label,
+      form,
+      publicFields: publicFieldsFor(option.value),
+      manualStoreName,
+      locationName,
+      errors: [],
+    });
+    if (option.value !== 'new-store') this.loadStores();
+  },
+
+  onStoreChange(e) {
+    const index = Number(e.detail.value);
+    const option = (this.data.storeOptions || [])[index];
+    if (!option) return;
+    if (option.manual || !option.id) {
+      const form = { ...this.data.form, ...blankStoreFields(), store_id: '', name: '' };
+      this.syncPickers(form);
+      this.setData({
+        storeIndex: index,
+        storeLabel: option.label,
+        manualStoreName: Boolean(option.manual),
+        form,
+        errors: [],
+        locationName: '',
+      });
+      return;
+    }
+    const form = {
+      ...this.data.form,
+      ...blankStoreFields(),
+      store_id: option.id,
+      name: option.name,
+    };
+    this.syncPickers(form);
+    this.setData(
+      {
+        storeIndex: index,
+        storeLabel: option.label,
+        manualStoreName: false,
+        form,
+        errors: [],
+        locationName: '',
+      },
+      () => {
+        this.prefillStore(option.id, true);
+      }
+    );
   },
 
   onPrecisionChange(e) {
@@ -179,6 +360,10 @@ Page({
     });
   },
 
+  onDateChange(e) {
+    this.setData({ 'form.visited_at': e.detail.value, errors: [] });
+  },
+
   onProductsChange(e) {
     const values = e.detail.value || [];
     const productOptions = PRODUCT_TYPE_OPTIONS.map((o) => ({
@@ -197,7 +382,17 @@ Page({
     const field = e.currentTarget.dataset.field;
     if (!field) return;
     if (this.data.form.type === 'observation' && (field === 'mall' || field === 'floor')) return;
-    this.setData({ ['form.' + field]: e.detail.value, errors: [] });
+    const patch = { ['form.' + field]: e.detail.value, errors: [] };
+    if (field === 'latitude' || field === 'longitude') patch.locationName = '';
+    this.setData(patch);
+  },
+
+  toggleManualCoords() {
+    this.setData({ showManualCoords: !this.data.showManualCoords });
+  },
+
+  toggleRenameStore() {
+    this.setData({ showRenameStore: !this.data.showRenameStore });
   },
 
   chooseLocation() {
@@ -210,10 +405,16 @@ Page({
           longitude: String(res.longitude),
           coordinate_precision: 'store',
         };
-        this.setData({ form, precisionIndex: 1, precisionLabel: '门店位置' });
+        this.setData({
+          form,
+          precisionIndex: 1,
+          precisionLabel: '门店',
+          locationName: res.name || '',
+          errors: [],
+        });
       },
       fail: () => {
-        wx.showToast({ title: '未选择位置，可手动填写经纬度', icon: 'none' });
+        wx.showToast({ title: '未选择地点，可重试或手动填写坐标', icon: 'none' });
       },
     });
   },
@@ -222,26 +423,26 @@ Page({
     const f = this.data.form;
     const errors = [];
     const needStore = ['update', 'observation', 'closure', 'move'].includes(f.type);
-    if (needStore && !f.store_id && !f.name) errors.push('请填写关联门店ID或门店名称');
+    if (needStore && !f.store_id && !f.name) errors.push('请选择门店或填写门店名称');
     if (f.type === 'new-store') {
       if (!f.name) errors.push('请填写门店名称');
       if (!f.address) errors.push('请填写地址');
-      if (!f.latitude || !f.longitude) errors.push('请填写纬度/经度');
+      if (!f.latitude || !f.longitude) errors.push('请在地图上选择地点，或手动填写坐标');
       if (!f.arknights_level) errors.push('请选择方舟相关度');
     }
     if (['new-store', 'update', 'observation'].includes(f.type) && (!f.product_types || f.product_types.length === 0)) {
       errors.push('请至少选择一种商品类型');
     }
     if (f.type === 'move') {
-      if (!f.address) errors.push('搬迁请填写新地址');
-      if (!f.latitude || !f.longitude) errors.push('搬迁请填写新经纬度');
+      if (!f.address) errors.push('请填写新地址');
+      if (!f.latitude || !f.longitude) errors.push('请在地图上选择新地点，或手动填写坐标');
     }
     const lat = Number(f.latitude);
     const lng = Number(f.longitude);
     if (f.latitude !== '' && (!Number.isFinite(lat) || lat < -90 || lat > 90)) errors.push('纬度格式不正确');
     if (f.longitude !== '' && (!Number.isFinite(lng) || lng < -180 || lng > 180)) errors.push('经度格式不正确');
-    if (!f.visited_at || !/^\d{4}-\d{2}-\d{2}$/.test(f.visited_at)) errors.push('探访日期格式应为 YYYY-MM-DD');
-    if (!f.source_url || !/^https?:\/\//i.test(f.source_url)) errors.push('请填写 http/https 开头的公开来源链接');
+    if (!f.visited_at || !/^\d{4}-\d{2}-\d{2}$/.test(f.visited_at)) errors.push('请选择探访日期');
+    if (!f.source_url || !/^https?:\/\//i.test(f.source_url)) errors.push('请填写以 http:// 或 https:// 开头的公开链接');
     if (!f.privacy_ack) errors.push('请勾选隐私确认');
     return errors;
   },
@@ -279,7 +480,7 @@ Page({
     if (!snapshot) return;
     const form = { ...this.data.form, ...snapshot };
     this.syncPickers(form);
-    this.setData({ form });
+    this.setData({ form, publicFields: publicFieldsFor(form.type) });
   },
 
   async submit() {
@@ -320,7 +521,7 @@ Page({
     if (!this.data.cloudConfigured) {
       wx.showModal({
         title: '投稿服务暂不可用',
-        content: '当前版本尚未接入投稿服务，已保留你填写的内容，请稍后重试。',
+        content: '已保留你填写的内容，请稍后重试。',
         showCancel: false,
       });
       return;
@@ -328,7 +529,7 @@ Page({
 
     this.setData({ submitting: true });
     try {
-      if (!wx.cloud) throw new Error('当前基础库不支持云开发');
+      if (!wx.cloud) throw new Error('提交暂不可用');
       wx.cloud.init({ env: config.cloudEnv, traceUser: false });
       const res = await wx.cloud.callFunction({
         name: 'submitStoreIssue',
@@ -336,7 +537,7 @@ Page({
       });
       const result = (res && res.result) || {};
       if (!result.ok) {
-        const error = new Error(result.message || '提交失败');
+        const error = new Error('提交失败');
         error.code = result.code || '';
         throw error;
       }
@@ -347,34 +548,39 @@ Page({
           : '已提交，投稿编号暂未返回',
         showCancel: false,
       });
-      this.setData({
-        submitting: false,
-        errors: [],
-        form: {
-          ...this.data.form,
-          store_id: '',
-          name: '',
-          mall: '',
-          floor: '',
-          address: '',
-          latitude: '',
-          longitude: '',
-          box_nos: '',
-          source_url: '',
-          notes: '',
-          privacy_ack: false,
-          requestId: makeRequestId(),
+      this.setData(
+        {
+          submitting: false,
+          errors: [],
+          locationName: '',
+          showManualCoords: false,
+          showRenameStore: false,
+          manualStoreName: false,
+          form: {
+            ...this.data.form,
+            store_id: '',
+            name: '',
+            mall: '',
+            floor: '',
+            address: '',
+            latitude: '',
+            longitude: '',
+            box_nos: '',
+            source_url: '',
+            notes: '',
+            privacy_ack: false,
+            requestId: makeRequestId(),
+          },
         },
-      });
+        () => this.applyStoreOptions()
+      );
     } catch (err) {
       this.restoreFormSnapshot(snapshot);
       this.setData({ submitting: false });
       if (err && err.code === 'PENDING') {
         wx.showModal({
           title: '投稿正在处理中',
-          content:
-            '已保留你填写的内容。' +
-            (err.message || '投稿正在处理中，请勿重复提交，请稍后重试'),
+          content: '已保留你填写的内容，请勿重复提交，请稍后重试。',
           showCancel: false,
         });
         return;

@@ -1,6 +1,3 @@
-.mode-row {
-  margin-bottom: 14rpx;
-}
 .search-box {
   display: flex;
   align-items: center;
@@ -13,17 +10,47 @@
   margin-top: 8rpx;
   flex: 0 0 auto;
 }
+.mode-row {
+  margin: 16rpx 0 8rpx;
+}
 .recent-row {
-  margin-top: 4rpx;
+  margin-bottom: 16rpx;
+}
+.recent-head {
+  margin: 8rpx 0 8rpx;
+}
+.recent-chips {
+  margin: 0;
+}
+.retry-btn {
+  margin-top: 16rpx;
 }
 .section-title {
   font-size: 26rpx;
   color: #5d6b62;
   margin: 8rpx 0 12rpx;
 }
+.store-card,
+.box-card {
+  padding: 22rpx;
+}
+.store-address,
+.store-meta,
+.box-meta {
+  margin-top: 6rpx;
+}
+.box-link {
+  margin-top: 8rpx;
+}
+.empty-hint {
+  margin-top: 10rpx;
+}
 .selected-box {
   border-color: #1e6b4c;
   background: #f7fbf8;
+}
+.selected-empty {
+  margin-top: 10rpx;
 }
 .box-store {
   padding: 16rpx 0;

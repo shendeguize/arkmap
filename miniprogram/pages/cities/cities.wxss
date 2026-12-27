@@ -1,7 +1,11 @@
 .city-card {
   border-color: #dfe6df;
+  padding: 22rpx;
 }
 .city-current {
   border-color: #1e6b4c;
   background: #f7fbf8;
+}
+.refresh-row {
+  margin-top: 8rpx;
 }

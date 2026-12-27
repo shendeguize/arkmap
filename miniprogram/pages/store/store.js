@@ -7,13 +7,24 @@ const {
   STATUS_LABELS,
   BOX_STATUS_LABELS,
   SOURCE_TYPE_LABELS,
-  FRESHNESS_LABELS,
 } = require('../../utils/constants.js');
 
 function dateText(value) {
   if (typeof value !== 'string') return '';
   const raw = value.trim();
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
+function cleanNote(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    // 仅移除独立出现的内部来源编号（如 S1、S1/S12），保留 iOS16、PS5、Switch 2 等商品名
+    .replace(/(^|[\s；;，,、。：:（(【\["'“”])S\d+(?:\s*\/\s*S?\d+)*(?=\s|$|[；;，,、。：:）)】\]])[ \t]*/g, '$1')
+    .replace(/[；;]/g, '，')
+    .replace(/\s+/g, ' ')
+    .replace(/^[，,、\s]+/, '')
+    .replace(/[，,、\s]+$/, '')
+    .trim();
 }
 
 Page({
@@ -30,10 +41,13 @@ Page({
     statusLabel: '',
     productsText: '',
     precisionLabel: '',
+    notesText: '',
+    isAreaLocation: false,
     verifyDateText: '未知',
     updatedText: '未知',
     source: 'bundled',
     stale: false,
+    showAllSources: false,
   },
 
   onLoad(options) {
@@ -42,13 +56,13 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true, error: '' });
+    this.setData({ loading: true, error: '', showAllSources: false });
     try {
       const result = await data.getStoreDetail(this.data.id);
       if (!result || !result.detail) {
         this.setData({
           loading: false,
-          error: '这家门店尚未进入正式地图，可能还在社区协作台等待补充来源。',
+          error: '这家门店暂未收录，可能还在整理中',
         });
         return;
       }
@@ -63,6 +77,8 @@ Page({
         ...box,
         statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
         operatorsText: (box.operators || []).join('、'),
+        operatorsNoteText: cleanNote(box.operators_note),
+        notesText: cleanNote(box.notes),
       }));
       const observations = (detail.observations || []).map((obs) => {
         const fresh = geo.freshness(obs.observed_at);
@@ -76,6 +92,7 @@ Page({
             .join('、'),
           productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
           sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
+          notesText: cleanNote(obs.notes),
         };
       });
       const sources = (detail.sources || []).map((src) => ({
@@ -83,7 +100,22 @@ Page({
         typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
         publishedText: dateText(src.published_at) || '未知',
         accessedText: dateText(src.accessed_at) || '未知',
+        noteText: cleanNote(src.note),
       }));
+      const seenNotes = new Set();
+      for (const item of [...observations, ...boxes, ...sources]) {
+        const key = item.notesText !== undefined ? 'notesText' : 'noteText';
+        const text = item[key];
+        if (!text) continue;
+        if (seenNotes.has(text)) item[key] = '';
+        else seenNotes.add(text);
+      }
+      const precisionLabel =
+        detail.coordinate_precision === 'store'
+          ? '门店位置'
+          : detail.coordinate_precision === 'area'
+            ? '大致区域'
+            : '商场/建筑位置';
       this.setData({
         loading: false,
         store: detail,
@@ -94,12 +126,9 @@ Page({
         verifyLabel: VERIFY_LABELS[detail.verification] || detail.verification,
         statusLabel: STATUS_LABELS[detail.status] || detail.status,
         productsText: (detail.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-        precisionLabel:
-          detail.coordinate_precision === 'store'
-            ? '门店位置'
-            : detail.coordinate_precision === 'area'
-              ? '大致区域'
-              : '商场/建筑位置',
+        precisionLabel,
+        notesText: cleanNote(detail.notes),
+        isAreaLocation: detail.coordinate_precision !== 'store',
         source: result.source,
         stale: Boolean(result.stale),
         verifyDateText: dateText(detail.last_verified_at) || '未知',
@@ -109,8 +138,12 @@ Page({
           '未知',
       });
     } catch (err) {
-      this.setData({ loading: false, error: '门店详情加载失败：' + ((err && err.message) || err) });
+      this.setData({ loading: false, error: '门店信息暂时无法加载，请检查网络后重试' });
     }
+  },
+
+  toggleSources() {
+    this.setData({ showAllSources: !this.data.showAllSources });
   },
 
   openLocation() {

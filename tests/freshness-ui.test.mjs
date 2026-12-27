@@ -104,10 +104,15 @@ test('时效展示：附近页断网回退内置时标记可能过期，历史�
   assert.ok(page.data.stores.every((s) => s.verifyDateText));
 
   const wxml = readWxml('pages/nearby/nearby.wxml');
-  assert.match(wxml, /条目击（非实时记录，到店前请先确认）/);
-  assert.match(wxml, /核验日期 \{\{item\.verifyDateText\}\}/);
+  assert.match(wxml, /非实时库存/);
+  assert.match(wxml, /到店前请先确认/);
+  assert.doesNotMatch(wxml, /核验日期|verifyDateText/, '附近列表不再展示核验日期');
   assert.match(wxml, /可能过期/);
   assert.doesNotMatch(wxml, /全部.*历史/);
+
+  const storeWxml = readWxml('pages/store/store.wxml');
+  assert.match(storeWxml, /最近核对 \{\{verifyDateText\}\}/, '核验日期在详情展示');
+  assert.match(storeWxml, /核验日期 \{\{item\.accessedText\}\}/, '来源核验日期保留在详情');
 });
 
 test('时效展示：附近页/搜索页更新时间只展示日期，门店卡不把 8～30 天目击误标为历史', async () => {
@@ -252,7 +257,7 @@ test('时效展示：门店详情样本覆盖新日期、缺失核验日期与�
   assert.ok(p2.page.data.updatedText);
 });
 
-test('时效展示：搜索页门店卡片与盒号关联门店展示核验日期，缓存降级标可能过期', async () => {
+test('时效展示：搜索页与盒号关联门店保留核验日期数据，缓存降级标可能过期，日期仅在详情展示', async () => {
   const mock = createWxMock({});
   const { page } = loadPage('pages/search/search.js', {
     wxMock: mock,
@@ -306,7 +311,12 @@ test('时效展示：搜索页门店卡片与盒号关联门店展示核验日�
   assert.equal(oById['store-sh-002'].verifyDateText, '未知', '缺日期标未知');
 
   const wxml = readWxml('pages/search/search.wxml');
-  assert.match(wxml, /核验日期 \{\{item\.verifyDateText\}\}/);
-  assert.match(wxml, /条目击（非实时记录）/);
+  assert.doesNotMatch(wxml, /核验日期|verifyDateText/, '搜索列表不再展示核验日期');
+  assert.match(wxml, /store-meta">\{\{item\.observationText\}\}/, '门店卡仍展示目击数量');
+  assert.match(wxml, /\{\{item\.locationText\}\} · \{\{item\.observationText\}\}/, '盒号关联门店仍展示目击数量');
   assert.match(wxml, /可能过期/);
+  assert.ok(page.data.stores.every((s) => /条目击|暂无目击/.test(s.observationText)));
+  assert.ok(page.data.boxStores.every((s) => /条目击|暂无目击/.test(s.observationText)));
+  const storeWxml = readWxml('pages/store/store.wxml');
+  assert.match(storeWxml, /最近核对 \{\{verifyDateText\}\}/, '核验日期移至详情');
 });

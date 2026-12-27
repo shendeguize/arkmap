@@ -13,8 +13,6 @@ Page({
     error: '',
     cities: [],
     currentCity: config.defaultCity,
-    version: '',
-    source: 'bundled',
   },
 
   onLoad() {
@@ -32,18 +30,15 @@ Page({
         name: info.name,
         storeCount: info.store_count,
         updatedAt: dateText(info.updated_at) || dateText(manifest.generated_at) || '未知',
-        version: info.version,
         isCurrent: key === current,
       }));
       this.setData({
         loading: false,
         cities,
         currentCity: current,
-        version: manifest.version,
-        source: result.source,
       });
     } catch (err) {
-      this.setData({ loading: false, error: '城市列表加载失败：' + ((err && err.message) || err) });
+      this.setData({ loading: false, error: '城市列表加载失败' });
     }
   },
 
@@ -62,7 +57,7 @@ Page({
 
   clearCache() {
     data.clearCache();
-    wx.showToast({ title: '已清除数据缓存', icon: 'none' });
+    wx.showToast({ title: '正在重新获取最新数据', icon: 'none' });
     this.load();
   },
 });

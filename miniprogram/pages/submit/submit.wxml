@@ -1,26 +1,22 @@
 <view class="page safe-bottom">
-  <view class="hero">
-    <view class="hero-title">提交线索</view>
-    <view class="hero-sub">
-      结构化提交、不收集联系方式。投稿内容会进入公开 Issue，请勿填写手机号、微信号、OpenID 或精确当前位置。提交后自动检查并等待有权限的协作者顺手确认；没人确认时留在社区协作台，不转交给你兜底。
-    </view>
-  </view>
-
   <view class="card">
-    <view class="form-section-title">基础信息</view>
-    <view class="field">
-      <view class="field-label">投稿类型</view>
-      <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange">
-        <view class="picker">{{typeLabel}}</view>
-      </picker>
-    </view>
+    <view class="notice">投稿将公开，请勿填写个人信息。</view>
 
-    <view class="field">
-      <view class="field-label">城市</view>
-      <view class="picker">上海（首版仅上海）</view>
+    <view class="field-row">
+      <view class="field field-half">
+        <view class="field-label">城市</view>
+        <view class="picker">上海</view>
+      </view>
+      <view class="field field-half">
+        <view class="field-label">投稿类型</view>
+        <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange">
+          <view class="picker">{{typeLabel}}</view>
+        </picker>
+      </view>
     </view>
 
     <block wx:if="{{form.type === 'new-store'}}">
+      <view class="form-section-title">门店信息</view>
       <view class="field">
         <view class="field-label">门店名称 *</view>
         <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="例如：三月兽（百联ZX创趣场店）" />
@@ -39,57 +35,71 @@
       </view>
     </block>
 
-    <block wx:if="{{form.type === 'update' || form.type === 'observation' || form.type === 'closure' || form.type === 'move'}}">
+    <block wx:if="{{form.type !== 'new-store'}}">
       <view class="field">
-        <view class="field-label">关联门店ID（可选）</view>
-        <input class="input" value="{{form.store_id}}" data-field="store_id" bindinput="onFieldInput" placeholder="例如：store-sh-001" />
-        <view class="field-hint">知道 ID 时优先填写；未填 ID 时按门店名称匹配。</view>
+        <view class="field-label">门店 *</view>
+        <picker mode="selector" range="{{storeOptions}}" range-key="label" value="{{storeIndex}}" bindchange="onStoreChange">
+          <view class="picker">{{storeLabel}}</view>
+        </picker>
+        <view wx:if="{{!manualStoreName && form.store_id && form.type !== 'update' && form.type !== 'move' && (form.mall || form.floor)}}" class="field-hint">{{form.mall}}{{form.floor ? (form.mall ? ' · ' : '') + form.floor : ''}}</view>
       </view>
-      <view class="field">
+      <view wx:if="{{!manualStoreName && form.store_id && (form.type === 'update' || form.type === 'move')}}" class="field">
+        <button class="btn btn-ghost btn-small" bindtap="toggleRenameStore">{{showRenameStore ? '收起更名' : '修改门店名称'}}</button>
+        <input wx:if="{{showRenameStore}}" class="input" style="margin-top: 12rpx;" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="如需更名，在这里修改" />
+      </view>
+      <view wx:if="{{manualStoreName}}" class="field">
         <view class="field-label">门店名称 *</view>
-        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="填写要关联/修正的门店名称" />
+        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="填写要关联或更正的门店名称" />
       </view>
-    </block>
-
-    <block wx:if="{{form.type === 'update' || form.type === 'move'}}">
-      <view class="field">
-        <view class="field-label">商场或建筑</view>
-        <input class="input" value="{{form.mall}}" data-field="mall" bindinput="onFieldInput" />
-      </view>
-      <view class="field">
-        <view class="field-label">楼层</view>
-        <input class="input" value="{{form.floor}}" data-field="floor" bindinput="onFieldInput" />
-      </view>
-      <view class="field">
-        <view class="field-label">地址 {{form.type === 'move' ? '*' : ''}}</view>
-        <input class="input" value="{{form.address}}" data-field="address" bindinput="onFieldInput" />
-      </view>
+      <block wx:if="{{form.type === 'update' || form.type === 'move'}}">
+        <view class="field">
+          <view class="field-label">商场或建筑</view>
+          <input class="input" value="{{form.mall}}" data-field="mall" bindinput="onFieldInput" />
+        </view>
+        <view class="field">
+          <view class="field-label">楼层</view>
+          <input class="input" value="{{form.floor}}" data-field="floor" bindinput="onFieldInput" />
+        </view>
+        <view class="field">
+          <view class="field-label">地址 {{form.type === 'move' ? '*' : ''}}</view>
+          <input class="input" value="{{form.address}}" data-field="address" bindinput="onFieldInput" />
+        </view>
+      </block>
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'move'}}">
-      <view class="form-section-title">位置信息</view>
-      <view class="row wrap" style="margin-bottom: 8rpx;">
-        <button class="btn btn-small" bindtap="chooseLocation">从地图选择位置</button>
-        <view class="small">可选；请选择门店或商场位置，所选坐标会随投稿公开到公开 Issue。</view>
+      <view class="form-section-title">定位</view>
+      <view class="field">
+        <view class="row wrap">
+          <button class="btn btn-primary btn-small" bindtap="chooseLocation">在地图上选择地点</button>
+          <button class="btn btn-ghost btn-small" bindtap="toggleManualCoords">{{showManualCoords ? '收起手动填写' : '手动填写坐标'}}</button>
+        </view>
+        <view wx:if="{{form.latitude && form.longitude}}" class="selected-place">
+          <view class="selected-place-title">{{locationName || '已选地点'}}</view>
+          <view class="small">{{precisionLabel}} · 所选地点会随投稿公开。</view>
+        </view>
+        <view wx:else class="field-hint">请选择门店或商场地点，所选地点会随投稿公开。</view>
       </view>
       <view class="field">
-        <view class="field-label">纬度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
-        <input class="input" type="digit" value="{{form.latitude}}" data-field="latitude" bindinput="onFieldInput" placeholder="31.2371（GCJ-02）" />
-      </view>
-      <view class="field">
-        <view class="field-label">经度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
-        <input class="input" type="digit" value="{{form.longitude}}" data-field="longitude" bindinput="onFieldInput" placeholder="121.4833（GCJ-02）" />
-      </view>
-      <view class="field">
-        <view class="field-label">坐标精度</view>
+        <view class="field-label">定位精度</view>
         <picker mode="selector" range="{{precisionOptions}}" range-key="label" value="{{precisionIndex}}" bindchange="onPrecisionChange">
           <view class="picker">{{precisionLabel}}</view>
         </picker>
       </view>
+      <block wx:if="{{showManualCoords}}">
+        <view class="field">
+          <view class="field-label">纬度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
+          <input class="input" type="digit" value="{{form.latitude}}" data-field="latitude" bindinput="onFieldInput" placeholder="例如：31.2371" />
+        </view>
+        <view class="field">
+          <view class="field-label">经度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
+          <input class="input" type="digit" value="{{form.longitude}}" data-field="longitude" bindinput="onFieldInput" placeholder="例如：121.4833" />
+        </view>
+      </block>
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update'}}">
-      <view class="form-section-title">分类信息</view>
+      <view class="form-section-title">分类与商品</view>
       <view class="field">
         <view class="field-label">方舟相关度</view>
         <picker mode="selector" range="{{arknightsOptions}}" range-key="label" value="{{arknightsIndex}}" bindchange="onArknightsChange">
@@ -99,7 +109,7 @@
     </block>
 
     <block wx:if="{{form.type === 'new-store' || form.type === 'update' || form.type === 'observation'}}">
-      <view wx:if="{{form.type === 'observation'}}" class="form-section-title">分类信息</view>
+      <view wx:if="{{form.type === 'observation'}}" class="form-section-title">目击内容</view>
       <view class="field">
         <view class="field-label">商品类型 *</view>
         <checkbox-group bindchange="onProductsChange">
@@ -111,25 +121,21 @@
       </view>
       <view class="field">
         <view class="field-label">盒号（可选）</view>
-        <input class="input" value="{{form.box_nos}}" data-field="box_nos" bindinput="onFieldInput" placeholder="例如：52.0、56.0；多个用逗号分隔" />
+        <input class="input" value="{{form.box_nos}}" data-field="box_nos" bindinput="onFieldInput" placeholder="例如：52.0、56.0，多个用逗号分隔" />
       </view>
     </block>
 
-    <view class="form-section-title">将公开的字段</view>
-    <view class="field">
-      <view class="field-hint">投稿后将公开到公开 Issue（不含 OpenID 或用户身份）：</view>
-      <view class="small" wx:for="{{publicFields}}" wx:key="*this">• {{item}}</view>
-    </view>
-
-    <view class="form-section-title">来源与隐私</view>
+    <view class="form-section-title">来源与说明</view>
     <view class="field">
       <view class="field-label">探访日期 *</view>
-      <input class="input" value="{{form.visited_at}}" data-field="visited_at" bindinput="onFieldInput" placeholder="YYYY-MM-DD" />
+      <picker mode="date" value="{{form.visited_at}}" end="{{today}}" bindchange="onDateChange">
+        <view class="picker">{{form.visited_at || '请选择日期'}}</view>
+      </picker>
     </view>
     <view class="field">
       <view class="field-label">公开来源链接 *</view>
       <input class="input" value="{{form.source_url}}" data-field="source_url" bindinput="onFieldInput" placeholder="https://..." />
-      <view class="field-hint">只填公开链接；不要填私聊、联系方式或未公开信息。</view>
+      <view class="field-hint">只填写公开链接。</view>
     </view>
     <view class="field">
       <view class="field-label">来源类型 *</view>
@@ -139,14 +145,21 @@
     </view>
     <view class="field">
       <view class="field-label">补充说明（可选）</view>
-      <textarea class="textarea" value="{{form.notes}}" data-field="notes" bindinput="onFieldInput" placeholder="只写客观信息，不要写联系方式、主观指控或大段转载。" maxlength="1000" />
+      <textarea class="textarea" value="{{form.notes}}" data-field="notes" bindinput="onFieldInput" placeholder="只写客观信息，不要写联系方式或大段转载。" maxlength="1000" />
     </view>
+
+    <view class="form-section-title">将公开的字段</view>
     <view class="field">
-      <view class="field-label">隐私确认 *</view>
+      <view class="field-hint">以下内容会随投稿公开到 GitHub Issue（不含 OpenID 或用户身份）：</view>
+      <view class="small" wx:for="{{publicFields}}" wx:key="*this">• {{item}}</view>
+    </view>
+
+    <view class="form-section-title">隐私确认</view>
+    <view class="field">
       <checkbox-group bindchange="onPrivacyChange">
         <label class="checkbox-row">
           <checkbox value="ack" checked="{{form.privacy_ack}}" color="#1e6b4c" />
-          <text>我确认以上列出的公开字段（含门店/商场坐标、地址、来源链接、补充说明）会随投稿公开到公开 Issue，且不包含手机号、微信号、OpenID、精确当前位置等隐私信息</text>
+          <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号等联系方式或个人信息</text>
         </label>
       </checkbox-group>
     </view>
@@ -158,18 +171,10 @@
       </view>
     </view>
 
-    <view class="row wrap" style="margin-top: 12rpx;">
-      <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交线索</button>
-    </view>
-    <view class="small" style="margin-top: 14rpx;">
-      {{cloudConfigured ? '将通过 submitStoreIssue 云函数进行限流、内容安全检查后创建公开 Issue。' : '当前版本暂未开放在线投稿，已填写内容会保留在页面，请稍后重试。'}}
-    </view>
   </view>
 
-  <view class="card">
-    <view class="card-title">协作完全自愿</view>
-    <view class="small">
-      没有城市责任、处理时限和贡献 KPI。提交后如果长期没有人确认，信息会停留在社区协作台或被自动归档；归档不等于拒绝，以后有新来源可以重新打开。
-    </view>
+  <view class="sticky-space"></view>
+  <view class="sticky-bar">
+    <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交投稿</button>
   </view>
 </view>

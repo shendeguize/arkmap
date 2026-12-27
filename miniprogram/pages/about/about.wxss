@@ -1,3 +1,64 @@
+.lead {
+  margin: 4rpx 4rpx 20rpx;
+  color: #33423a;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
 .card {
   line-height: 1.7;
+}
+.sub-title {
+  margin: 14rpx 0 4rpx;
+  color: #33423a;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #e7ede7;
+}
+.entry:last-child {
+  border-bottom: none;
+  padding-bottom: 4rpx;
+}
+.entry-title {
+  color: #17201b;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.entry .btn {
+  flex: 0 0 auto;
+}
+.entry button.btn.entry-copy {
+  margin: 0 0 0 auto;
+  width: 152rpx;
+  height: 56rpx;
+  padding: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.more-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.more-label {
+  color: #5d6b62;
+  font-size: 24rpx;
+  white-space: nowrap;
+}
+.more-arrow {
+  display: inline-block;
+  color: #5d6b62;
+  font-size: 30rpx;
+  line-height: 1;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+.more-arrow.open {
+  transform: rotate(-90deg);
 }

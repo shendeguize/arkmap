@@ -49,17 +49,16 @@ test('小程序模拟：附近页加载门店、定位排序、标记点击跳�
   assert.equal(calls.switchTab[0].url, '/pages/search/search');
 });
 
-test('小程序模拟：附近页定位说明覆盖单次定位、用途、内存暂存和拒绝降级', () => {
+test('小程序模拟：附近页定位说明保留仅本机用途与不上传', () => {
   const wxml = fs.readFileSync(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../miniprogram/pages/nearby/nearby.wxml'),
     'utf8'
   );
-  assert.match(wxml, /每次点击“使用我的位置”仅定位一次/);
-  assert.match(wxml, /地图展示、距离排序和 3\/10 公里筛选/);
-  assert.match(wxml, /坐标仅暂存于本次运行内存，不上传/);
-  assert.match(wxml, /拒绝定位仍可手动选城市/);
+  assert.match(wxml, /仅用于在本机/);
+  assert.match(wxml, /显示位置/);
+  assert.match(wxml, /计算距离/);
+  assert.match(wxml, /不上传/);
   assert.doesNotMatch(wxml, /位置只在本地用于距离计算/);
-  assert.doesNotMatch(wxml, /关闭/);
   assert.doesNotMatch(wxml, /；/);
 });
 
@@ -349,12 +348,14 @@ test('小程序模拟：附近页等级/距离筛选与清除筛选', async () =
 
   // 未定位时按距离筛选应提示先定位
   page.setRadiusFilter({ currentTarget: { dataset: { value: 3 } } });
-  assert.ok(calls.showToast.some((t) => String(t.title).includes('先使用我的位置')));
+  assert.ok(calls.showToast.some((t) => /先定位/.test(String(t.title)) && /距离筛选/.test(String(t.title))));
   assert.equal(page.data.radiusFilter, 0);
 
   page.setLevelFilter({ currentTarget: { dataset: { value: 'main-many' } } });
   assert.ok(page.data.stores.length > 0);
   assert.ok(page.data.stores.every((s) => ['main', 'many'].includes(s.arknights_level)));
+  page.toggleVerifyFilter();
+  assert.equal(page.data.verifyFilter, 'verified');
   page.clearFilters();
   assert.equal(page.data.stores.length, EXPECTED_STORES);
 
@@ -366,7 +367,34 @@ test('小程序模拟：附近页等级/距离筛选与清除筛选', async () =
   page.clearFilters();
   assert.equal(page.data.stores.length, EXPECTED_STORES);
   assert.equal(page.data.levelFilter, 'all');
+  assert.equal(page.data.verifyFilter, 'all');
   assert.equal(page.data.radiusFilter, 0);
+});
+
+test('小程序模拟：附近页“已核实”筛选只保留可信门店，再次点击或清除筛选恢复全部', async () => {
+  const { page } = loadPage('pages/nearby/nearby.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  const sample = page.allStores[0];
+  page.allStores = [
+    { ...sample, id: 'trusted-1', verification: 'corroborated', trusted: true },
+    { ...sample, id: 'single-1', verification: 'community-reported', trusted: false },
+  ];
+  page.setData({ verifyFilter: 'all' }, () => page.applyFilters());
+  page.toggleVerifyFilter();
+  assert.equal(page.data.verifyFilter, 'verified');
+  assert.deepEqual(page.data.stores.map((s) => s.id), ['trusted-1']);
+  page.toggleVerifyFilter();
+  assert.equal(page.data.verifyFilter, 'all');
+  assert.equal(page.data.stores.length, 2);
+
+  page.toggleVerifyFilter();
+  page.clearFilters();
+  assert.equal(page.data.verifyFilter, 'all');
+  assert.equal(page.data.stores.length, 2);
 });
 
 test('小程序模拟：城市选择保存当前城市并回到附近页', async () => {
@@ -532,7 +560,7 @@ test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函�
   assert.equal(okModal.content, '投稿编号：#77');
 });
 
-test('小程序模拟：来源页统计正确，关于页读取版本', async () => {
+test('小程序模拟：来源页统计正确，关于页展示必要入口与说明', async () => {
   const sources = loadPage('pages/sources/sources.js');
   sources.page.onLoad();
   await flush(3);
@@ -551,13 +579,27 @@ test('小程序模拟：来源页统计正确，关于页读取版本', async ()
       sources.page.data.precision.area,
     EXPECTED_STORES
   );
+  assert.equal(sources.page.data.showMore, false);
+  sources.page.toggleMore();
+  assert.equal(sources.page.data.showMore, true);
+  assert.equal(sources.page.data.version, undefined);
+  assert.equal(sources.page.data.generatedAt, undefined);
+  assert.equal(sources.page.data.source, undefined);
 
-  const about = loadPage('pages/about/about.js');
-  await about.page.onLoad();
+  const aboutMock = createWxMock({});
+  const about = loadPage('pages/about/about.js', { wxMock: aboutMock });
+  assert.equal(typeof about.page.onLoad, 'undefined', '关于页不再加载 manifest');
   await flush(2);
-  assert.equal(about.page.data.version, bundled.manifest.version);
+  assert.equal(aboutMock.calls.request.length, 0, '关于页不发起数据请求');
+  assert.equal(about.page.data.version, undefined);
   assert.equal(about.page.data.privacyUrl, 'https://shendeguize.github.io/arkmap/privacy.html');
   assert.equal(about.page.data.termsUrl, 'https://shendeguize.github.io/arkmap/terms.html');
+  assert.equal(about.page.data.issuesUrl, 'https://github.com/shendeguize/arkmap/issues');
+  assert.equal(about.page.data.showMore, false);
+  about.page.toggleMore();
+  assert.equal(about.page.data.showMore, true);
+  about.page.copyLink({ currentTarget: { dataset: { url: about.page.data.privacyUrl } } });
+  assert.equal(aboutMock.calls.setClipboardData[0].data, 'https://shendeguize.github.io/arkmap/privacy.html');
 });
 
 test('小程序性能模拟：远端数据内存缓存与请求去重', async () => {

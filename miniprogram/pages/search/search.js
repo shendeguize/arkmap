@@ -14,6 +14,18 @@ function dateText(value) {
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
 }
 
+function cleanNote(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    // 仅移除独立出现的内部来源编号（如 S1、S1/S12），保留 iOS16、PS5、Switch 2 等商品名
+    .replace(/(^|[\s；;，,、。：:（(【\["'“”])S\d+(?:\s*\/\s*S?\d+)*(?=\s|$|[；;，,、。：:）)】\]])[ \t]*/g, '$1')
+    .replace(/[；;]/g, '，')
+    .replace(/\s+/g, ' ')
+    .replace(/^[，,、\s]+/, '')
+    .replace(/[，,、\s]+$/, '')
+    .trim();
+}
+
 function withDates(store) {
   return {
     ...store,
@@ -21,6 +33,11 @@ function withDates(store) {
     verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
     productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
     verifyDateText: dateText(store.last_verified_at) || '未知',
+    locationText:
+      store.mall ? store.mall + (store.floor ? ' · ' + store.floor : '') : store.address || '',
+    observationText: store.observation_count
+      ? store.observation_count + ' 条目击'
+      : '暂无目击',
   };
 }
 
@@ -96,6 +113,8 @@ Page({
         ...box,
         statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
         operatorsText: (box.operators || []).join('、'),
+        operatorsNoteText: cleanNote(box.operators_note),
+        notesText: cleanNote(box.notes),
       }));
       this.loaded = true;
       this.setData(
@@ -115,7 +134,7 @@ Page({
         () => this.runSearch()
       );
     } catch (err) {
-      this.setData({ loading: false, error: '搜索数据加载失败：' + ((err && err.message) || err) });
+      this.setData({ loading: false, error: '搜索信息暂时无法加载，请检查网络后重试' });
     }
   },
 

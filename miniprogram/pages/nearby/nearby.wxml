@@ -1,19 +1,22 @@
 <view class="page safe-bottom">
-  <view class="hero">
-    <view class="hero-title">{{cityName}} · 附近谷店</view>
-    <view class="hero-sub">查门店、看近期目击、跳转地图导航。非官方玩家工具，数据来自公开来源与社区投稿。</view>
-    <view class="row wrap" style="margin-top: 18rpx;">
-      <button class="btn btn-primary btn-small" bindtap="locate" loading="{{locationState === 'loading'}}">
-        {{hasLocation ? '重新定位' : '使用我的位置'}}
-      </button>
-      <button class="btn btn-small" bindtap="goCities">切换城市</button>
-      <button class="btn btn-small" bindtap="goSearch">搜索门店/盒号</button>
-      <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
+  <view class="top-bar">
+    <view class="city-switch card-press" bindtap="goCities">
+      <text class="city-name">{{cityName}}</text>
+      <text class="city-arrow">切换</text>
     </view>
-    <view class="small" style="margin-top: 12rpx;">
-      每次点击“使用我的位置”仅定位一次，用于地图展示、距离排序和 3/10 公里筛选。坐标仅暂存于本次运行内存，不上传。拒绝定位仍可手动选城市。
+    <view class="search-entry card-press" bindtap="goSearch">
+      <text>搜索门店或盒号</text>
     </view>
   </view>
+
+  <view class="locate-row">
+    <button class="btn btn-primary btn-small" bindtap="locate" loading="{{locationState === 'loading'}}">
+      {{locationState === 'loading' ? '定位中' : hasLocation ? '重新定位' : (locationState === 'idle' ? '使用我的位置' : '重试定位')}}
+    </button>
+    <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
+  </view>
+  <view class="locate-hint">定位仅用于在本机显示位置和计算距离，不上传。</view>
+  <view wx:if="{{locationState === 'denied'}}" class="locate-hint locate-fallback">拒绝定位仍可手动选城市。</view>
 
   <block wx:if="{{loading}}">
     <view class="skeleton-card" wx:for="{{skeletonItems}}" wx:key="*this">
@@ -23,25 +26,14 @@
     </view>
   </block>
   <view wx:elif="{{error}}" class="card error-card">
-    <view class="card-title">加载失败</view>
-    <view class="card-sub">{{error}}</view>
+    <view class="card-title">门店信息暂时无法加载</view>
+    <view class="card-sub">请检查网络后重试</view>
     <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="load">重试</button>
   </view>
   <block wx:else>
-    <view class="card">
-      <view class="row-between">
-        <view>
-          <view class="card-title">{{visibleCount}} / {{totalCount}} 家门店</view>
-          <view class="small">数据版本 {{version}} · 更新于 {{updatedAt}}</view>
-        </view>
-        <view class="tag {{stale ? 'tag-warn' : 'tag-good'}}">
-          {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}{{stale ? ' · 可能过期' : ''}}
-        </view>
-      </view>
-      <view class="row wrap" style="margin-top: 12rpx;">
-        <view class="pill">{{locationText}}</view>
-        <view class="pill">只展示多来源/已核实门店</view>
-      </view>
+    <view wx:if="{{stale}}" class="notice notice-warn row-between">
+      <text>当前门店信息可能过期</text>
+      <text class="link" bindtap="load">重试</text>
     </view>
 
     <view class="map-shell" wx:if="{{markers.length > 0}}">
@@ -56,11 +48,7 @@
       ></map>
     </view>
 
-    <view class="card">
-      <view class="list-head">
-        <text>按方舟相关度筛选</text>
-        <text wx:if="{{levelFilter !== 'all' || radiusFilter > 0}}" class="link" bindtap="clearFilters">清除筛选</text>
-      </view>
+    <view class="filter-bar">
       <view class="chip-row">
         <view
           wx:for="{{levelFilters}}"
@@ -69,30 +57,34 @@
           data-value="{{item.value}}"
           bindtap="setLevelFilter"
         >{{item.label}}</view>
+        <view
+          class="chip {{verifyFilter === 'verified' ? 'chip-active' : ''}}"
+          data-value="verified"
+          bindtap="toggleVerifyFilter"
+        >多来源或已核实</view>
       </view>
-      <block wx:if="{{hasLocation}}">
-        <view class="list-head" style="margin-top: 6rpx;">
-          <text>按距离筛选</text>
-        </view>
-        <view class="chip-row">
-          <view
-            wx:for="{{radiusFilters}}"
-            wx:key="value"
-            class="chip {{radiusFilter === item.value ? 'chip-active' : ''}}"
-            data-value="{{item.value}}"
-            bindtap="setRadiusFilter"
-          >{{item.label}}</view>
-        </view>
-      </block>
+      <view wx:if="{{hasLocation}}" class="chip-row">
+        <view
+          wx:for="{{radiusFilters}}"
+          wx:key="value"
+          class="chip {{radiusFilter === item.value ? 'chip-active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="setRadiusFilter"
+        >{{item.label}}</view>
+      </view>
+      <view wx:if="{{levelFilter !== 'all' || radiusFilter > 0 || verifyFilter !== 'all'}}" class="small">
+        <text class="link" bindtap="clearFilters">清除筛选</text>
+      </view>
     </view>
 
     <view class="list-head">
-      <text>门店列表</text>
+      <text>{{visibleCount}} 家门店</text>
       <text>{{locationText}}</text>
     </view>
+    <view class="small risk-note">目击记录非实时库存，到店前请先确认</view>
 
     <view wx:if="{{stores.length === 0}}" class="empty">
-      <view>没有符合当前筛选的门店。</view>
+      <view>没有符合当前筛选的门店</view>
       <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
     </view>
 
@@ -109,15 +101,12 @@
       </view>
       <view class="row wrap" style="margin-top: 10rpx;">
         <view class="tag tag-good">{{item.levelLabel}}</view>
-        <view class="tag">{{item.verifyLabel}}</view>
-        <view class="tag">{{item.statusLabel}}</view>
+        <view wx:if="{{item.status && item.status !== 'open'}}" class="tag tag-warn">{{item.statusLabel}}</view>
       </view>
-      <view class="card-sub">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}}</view>
-      <view class="small" style="margin-top: 6rpx;">{{item.address}}</view>
-      <view class="small" style="margin-top: 6rpx;">
-        {{item.productsText}}{{item.observation_count ? ' · ' + item.observation_count + ' 条目击（非实时记录，到店前请先确认）' : ''}}
+      <view class="card-sub">{{item.mall ? item.mall + (item.floor ? ' · ' + item.floor : '') : item.address}}</view>
+      <view wx:if="{{item.observation_count || item.productsText}}" class="small" style="margin-top: 6rpx;">
+        {{item.observation_count ? item.observation_count + ' 条目击' : item.productsText}}
       </view>
-      <view class="small" style="margin-top: 6rpx;">核验日期 {{item.verifyDateText}}</view>
     </view>
   </block>
 </view>
