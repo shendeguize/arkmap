@@ -139,11 +139,23 @@ function assertNoSecretsInKeys(value, where) {
 
 const URL_KEYS = new Set(['url', 'source_url']);
 
+// 仅豁免 manifest 中明确合法的 sha256 摘要字段；摘要格式必须严格为 64 位小写十六进制。
+// 其他任何字段（包括形似摘要的自由文本）仍执行隐私扫描。
+const MANIFEST_DIGEST_PATHS = new Set([
+  'manifest.catalog.sha256',
+  ...Object.keys(CITY_NAMES).map((city) => `manifest.cities.${city}.sha256`),
+]);
+
+function isExplicitDigestField(at, key, value) {
+  return key === 'sha256' && MANIFEST_DIGEST_PATHS.has(at) && SHA256_RE.test(value);
+}
+
 function assertNoPrivacy(value, where) {
   const walk = (node, at, key) => {
     if (typeof node === 'string') {
       if (SECRET_TEXT_RE.test(node)) fail(`${at} 疑似包含密钥`);
       if (URL_KEYS.has(key)) return;
+      if (isExplicitDigestField(at, key, node)) return;
       const found = privacyFindings(node);
       if (found.length > 0) {
         fail(`${at} 疑似包含隐私内容（${found.map((f) => f.type).join('、')}）`);

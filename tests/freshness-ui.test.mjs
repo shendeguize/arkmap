@@ -57,7 +57,10 @@ function makeRemoteRequest({ stores = [], detailOverrides = {}, offline = false,
 
 test('时效展示：附近页每条门店展示核验日期，缺日期诚实标未知', async () => {
   const mock = createWxMock({});
-  const { page } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  const { page } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+  });
   page.onLoad();
   await flush(3);
   assert.equal(page.data.updatedAt, bundled.manifest.cities.shanghai.updated_at.slice(0, 10));
@@ -109,13 +112,19 @@ test('时效展示：附近页断网回退内置时标记可能过期，历史�
 
 test('时效展示：附近页/搜索页更新时间只展示日期，门店卡不把 8～30 天目击误标为历史', async () => {
   const mock = createWxMock({});
-  const nearby = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  const nearby = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+  });
   nearby.page.onLoad();
   await flush(3);
   assert.equal(nearby.page.data.updatedAt, '2026-12-26', '更新时间截取日期，不展示 ISO 时间');
   assert.ok(!/T\d{2}:/.test(nearby.page.data.updatedAt));
 
-  const detail = loadPage('pages/store/store.js', { wxMock: createWxMock({}) });
+  const detail = loadPage('pages/store/store.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  });
   detail.page.onLoad({ id: 'store-sh-050' });
   await flush(4);
   // 2026-11-29 与 2026-12-08 在 2026-12-27 仍属“建议先确认”，不应被卡片统一标成历史
@@ -124,7 +133,10 @@ test('时效展示：附近页/搜索页更新时间只展示日期，门店卡�
     detail.page.data.observations.every((o) => o.freshnessLabel === '8～30 天，建议先确认'),
     '当前 8～30 天目击不标历史'
   );
-  const hist = loadPage('pages/store/store.js', { wxMock: createWxMock({}) });
+  const hist = loadPage('pages/store/store.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  });
   hist.page.onLoad({ id: 'store-sh-001' });
   await flush(4);
   assert.ok(
@@ -133,7 +145,10 @@ test('时效展示：附近页/搜索页更新时间只展示日期，门店卡�
     )
   );
 
-  const search = loadPage('pages/search/search.js', { wxMock: mock });
+  const search = loadPage('pages/search/search.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+  });
   search.page.onLoad();
   await flush(3);
   assert.equal(search.page.data.updatedAt, '2026-12-26');
@@ -141,7 +156,10 @@ test('时效展示：附近页/搜索页更新时间只展示日期，门店卡�
 
 test('时效展示：门店详情区分发布日期/核验日期/最近核对，未知与历史状态如实展示', async () => {
   const mock = createWxMock({});
-  const { page } = loadPage('pages/store/store.js', { wxMock: mock });
+  const { page } = loadPage('pages/store/store.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+  });
   page.onLoad({ id: 'store-sh-050' });
   await flush(4);
   assert.equal(page.data.loading, false);
@@ -159,7 +177,10 @@ test('时效展示：门店详情区分发布日期/核验日期/最近核对，
   assert.ok(page.data.observations.every((o) => o.observedText));
 
   // 历史目击（2024-09-12）保持历史信息
-  const hist = loadPage('pages/store/store.js', { wxMock: createWxMock({}) });
+  const hist = loadPage('pages/store/store.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  });
   hist.page.onLoad({ id: 'store-sh-001' });
   await flush(4);
   assert.ok(hist.page.data.observations.some((o) => o.observedText === '2024-09-12'));
@@ -233,7 +254,10 @@ test('时效展示：门店详情样本覆盖新日期、缺失核验日期与�
 
 test('时效展示：搜索页门店卡片与盒号关联门店展示核验日期，缓存降级标可能过期', async () => {
   const mock = createWxMock({});
-  const { page } = loadPage('pages/search/search.js', { wxMock: mock });
+  const { page } = loadPage('pages/search/search.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+  });
   page.onLoad();
   await flush(4);
   assert.equal(page.data.stale, false);

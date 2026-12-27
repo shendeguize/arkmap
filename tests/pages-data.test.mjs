@@ -65,6 +65,12 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+function fixtureVersion() {
+  const manifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
+  assert.match(manifest.version, /^\d{4}\.\d{2}\.\d{2}-[a-f0-9]{8}$/);
+  return manifest.version;
+}
+
 function listFiles(dir, base = dir) {
   const out = [];
   for (const name of fs.readdirSync(dir)) {
@@ -78,7 +84,8 @@ function listFiles(dir, base = dir) {
 test('pages 数据打包：临时目录生成站点、manifest/城市/详情可用且只含白名单文件', (t) => {
   const { source, hub, out } = makeFixture(t);
   const result = writeStagedSite({ source, hub, out });
-  assert.equal(result.version, '2026.12.26-0e6393a3');
+  const expectedVersion = fixtureVersion();
+  assert.equal(result.version, expectedVersion);
   assert.deepEqual(result.cities, ['shanghai']);
   assert.equal(result.stores, 30);
   assert.equal(result.boxes, 7);
@@ -92,6 +99,7 @@ test('pages 数据打包：临时目录生成站点、manifest/城市/详情可�
   assert.ok(!files.some((f) => f.startsWith('dist/')));
 
   const manifest = readJson(path.join(out, DATA_DIR, 'manifest.json'));
+  assert.equal(manifest.version, expectedVersion);
   assert.deepEqual(Object.keys(manifest).sort(), ['catalog', 'cities', 'counts', 'generated_at', 'version']);
   assert.equal(manifest.counts.visible_stores, 30);
   assert.equal(manifest.counts.cities, 1);
@@ -101,12 +109,15 @@ test('pages 数据打包：临时目录生成站点、manifest/城市/详情可�
   assert.equal(sha256(cityBuf), manifest.cities.shanghai.sha256);
   assert.equal(cityBuf.length, manifest.cities.shanghai.size);
   const city = JSON.parse(cityBuf.toString('utf8'));
+  assert.equal(city.version, expectedVersion);
   assert.equal(city.stores.length, 30);
   assert.ok(city.stores.every((s) => ['corroborated', 'reviewed', 'published', 'dormant'].includes(s.verification)));
   assert.ok(city.stores.every((s) => s.status !== 'closed'));
   const catalogBuf = fs.readFileSync(path.join(out, DATA_DIR, 'catalog/boxes.json'));
   assert.equal(sha256(catalogBuf), manifest.catalog.sha256);
-  assert.equal(readJson(path.join(out, DATA_DIR, 'catalog/boxes.json')).boxes.length, 7);
+  const catalog = readJson(path.join(out, DATA_DIR, 'catalog/boxes.json'));
+  assert.equal(catalog.version, expectedVersion);
+  assert.equal(catalog.boxes.length, 7);
 
   const detail = readJson(path.join(out, DATA_DIR, 'stores/store-sh-001.json'));
   assert.equal(detail.id, 'store-sh-001');
@@ -451,13 +462,17 @@ test('pages base URL 计算与小程序 data.js 远程契约一致（不改前�
   const previous = config.dataBaseUrl;
   config.dataBaseUrl = baseUrl;
   try {
+    const expectedVersion = fixtureVersion();
     const manifestResult = await data.getManifest();
     assert.equal(manifestResult.source, 'remote');
     assert.equal(manifestResult.stale, false);
-    assert.equal(manifestResult.manifest.version, '2026.12.26-0e6393a3');
+    assert.equal(manifestResult.manifest.version, expectedVersion);
+    assert.equal(manifestResult.manifest.cities.shanghai.version, expectedVersion);
 
     const cityResult = await data.loadCityData('shanghai');
     assert.equal(cityResult.source, 'remote');
+    assert.equal(cityResult.cityPkg.version, expectedVersion);
+    assert.equal(cityResult.catalog.version, expectedVersion);
     assert.equal(cityResult.cityPkg.stores.length, 30);
     assert.equal(cityResult.cityPkg.observations.length, 14);
     assert.equal(cityResult.catalog.boxes.length, 7);

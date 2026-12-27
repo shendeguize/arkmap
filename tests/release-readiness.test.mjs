@@ -19,6 +19,7 @@ import {
 const execFileAsync = promisify(execFile);
 const SCRIPT = path.join(ROOT, 'scripts/release-readiness.mjs');
 const SNAPSHOT = path.join(ROOT, 'miniprogram/data');
+const PAGES_DATA_URL = 'https://shendeguize.github.io/arkmap/map-data';
 const LOCAL_VERSION = JSON.parse(
   fs.readFileSync(path.join(SNAPSHOT, 'manifest.json'), 'utf8')
 ).version;
@@ -89,6 +90,11 @@ function makeFixture(t, {
     miniprogramRoot: 'miniprogram/',
   });
   writeJson(path.join(root, 'miniprogram/data/manifest.json'), { version: LOCAL_VERSION });
+  // 复制真实小程序数据加载代码与内置包，使空地址夹具可独立探测内置兜底。
+  fs.cpSync(path.join(ROOT, 'miniprogram/utils'), path.join(root, 'miniprogram/utils'), {
+    recursive: true,
+  });
+  fs.copyFileSync(path.join(SNAPSHOT, 'bundled.js'), path.join(root, 'miniprogram/data/bundled.js'));
   writeJson(path.join(root, 'dist/manifest.json'), { version: LOCAL_VERSION });
 
   const fnDir = path.join(root, 'cloudfunctions/submitStoreIssue');
@@ -186,20 +192,18 @@ function rewriteVersion(dataRoot, version) {
   fs.writeFileSync(manifestPath, Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
 }
 
-test('实际运行：读取当前仓库配置，空 dataBaseUrl/内置回退/dev 环境均失败且不报告可上线', async (t) => {
+test('实际运行：读取当前仓库配置，dev 环境/无真机证据等阻塞项如实报告且不依赖 dataBaseUrl 默认值', async (t) => {
   const report = await runReleaseReadiness();
   const codes = report.blockers.map((item) => item.code);
   assert.equal(report.ok, false);
   assert.equal(report.readyForRelease, false);
   assert.equal(report.verdict, 'blocked');
-  assert.ok(codes.includes('DATA_BASE_URL_EMPTY'));
-  assert.ok(codes.includes('BUILTIN_FALLBACK_USED'));
   assert.ok(codes.includes('CLOUD_ENV_DEV'));
-  assert.equal(report.config.dataBaseUrl, '');
+  const actual = loadDeliveryConfig();
+  assert.equal(report.config.dataBaseUrl, actual.dataBaseUrl);
   assert.equal(report.config.cloudEnvIsDev, true);
   // 脱敏：不出现完整 cloudEnv/AppID
   const raw = JSON.stringify(report);
-  const actual = loadDeliveryConfig();
   assert.ok(actual.cloudEnv.length > 0);
   assert.ok(!raw.includes(actual.cloudEnv));
   assert.ok(!raw.includes('wx67066e547e695b06'));
@@ -231,10 +235,39 @@ test('CLI 输出机器可读脱敏 JSON，失败退出码非零', async () => {
       assert.equal(parsed.tool, 'release-readiness');
       assert.equal(parsed.ok, false);
       assert.equal(parsed.readyForRelease, false);
-      assert.ok(parsed.blockers.some((b) => b.code === 'DATA_BASE_URL_EMPTY'));
+      assert.ok(parsed.blockers.length > 0, '当前实际配置下应存在阻塞项');
+      assert.ok(parsed.blockers.every((b) => typeof b.code === 'string' && b.code.length > 0));
       return true;
     }
   );
+});
+
+test('独立夹具：明确传入空 dataBaseUrl 时阻塞并验证内置兜底', async (t) => {
+  const root = makeFixture(t, { dataBaseUrl: '' });
+  const report = await runReleaseReadiness({ root, online: true });
+  assert.equal(report.ok, false);
+  assert.equal(report.readyForRelease, false);
+  assert.equal(report.config.dataBaseUrl, '');
+  assert.ok(report.blockers.some((b) => b.code === 'DATA_BASE_URL_EMPTY'));
+  assert.ok(report.blockers.some((b) => b.code === 'BUILTIN_FALLBACK_USED'));
+  assert.ok(report.unknown.some((u) => u.code === 'MAP_DATA_ONLINE_UNCHECKED'));
+});
+
+test('独立夹具：正式 Pages 数据地址配置可通过校验且不依赖网络', async (t) => {
+  const root = makeFixture(t, { dataBaseUrl: PAGES_DATA_URL });
+  const report = await runReleaseReadiness({ root });
+  const codes = report.blockers.map((b) => b.code);
+  assert.equal(report.config.dataBaseUrl, PAGES_DATA_URL);
+  assert.ok(!codes.includes('DATA_BASE_URL_EMPTY'));
+  assert.ok(!codes.includes('DATA_BASE_URL_INVALID'));
+  assert.ok(
+    report.checks.some(
+      (c) => c.name === 'map-data-config' && c.status === 'pass' && c.detail.includes(PAGES_DATA_URL)
+    )
+  );
+  assert.equal(report.mapData.onlineChecked, false);
+  assert.ok(report.unknown.some((u) => u.code === 'MAP_DATA_ONLINE_UNCHECKED'));
+  assert.equal(report.readyForRelease, false);
 });
 
 test('正例模拟：配置完整、线上契约匹配、自动审核启用且真机已验收 → ready', async (t) => {

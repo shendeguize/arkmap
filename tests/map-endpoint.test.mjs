@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { writeStagedSite, verifyStagedSite, DATA_DIR } from '../scripts/pages-data.mjs';
 import {
   checkMapEndpoint,
@@ -37,6 +38,34 @@ function sha256(buf) {
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function fixtureVersion() {
+  const manifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
+  assert.match(manifest.version, /^\d{4}\.\d{2}\.\d{2}-[a-f0-9]{8}$/);
+  return manifest.version;
+}
+
+function distinctVersion(base, suffix) {
+  const date = base.split('-')[0];
+  const candidate = `${date}-${suffix}`;
+  assert.notEqual(candidate, base, '测试版本必须与 fixture 版本不同');
+  return candidate;
+}
+
+function makeEmptyConfigFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-empty-config-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mini = path.join(dir, 'miniprogram');
+  fs.mkdirSync(path.join(mini, 'utils'), { recursive: true });
+  fs.mkdirSync(path.join(mini, 'data'), { recursive: true });
+  fs.writeFileSync(
+    path.join(mini, 'config.js'),
+    "module.exports = {\n  dataBaseUrl: '',\n  defaultCity: 'shanghai',\n};\n"
+  );
+  fs.copyFileSync(path.join(ROOT, 'miniprogram/utils/data.js'), path.join(mini, 'utils/data.js'));
+  fs.copyFileSync(path.join(ROOT, 'miniprogram/data/bundled.js'), path.join(mini, 'data/bundled.js'));
+  return { dir, mini };
 }
 
 function makeDataFixture(t) {
@@ -142,7 +171,8 @@ function snapshotStorage(storage) {
 
 test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且不命中内置兜底', async (t) => {
   const { site, result } = makeRealSite(t);
-  assert.equal(result.version, '2026.12.26-0e6393a3');
+  const expectedVersion = fixtureVersion();
+  assert.equal(result.version, expectedVersion);
   const { server, requests, baseUrl } = await startStaticServer(site);
   t.after(() => server.close());
 
@@ -154,6 +184,7 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   assert.equal(report.counts.boxes, 7);
   assert.equal(report.catalog.source, 'remote');
   assert.equal(report.catalog.stale, false);
+  assert.equal(report.catalog.version, result.version);
   assert.equal(report.catalog.boxes, 7);
   assert.deepEqual(report.cities, [
     { city: 'shanghai', source: 'remote', stale: false, version: result.version, stores: 30, observations: 14 },
@@ -168,6 +199,7 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   assert.equal(city.source, 'remote');
   assert.equal(city.stale, false);
   assert.equal(city.manifest.version, result.version);
+  assert.equal(city.cityPkg.version, result.version);
   assert.equal(city.catalog.version, result.version);
   assert.equal(city.cityPkg.stores.length, 30);
   assert.equal(city.cityPkg.observations.length, 14);
@@ -194,13 +226,36 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   }
 });
 
-test('真实站点不受 prepublish 域名配置影响：dataBaseUrl 仍为空、不硬编码生产默认', async () => {
+test('独立空配置夹具：dataBaseUrl 为空走内置；仓库配置不硬编码默认域名并兼容未来真实 URL', async (t) => {
   const pkg = readJson(path.join(ROOT, 'package.json'));
   assert.equal(pkg.scripts?.['check:map-endpoint'], undefined);
-  const configSource = fs.readFileSync(path.join(ROOT, 'miniprogram/config.js'), 'utf8');
-  const config = loadMiniDataModule('', { fresh: true }).config;
-  assert.equal(config.dataBaseUrl, '');
-  assert.ok(configSource.includes("dataBaseUrl: ''"));
+
+  // 仓库实际配置允许当前为空（内置兜底），也兼容未来配置真实 HTTPS 地址；不得出现测试占位域名或非 HTTPS。
+  const configPath = path.join(ROOT, 'miniprogram/config.js');
+  const repoReq = createRequire(configPath);
+  delete repoReq.cache[configPath];
+  const repoConfig = repoReq(configPath);
+  const repoDataBaseUrl = String(repoConfig.dataBaseUrl || '');
+  if (repoDataBaseUrl) {
+    assert.match(repoDataBaseUrl, /^https:\/\//);
+    assert.ok(!repoDataBaseUrl.includes('prepublish.example.test'));
+    assert.equal(normalizeSiteUrl(repoDataBaseUrl), repoDataBaseUrl.replace(/\/+$/, ''));
+  }
+
+  // 独立空配置夹具：不依赖仓库 config.js 当前值，验证空 dataBaseUrl 只读内置数据、不发起请求。
+  const { mini } = makeEmptyConfigFixture(t);
+  const fixtureConfigPath = path.join(mini, 'config.js');
+  const fixtureReq = createRequire(fixtureConfigPath);
+  const fixtureConfig = fixtureReq(fixtureConfigPath);
+  assert.equal(fixtureConfig.dataBaseUrl, '');
+  const mock = createWxMock({});
+  globalThis.wx = mock.wx;
+  const fixtureData = fixtureReq(path.join(mini, 'utils/data.js'));
+  const fixtureCity = await fixtureData.loadCityData('shanghai');
+  assert.equal(fixtureCity.source, 'bundled');
+  assert.equal(fixtureCity.stale, false);
+  assert.equal(fixtureCity.cityPkg.version, fixtureVersion());
+  assert.equal(mock.calls.request.length, 0);
 
   assert.equal(resolveDataBaseUrl({ baseUrl: `${PREPUBLISH_SITE}/` }), `${PREPUBLISH_SITE}/map-data`);
   assert.equal(resolveDataBaseUrl({ dataUrl: 'https://cdn.example.test/custom-data/' }), 'https://cdn.example.test/custom-data');
@@ -214,7 +269,8 @@ test('真实站点不受 prepublish 域名配置影响：dataBaseUrl 仍为空�
 });
 
 test('未发布域名/缺参数/404：就绪检查失败且不误报', async (t) => {
-  const { site } = makeRealSite(t);
+  const { site, result } = makeRealSite(t);
+  assert.equal(result.version, fixtureVersion());
   const { server, baseUrl } = await startStaticServer(site);
   t.after(() => server.close());
 
@@ -253,7 +309,7 @@ test('未发布域名/缺参数/404：就绪检查失败且不误报', async (t)
   const parsed = JSON.parse(okRun.stdout);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.dataBaseUrl, `${baseUrl}/map-data`);
-  assert.equal(parsed.version, '2026.12.26-0e6393a3');
+  assert.equal(parsed.version, result.version);
 });
 
 test('就绪检查：损坏/不一致的已发布数据判为未就绪并给出复现路径', async (t) => {
@@ -264,8 +320,9 @@ test('就绪检查：损坏/不一致的已发布数据判为未就绪并给出�
   const manifestPath = path.join(site, DATA_DIR, 'manifest.json');
   const original = fs.readFileSync(manifestPath);
   const manifest = JSON.parse(original.toString('utf8'));
-  manifest.version = '2026.12.27-ffffffff';
-  manifest.cities.shanghai.version = '2026.12.27-ffffffff';
+  const corruptVersion = distinctVersion(fixtureVersion(), 'ffffffff');
+  manifest.version = corruptVersion;
+  manifest.cities.shanghai.version = corruptVersion;
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
   const report = await checkMapEndpoint({ baseUrl });
@@ -308,7 +365,11 @@ test('断网缓存、版本更新与恢复：真实 HTTP → 缓存 → 新版�
   assert.equal(offline.calls.length, 0);
 
   // 3) 在线发布 v2：重启后切换到新版本，不混用旧缓存。
-  const v2Version = '2026.12.27-12345678';
+  const v1Version = fixtureVersion();
+  const v2Version = distinctVersion(v1Version, '12345678');
+  assert.equal(onlineV1.manifest.version, v1Version);
+  assert.equal(onlineV1.cityPkg.version, v1Version);
+  assert.equal(onlineV1.catalog.version, v1Version);
   const manifestV2 = writeVersionFiles(site, v2Version, '·v2');
   assert.equal(manifestV2.cities.shanghai.version, v2Version);
   const updated = promptClient(dataBaseUrl, { storage: cachedStorage });
