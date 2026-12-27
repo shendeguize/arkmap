@@ -1,6 +1,26 @@
 const lib = require('./lib.js');
+const reservation = require('./reservation.js');
 
 const DAILY_LIMIT = 5;
+const GENERIC_FAILURE_MESSAGE = '提交失败，请稍后重试';
+const SERVICE_UNAVAILABLE_MESSAGE = '服务暂不可用，请稍后重试';
+const PENDING_MESSAGE = '投稿正在处理中，请勿重复提交，请稍后重试';
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const RECORD_TTL_MS = 7 * 86400000;
+const MAX_TX_ATTEMPTS = 10;
+
+class UserFacingError extends Error {}
+// 明确确定请求未发送到 GitHub（如配置缺失、429 重试耗尽），可安全释放预占。
+class DefinitelyUnsentError extends Error {}
+
+function isTransactionConflict(err) {
+  const code = String((err && (err.errCode !== undefined ? err.errCode : err.code)) || '');
+  const message = String((err && (err.errMsg || err.message)) || '');
+  return (
+    code === 'DATABASE_TRANSACTION_CONFLICT' ||
+    /transaction conflict/i.test(message)
+  );
+}
 
 function createHandler(deps) {
   const {
@@ -12,56 +32,64 @@ function createHandler(deps) {
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = deps;
 
-  async function checkContentSecurity(text) {
-    if (env.ARKMAP_SKIP_SECURITY === '1') return;
+  // 同一云函数实例内按用户串行执行，避免并发请求绕过限流/幂等检查。
+  // 跨实例并发依赖 reservation 的数据库事务原子预占。
+  const locks = new Map();
+  async function withUserLock(key, fn) {
+    const previous = locks.get(key) || Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => {
+      release = resolve;
+    });
+    const next = previous.then(() => current);
+    locks.set(key, next);
+    await previous;
     try {
-      const res = await cloud.openapi.security.msgSecCheck({ content: String(text || '').slice(0, 2500) });
-      if (res && res.errCode === 87014) throw new Error('内容安全检测未通过');
-      if (res && res.result && res.result.suggest === 'risky') throw new Error('内容安全检测未通过');
-    } catch (err) {
-      if (String(err.message || '').includes('内容安全检测未通过')) throw err;
-      throw new Error('内容安全检测暂不可用，请稍后重试');
+      return await fn();
+    } finally {
+      release();
+      if (locks.get(key) === next) locks.delete(key);
     }
   }
 
-  async function checkRateLimit(openidHash, requestId) {
-    const today = lib.todayString(now());
-    const dailyId = `daily_${openidHash.slice(0, 24)}_${today}`;
-    const reqId = `req_${requestId}`;
-    const collection = db.collection('submission_limits');
-    try {
-      const existingReq = await collection.doc(reqId).get();
-      if (existingReq && existingReq.data && existingReq.data.result) {
-        return { duplicate: true, result: existingReq.data.result };
+  async function withTxRetry(fn) {
+    let lastErr;
+    for (let attempt = 0; attempt < MAX_TX_ATTEMPTS; attempt++) {
+      try {
+        return await fn();
+      } catch (err) {
+        if (!isTransactionConflict(err) || attempt === MAX_TX_ATTEMPTS - 1) throw err;
+        lastErr = err;
+        await sleep(10 * (attempt + 1));
       }
-    } catch (err) {
-      // 文档不存在是正常情况
     }
-    try {
-      const daily = await collection.doc(dailyId).get();
-      const count = (daily && daily.data && daily.data.count) || 0;
-      if (count >= DAILY_LIMIT) return { limited: true };
-    } catch (err) {
-      // 首次提交
-    }
-    return { duplicate: false, dailyId, reqId, collection };
+    throw lastErr;
   }
 
-  async function incrementDaily(collection, dailyId) {
-    const expireAt = new Date(now().getTime() + 7 * 86400000);
+  async function checkContentSecurity(text, openid) {
+    if (env.ARKMAP_SKIP_SECURITY === '1') return;
+    let res;
     try {
-      const current = await collection.doc(dailyId).get();
-      const count = ((current && current.data && current.data.count) || 0) + 1;
-      await collection.doc(dailyId).set({ data: { count, updatedAt: now(), expireAt } });
+      const payload = { content: String(text || '').slice(0, 2500) };
+      if (openid) payload.openid = openid;
+      res = await cloud.openapi.security.msgSecCheck(payload);
     } catch (err) {
-      await collection.doc(dailyId).set({ data: { count: 1, updatedAt: now(), expireAt } });
+      throw new UserFacingError('内容安全检测暂不可用，请稍后重试');
+    }
+    const suggest = res && res.result && res.result.suggest;
+    if ((res && res.errCode === 87014) || suggest === 'risky' || suggest === 'review') {
+      throw new UserFacingError('内容安全检测未通过');
+    }
+    if (!res || res.errCode !== 0 || !res.result) {
+      throw new UserFacingError('内容安全检测暂不可用，请稍后重试');
     }
   }
 
   async function createGitHubIssue(e) {
     const token = env.GITHUB_ISSUE_TOKEN;
     const repo = env.GITHUB_REPO || 'shendeguize/arkmap';
-    if (!token) throw new Error('未配置 GITHUB_ISSUE_TOKEN');
+    if (!token) throw new DefinitelyUnsentError('未配置 GITHUB_ISSUE_TOKEN');
+    if (!REPO_RE.test(repo)) throw new DefinitelyUnsentError('GITHUB_REPO 配置不合法');
     const payload = JSON.stringify({
       title: lib.buildIssueTitle(e),
       body: lib.buildIssueBody(e),
@@ -84,13 +112,99 @@ function createHandler(deps) {
       );
       lastStatus = res.status;
       if (res.status >= 200 && res.status < 300) {
-        const issue = JSON.parse(res.body);
+        let issue;
+        try {
+          issue = JSON.parse(res.body);
+        } catch (err) {
+          throw new Error('GitHub API 返回格式异常');
+        }
+        if (!issue || !issue.number || !issue.html_url) {
+          throw new Error('GitHub API 返回缺少 Issue 信息');
+        }
         return { issue_number: issue.number, issue_url: issue.html_url };
       }
-      if (![429, 500, 502, 503, 504].includes(res.status) || attempt === 1) break;
+      // 仅 429（明确未创建）允许重试；5xx/超时可能已创建，重试会产生重复 Issue。
+      if (res.status !== 429 || attempt === 1) break;
       await sleep(300);
     }
+    if (lastStatus === 429) {
+      throw new DefinitelyUnsentError(`创建 GitHub Issue 失败（${lastStatus}）`);
+    }
     throw new Error(`创建 GitHub Issue 失败（${lastStatus}）`);
+  }
+
+  async function handleSubmission(event) {
+    const wxContext = cloud.getWXContext() || {};
+    const openid = wxContext.OPENID;
+    if (!openid) return { ok: false, code: 'NO_IDENTITY', message: '无法获取调用身份' };
+    const openidHash = lib.hashOpenId(openid, env.OPENID_HASH_SALT || 'arkmap-local-salt');
+
+    return withUserLock(`openid:${openidHash}`, async () => {
+      await checkContentSecurity(
+        [event.name, event.mall, event.floor, event.address, event.notes].filter(Boolean).join('\n'),
+        openid
+      );
+
+      const day = lib.todayString(now());
+      const requestKey = `${openidHash}:${event.requestId}`;
+      const expireAt = new Date(now().getTime() + RECORD_TTL_MS);
+      let reserved;
+      try {
+        reserved = await withTxRetry(() =>
+          reservation.reserve(db, {
+            userKey: openidHash,
+            requestKey,
+            day,
+            limit: DAILY_LIMIT,
+            expireAt,
+          })
+        );
+      } catch (err) {
+        throw new UserFacingError(SERVICE_UNAVAILABLE_MESSAGE);
+      }
+      if (reserved.state === 'done') {
+        return { ...reserved.result, duplicate: true };
+      }
+      if (reserved.state === 'pending') {
+        return { ok: false, code: 'PENDING', message: PENDING_MESSAGE };
+      }
+      if (reserved.state === 'limited') {
+        return {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: '今天提交次数已达上限，明天再来吧。',
+        };
+      }
+
+      let created;
+      try {
+        created = await createGitHubIssue(event);
+      } catch (err) {
+        if (err instanceof DefinitelyUnsentError) {
+          try {
+            await withTxRetry(() =>
+              reservation.release(db, { userKey: openidHash, requestKey, day })
+            );
+          } catch (releaseErr) {
+            // 释放失败保持 pending，避免重复发布
+          }
+        }
+        throw err;
+      }
+      const result = {
+        ok: true,
+        issue_number: created.issue_number,
+        issue_url: created.issue_url,
+        message: '线索已进入社区协作台，将在自动检查后等待有权限的协作者顺手确认。',
+      };
+      let finished;
+      try {
+        finished = await withTxRetry(() => reservation.finish(db, { requestKey, result }));
+      } catch (err) {
+        throw new UserFacingError(SERVICE_UNAVAILABLE_MESSAGE);
+      }
+      return finished.result || result;
+    });
   }
 
   async function main(event) {
@@ -99,50 +213,14 @@ function createHandler(deps) {
       if (errors.length > 0) {
         return { ok: false, code: 'VALIDATION_FAILED', message: errors.join('；') };
       }
-      const wxContext = cloud.getWXContext();
-      const openid = wxContext.OPENID;
-      if (!openid) return { ok: false, code: 'NO_IDENTITY', message: '无法获取调用身份' };
-      const openidHash = lib.hashOpenId(openid, env.OPENID_HASH_SALT || 'arkmap-local-salt');
-
-      const rate = await checkRateLimit(openidHash, event.requestId);
-      if (rate.duplicate) return { ok: true, ...rate.result, duplicate: true };
-      if (rate.limited) {
-        return {
-          ok: false,
-          code: 'RATE_LIMITED',
-          message: '今天提交次数已达上限，明天再来吧；也可以直接在 GitHub 提交 Issue。',
-        };
-      }
-
-      await checkContentSecurity(
-        [event.name, event.mall, event.floor, event.address, event.notes].filter(Boolean).join('\n')
-      );
-      const created = await createGitHubIssue(event);
-      const result = {
-        ok: true,
-        issue_number: created.issue_number,
-        issue_url: created.issue_url,
-        message: '线索已进入社区协作台，将在自动检查后等待有权限的协作者顺手确认。',
-      };
-      await incrementDaily(rate.collection, rate.dailyId);
-      try {
-        await rate.collection.doc(rate.reqId).set({
-          data: {
-            result,
-            updatedAt: now(),
-            expireAt: new Date(now().getTime() + 7 * 86400000),
-          },
-        });
-      } catch (err) {
-        // 幂等记录写入失败不影响已创建的 Issue
-      }
-      return result;
+      return await handleSubmission(event);
     } catch (err) {
       if (env.ARKMAP_SILENT_ERRORS !== '1') console.error(err);
+      const isUserFacing = err instanceof UserFacingError;
       return {
         ok: false,
         code: 'INTERNAL_ERROR',
-        message: (err && err.message) || '提交失败，请稍后重试',
+        message: isUserFacing && err.message ? err.message : GENERIC_FAILURE_MESSAGE,
       };
     }
   }

@@ -115,8 +115,9 @@
       <view class="card-sub">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}}</view>
       <view class="small" style="margin-top: 6rpx;">{{item.address}}</view>
       <view class="small" style="margin-top: 6rpx;">
-        {{item.productsText}}{{item.observation_count ? ' · ' + item.observation_count + ' 条目击' : ''}}
+        {{item.productsText}}{{item.observation_count ? ' · ' + item.observation_count + ' 条目击（非实时记录，到店前请先确认）' : ''}}
       </view>
+      <view class="small" style="margin-top: 6rpx;">核验日期 {{item.verifyDateText}}</view>
     </view>
   </block>
 </view>

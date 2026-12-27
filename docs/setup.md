@@ -22,17 +22,17 @@
 
 ## 小程序配置
 
-1. 用微信开发者工具打开仓库根目录。
-2. 修改 `project.config.json` 的 `appid` 为你的正式 AppID（默认 `touristappid` 仅用于本地预览）。
-3. 如果暂不配置云存储/CDN，`miniprogram/config.js` 的 `dataBaseUrl` 保持为空，使用 `miniprogram/data/bundled.js` 内置兜底数据（运行 `npm run build` 生成）。
+1. 用微信开发者工具打开仓库根目录（CLI 已登录，可用 `cli open --project .`）。
+2. `project.config.json` 的 `appid` 已填入 AppID（非 `touristappid`）；仅在更换小程序账号时需要修改。
+3. 实测 `miniprogram/config.js` 的 `cloudEnv` 已填入当前 dev 环境 ID，`dataBaseUrl` 为空，使用 `miniprogram/data/bundled.js` 内置兜底数据（运行 `npm run build` 生成）。云端环境是否符合正式上线要求、是否已完成备案/权限申请需另行核对。
 4. 正式环境把 `dataBaseUrl` 设为静态数据根地址（云存储/CDN 域名，需在小程序后台配置合法域名）。
 5. 在 `app.json` 中已声明 `scope.userLocation` 说明与 `requiredPrivateInfos: ["getLocation", "chooseLocation"]`；请按微信后台要求申请定位接口权限，并保证隐私指引与实际一致。
 6. 首版不开放图片上传、登录、评论、交易；不要额外添加这些入口。
 
 ## 云开发配置（投稿链路）
 
-1. 在 `miniprogram/config.js` 填入 `cloudEnv`（云开发环境 ID）。
-2. 在微信开发者工具中右键 `cloudfunctions/submitStoreIssue` → 上传并部署云函数（云端安装依赖）。
+1. `miniprogram/config.js` 的 `cloudEnv` 已填入当前 dev 环境 ID（实测）。
+2. 在微信开发者工具中右键 `cloudfunctions/submitStoreIssue` → 上传并部署云函数（云端安装依赖）。实测 dev 环境已有 Active 函数，但云端代码版本、环境变量、数据库集合与内容安全权限尚未核对，需在云开发控制台确认或重新部署。
 3. 云函数环境变量：
    - `GITHUB_ISSUE_TOKEN`：GitHub fine-grained PAT，仅对 `shendeguize/arkmap` 拥有 **Issues: write**，不要给 contents/Actions 写权限；
    - `GITHUB_REPO`：`shendeguize/arkmap`；

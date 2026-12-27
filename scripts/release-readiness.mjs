@@ -1,0 +1,707 @@
+#!/usr/bin/env node
+/**
+ * 本地发布验收工具（只读）。
+ *
+ * 读取当前仓库的实际交付配置（miniprogram/config.js、project.config.json、
+ * 云函数依赖包、上线检查清单），复用 check-map-endpoint.mjs 检查线上 map-data
+ * 版本与契约，并输出机器可读的脱敏 JSON。
+ *
+ * 分类：
+ * - blockers：阻塞项（必须修复）
+ * - manual：需要人工/真机验证（未完成时不得报告可上线）
+ * - unknown：本次未检查或无法确认（可选只读检查，未开启时记为未知）
+ *
+ * 只读：不写文件、不提交、不推送、不输出密钥；线上 map-data 与 GitHub 检查
+ * 均需显式开启（--online / --github）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { checkMapEndpoint, normalizeSiteUrl, resolveDataBaseUrl } from './check-map-endpoint.mjs';
+
+const execFileAsync = promisify(execFile);
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLOUD_FUNCTION_DIR = 'cloudfunctions/submitStoreIssue';
+const CLOUD_FUNCTION_FILES = ['index.js', 'handler.js', 'lib.js', 'reservation.js'];
+const DEV_ENV_RE = /(^|[-_])dev(?:elop(?:ment)?)?([-_]|$)/i;
+const SENSITIVE_KEY_RE = /(token|secret|password|passwd|salt|authorization|cookie|credential|api[_-]?key)/i;
+const SECRET_PATTERNS = [
+  /ghp_[A-Za-z0-9]{10,}/g,
+  /github_pat_[A-Za-z0-9_]{10,}/g,
+  /sk-[A-Za-z0-9_-]{10,}/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  /\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  /([?&](?:token|key|secret|access_token)=)[^&\s]+/gi,
+];
+const PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/g;
+
+function readText(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    return null;
+  }
+}
+
+function readJson(file) {
+  const text = readText(file);
+  if (text === null) return null;
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    return null;
+  }
+}
+
+function maskMiddle(value, head = 4, tail = 4) {
+  const text = String(value || '');
+  if (!text) return '';
+  if (text.length <= head + tail) return '***';
+  return `${text.slice(0, head)}***${text.slice(-tail)}`;
+}
+
+function redactText(text) {
+  let out = String(text);
+  for (const re of SECRET_PATTERNS) out = out.replace(re, '[REDACTED]');
+  out = out.replace(PHONE_RE, '[REDACTED_PHONE]');
+  return out;
+}
+
+/**
+ * 对报告做脱敏：敏感键名整体替换，字符串中的密钥/电话替换为占位符。
+ */
+export function sanitizeReport(value) {
+  const walk = (node, key) => {
+    if (key && SENSITIVE_KEY_RE.test(key)) return '[REDACTED]';
+    if (typeof node === 'string') return redactText(node);
+    if (Array.isArray(node)) return node.map((item) => walk(item));
+    if (node && typeof node === 'object') {
+      const out = {};
+      for (const [childKey, child] of Object.entries(node)) out[childKey] = walk(child, childKey);
+      return out;
+    }
+    return node;
+  };
+  return walk(value, '');
+}
+
+export function isDevEnv(cloudEnv) {
+  const text = String(cloudEnv || '').trim();
+  return text.length > 0 && DEV_ENV_RE.test(text);
+}
+
+/**
+ * 读取实际交付配置（只读，不修改模块导出）。
+ */
+export function loadDeliveryConfig(root = ROOT) {
+  const configPath = path.join(root, 'miniprogram', 'config.js');
+  const req = createRequire(configPath);
+  delete req.cache[configPath];
+  let config;
+  try {
+    config = req(configPath);
+  } catch (err) {
+    throw new Error(`无法读取 miniprogram/config.js：${(err && err.message) || err}`);
+  }
+  return {
+    dataBaseUrl: String((config && config.dataBaseUrl) || '').trim(),
+    cloudEnv: String((config && config.cloudEnv) || '').trim(),
+    repoUrl: String((config && config.repoUrl) || '').trim(),
+    siteUrl: String((config && config.siteUrl) || '').trim(),
+    defaultCity: String((config && config.defaultCity) || '').trim(),
+  };
+}
+
+function compareVersion(a, b) {
+  const dateA = String(a).split('-')[0];
+  const dateB = String(b).split('-')[0];
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+  if (String(a) === String(b)) return 0;
+  return String(a) < String(b) ? -1 : 1;
+}
+
+/**
+ * 复用小程序 data.js 的真实加载逻辑：dataBaseUrl 为空时确认是否落到内置兜底。
+ */
+async function probeBundledFallback(root, defaultCity) {
+  const miniRoot = path.join(root, 'miniprogram') + path.sep;
+  const configPath = path.join(root, 'miniprogram', 'config.js');
+  const dataPath = path.join(root, 'miniprogram', 'utils', 'data.js');
+  const req = createRequire(configPath);
+  for (const key of Object.keys(req.cache)) {
+    if (key.startsWith(miniRoot)) delete req.cache[key];
+  }
+  const previousWx = globalThis.wx;
+  globalThis.wx = {
+    request(opts) {
+      if (opts && opts.fail) opts.fail({ errMsg: 'request:fail offline' });
+    },
+    getStorageSync() {
+      return '';
+    },
+    setStorageSync() {},
+    removeStorageSync() {},
+    getStorageInfoSync() {
+      return { keys: [] };
+    },
+  };
+  try {
+    const config = req(configPath);
+    config.dataBaseUrl = '';
+    const data = req(dataPath);
+    const result = await data.loadCityData(defaultCity || 'shanghai');
+    return { source: result && result.source, stale: Boolean(result && result.stale) };
+  } catch (err) {
+    return { source: 'error', stale: false, error: String((err && err.message) || err) };
+  } finally {
+    if (previousWx === undefined) delete globalThis.wx;
+    else globalThis.wx = previousWx;
+  }
+}
+
+export function loadCloudFunctionInfo(root = ROOT) {
+  const dir = path.join(root, CLOUD_FUNCTION_DIR);
+  const pkg = readJson(path.join(dir, 'package.json'));
+  const lock = readJson(path.join(dir, 'package-lock.json'));
+  const installed = readJson(path.join(dir, 'node_modules', 'wx-server-sdk', 'package.json'));
+  const config = readJson(path.join(dir, 'config.json'));
+  const declared = pkg && pkg.dependencies ? pkg.dependencies['wx-server-sdk'] : null;
+  const locked =
+    lock && lock.packages && lock.packages['node_modules/wx-server-sdk']
+      ? lock.packages['node_modules/wx-server-sdk'].version
+      : null;
+  const openapi = config && config.permissions && Array.isArray(config.permissions.openapi)
+    ? config.permissions.openapi
+    : [];
+  return {
+    dir: CLOUD_FUNCTION_DIR,
+    packageJsonPresent: Boolean(pkg),
+    declared: declared ? String(declared) : null,
+    lockPresent: Boolean(lock),
+    locked: locked ? String(locked) : null,
+    nodeModulesPresent: fs.existsSync(path.join(dir, 'node_modules')),
+    installed: installed && installed.version ? String(installed.version) : null,
+    openapi,
+    files: Object.fromEntries(
+      CLOUD_FUNCTION_FILES.map((name) => [name, fs.existsSync(path.join(dir, name))])
+    ),
+  };
+}
+
+/**
+ * 解析上线检查清单：区分“提交审核前”的未勾选项与真机证据项。
+ */
+export function parseLaunchChecklist(root = ROOT) {
+  const text = readText(path.join(root, 'docs', 'launch-checklist.md'));
+  if (text === null) return null;
+  let section = '';
+  let postLaunch = false;
+  const unchecked = [];
+  const deviceItems = [];
+  for (const line of text.split(/\r?\n/)) {
+    const heading = line.match(/^##\s+(.+?)\s*$/);
+    if (heading) {
+      section = heading[1];
+      postLaunch = /上线后/.test(section);
+      continue;
+    }
+    const item = line.match(/^- \[( |x|X)\]\s+(.*)$/);
+    if (!item || postLaunch) continue;
+    const checked = item[1].toLowerCase() === 'x';
+    const entry = { section, text: item[2].trim(), checked };
+    if (!checked) unchecked.push(entry);
+    if (/真机/.test(entry.text)) deviceItems.push(entry);
+  }
+  return {
+    unchecked,
+    deviceItems,
+    present: deviceItems.length > 0 && deviceItems.every((item) => item.checked),
+  };
+}
+
+async function defaultGithubRunner(repo, timeoutMs) {
+  const { stdout } = await execFileAsync(
+    'gh',
+    ['api', `repos/${repo}/actions/variables/ARKMAP_AUTO_REVIEW`],
+    { timeout: Math.max(1000, timeoutMs), env: process.env }
+  );
+  const parsed = JSON.parse(stdout);
+  return parsed && parsed.value !== undefined && parsed.value !== null ? String(parsed.value) : '';
+}
+
+function repoFromUrl(url) {
+  const match = String(url || '').match(/github\.com\/([^/]+)\/([^/?#]+)/);
+  return match ? `${match[1]}/${match[2].replace(/\.git$/, '')}` : '';
+}
+
+/**
+ * 执行本地发布验收检查，返回脱敏后的机器可读报告。
+ */
+export async function runReleaseReadiness({
+  root = ROOT,
+  online = false,
+  baseUrl = '',
+  dataUrl = '',
+  timeoutMs = 8000,
+  fetchImpl = globalThis.fetch,
+  checkGithub = false,
+  githubRunner = defaultGithubRunner,
+} = {}) {
+  const checks = [];
+  const blockers = [];
+  const manual = [];
+  const unknown = [];
+
+  const addPass = (name, detail) => {
+    checks.push({ name, status: 'pass', detail });
+  };
+  const addFail = (name, code, detail) => {
+    blockers.push({ code, detail });
+    checks.push({ name, status: 'fail', code, detail });
+  };
+  const addManual = (name, code, detail) => {
+    manual.push({ code, detail });
+    checks.push({ name, status: 'manual', code, detail });
+  };
+  const addUnknown = (name, code, detail) => {
+    unknown.push({ code, detail });
+    checks.push({ name, status: 'unknown', code, detail });
+  };
+
+  // 1) 实际交付配置
+  let config = { dataBaseUrl: '', cloudEnv: '', repoUrl: '', siteUrl: '', defaultCity: '' };
+  let configError = null;
+  try {
+    config = loadDeliveryConfig(root);
+  } catch (err) {
+    configError = String((err && err.message) || err);
+  }
+  if (configError) {
+    addFail('delivery-config', 'CONFIG_UNREADABLE', configError);
+  } else {
+    addPass('delivery-config', '已读取 miniprogram/config.js 实际配置');
+  }
+  const publicConfig = {
+    dataBaseUrl: config.dataBaseUrl,
+    cloudEnvConfigured: Boolean(config.cloudEnv),
+    cloudEnvIsDev: isDevEnv(config.cloudEnv),
+    cloudEnvMasked: maskMiddle(config.cloudEnv),
+    repoUrl: config.repoUrl,
+    siteUrl: config.siteUrl,
+    defaultCity: config.defaultCity,
+  };
+
+  // 2) dataBaseUrl：空地址与内置兜底必须失败
+  let normalizedDataBaseUrl = '';
+  if (!configError) {
+    if (!config.dataBaseUrl) {
+      addFail(
+        'map-data-config',
+        'DATA_BASE_URL_EMPTY',
+        'miniprogram/config.js dataBaseUrl 为空，小程序仅使用内置兜底数据'
+      );
+      const fallback = await probeBundledFallback(root, config.defaultCity);
+      if (fallback.source === 'bundled') {
+        addFail(
+          'bundled-fallback-probe',
+          'BUILTIN_FALLBACK_USED',
+          `data.loadCityData 实际返回 source=${fallback.source} stale=${fallback.stale}（内置回退）`
+        );
+      } else if (fallback.source === 'error') {
+        addUnknown(
+          'bundled-fallback-probe',
+          'BUNDLED_FALLBACK_UNKNOWN',
+          `内置回退探测失败：${fallback.error}`
+        );
+      } else {
+        addFail(
+          'bundled-fallback-probe',
+          'BUILTIN_FALLBACK_USED',
+          `dataBaseUrl 为空时加载结果异常：source=${fallback.source}`
+        );
+      }
+    } else {
+      try {
+        normalizedDataBaseUrl = normalizeSiteUrl(config.dataBaseUrl, '数据地址');
+        addPass('map-data-config', `dataBaseUrl 已配置（${normalizedDataBaseUrl}）`);
+      } catch (err) {
+        addFail(
+          'map-data-config',
+          'DATA_BASE_URL_INVALID',
+          `dataBaseUrl 不合法：${(err && err.message) || err}`
+        );
+      }
+    }
+  }
+
+  // 3) cloudEnv 是否仍为开发环境
+  if (!configError) {
+    if (!config.cloudEnv) {
+      addFail('cloud-env', 'CLOUD_ENV_EMPTY', 'miniprogram/config.js cloudEnv 未配置');
+    } else if (isDevEnv(config.cloudEnv)) {
+      addFail(
+        'cloud-env',
+        'CLOUD_ENV_DEV',
+        `cloudEnv 仍为开发/测试环境（${maskMiddle(config.cloudEnv)}）`
+      );
+    } else {
+      addPass('cloud-env', `cloudEnv 非开发环境（${maskMiddle(config.cloudEnv)}）`);
+    }
+  }
+
+  // 4) AppID（project.config.json）
+  const projectConfig = readJson(path.join(root, 'project.config.json'));
+  const appid = projectConfig && typeof projectConfig.appid === 'string' ? projectConfig.appid.trim() : '';
+  const isTourist = !appid || /touristappid/i.test(appid);
+  if (isTourist) {
+    addFail('appid', 'APPID_MISSING_OR_TOURIST', 'project.config.json 缺少 appid 或仍为 touristappid');
+  } else {
+    addPass('appid', `appid 已配置（${maskMiddle(appid)}）`);
+  }
+  publicConfig.appidMasked = maskMiddle(appid);
+  publicConfig.appidIsTourist = isTourist;
+
+  // 5) 本地交付数据版本（内置包与 dist 一致性）
+  const deliveredManifest = readJson(path.join(root, 'miniprogram', 'data', 'manifest.json'));
+  const distManifest = readJson(path.join(root, 'dist', 'manifest.json'));
+  const expectedVersion = deliveredManifest && deliveredManifest.version ? String(deliveredManifest.version) : null;
+  if (!expectedVersion) {
+    addFail('local-data-version', 'LOCAL_DATA_MANIFEST_MISSING', '缺少 miniprogram/data/manifest.json 或 version');
+  } else if (distManifest && distManifest.version && String(distManifest.version) !== expectedVersion) {
+    addFail(
+      'local-data-version',
+      'LOCAL_DATA_VERSION_MISMATCH',
+      `miniprogram/data/manifest.json (${expectedVersion}) 与 dist/manifest.json (${distManifest.version}) 版本不一致`
+    );
+  } else {
+    addPass('local-data-version', `本地交付数据版本 ${expectedVersion}`);
+  }
+
+  // 6) 本地云函数依赖包与配置
+  const cloudFunction = loadCloudFunctionInfo(root);
+  if (!cloudFunction.packageJsonPresent || !cloudFunction.declared) {
+    addFail(
+      'cloud-deps-manifest',
+      'CLOUD_DEPS_MANIFEST_MISSING',
+      'cloudfunctions/submitStoreIssue/package.json 缺少 wx-server-sdk 依赖声明'
+    );
+  } else {
+    addPass('cloud-deps-manifest', `wx-server-sdk 声明 ${cloudFunction.declared}`);
+  }
+  if (!cloudFunction.lockPresent || !cloudFunction.locked) {
+    addFail(
+      'cloud-deps-lock',
+      'CLOUD_DEPS_LOCK_MISSING',
+      'cloudfunctions/submitStoreIssue/package-lock.json 缺失或未锁定 wx-server-sdk'
+    );
+  } else {
+    addPass('cloud-deps-lock', `wx-server-sdk 锁定 ${cloudFunction.locked}`);
+  }
+  if (!cloudFunction.installed) {
+    addFail(
+      'cloud-deps-installed',
+      'CLOUD_DEPS_MISSING',
+      'cloudfunctions/submitStoreIssue/node_modules 未安装 wx-server-sdk'
+    );
+  } else if (cloudFunction.locked && cloudFunction.installed !== cloudFunction.locked) {
+    addFail(
+      'cloud-deps-installed',
+      'CLOUD_DEPS_VERSION_MISMATCH',
+      `本地已安装 wx-server-sdk ${cloudFunction.installed} 与 lock ${cloudFunction.locked} 不一致`
+    );
+  } else {
+    addPass('cloud-deps-installed', `本地已安装 wx-server-sdk ${cloudFunction.installed}`);
+  }
+  if (!cloudFunction.openapi.includes('security.msgSecCheck')) {
+    addFail(
+      'cloud-function-permissions',
+      'CLOUD_FUNCTION_PERMISSION_MISSING',
+      'cloudfunctions/submitStoreIssue/config.json 未声明 security.msgSecCheck'
+    );
+  } else {
+    addPass('cloud-function-permissions', 'config.json 已声明 security.msgSecCheck');
+  }
+  const missingFiles = Object.entries(cloudFunction.files)
+    .filter(([, ok]) => !ok)
+    .map(([name]) => name);
+  if (missingFiles.length > 0) {
+    addFail(
+      'cloud-function-files',
+      'CLOUD_FUNCTION_FILE_MISSING',
+      `云函数缺少文件：${missingFiles.join(', ')}`
+    );
+  } else {
+    addPass('cloud-function-files', `云函数文件齐全（${CLOUD_FUNCTION_FILES.length} 个）`);
+  }
+
+  // 7) GitHub 自动审核：本地工作流护栏 + 可选只读远端变量
+  const autoReviewText = readText(path.join(root, '.github', 'workflows', 'auto-review.yml'));
+  const autoReview = { workflowPresent: Boolean(autoReviewText), defaultOffGuard: false, remote: { checked: false, enabled: null } };
+  if (!autoReviewText) {
+    addFail(
+      'auto-review-workflow',
+      'AUTO_REVIEW_WORKFLOW_MISSING',
+      '.github/workflows/auto-review.yml 不存在'
+    );
+  } else {
+    autoReview.defaultOffGuard = /vars\.ARKMAP_AUTO_REVIEW\s*==\s*'1'/.test(autoReviewText);
+    if (!autoReview.defaultOffGuard) {
+      addFail(
+        'auto-review-workflow',
+        'AUTO_REVIEW_GUARD_MISSING',
+        'auto-review.yml 缺少 vars.ARKMAP_AUTO_REVIEW == \'1\' 默认关闭护栏'
+      );
+    } else {
+      addPass('auto-review-workflow', 'auto-review.yml 存在且默认关闭（需 ARKMAP_AUTO_REVIEW=1）');
+    }
+  }
+  if (!checkGithub) {
+    addUnknown(
+      'auto-review-remote',
+      'AUTO_REVIEW_REMOTE_UNKNOWN',
+      '未执行远端只读检查（使用 --github 查看仓库变量 ARKMAP_AUTO_REVIEW）'
+    );
+  } else {
+    const repo = repoFromUrl(config.repoUrl);
+    if (!repo) {
+      addUnknown('auto-review-remote', 'AUTO_REVIEW_REPO_UNKNOWN', '无法从 config.repoUrl 解析 GitHub 仓库');
+    } else {
+      try {
+        const value = await githubRunner(repo, timeoutMs);
+        autoReview.remote = { checked: true, enabled: value === '1' };
+        if (value === '1') {
+          addPass('auto-review-remote', `远端仓库变量 ARKMAP_AUTO_REVIEW=1（${repo}）`);
+        } else {
+          addManual(
+            'auto-review-remote',
+            'AUTO_REVIEW_REMOTE_DISABLED',
+            `远端仓库变量 ARKMAP_AUTO_REVIEW 未设为 1（当前为 ${value || '未设置'}），自动审核未启用`
+          );
+        }
+      } catch (err) {
+        autoReview.remote = { checked: true, enabled: null };
+        addUnknown(
+          'auto-review-remote',
+          'AUTO_REVIEW_REMOTE_UNKNOWN',
+          `远端只读检查失败：${(err && err.message) || err}`
+        );
+      }
+    }
+  }
+
+  // 8) 上线检查清单与真机证据（无真机证据不得报告可上线）
+  const checklist = parseLaunchChecklist(root);
+  let deviceEvidence = { present: false, checked: [], pending: [] };
+  if (!checklist) {
+    addUnknown('launch-checklist', 'CHECKLIST_MISSING', 'docs/launch-checklist.md 不存在');
+    addManual(
+      'device-evidence',
+      'REAL_DEVICE_EVIDENCE_MISSING',
+      '缺少上线检查清单，无法确认真机验收证据'
+    );
+  } else {
+    deviceEvidence = {
+      present: checklist.present,
+      checked: checklist.deviceItems.filter((item) => item.checked).map((item) => item.text),
+      pending: checklist.deviceItems.filter((item) => !item.checked).map((item) => item.text),
+    };
+    for (const item of checklist.unchecked) {
+      addManual(
+        'launch-checklist',
+        'CHECKLIST_UNCHECKED',
+        `[${item.section}] ${item.text}`
+      );
+    }
+    if (deviceEvidence.present) {
+      addPass('device-evidence', `真机验收项已勾选（${deviceEvidence.checked.length} 项）`);
+    } else {
+      addManual(
+        'device-evidence',
+        'REAL_DEVICE_EVIDENCE_MISSING',
+        deviceEvidence.pending.length > 0
+          ? `真机验收未勾选：${deviceEvidence.pending.join('；')}`
+          : '上线检查清单缺少真机验收项'
+      );
+    }
+  }
+
+  // 9) 线上 map-data 版本与契约（复用 check-map-endpoint.mjs，只读 GET）
+  const mapData = {
+    onlineChecked: false,
+    dataBaseUrl: null,
+    version: null,
+    expectedVersion,
+    stale: null,
+    cities: [],
+    details: null,
+    errors: [],
+  };
+  let target = '';
+  let targetError = null;
+  if (baseUrl || dataUrl) {
+    try {
+      target = resolveDataBaseUrl({ baseUrl, dataUrl });
+    } catch (err) {
+      targetError = String((err && err.message) || err);
+    }
+  } else if (normalizedDataBaseUrl) {
+    target = normalizedDataBaseUrl;
+  }
+
+  if (!online) {
+    addUnknown(
+      'map-data-online',
+      'MAP_DATA_ONLINE_UNCHECKED',
+      '未执行线上 map-data 只读检查（使用 --online 提供地址或配置 dataBaseUrl）'
+    );
+  } else if (targetError) {
+    addFail('map-data-online', 'MAP_DATA_TARGET_INVALID', `数据地址参数不合法：${targetError}`);
+  } else if (!target) {
+    addUnknown(
+      'map-data-online',
+      'MAP_DATA_ONLINE_UNCHECKED',
+      '缺少可检查的数据地址（dataBaseUrl 为空或未提供 --base-url/--data-url）'
+    );
+  } else {
+    mapData.onlineChecked = true;
+    mapData.dataBaseUrl = target;
+    const endpointReport = await checkMapEndpoint({ dataUrl: target, timeoutMs, fetchImpl });
+    mapData.version = endpointReport.version || null;
+    mapData.cities = Array.isArray(endpointReport.cities) ? endpointReport.cities : [];
+    mapData.details = endpointReport.details || null;
+    mapData.errors = Array.isArray(endpointReport.errors) ? endpointReport.errors : [];
+    if (!endpointReport.ok) {
+      const fellBack = mapData.errors.some((item) => /source=(bundled|cache)/.test(String(item)));
+      addFail(
+        'map-data-online',
+        fellBack ? 'MAP_DATA_FALLBACK' : 'MAP_DATA_CONTRACT_FAILED',
+        `线上 map-data 未就绪：${mapData.errors.join('；') || '未知错误'}`
+      );
+    } else if (expectedVersion && endpointReport.version !== expectedVersion) {
+      const older = compareVersion(endpointReport.version, expectedVersion) < 0;
+      mapData.stale = older;
+      addFail(
+        'map-data-online',
+        older ? 'MAP_DATA_VERSION_STALE' : 'MAP_DATA_VERSION_MISMATCH',
+        `线上 map-data 版本 ${endpointReport.version} 与本地交付版本 ${expectedVersion} 不一致（旧数据/版本漂移）`
+      );
+    } else {
+      mapData.stale = false;
+      addPass(
+        'map-data-online',
+        `线上 map-data 契约通过 version=${endpointReport.version} cities=${mapData.cities.length} ` +
+          `details=${endpointReport.details.checked - endpointReport.details.failed}/${endpointReport.details.checked}`
+      );
+    }
+  }
+
+  const automatedOk = blockers.length === 0 && checks.every((check) => check.status !== 'fail');
+  const readyForRelease = automatedOk && manual.length === 0 && unknown.length === 0 && deviceEvidence.present;
+  const verdict = blockers.length > 0 ? 'blocked' : readyForRelease ? 'ready' : 'not_ready';
+  const report = {
+    tool: 'release-readiness',
+    generatedAt: new Date().toISOString(),
+    ok: automatedOk,
+    readyForRelease,
+    verdict,
+    summary: {
+      blockers: blockers.length,
+      manual: manual.length,
+      unknown: unknown.length,
+      passed: checks.filter((check) => check.status === 'pass').length,
+      failed: checks.filter((check) => check.status === 'fail').length,
+    },
+    blockers,
+    manual,
+    unknown,
+    checks,
+    config: publicConfig,
+    cloudFunction: {
+      dir: cloudFunction.dir,
+      declared: cloudFunction.declared,
+      locked: cloudFunction.locked,
+      installed: cloudFunction.installed,
+      nodeModulesPresent: cloudFunction.nodeModulesPresent,
+      lockPresent: cloudFunction.lockPresent,
+      openapi: cloudFunction.openapi,
+    },
+    mapData,
+    autoReview,
+    deviceEvidence,
+  };
+  return sanitizeReport(report);
+}
+
+function parseArgs(argv) {
+  const args = {
+    online: false,
+    baseUrl: '',
+    dataUrl: '',
+    timeoutMs: 8000,
+    github: false,
+    json: true,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--online') args.online = true;
+    else if (arg === '--base-url') {
+      args.baseUrl = argv[++i] || '';
+      args.online = true;
+    } else if (arg === '--data-url') {
+      args.dataUrl = argv[++i] || '';
+      args.online = true;
+    } else if (arg === '--timeout') args.timeoutMs = Number(argv[++i]);
+    else if (arg === '--github') args.github = true;
+    else if (arg === '--json') args.json = true;
+    else if (arg === '--help' || arg === '-h') args.help = true;
+    else throw new Error(`未知参数: ${arg}`);
+  }
+  if (!args.help && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) {
+    throw new Error('--timeout 必须是正数（毫秒）');
+  }
+  return args;
+}
+
+async function main() {
+  try {
+    const args = parseArgs(process.argv.slice(2));
+    if (args.help) {
+      console.log('usage: node scripts/release-readiness.mjs [--online] [--base-url <站点根> | --data-url <map-data 根>]');
+      console.log('       [--timeout 8000] [--github] [--json]');
+      console.log('默认只读读取当前配置并输出脱敏 JSON；--online 检查线上 map-data；--github 只读查询远端自动审核变量。');
+      return;
+    }
+    const report = await runReleaseReadiness({
+      online: args.online,
+      baseUrl: args.baseUrl,
+      dataUrl: args.dataUrl,
+      timeoutMs: args.timeoutMs,
+      checkGithub: args.github,
+    });
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+  } catch (err) {
+    console.log(
+      JSON.stringify(
+        sanitizeReport({
+          tool: 'release-readiness',
+          ok: false,
+          readyForRelease: false,
+          verdict: 'error',
+          error: String((err && err.message) || err),
+        }),
+        null,
+        2
+      )
+    );
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

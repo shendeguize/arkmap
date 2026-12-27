@@ -10,6 +10,12 @@ const {
   FRESHNESS_LABELS,
 } = require('../../utils/constants.js');
 
+function dateText(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
 Page({
   data: {
     id: '',
@@ -24,6 +30,8 @@ Page({
     statusLabel: '',
     productsText: '',
     precisionLabel: '',
+    verifyDateText: '未知',
+    updatedText: '未知',
     source: 'bundled',
     stale: false,
   },
@@ -60,6 +68,7 @@ Page({
         const fresh = geo.freshness(obs.observed_at);
         return {
           ...obs,
+          observedText: dateText(obs.observed_at) || '未知',
           freshnessLabel: fresh.label,
           freshnessTone: fresh.tone,
           boxText: (obs.box_ids || [])
@@ -72,6 +81,8 @@ Page({
       const sources = (detail.sources || []).map((src) => ({
         ...src,
         typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
+        publishedText: dateText(src.published_at) || '未知',
+        accessedText: dateText(src.accessed_at) || '未知',
       }));
       this.setData({
         loading: false,
@@ -91,6 +102,11 @@ Page({
               : '商场/建筑位置',
         source: result.source,
         stale: Boolean(result.stale),
+        verifyDateText: dateText(detail.last_verified_at) || '未知',
+        updatedText:
+          dateText(detail.updated_at) ||
+          dateText(manifestResult.manifest && manifestResult.manifest.generated_at) ||
+          '未知',
       });
     } catch (err) {
       this.setData({ loading: false, error: '门店详情加载失败：' + ((err && err.message) || err) });

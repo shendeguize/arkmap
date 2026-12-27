@@ -5,8 +5,18 @@
 ## 1. 停止小程序投稿
 
 1. 微信云开发控制台 → 云函数 `submitStoreIssue` → 停用/删除触发器，或把环境变量 `GITHUB_ISSUE_TOKEN` 置空/撤销；
-2. 或在小程序 `miniprogram/config.js` 中把 `cloudEnv` 置空并发布新版本（前端会引导复制 GitHub Issue Form 链接）；
+2. 或在小程序 `miniprogram/config.js` 中把 `cloudEnv` 置空并发布新版本（前端会保留表单并提示“投稿服务暂不可用，请稍后重试”，不再引导跳转或复制 GitHub Issue Form 链接）；
 3. 如怀疑 GitHub Token 泄露，立即到 GitHub 撤销该细粒度 Token，并创建新 Token 更新云函数环境变量。
+
+### 投稿返回 pending（5xx/网络不确定结果）的人工核查与回退
+
+云函数在创建 GitHub Issue 前先做数据库事务预占（`submission_limits` 集合）；GitHub 返回 5xx、超时或响应丢失时**无法确定 Issue 是否已创建**，因此不自动释放预占，后续同一 `requestId` 返回 `PENDING`（“投稿正在处理中，请勿重复提交，请稍后重试”），不再重复发送。处理步骤：
+
+1. 在仓库 Issues 按投稿标题/时间与 `type/*`、`city/*` 筛选，确认是否已生成对应公开 Issue（避免重复创建）；
+2. 已生成：确认 Issue 字段与隐私无异常后按正常标签流程处理，无需重发；预占记录会随 `expireAt`（7 天）TTL 清理；
+3. 未生成：请投稿人稍后重试（前端失败会恢复表单快照并保留原 `requestId`，同一内容再次提交仍会命中 pending；需换内容或重新打开投稿页才会生成新 `requestId`）；如需立即解除，可在云开发控制台 `submission_limits` 中删除对应的 `req_<十六进制>` 文档，并把对应 `daily_<十六进制>` 文档的 `count` 减 1（无该文档则删除），**仅确认 Issue 未创建后操作**；
+4. 数据库事务持续不可用时云函数直接拒绝提交、不发送 GitHub（提示“服务暂不可用，请稍后重试”），检查 `submission_limits` 集合是否存在、云函数数据库权限与事务配额；
+5. 2026-12-27 官方 CLI 增量部署已验证 dev 环境：回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变，函数 Active；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`（含不存在日期），未建 Issue。以上仅验证开发环境输入校验；真实云数据库事务行为与 TTL 策略、环境变量、有效投稿及人工核查流程尚未验收，上线前须在 dev 环境按成功/限流/幂等/5xx pending 各联调一次；事务预占 + `reservation.js` 目前仅 Node mock 验证（45 项通过）。
 
 ## 2. 停止自动发布
 
@@ -25,6 +35,11 @@ gh workflow enable publish-approved.yml --repo shendeguize/arkmap
 ```bash
 gh workflow disable build-deploy-data.yml --repo shendeguize/arkmap
 ```
+
+低风险自动通道（`auto-review.yml`，已本地接入但默认关闭，当前未启用）：
+
+- 关闭：把仓库变量 `ARKMAP_AUTO_REVIEW` 设为 `0`/删除，或把 `ARKMAP_AUTO_DAILY_LIMIT` 设为 `0`；已发布数据按回退步骤处理；
+- 回退某次自动发布（仅接受该 Issue 的 `data: auto-publish issue #N (...)` 提交）：在 Actions 手动运行 `auto-review.yml`（`workflow_dispatch`，输入 Issue 号与自动发布提交哈希），或本地执行 `go run ./cmd/arkmap rollback-auto --issue <N> --commit <HASH> --apply`（先不加 `--apply` 预览）；随后重新触发 `build-deploy-data.yml` 与 `pages.yml`。
 
 ## 3. 恢复上一版数据
 
@@ -88,4 +103,6 @@ git push origin main
 ## 8. 站点/协作台异常
 
 - GitHub Pages 部署失败：在 Actions 中重跑 `Deploy community hub`，或禁用 `pages.yml` 保留 GitHub Issue 入口；
+- Pages 数据就绪检查（`map-data/` 未上线或回退到内置数据都判未就绪）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap`（当前实测 `ready=false`，`map-data/manifest.json` 为 404；本地可用 `node scripts/pages-data.mjs --source dist --hub review --out .pages-site` 后 `--verify .pages-site` 核对打包）；
+- 本地发布就绪检查（只读，输出脱敏 JSON）：`node scripts/release-readiness.mjs`（当前实测 `verdict=blocked`，阻塞项 `DATA_BASE_URL_EMPTY`、`BUILTIN_FALLBACK_USED`、`CLOUD_ENV_DEV`，`manual=24`、`unknown=2`）；核对线上 map-data 用 `node scripts/release-readiness.mjs --online --base-url https://shendeguize.github.io/arkmap`（新增阻塞 `MAP_DATA_FALLBACK`，`blockers=4`、`manual=24`、`unknown=1`）；
 - 协作台不存放 Token；若发现 XSS/异常内容，先回滚 `review/` 到上一提交并重新部署。

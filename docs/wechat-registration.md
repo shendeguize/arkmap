@@ -1,6 +1,6 @@
 # 微信小程序注册与上线指引
 
-最后更新：2026-12-26
+最后更新：2026-12-27
 
 > 说明：小程序注册、实名核验、人脸核验、协议签署、备案提交和微信认证需要你本人操作；我可以在旁边逐步指导、帮你准备文案/配置/代码，并检查审核材料，但不能代替你完成身份核验或签署协议。
 
@@ -74,6 +74,8 @@
 cloudEnv: '你的云开发环境 ID'
 ```
 
+实测当前 `cloudEnv` 已填为 dev 环境 ID，`project.config.json` 也已填入 AppID（非 `touristappid`）；dev 环境已部署 `submitStoreIssue`（Active），但云端代码版本、环境变量、数据库集合与内容安全权限尚未核对，需在云开发控制台确认或重新部署。
+
 3. 在开发者工具中右键 `cloudfunctions/submitStoreIssue` → 上传并部署（云端安装依赖）。
 4. 云开发控制台 → 云函数 → `submitStoreIssue` → 配置环境变量：
    - `GITHUB_ISSUE_TOKEN`：GitHub fine-grained PAT，仅对 `shendeguize/arkmap` 有 Issues: write
@@ -94,14 +96,26 @@ cloudEnv: '你的云开发环境 ID'
 
 ## 八、开发者工具编译与真机预览
 
-1. 安装微信开发者工具，使用管理员/开发者微信登录。
+1. 安装微信开发者工具，使用管理员/开发者微信登录（实测本机 CLI 已登录；可用 `cli islogin` 确认）。
 2. 导入仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 和 `cloudfunctionRoot`）。
-3. 替换正式 AppID，确认不再使用 `touristappid`。
-4. 编译并在真机预览：
+3. 确认 `project.config.json` 已填 AppID、非 `touristappid`（实测已填）。
+4. 编译并在真机预览（真机验收尚未执行，完整流程见 [testing.md](testing.md)）：
    - 附近/地图、搜索、门店详情、投稿、来源、关于
    - 隐私政策/用户协议链接可复制/访问
    - 拒绝定位后仍可手动选城市
    - 投稿成功/失败/隐私拒绝/限流提示
+5. 模拟器冒烟（不替代真机）：CLI 已登录，`tests/wechat-smoke.mjs` 8 项通过（见 [testing.md](testing.md)）。
+
+常用 CLI（macOS 路径）：
+
+```bash
+CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
+"$CLI" islogin
+"$CLI" open --project .
+"$CLI" auto --project . --auto-port 9420 --trust-project
+"$CLI" preview --project . --qr-format terminal
+"$CLI" upload --project . --version <版本号> --desc "<备注>"
+```
 
 ## 九、上传审核与发布
 

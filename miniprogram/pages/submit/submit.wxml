@@ -2,7 +2,7 @@
   <view class="hero">
     <view class="hero-title">提交线索</view>
     <view class="hero-sub">
-      结构化提交、不收集联系方式、不收集当前位置。提交后进入公开 Issue，自动检查后等待有权限的协作者顺手确认；没人确认时留在社区协作台，不转交给你兜底。
+      结构化提交、不收集联系方式。投稿内容会进入公开 Issue，请勿填写手机号、微信号、OpenID 或精确当前位置。提交后自动检查并等待有权限的协作者顺手确认；没人确认时留在社区协作台，不转交给你兜底。
     </view>
   </view>
 
@@ -70,7 +70,7 @@
       <view class="form-section-title">位置信息</view>
       <view class="row wrap" style="margin-bottom: 8rpx;">
         <button class="btn btn-small" bindtap="chooseLocation">从地图选择位置</button>
-        <view class="small">可选；位置只在本地使用</view>
+        <view class="small">可选；请选择门店或商场位置，所选坐标会随投稿公开到公开 Issue。</view>
       </view>
       <view class="field">
         <view class="field-label">纬度 {{form.type === 'new-store' || form.type === 'move' ? '*' : ''}}</view>
@@ -115,6 +115,12 @@
       </view>
     </block>
 
+    <view class="form-section-title">将公开的字段</view>
+    <view class="field">
+      <view class="field-hint">投稿后将公开到公开 Issue（不含 OpenID 或用户身份）：</view>
+      <view class="small" wx:for="{{publicFields}}" wx:key="*this">• {{item}}</view>
+    </view>
+
     <view class="form-section-title">来源与隐私</view>
     <view class="field">
       <view class="field-label">探访日期 *</view>
@@ -140,7 +146,7 @@
       <checkbox-group bindchange="onPrivacyChange">
         <label class="checkbox-row">
           <checkbox value="ack" checked="{{form.privacy_ack}}" color="#1e6b4c" />
-          <text>我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接</text>
+          <text>我确认以上列出的公开字段（含门店/商场坐标、地址、来源链接、补充说明）会随投稿公开到公开 Issue，且不包含手机号、微信号、OpenID、精确当前位置等隐私信息</text>
         </label>
       </checkbox-group>
     </view>
@@ -154,10 +160,9 @@
 
     <view class="row wrap" style="margin-top: 12rpx;">
       <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交线索</button>
-      <button class="btn" bindtap="copyMarkdown">复制 GitHub 投稿内容</button>
     </view>
     <view class="small" style="margin-top: 14rpx;">
-      {{cloudConfigured ? '将通过 submitStoreIssue 云函数进行限流、内容安全检查后创建公开 Issue。' : '当前未配置云开发环境：提交按钮会引导复制 GitHub Issue Form 链接，不丢失你的填写内容。'}}
+      {{cloudConfigured ? '将通过 submitStoreIssue 云函数进行限流、内容安全检查后创建公开 Issue。' : '当前版本暂未开放在线投稿，已填写内容会保留在页面，请稍后重试。'}}
     </view>
   </view>
 

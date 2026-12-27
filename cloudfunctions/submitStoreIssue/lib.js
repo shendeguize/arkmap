@@ -52,6 +52,20 @@ function todayString(now = new Date()) {
   return (now instanceof Date ? now : new Date(now)).toISOString().slice(0, 10);
 }
 
+function isValidDateOnly(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
+
 function privacyFindings(text) {
   const out = [];
   if (typeof text !== 'string' || !text) return out;
@@ -79,21 +93,35 @@ function validateInput(event, now = new Date()) {
     store_id: 40,
     notes: 1000,
   };
+  const singleLineFields = ['name', 'mall', 'floor', 'address', 'store_id'];
   for (const [key, max] of Object.entries(textFields)) {
     if (e[key] !== undefined && e[key] !== null) {
       if (typeof e[key] !== 'string') errors.push(`${key} 必须是字符串`);
       else {
         if (e[key].length > max) errors.push(`${key} 超过长度限制`);
+        if (singleLineFields.includes(key) && /[\r\n]/.test(e[key])) {
+          errors.push(`${key} 不能包含换行`);
+        }
+        if (key === 'notes' && /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(e[key])) {
+          errors.push(`${key} 包含非法控制字符`);
+        }
         const findings = privacyFindings(e[key]);
         if (findings.length) errors.push(`${key} 疑似包含隐私内容（${findings.join('、')}）`);
       }
     }
   }
-  if (typeof e.source_url !== 'string' || !/^https?:\/\//i.test(e.source_url) || e.source_url.length > 500) {
+  if (
+    typeof e.source_url === 'string' &&
+    (e.source_url.length > 500 || !/^https?:\/\/\S+$/i.test(e.source_url))
+  ) {
+    errors.push('来源链接必须是 http/https 公开链接');
+  } else if (typeof e.source_url !== 'string') {
     errors.push('来源链接必须是 http/https 公开链接');
   }
   if (typeof e.visited_at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.visited_at)) {
     errors.push('探访日期格式应为 YYYY-MM-DD');
+  } else if (!isValidDateOnly(e.visited_at)) {
+    errors.push('探访日期不合法');
   } else if (e.visited_at > todayString(now)) {
     errors.push('探访日期不能晚于今天');
   }
@@ -120,6 +148,8 @@ function validateInput(event, now = new Date()) {
   if (e.latitude !== undefined || e.longitude !== undefined) {
     if (typeof e.latitude !== 'number' || typeof e.longitude !== 'number') {
       errors.push('经纬度必须是数字');
+    } else if (!Number.isFinite(e.latitude) || !Number.isFinite(e.longitude)) {
+      errors.push('经纬度必须是有限数字');
     } else {
       const bounds = CITY_BOUNDS[e.city];
       if (
@@ -162,11 +192,27 @@ function checkboxList(values, labelMap) {
   return (values || []).map((v) => `- [x] ${labelMap[v] || v}`).join('\n');
 }
 
+function singleLine(value) {
+  return String(value).replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ').trim();
+}
+
+function safeBlock(value) {
+  return String(value)
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/^(\s*)(#{1,6}\s)/, '$1\\$2'))
+    .join('\n');
+}
+
 function buildIssueBody(e) {
   const lines = [];
-  const add = (heading, value) => {
+  const add = (heading, value, options = {}) => {
     if (value !== undefined && value !== null && value !== '') {
-      lines.push(`### ${heading}`, String(value), '');
+      let text;
+      if (options.raw) text = String(value);
+      else if (options.block) text = safeBlock(value);
+      else text = singleLine(value);
+      lines.push(`### ${heading}`, text, '');
     }
   };
   if (e.type === 'closure' || e.type === 'move') {
@@ -201,13 +247,13 @@ function buildIssueBody(e) {
   }
   if (e.arknights_level) add('方舟相关度', LEVEL_LABELS[e.arknights_level] || e.arknights_level);
   if (e.product_types && e.product_types.length) {
-    add('商品类型', checkboxList(e.product_types, PRODUCT_LABELS));
+    add('商品类型', checkboxList(e.product_types, PRODUCT_LABELS), { raw: true });
   }
-  if (e.box_nos && e.box_nos.length) add('盒号（可选）', e.box_nos.join(', '));
+  if (e.box_nos && e.box_nos.length) add('盒号（可选）', e.box_nos.map(singleLine).join(', '));
   add('探访日期', e.visited_at);
   add('公开来源链接', e.source_url);
   add('来源类型', SOURCE_TYPE_LABELS[e.source_type] || '其他公开来源');
-  add('补充说明（可选）', e.notes);
+  add('补充说明（可选）', e.notes, { block: true });
   lines.push(
     '### 隐私确认',
     '- [x] 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接',
@@ -217,7 +263,8 @@ function buildIssueBody(e) {
 }
 
 function buildIssueTitle(e) {
-  return `[小程序投稿] ${TYPE_LABELS[e.type] || e.type} ${e.name || e.store_id || ''}`.trim().slice(0, 200);
+  const label = singleLine(e.name || e.store_id || '');
+  return `[小程序投稿] ${TYPE_LABELS[e.type] || e.type} ${label}`.trim().slice(0, 200);
 }
 
 function buildIssueLabels(e) {

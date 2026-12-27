@@ -37,7 +37,7 @@
         <button class="btn btn-small" open-type="share">分享门店</button>
       </view>
       <view class="small" style="margin-top: 12rpx;">
-        最近核对 {{store.last_verified_at}} · {{sources.length}} 条来源 · {{observations.length}} 条目击
+        最近核对 {{verifyDateText}} · {{sources.length}} 条来源 · {{observations.length}} 条目击
         {{stale ? ' · 当前展示的是旧缓存，请留意更新时间' : ''}}
       </view>
     </view>
@@ -47,7 +47,8 @@
       <view class="info-row"><text class="info-key">方舟相关度</text><text class="info-val">{{levelLabel}}</text></view>
       <view class="info-row"><text class="info-key">商品类型</text><text class="info-val">{{productsText || '待核实'}}</text></view>
       <view class="info-row"><text class="info-key">营业状态</text><text class="info-val">{{statusLabel}}</text></view>
-      <view class="info-row"><text class="info-key">最近核对</text><text class="info-val">{{store.last_verified_at}}</text></view>
+      <view class="info-row"><text class="info-key">最近核对</text><text class="info-val">{{verifyDateText}}</text></view>
+      <view class="info-row"><text class="info-key">记录更新</text><text class="info-val">{{updatedText}}</text></view>
       <view class="info-row"><text class="info-key">坐标</text><text class="info-val">{{store.latitude}}, {{store.longitude}}（GCJ-02）</text></view>
       <view wx:if="{{store.notes}}" class="divider"></view>
       <view wx:if="{{store.notes}}" class="small">{{store.notes}}</view>
@@ -62,7 +63,7 @@
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">
           <view class="tag {{item.freshnessTone === 'good' ? 'tag-good' : 'tag-warn'}}">{{item.freshnessLabel}}</view>
-          <view class="small">{{item.observed_at}}</view>
+          <view class="small">目击日期 {{item.observedText}}</view>
         </view>
         <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
         <view wx:if="{{item.notes}}" class="small">{{item.notes}}</view>
@@ -98,7 +99,7 @@
       <view class="card-sub">只沉淀事实、日期与公开链接；不复制原文和图片。</view>
       <view wx:for="{{sources}}" wx:key="url" class="source-item">
         <view class="source-title">{{item.title}}</view>
-        <view class="small">{{item.author || '作者未知'}} · {{item.published_at || '日期未知'}} · {{item.typeLabel}}</view>
+        <view class="small">{{item.author || '作者未知'}} · 发布日期 {{item.publishedText}} · 核验日期 {{item.accessedText}} · {{item.typeLabel}}</view>
         <view wx:if="{{item.note}}" class="small">{{item.note}}</view>
         <button class="btn btn-ghost btn-small" style="margin-top: 8rpx;" data-url="{{item.url}}" bindtap="copySource">复制来源链接</button>
       </view>

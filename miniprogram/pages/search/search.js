@@ -8,6 +8,22 @@ const {
   BOX_STATUS_LABELS,
 } = require('../../utils/constants.js');
 
+function dateText(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
+function withDates(store) {
+  return {
+    ...store,
+    levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
+    verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
+    productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
+    verifyDateText: dateText(store.last_verified_at) || '未知',
+  };
+}
+
 Page({
   data: {
     loading: true,
@@ -26,6 +42,7 @@ Page({
     version: '',
     updatedAt: '',
     source: 'bundled',
+    stale: false,
   },
 
   onLoad() {
@@ -74,12 +91,7 @@ Page({
       const city = getApp().globalData.city || config.defaultCity;
       const result = await data.loadCityData(city);
       this.cityPkg = result.cityPkg;
-      const allStores = (result.cityPkg.stores || []).map((store) => ({
-        ...store,
-        levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
-        verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
-        productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-      }));
+      const allStores = (result.cityPkg.stores || []).map(withDates);
       const allBoxes = ((result.catalog && result.catalog.boxes) || []).map((box) => ({
         ...box,
         statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
@@ -93,8 +105,12 @@ Page({
           allBoxes,
           city,
           version: result.manifest.version,
-          updatedAt: result.cityPkg.updated_at || result.manifest.generated_at,
+          updatedAt:
+            dateText(result.cityPkg.updated_at) ||
+            dateText(result.manifest && result.manifest.generated_at) ||
+            '未知',
           source: result.source,
+          stale: Boolean(result.stale),
         },
         () => this.runSearch()
       );
@@ -156,12 +172,7 @@ Page({
     this.saveRecent(this.data.query);
     const boxStores = search
       .storesForBox(this.cityPkg, box.id)
-      .map((store) => ({
-        ...store,
-        levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
-        verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
-        productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-      }));
+      .map(withDates);
     this.setData({ selectedBox: box, boxStores });
   },
 

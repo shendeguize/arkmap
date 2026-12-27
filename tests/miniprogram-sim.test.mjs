@@ -170,15 +170,12 @@ test('小程序模拟：搜索页最近搜索记录与快捷复用', async () =>
   assert.deepEqual(page.data.recentSearches, []);
 });
 
-test('小程序模拟：投稿页本地校验、位置选择与未配置云环境时的降级', async () => {
+test('小程序模拟：投稿页本地校验、位置选择与未配置云环境时保留表单并提示稍后重试', async () => {
   const mock = createWxMock({
     chooseLocation: {
       address: '上海市黄浦区模拟路 1 号',
       latitude: 31.2385,
       longitude: 121.484,
-    },
-    modalHandler: (opts) => {
-      if (opts.confirmText === '复制链接' && opts.success) opts.success({ confirm: true });
     },
   });
   const { page, calls } = loadPage('pages/submit/submit.js', {
@@ -211,9 +208,14 @@ test('小程序模拟：投稿页本地校验、位置选择与未配置云环�
 
   await page.submit();
   await flush(2);
-  const fallbackModal = calls.showModal.find((m) => m.title === '投稿云函数尚未配置');
+  const fallbackModal = calls.showModal.find((m) => m.title === '投稿服务暂不可用');
   assert.ok(fallbackModal);
-  assert.ok(calls.setClipboardData.some((c) => c.data.includes('template=new-store.yml')));
+  assert.match(fallbackModal.content, /稍后重试/);
+  assert.equal(calls.setClipboardData.length, 0);
+  assert.equal(page.data.form.name, '模拟谷店');
+  assert.equal(page.data.form.source_url, 'https://example.com/mini-sim');
+  assert.equal(page.data.form.privacy_ack, true);
+  assert.equal(page.data.submitting, false);
 });
 
 test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函数', async () => {
@@ -243,7 +245,9 @@ test('小程序模拟：配置云环境后投稿调用 submitStoreIssue 云函�
   assert.equal(call.opts.data.privacy_ack, true);
   assert.equal(page.data.submitting, false);
   assert.equal(page.data.form.name, '');
-  assert.ok(calls.showModal.some((m) => m.title === '提交成功'));
+  const okModal = calls.showModal.find((m) => m.title === '提交成功');
+  assert.ok(okModal);
+  assert.equal(okModal.content, '投稿编号：#77');
 });
 
 test('小程序模拟：来源页统计正确，关于页读取版本', async () => {

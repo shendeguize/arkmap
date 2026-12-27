@@ -92,9 +92,11 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 ### 小程序
 
 1. 用微信开发者工具打开仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
-2. `project.config.json` 默认使用 `touristappid` 便于本地预览；正式开发请替换为自己的小程序 AppID。
-3. 默认 `miniprogram/config.js` 的 `dataBaseUrl` 为空，使用 `miniprogram/data/bundled.js` 内置兜底数据；配置云存储/CDN 地址后会按 `manifest` 版本增量下载。
-4. 云函数部署与凭证配置见 [docs/setup.md](docs/setup.md)。
+2. `project.config.json` 的 `appid` 已填入 AppID（非 `touristappid`）；仅在更换小程序账号时需要修改。
+3. `miniprogram/config.js` 的 `cloudEnv` 已填入云开发环境 ID（当前为 dev 环境）；`dataBaseUrl` 默认为空，使用 `miniprogram/data/bundled.js` 内置兜底数据；配置云存储/CDN 地址后会按 `manifest` 版本增量下载。
+4. dev 环境 `submitStoreIssue` 云函数已通过 2026-12-27 官方 CLI 增量部署并验证 Active（回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue）；仅开发环境输入校验已验证，真实数据库事务/TTL、环境变量、有效投稿与真机尚未验收。本地代码已接入数据库事务预占（`reservation.js`，Node mock 45 项通过）。部署与凭证配置见 [docs/setup.md](docs/setup.md)。
+5. 开发者工具模拟器冒烟 10 项通过、`cli preview` 已生成预览包（均不替代真机验收）；真机验收状态见 [docs/testing.md](docs/testing.md) 与 [docs/launch-checklist.md](docs/launch-checklist.md)。
+6. 低风险自动审核工作流（`.github/workflows/auto-review.yml`）与 CLI `auto-review` / `rollback-auto` 已本地接入，默认关闭（需仓库变量 `ARKMAP_AUTO_REVIEW=1`），尚未在远端启用。
 
 ### 数据修改
 
@@ -102,7 +104,7 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 ## 社区协作
 
-- 投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。
+- 社区投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。小程序投稿经 `submitStoreIssue` 进入公开 Issue；投稿失败或服务不可用时停留在页内、保留表单并提示稍后重试，不再降级到 GitHub。
 - 协作台：启用 GitHub Pages 后为 `https://shendeguize.github.io/arkmap/`（纯静态，不放任何 Token）。
 - 隐私政策：https://shendeguize.github.io/arkmap/privacy.html
 - 用户协议：https://shendeguize.github.io/arkmap/terms.html

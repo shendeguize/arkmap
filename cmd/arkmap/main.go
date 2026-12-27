@@ -156,6 +156,58 @@ func run(args []string) error {
 			fmt.Printf("published issue #%d -> %s %s @ %s\n", outcome.Issue, outcome.RecordType, outcome.RecordID, outcome.CommitHash)
 		}
 		return nil
+	case "auto-review":
+		fs := flag.NewFlagSet("auto-review", flag.ContinueOnError)
+		event := fs.String("event", os.Getenv("GITHUB_EVENT_PATH"), "GitHub event JSON path")
+		apply := fs.Bool("apply", false, "write data, build, commit, push")
+		dryRun := fs.Bool("dry-run", false, "force dry-run")
+		noPush := fs.Bool("no-push", false, "skip git push")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *event == "" {
+			return fmt.Errorf("缺少 GitHub event 文件；请通过 --event 或 GITHUB_EVENT_PATH 提供")
+		}
+		now, err := parseNow("")
+		if err != nil {
+			return err
+		}
+		outcome, err := arkmap.AutoReviewIssue(root, *event, *apply && !*dryRun, *noPush, now)
+		if err != nil {
+			return err
+		}
+		if outcome.DryRun {
+			fmt.Println(arkmap.JSONString(outcome))
+			return nil
+		}
+		if outcome.Already {
+			fmt.Printf("already published: issue #%d\n", outcome.Issue)
+			return nil
+		}
+		if outcome.Published {
+			fmt.Printf("auto-published issue #%d -> %s %s @ %s (%s)\n", outcome.Issue, outcome.RecordType, outcome.RecordID, outcome.CommitHash, strings.Join(outcome.ChangedFields, ","))
+			return nil
+		}
+		fmt.Println("skip:", outcome.Skipped)
+		if outcome.Reason != "" {
+			fmt.Println("reason:", outcome.Reason)
+		}
+		return nil
+	case "rollback-auto":
+		fs := flag.NewFlagSet("rollback-auto", flag.ContinueOnError)
+		issue := fs.Int("issue", 0, "Issue number")
+		commit := fs.String("commit", "", "auto-publish commit hash")
+		apply := fs.Bool("apply", false, "revert commit and restore issue")
+		noPush := fs.Bool("no-push", false, "skip git push")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		outcome, err := arkmap.RollbackAutoIssue(root, *issue, *commit, *apply, *noPush)
+		if err != nil {
+			return err
+		}
+		fmt.Println(arkmap.JSONString(outcome))
+		return nil
 	case "check-links":
 		fs := flag.NewFlagSet("check-links", flag.ContinueOnError)
 		apply := fs.Bool("apply", false, "write data/manifest/link-report.json")
@@ -317,6 +369,8 @@ Usage:
   arkmap maintain [--apply] [--now RFC3339|YYYY-MM-DD]
   arkmap issue-intake [--event file] [--dry-run]
   arkmap apply-issue [--event file] [--apply] [--dry-run] [--no-push]
+  arkmap auto-review [--event file] [--apply] [--dry-run] [--no-push]
+  arkmap rollback-auto --issue N --commit HASH [--apply] [--no-push]
   arkmap check-links [--apply] [--timeout ms]
   arkmap archive-issues [--apply] [--days N] [--repo owner/repo]
   arkmap sync-labels [--dry-run] [--repo owner/repo]
@@ -331,6 +385,8 @@ Environment:
   GITHUB_TOKEN       GitHub token for issue-intake/apply-issue/archive-issues
   GITHUB_REPOSITORY  default repo owner/name
   GITHUB_EVENT_PATH  default event file
+  ARKMAP_AUTO_REVIEW=1 enable low-risk automatic review channel (default off)
+  ARKMAP_AUTO_DAILY_LIMIT independent daily quota for auto-review (default 10)
   GITHUB_ISSUE_TOKEN token for "arkmap serve /api/submit" real Issue creation
   ARKMAP_DRY_RUN=1   force "/api/submit" dry-run even with token
   ARKMAP_CLOUD_STORAGE_BASE_URL / ARKMAP_CLOUD_STORAGE_TOKEN for deploy-cloud`)

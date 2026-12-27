@@ -7,6 +7,9 @@ on:
       - "review/**"
       - "data/**"
       - "scripts/**"
+      - "tests/pages-data*"
+      - "tests/helpers/**"
+      - ".github/workflows/pages.yml"
       - "cmd/**"
       - "internal/**"
       - "go.mod"
@@ -34,10 +37,23 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: go run ./cmd/arkmap build
+      - run: node --test tests/pages-data.test.mjs tests/map-endpoint.test.mjs
+      - name: Ensure fresh output directory
+        run: |
+          if [ -e .pages-site ] || [ -L .pages-site ]; then
+            echo "::error::.pages-site already exists; refusing to package into a non-fresh path"
+            exit 1
+          fi
+      - name: Package public map data (whitelist)
+        run: node scripts/pages-data.mjs --source dist --hub review --out .pages-site
+      - run: node scripts/pages-data.mjs --verify .pages-site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: review
+          path: .pages-site
       - id: deployment
         uses: actions/deploy-pages@v4

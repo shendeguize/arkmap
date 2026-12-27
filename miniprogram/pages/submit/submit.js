@@ -15,6 +15,16 @@ const TYPE_OPTIONS = [
   { value: 'move', label: '搬迁反馈', template: 'closure-move.yml' },
 ];
 
+const PUBLIC_FIELDS = [
+  '投稿类型',
+  '关联门店ID（可选）、门店名称',
+  '商场或建筑、楼层、地址',
+  '门店/商场坐标（纬度、经度、坐标精度）',
+  '方舟相关度、商品类型、盒号（可选）',
+  '探访日期、公开来源链接、来源类型',
+  '补充说明（可选）',
+];
+
 const PRECISION_OPTIONS = [
   { value: 'mall', label: '商场/建筑位置' },
   { value: 'store', label: '门店位置' },
@@ -41,6 +51,7 @@ Page({
     sourceTypeIndex: 0,
     sourceTypeLabel: SOURCE_TYPE_OPTIONS[0].label,
     cloudConfigured: Boolean(config.cloudEnv),
+    publicFields: PUBLIC_FIELDS,
     submitting: false,
     errors: [],
     today: geo.todayString(),
@@ -185,66 +196,8 @@ Page({
   onFieldInput(e) {
     const field = e.currentTarget.dataset.field;
     if (!field) return;
+    if (this.data.form.type === 'observation' && (field === 'mall' || field === 'floor')) return;
     this.setData({ ['form.' + field]: e.detail.value, errors: [] });
-  },
-
-  buildIssueMarkdown() {
-    const f = this.data.form;
-    const lines = [];
-    const add = (heading, value) => {
-      if (value !== undefined && value !== null && value !== '') {
-        lines.push('### ' + heading, String(value), '');
-      }
-    };
-    const optionLabel = (options, value, fallback) => {
-      const found = options.find((o) => o.value === value);
-      return found ? found.label : fallback || value;
-    };
-    if (f.type === 'closure' || f.type === 'move') {
-      add('反馈类型', f.type === 'move' ? '搬迁' : '闭店');
-    }
-    add('关联门店ID（可选）', f.store_id);
-    add('门店名称', f.name);
-    if (f.type === 'new-store' || f.type === 'update') {
-      add('商场或建筑', f.mall);
-      add('楼层', f.floor);
-    }
-    if (f.type === 'move') {
-      add('新商场或建筑', f.mall);
-      add('新楼层', f.floor);
-      add('新地址', f.address);
-      add('新纬度', f.latitude);
-      add('新经度', f.longitude);
-    } else if (f.type !== 'closure') {
-      add('地址', f.address);
-      add('纬度', f.latitude);
-      add('经度', f.longitude);
-    }
-    if (f.coordinate_precision) {
-      add('坐标精度', optionLabel(PRECISION_OPTIONS, f.coordinate_precision));
-    }
-    if (f.arknights_level) {
-      add('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
-    }
-    if (f.product_types && f.product_types.length) {
-      add(
-        '商品类型',
-        f.product_types
-          .map((p) => '- [x] ' + optionLabel(PRODUCT_TYPE_OPTIONS, p))
-          .join('\n')
-      );
-    }
-    if (f.box_nos) add('盒号（可选）', f.box_nos);
-    add('探访日期', f.visited_at);
-    add('公开来源链接', f.source_url);
-    add('来源类型', optionLabel(SOURCE_TYPE_OPTIONS, f.source_type));
-    add('补充说明（可选）', f.notes);
-    lines.push(
-      '### 隐私确认',
-      '- [x] 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接',
-      ''
-    );
-    return lines.join('\n');
   },
 
   chooseLocation() {
@@ -293,6 +246,42 @@ Page({
     return errors;
   },
 
+  buildFormSnapshot() {
+    const f = this.data.form;
+    const snapshot = {};
+    for (const key of [
+      'type',
+      'city',
+      'store_id',
+      'name',
+      'mall',
+      'floor',
+      'address',
+      'latitude',
+      'longitude',
+      'coordinate_precision',
+      'arknights_level',
+      'product_types',
+      'box_nos',
+      'visited_at',
+      'source_url',
+      'source_type',
+      'notes',
+      'privacy_ack',
+      'requestId',
+    ]) {
+      snapshot[key] = f[key];
+    }
+    return snapshot;
+  },
+
+  restoreFormSnapshot(snapshot) {
+    if (!snapshot) return;
+    const form = { ...this.data.form, ...snapshot };
+    this.syncPickers(form);
+    this.setData({ form });
+  },
+
   async submit() {
     if (this.data.submitting) return;
     const errors = this.validate();
@@ -307,8 +296,8 @@ Page({
       city: f.city,
       store_id: f.store_id || undefined,
       name: f.name,
-      mall: f.mall || undefined,
-      floor: f.floor || undefined,
+      mall: f.type === 'observation' ? undefined : f.mall || undefined,
+      floor: f.type === 'observation' ? undefined : f.floor || undefined,
       address: f.address || undefined,
       latitude: f.latitude === '' ? undefined : Number(f.latitude),
       longitude: f.longitude === '' ? undefined : Number(f.longitude),
@@ -326,20 +315,13 @@ Page({
       privacy_ack: f.privacy_ack,
       requestId: f.requestId,
     };
+    const snapshot = this.buildFormSnapshot();
 
     if (!this.data.cloudConfigured) {
-      const option = TYPE_OPTIONS.find((o) => o.value === f.type) || TYPE_OPTIONS[0];
-      const url =
-        config.repoUrl + '/issues/new?template=' + encodeURIComponent(option.template);
       wx.showModal({
-        title: '投稿云函数尚未配置',
-        content:
-          '当前版本尚未配置微信云开发环境。可先复制 GitHub Issue Form 链接，在浏览器中提交同样的结构化线索。',
-        confirmText: '复制链接',
-        cancelText: '取消',
-        success: (res) => {
-          if (res.confirm) this.copyMarkdown();
-        },
+        title: '投稿服务暂不可用',
+        content: '当前版本尚未接入投稿服务，已保留你填写的内容，请稍后重试。',
+        showCancel: false,
       });
       return;
     }
@@ -354,13 +336,15 @@ Page({
       });
       const result = (res && res.result) || {};
       if (!result.ok) {
-        throw new Error(result.message || '提交失败');
+        const error = new Error(result.message || '提交失败');
+        error.code = result.code || '';
+        throw error;
       }
       wx.showModal({
         title: '提交成功',
         content: result.issue_number
-          ? '线索已进入社区协作台（Issue #' + result.issue_number + '），将在自动检查后等待有权限的协作者顺手确认。'
-          : '线索已进入社区协作台，将在自动检查后等待有权限的协作者顺手确认。',
+          ? '投稿编号：#' + result.issue_number
+          : '已提交，投稿编号暂未返回',
         showCancel: false,
       });
       this.setData({
@@ -383,25 +367,23 @@ Page({
         },
       });
     } catch (err) {
+      this.restoreFormSnapshot(snapshot);
       this.setData({ submitting: false });
+      if (err && err.code === 'PENDING') {
+        wx.showModal({
+          title: '投稿正在处理中',
+          content:
+            '已保留你填写的内容。' +
+            (err.message || '投稿正在处理中，请勿重复提交，请稍后重试'),
+          showCancel: false,
+        });
+        return;
+      }
       wx.showModal({
         title: '提交失败',
-        content: (err && err.message) || '请稍后重试；也可以改用 GitHub Issue Form 提交。',
+        content: '已保留你填写的内容，请稍后重试。',
         showCancel: false,
       });
     }
-  },
-
-  copyIssueLink() {
-    const option = TYPE_OPTIONS[this.data.typeIndex] || TYPE_OPTIONS[0];
-    const url = config.repoUrl + '/issues/new?template=' + encodeURIComponent(option.template);
-    wx.setClipboardData({ data: url });
-  },
-
-  copyMarkdown() {
-    const option = TYPE_OPTIONS[this.data.typeIndex] || TYPE_OPTIONS[0];
-    const url = config.repoUrl + '/issues/new?template=' + encodeURIComponent(option.template);
-    const markdown = this.buildIssueMarkdown();
-    wx.setClipboardData({ data: url + '\n\n' + markdown });
   },
 });

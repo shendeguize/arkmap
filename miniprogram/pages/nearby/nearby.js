@@ -21,6 +21,12 @@ const RADIUS_FILTERS = [
   { value: 10, label: '10km 内' },
 ];
 
+function dateText(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
 function sortStores(stores, hasLocation) {
   return [...stores].sort((a, b) => {
     if (hasLocation && a.distance != null && b.distance != null) {
@@ -91,6 +97,7 @@ Page({
         verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
         statusLabel: STATUS_LABELS[store.status] || store.status,
         productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
+        verifyDateText: dateText(store.last_verified_at) || '未知',
       }));
       this.allStores = baseStores.map((store) => this.withDistance(store, userLoc));
       this.setData(
@@ -102,7 +109,10 @@ Page({
           source: result.source,
           stale: Boolean(result.stale),
           version: result.manifest.version,
-          updatedAt: result.cityPkg.updated_at || result.manifest.generated_at,
+          updatedAt:
+            dateText(result.cityPkg.updated_at) ||
+            dateText(result.manifest && result.manifest.generated_at) ||
+            '未知',
           hasLocation: Boolean(userLoc),
           locationState: userLoc ? 'granted' : 'idle',
           locationText: userLoc ? '已按距离排序' : '未定位，按推荐排序',

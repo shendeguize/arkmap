@@ -263,7 +263,20 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 
 	if (sub.Type == "new-store" || sub.Type == "update" || sub.Type == "move") && sub.Latitude != nil && sub.Longitude != nil {
 		probe := Store{ID: "__probe__", Name: sub.Name, Mall: sub.Mall, Latitude: *sub.Latitude, Longitude: *sub.Longitude}
-		res.DuplicateCandidates = findDuplicateCandidates(probe, data.Stores)
+		candidates := findDuplicateCandidates(probe, data.Stores)
+		// An update/move linked to an existing store by ID naturally matches
+		// that store itself (same name/coordinates). Exclude only that store;
+		// any other duplicate candidate is still reported.
+		if (sub.Type == "update" || sub.Type == "move") && sub.StoreID != "" && matched != nil && matched.ID == sub.StoreID {
+			filtered := make([]DuplicateCandidate, 0, len(candidates))
+			for _, c := range candidates {
+				if c.ID != matched.ID {
+					filtered = append(filtered, c)
+				}
+			}
+			candidates = filtered
+		}
+		res.DuplicateCandidates = candidates
 		if len(res.DuplicateCandidates) > 0 {
 			parts := make([]string, 0, len(res.DuplicateCandidates))
 			for _, c := range res.DuplicateCandidates {

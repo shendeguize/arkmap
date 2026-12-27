@@ -4,10 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf16"
 )
 
 const CloudDailyLimit = 5
@@ -19,10 +22,32 @@ var cloudAllowedSourceTypes = []string{"news_article", "web_note", "official_acc
 var cloudAllowedPrecisions = []string{"store", "mall", "area"}
 
 var (
-	cloudRequestIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{8,80}$`)
-	cloudURLRe       = regexp.MustCompile(`(?i)^https?://`)
-	cloudDateRe      = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	cloudRequestIDRe    = regexp.MustCompile(`^[a-zA-Z0-9_-]{8,80}$`)
+	cloudURLRe          = regexp.MustCompile(`(?i)^https?://[^\t\n\v\f\r \p{Z}\x{feff}]+$`)
+	cloudDateRe         = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	cloudControlRe      = regexp.MustCompile(`[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]`)
+	cloudSingleLineRe   = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
+	cloudBlockHeadingRe = regexp.MustCompile(`^([\t\n\v\f\r \p{Z}\x{feff}]*)(#{1,6}[\t\n\v\f\r \p{Z}\x{feff}])`)
 )
+
+var cloudTypeLabels = map[string]string{
+	"new-store":   "新增门店",
+	"update":      "门店信息修正",
+	"observation": "商品目击记录",
+	"closure":     "闭店反馈",
+	"move":        "搬迁反馈",
+}
+
+var cloudSourceTypeLabels = map[string]string{
+	"news_article":     "新闻/公众号",
+	"web_note":         "小红书笔记",
+	"official_account": "官方账号/商品页",
+	"official_site":    "官方网站",
+	"map":              "地图/地点页",
+	"player_report":    "玩家实拍",
+	"maintainer":       "维护者整理",
+	"other":            "其他公开来源",
+}
 
 func CloudValidate(e CloudSubmission, now time.Time) []string {
 	var errs []string
@@ -38,34 +63,44 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	if !e.PrivacyAck {
 		errs = append(errs, "需要确认不包含隐私信息")
 	}
-	textFields := map[string]struct {
-		value string
-		max   int
+	textFields := []struct {
+		key        string
+		value      string
+		max        int
+		singleLine bool
 	}{
-		"name":     {e.Name, 80},
-		"mall":     {e.Mall, 80},
-		"floor":    {e.Floor, 40},
-		"address":  {e.Address, 200},
-		"store_id": {e.StoreID, 40},
-		"notes":    {e.Notes, 1000},
+		{"name", e.Name, 80, true},
+		{"mall", e.Mall, 80, true},
+		{"floor", e.Floor, 40, true},
+		{"address", e.Address, 200, true},
+		{"store_id", e.StoreID, 40, true},
+		{"notes", e.Notes, 1000, false},
 	}
-	for key, item := range textFields {
-		if len([]rune(item.value)) > item.max {
-			errs = append(errs, fmt.Sprintf("%s 超过长度限制", key))
+	for _, item := range textFields {
+		if cloudUTF16Len(item.value) > item.max {
+			errs = append(errs, fmt.Sprintf("%s 超过长度限制", item.key))
+		}
+		if item.singleLine && strings.ContainsAny(item.value, "\r\n") {
+			errs = append(errs, fmt.Sprintf("%s 不能包含换行", item.key))
+		}
+		if item.key == "notes" && cloudControlRe.MatchString(item.value) {
+			errs = append(errs, fmt.Sprintf("%s 包含非法控制字符", item.key))
 		}
 		if findings := PrivacyFindings(item.value); len(findings) > 0 {
 			types := make([]string, 0, len(findings))
 			for _, f := range findings {
 				types = append(types, f.Type)
 			}
-			errs = append(errs, fmt.Sprintf("%s 疑似包含隐私内容（%s）", key, strings.Join(types, "、")))
+			errs = append(errs, fmt.Sprintf("%s 疑似包含隐私内容（%s）", item.key, strings.Join(types, "、")))
 		}
 	}
-	if !cloudURLRe.MatchString(e.SourceURL) || len([]rune(e.SourceURL)) > 500 {
+	if !cloudURLRe.MatchString(e.SourceURL) || cloudUTF16Len(e.SourceURL) > 500 {
 		errs = append(errs, "来源链接必须是 http/https 公开链接")
 	}
 	if !cloudDateRe.MatchString(e.VisitedAt) {
 		errs = append(errs, "探访日期格式应为 YYYY-MM-DD")
+	} else if !cloudValidDateOnly(e.VisitedAt) {
+		errs = append(errs, "探访日期不合法")
 	} else if e.VisitedAt > TodayString(now) {
 		errs = append(errs, "探访日期不能晚于今天")
 	}
@@ -91,7 +126,7 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 		errs = append(errs, "盒号数量过多")
 	} else {
 		for _, b := range e.BoxNos {
-			if len([]rune(b)) > 20 {
+			if cloudUTF16Len(b) > 20 {
 				errs = append(errs, "盒号格式不合法")
 				break
 			}
@@ -100,6 +135,8 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	if e.Latitude != nil || e.Longitude != nil {
 		if e.Latitude == nil || e.Longitude == nil {
 			errs = append(errs, "经纬度必须是数字")
+		} else if isNaNOrInf(*e.Latitude) || isNaNOrInf(*e.Longitude) {
+			errs = append(errs, "经纬度必须是有限数字")
 		} else if b, ok := CityBounds[e.City]; ok && !IsInBounds(*e.Latitude, *e.Longitude, b) {
 			errs = append(errs, "坐标不在所选城市范围内")
 		}
@@ -140,6 +177,46 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	return errs
 }
 
+func isNaNOrInf(v float64) bool {
+	return math.IsNaN(v) || math.IsInf(v, 0)
+}
+
+func cloudValidDateOnly(value string) bool {
+	if !cloudDateRe.MatchString(value) {
+		return false
+	}
+	t, err := time.Parse("2006-01-02", value)
+	// Match JS Date.UTC, which maps 0000-0099 to 1900-1999 and rejects them
+	// in isValidDateOnly's round-trip check.
+	return err == nil && t.Year() >= 100
+}
+
+func cloudUTF16Len(s string) int {
+	return len(utf16.Encode([]rune(s)))
+}
+
+func cloudTrimSpace(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		if r == '\ufeff' {
+			return true
+		}
+		return r == '\t' || r == '\n' || r == '\v' || r == '\f' || r == '\r' || unicode.Is(unicode.Z, r)
+	})
+}
+
+func cloudSingleLine(value string) string {
+	return cloudTrimSpace(cloudSingleLineRe.ReplaceAllString(value, " "))
+}
+
+func cloudSafeBlock(value string) string {
+	normalized := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(value)
+	lines := strings.Split(normalized, "\n")
+	for i, line := range lines {
+		lines[i] = cloudBlockHeadingRe.ReplaceAllString(line, `${1}\${2}`)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func HashOpenID(openid, salt string) string {
 	sum := sha256.Sum256([]byte(salt + ":" + openid))
 	return hex.EncodeToString(sum[:])
@@ -157,12 +234,28 @@ func checkboxList(values []string, labels map[string]string) string {
 	return strings.Join(lines, "\n")
 }
 
-func BuildCloudIssueTitle(e CloudSubmission) string {
-	title := fmt.Sprintf("[小程序投稿] %s %s", TypeByChineseReverse(e.Type), e.Name)
-	if e.Name == "" {
-		title = fmt.Sprintf("[小程序投稿] %s %s", TypeByChineseReverse(e.Type), e.StoreID)
+func cloudTypeLabel(t string) string {
+	if label, ok := cloudTypeLabels[t]; ok {
+		return label
 	}
-	return truncateRunes(strings.TrimSpace(title), 200)
+	return t
+}
+
+func cloudSliceUTF16(s string, n int) string {
+	units := utf16.Encode([]rune(s))
+	if len(units) <= n {
+		return s
+	}
+	return string(utf16.Decode(units[:n]))
+}
+
+func BuildCloudIssueTitle(e CloudSubmission) string {
+	raw := e.Name
+	if raw == "" {
+		raw = e.StoreID
+	}
+	title := fmt.Sprintf("[小程序投稿] %s %s", cloudTypeLabel(e.Type), cloudSingleLine(raw))
+	return cloudSliceUTF16(cloudTrimSpace(title), 200)
 }
 
 func TypeByChineseReverse(t string) string {
@@ -180,6 +273,16 @@ func TypeByChineseReverse(t string) string {
 func BuildCloudIssueBody(e CloudSubmission) string {
 	var lines []string
 	add := func(heading, value string) {
+		if value != "" {
+			lines = append(lines, "### "+heading, cloudSingleLine(value), "")
+		}
+	}
+	addBlock := func(heading, value string) {
+		if value != "" {
+			lines = append(lines, "### "+heading, cloudSafeBlock(value), "")
+		}
+	}
+	addRaw := func(heading, value string) {
 		if value != "" {
 			lines = append(lines, "### "+heading, value, "")
 		}
@@ -217,7 +320,10 @@ func BuildCloudIssueBody(e CloudSubmission) string {
 		}
 	}
 	if e.CoordinatePrecision != "" {
-		label := map[string]string{"store": "门店位置", "mall": "商场/建筑位置", "area": "大致区域"}[e.CoordinatePrecision]
+		label := map[string]string{"store": "门店位置", "area": "大致区域"}[e.CoordinatePrecision]
+		if label == "" {
+			label = "商场/建筑位置"
+		}
 		add("坐标精度", label)
 	}
 	if e.ArknightsLevel != "" {
@@ -228,19 +334,23 @@ func BuildCloudIssueBody(e CloudSubmission) string {
 		add("方舟相关度", label)
 	}
 	if len(e.ProductTypes) > 0 {
-		add("商品类型", checkboxList(e.ProductTypes, ProductTypeLabels))
+		addRaw("商品类型", checkboxList(e.ProductTypes, ProductTypeLabels))
 	}
 	if len(e.BoxNos) > 0 {
-		add("盒号（可选）", strings.Join(e.BoxNos, ", "))
+		boxes := make([]string, len(e.BoxNos))
+		for i, b := range e.BoxNos {
+			boxes[i] = cloudSingleLine(b)
+		}
+		add("盒号（可选）", strings.Join(boxes, ", "))
 	}
 	add("探访日期", e.VisitedAt)
 	add("公开来源链接", e.SourceURL)
-	sourceType := SourceTypeLabels[e.SourceType]
+	sourceType := cloudSourceTypeLabels[e.SourceType]
 	if sourceType == "" {
 		sourceType = "其他公开来源"
 	}
 	add("来源类型", sourceType)
-	add("补充说明（可选）", e.Notes)
+	addBlock("补充说明（可选）", e.Notes)
 	lines = append(lines,
 		"### 隐私确认",
 		"- [x] 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接",

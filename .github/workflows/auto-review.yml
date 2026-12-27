@@ -1,0 +1,86 @@
+name: Auto review low-risk issues
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Issue number to roll back"
+        required: true
+      commit:
+        description: "Auto-publish commit hash to revert"
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  auto-review:
+    # Independent switch: enable by setting repository variable ARKMAP_AUTO_REVIEW=1.
+    # Failure/dry-run never touches the manual status/reviewed path.
+    if: >-
+      github.event_name == 'issues' && vars.ARKMAP_AUTO_REVIEW == '1' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'status/ready')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-approved
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Evaluate low-risk automatic publish
+        run: go run ./cmd/arkmap auto-review --event "$GITHUB_EVENT_PATH" --apply
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARKMAP_AUTO_REVIEW: ${{ vars.ARKMAP_AUTO_REVIEW }}
+          ARKMAP_AUTO_DAILY_LIMIT: ${{ vars.ARKMAP_AUTO_DAILY_LIMIT }}
+          ARKMAP_NOW: ${{ github.event.issue.updated_at }}
+      - name: Trigger data build and Pages deploy
+        run: |
+          gh workflow run build-deploy-data.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  rollback:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-approved
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Revert automatic publish commit
+        run: go run ./cmd/arkmap rollback-auto --issue "$ISSUE_NUMBER" --commit "$COMMIT_HASH" --apply
+        env:
+          ISSUE_NUMBER: ${{ inputs.issue }}
+          COMMIT_HASH: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Trigger data build and Pages deploy
+        run: |
+          gh workflow run build-deploy-data.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

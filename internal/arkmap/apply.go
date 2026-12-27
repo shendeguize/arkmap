@@ -14,6 +14,10 @@ type ApplyOptions struct {
 	Reviewer string
 	Today    string
 	Now      string
+	// Auto enables the narrowed low-risk automatic write path. It only
+	// applies the whitelisted update/observation differences and never
+	// touches store verification dates or other non-whitelisted fields.
+	Auto bool
 }
 
 func NextID(prefix string, ids []string) string {
@@ -281,6 +285,11 @@ func ApplySubmissionToData(sub Submission, data Data, options ApplyOptions) Appl
 		if store == nil {
 			return ApplyResult{OK: false, Error: "找不到关联门店"}
 		}
+		if options.Auto {
+			if reason := checkAutoObservationFields(*store, sub, boxes); reason != "" {
+				return ApplyResult{OK: false, Error: reason}
+			}
+		}
 		prefix := "obs-" + CityPrefix(store.City) + "-"
 		ids := make([]string, 0, len(observations))
 		for _, o := range observations {
@@ -328,16 +337,38 @@ func ApplySubmissionToData(sub Submission, data Data, options ApplyOptions) Appl
 			Notes:        truncateRunes(strings.Join(noteParts, "\n"), 1000),
 		}
 		commitObservation(obs)
-		store.LastVerifiedAt = today
-		store.UpdatedAt = now
-		store.Sources = UniqueSources(append(store.Sources, issueSource))
-		commitStore(*store)
+		if !options.Auto {
+			store.LastVerifiedAt = today
+			store.UpdatedAt = now
+			store.Sources = UniqueSources(append(store.Sources, issueSource))
+			commitStore(*store)
+		}
 		return ApplyResult{OK: true, Changes: changes, RecordType: "observation", RecordID: id}
 
 	case "update", "closure", "move":
 		store := findStore(stores, sub)
 		if store == nil {
 			return ApplyResult{OK: false, Error: "找不到关联门店"}
+		}
+		if options.Auto {
+			if sub.Type != "update" {
+				return ApplyResult{OK: false, Error: "自动通道不允许 " + sub.Type}
+			}
+			diff, reason := planAutoUpdate(*store, sub)
+			if reason != "" {
+				return ApplyResult{OK: false, Error: reason}
+			}
+			if diff.Name {
+				store.Name = sub.Name
+			}
+			if diff.Mall {
+				store.Mall = sub.Mall
+			}
+			if diff.Floor {
+				store.Floor = sub.Floor
+			}
+			commitStore(*store)
+			return ApplyResult{OK: true, Changes: changes, RecordType: "store", RecordID: store.ID}
 		}
 		switch sub.Type {
 		case "update":

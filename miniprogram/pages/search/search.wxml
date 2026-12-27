@@ -44,7 +44,7 @@
       </view>
     </view>
     <view class="small" style="margin-top: 8rpx;">
-      数据版本 {{version}} · 更新于 {{updatedAt}} · {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}
+      数据版本 {{version}} · 更新于 {{updatedAt}} · {{source === 'bundled' ? '内置数据' : source === 'cache' ? '本地缓存' : '在线数据'}}{{stale ? ' · 可能过期' : ''}}
     </view>
   </view>
 
@@ -83,8 +83,9 @@
       <view class="row wrap" style="margin-top: 10rpx;">
         <view class="tag">{{item.verifyLabel}}</view>
         <view class="tag">{{item.productsText}}</view>
-        <view wx:if="{{item.observation_count}}" class="tag">{{item.observation_count}} 条目击</view>
+        <view wx:if="{{item.observation_count}}" class="tag">{{item.observation_count}} 条目击（非实时记录）</view>
       </view>
+      <view class="small" style="margin-top: 6rpx;">核验日期 {{item.verifyDateText}}</view>
     </view>
   </block>
 
@@ -132,7 +133,7 @@
           <view class="store-name">{{item.name}}</view>
           <view class="tag tag-good">{{item.levelLabel}}</view>
         </view>
-        <view class="small">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}} · {{item.verifyLabel}}</view>
+        <view class="small">{{item.mall}}{{item.floor ? ' · ' + item.floor : ''}} · {{item.verifyLabel}} · 核验日期 {{item.verifyDateText}}</view>
       </view>
     </view>
   </block>
