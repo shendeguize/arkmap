@@ -18,6 +18,8 @@ import { createWxMock, flush, loadMiniModule, clearMiniCache } from './helpers/m
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = path.join(ROOT, 'miniprogram/data');
 const HUB_SOURCE = path.join(ROOT, 'review');
+const SOURCE_DATA = path.join(ROOT, 'data');
+const VISIBLE_VERIFICATIONS = new Set(['corroborated', 'reviewed', 'published', 'dormant']);
 const SITE_URL = 'https://shendeguize.github.io/arkmap';
 
 function sha256(buf) {
@@ -71,6 +73,45 @@ function fixtureVersion() {
   return manifest.version;
 }
 
+// 独立锚点：从 data/ 源数据推导期望数量，不读取打包产物/manifest 自证。
+function readJsonDir(dir) {
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .map((name) => readJson(path.join(dir, name)));
+}
+
+function sourceData() {
+  const stores = readJsonDir(path.join(SOURCE_DATA, 'stores'));
+  const observations = readJsonDir(path.join(SOURCE_DATA, 'observations'));
+  const boxes = readJsonDir(path.join(SOURCE_DATA, 'catalog/boxes'));
+  const visibleStores = stores.filter(
+    (s) => s.city === 'shanghai' && VISIBLE_VERIFICATIONS.has(s.verification) && s.status !== 'closed'
+  );
+  const visibleIds = new Set(visibleStores.map((s) => s.id));
+  const visibleObservations = observations.filter((o) => visibleIds.has(o.store_id));
+  return { stores, observations, boxes, visibleStores, visibleObservations };
+}
+
+function fixtureCounts() {
+  const { stores, observations, boxes, visibleStores, visibleObservations } = sourceData();
+  return {
+    stores: stores.length,
+    visibleStores: visibleStores.length,
+    observations: observations.length,
+    cityStores: visibleStores.length,
+    cityObservations: visibleObservations.length,
+    catalogBoxes: boxes.length,
+    boxes: boxes.length,
+  };
+}
+
+const SOURCE_COUNTS = fixtureCounts();
+const SNAPSHOT_STORES = SOURCE_COUNTS.visibleStores;
+const SNAPSHOT_BOXES = SOURCE_COUNTS.catalogBoxes;
+const SNAPSHOT_OBSERVATIONS = SOURCE_COUNTS.cityObservations;
+
 function listFiles(dir, base = dir) {
   const out = [];
   for (const name of fs.readdirSync(dir)) {
@@ -81,14 +122,75 @@ function listFiles(dir, base = dir) {
   return out.sort();
 }
 
+test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及盒号关联一致', () => {
+  const counts = fixtureCounts();
+  const { stores, observations, boxes, visibleStores, visibleObservations } = sourceData();
+  const manifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
+  const city = readJson(path.join(SNAPSHOT, 'cities/shanghai.json'));
+  const catalog = readJson(path.join(SNAPSHOT, 'catalog/boxes.json'));
+
+  // 源数据自洽：可见门店由 verification/status 推导，观测只含可见门店。
+  assert.equal(counts.stores, stores.length);
+  assert.equal(counts.visibleStores, visibleStores.length);
+  assert.equal(counts.observations, observations.length);
+  assert.equal(counts.cityObservations, visibleObservations.length);
+  assert.equal(counts.catalogBoxes, boxes.length);
+  assert.ok(counts.visibleStores <= counts.stores);
+  assert.ok(counts.cityObservations <= counts.observations);
+  assert.ok(stores.some((s) => !VISIBLE_VERIFICATIONS.has(s.verification)), '应存在待核门店用于区分可见性');
+
+  // 快照与源数据一致，而不是快照 manifest 自证。
+  assert.equal(manifest.counts.stores, counts.stores);
+  assert.equal(manifest.counts.visible_stores, counts.visibleStores);
+  assert.equal(manifest.counts.observations, counts.observations);
+  assert.equal(manifest.counts.boxes, counts.catalogBoxes);
+  assert.equal(city.stores.length, counts.cityStores);
+  assert.equal(city.observations.length, counts.cityObservations);
+  assert.equal(catalog.boxes.length, counts.catalogBoxes);
+  assert.deepEqual(
+    city.stores.map((s) => s.id).sort(),
+    visibleStores.map((s) => s.id).sort()
+  );
+  assert.deepEqual(
+    city.observations.map((o) => o.id).sort(),
+    visibleObservations.map((o) => o.id).sort()
+  );
+  assert.deepEqual(catalog.boxes.map((b) => b.id).sort(), boxes.map((b) => b.id).sort());
+
+  // 具体数据锚点：store-sh-051 关联 54.0；52.0 关联 3 家可见门店。
+  const visibleIds = new Set(visibleStores.map((s) => s.id));
+  const boxByNo = new Map(boxes.map((b) => [b.box_no, b]));
+  const obsWithBox = (boxId) => observations.filter((o) => (o.box_ids || []).includes(boxId));
+  const box54 = boxByNo.get('54.0');
+  assert.ok(box54, '54.0 盒号应存在');
+  const obs54 = obsWithBox(box54.id);
+  assert.ok(obs54.length > 0);
+  assert.ok(obs54.every((o) => visibleIds.has(o.store_id)));
+  assert.ok(obs54.some((o) => o.store_id === 'store-sh-051'));
+  const store51 = stores.find((s) => s.id === 'store-sh-051');
+  assert.ok(store51 && visibleIds.has(store51.id));
+  assert.ok(city.stores.find((s) => s.id === 'store-sh-051').box_ids.includes(box54.id));
+  const detail51 = readJson(path.join(SNAPSHOT, 'stores/store-sh-051.json'));
+  assert.ok(detail51.boxes.some((b) => b.box_no === '54.0'));
+
+  const box52 = boxByNo.get('52.0');
+  assert.ok(box52, '52.0 盒号应存在');
+  const visibleStores52 = [...new Set(obsWithBox(box52.id).map((o) => o.store_id))].filter((id) => visibleIds.has(id)).sort();
+  assert.equal(visibleStores52.length, 3);
+  for (const id of ['store-sh-001', 'store-sh-028', 'store-sh-048']) {
+    assert.ok(visibleStores52.includes(id), `${id} 应为 52.0 可见关联门店`);
+  }
+  assert.ok(obsWithBox(box52.id).some((o) => !visibleIds.has(o.store_id)), '52.0 应含待核门店关联记录');
+});
+
 test('pages 数据打包：临时目录生成站点、manifest/城市/详情可用且只含白名单文件', (t) => {
   const { source, hub, out } = makeFixture(t);
   const result = writeStagedSite({ source, hub, out });
   const expectedVersion = fixtureVersion();
   assert.equal(result.version, expectedVersion);
   assert.deepEqual(result.cities, ['shanghai']);
-  assert.equal(result.stores, 30);
-  assert.equal(result.boxes, 7);
+  assert.equal(result.stores, SNAPSHOT_STORES);
+  assert.equal(result.boxes, SNAPSHOT_BOXES);
 
   const files = listFiles(out);
   for (const rel of HUB_FILES) assert.ok(files.includes(rel), `协作台文件应存在: ${rel}`);
@@ -101,23 +203,23 @@ test('pages 数据打包：临时目录生成站点、manifest/城市/详情可�
   const manifest = readJson(path.join(out, DATA_DIR, 'manifest.json'));
   assert.equal(manifest.version, expectedVersion);
   assert.deepEqual(Object.keys(manifest).sort(), ['catalog', 'cities', 'counts', 'generated_at', 'version']);
-  assert.equal(manifest.counts.visible_stores, 30);
+  assert.equal(manifest.counts.visible_stores, SNAPSHOT_STORES);
   assert.equal(manifest.counts.cities, 1);
-  assert.equal(manifest.cities.shanghai.store_count, 30);
+  assert.equal(manifest.cities.shanghai.store_count, SNAPSHOT_STORES);
   assert.equal(manifest.cities.shanghai.file, 'cities/shanghai.json');
   const cityBuf = fs.readFileSync(path.join(out, DATA_DIR, 'cities/shanghai.json'));
   assert.equal(sha256(cityBuf), manifest.cities.shanghai.sha256);
   assert.equal(cityBuf.length, manifest.cities.shanghai.size);
   const city = JSON.parse(cityBuf.toString('utf8'));
   assert.equal(city.version, expectedVersion);
-  assert.equal(city.stores.length, 30);
+  assert.equal(city.stores.length, SNAPSHOT_STORES);
   assert.ok(city.stores.every((s) => ['corroborated', 'reviewed', 'published', 'dormant'].includes(s.verification)));
   assert.ok(city.stores.every((s) => s.status !== 'closed'));
   const catalogBuf = fs.readFileSync(path.join(out, DATA_DIR, 'catalog/boxes.json'));
   assert.equal(sha256(catalogBuf), manifest.catalog.sha256);
   const catalog = readJson(path.join(out, DATA_DIR, 'catalog/boxes.json'));
   assert.equal(catalog.version, expectedVersion);
-  assert.equal(catalog.boxes.length, 7);
+  assert.equal(catalog.boxes.length, SNAPSHOT_BOXES);
 
   const detail = readJson(path.join(out, DATA_DIR, 'stores/store-sh-001.json'));
   assert.equal(detail.id, 'store-sh-001');
@@ -132,8 +234,8 @@ test('pages 数据打包：临时目录生成站点、manifest/城市/详情可�
   assert.deepEqual(verifyStagedSite(out), {
     version: result.version,
     cities: ['shanghai'],
-    stores: 30,
-    boxes: 7,
+    stores: SNAPSHOT_STORES,
+    boxes: SNAPSHOT_BOXES,
     files: files.length,
   });
 });
@@ -473,9 +575,9 @@ test('pages base URL 计算与小程序 data.js 远程契约一致（不改前�
     assert.equal(cityResult.source, 'remote');
     assert.equal(cityResult.cityPkg.version, expectedVersion);
     assert.equal(cityResult.catalog.version, expectedVersion);
-    assert.equal(cityResult.cityPkg.stores.length, 30);
-    assert.equal(cityResult.cityPkg.observations.length, 14);
-    assert.equal(cityResult.catalog.boxes.length, 7);
+    assert.equal(cityResult.cityPkg.stores.length, SNAPSHOT_STORES);
+    assert.equal(cityResult.cityPkg.observations.length, SNAPSHOT_OBSERVATIONS);
+    assert.equal(cityResult.catalog.boxes.length, SNAPSHOT_BOXES);
 
     const detailResult = await data.getStoreDetail('store-sh-001');
     assert.equal(detailResult.source, 'remote');

@@ -1,14 +1,71 @@
 {
-  "generated_at": "2026-12-26T11:34:00.134Z",
-  "total": 20,
-  "ok": 19,
-  "blocked": [
+  "generated_at": "2026-12-27T17:31:20Z",
+  "total": 27,
+  "ok": 20,
+  "blocked": [],
+  "manual_review": [
     {
-      "url": "https://baike.baidu.com/item/%E8%BF%AA%E7%BE%8EM%C2%B3/69854180",
+      "url": "https://www.xiaohongshu.com/explore/69ee08750000000036019671",
       "ok": false,
-      "blocked": true,
-      "status": 403,
-      "ms": 1120
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b056d64000000002501167e",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
     }
   ],
   "unreachable": [],
@@ -18,140 +75,203 @@
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1960
+      "ms": 261
     },
     {
       "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1396
+      "ms": 273
     },
     {
       "url": "https://baijiahao.baidu.com/s?id=1883172860544670570&wfr=spider&for=pc",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1746
+      "ms": 113
     },
     {
       "url": "https://baike.baidu.com/item/%E8%BF%AA%E7%BE%8EM%C2%B3/69854180",
-      "ok": false,
-      "blocked": true,
-      "status": 403,
-      "ms": 1120
+      "ok": true,
+      "blocked": false,
+      "status": 200,
+      "ms": 104
     },
     {
       "url": "https://detail.youzan.com/show/goods?alias=26wk2r11hy320je",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 927
+      "ms": 413
     },
     {
       "url": "https://mall.bilibili.com/detail.html?itemsId=13681672",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 318
+      "ms": 276
     },
     {
       "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_3450901507344796098",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 746
+      "ms": 102
     },
     {
       "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_3454778574105632828",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 3572
+      "ms": 261
     },
     {
       "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4044065567899910835",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 753
+      "ms": 75
     },
     {
       "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4669962837005747064",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 265
+      "ms": 124
     },
     {
       "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 3414
+      "ms": 176
     },
     {
       "url": "https://post.smzdm.com/zz/p/apwgd9gw/",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 4571
+      "ms": 270
     },
     {
       "url": "https://sghexport.shobserver.com/html/baijiahao/2024/06/20/1356708.html",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 496
+      "ms": 125
     },
     {
       "url": "https://weibo.com/6415159095/Q0KAUdqp1",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1931
+      "ms": 314
     },
     {
       "url": "https://www.bilibili.com/video/BV1UZxD6dExq/",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 461
+      "ms": 446
     },
     {
       "url": "https://www.jiemian.com/article/11984362.html",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 3516
+      "ms": 169
     },
     {
       "url": "https://www.jingan.gov.cn/rmtzx/003008/003008004/20241224/fd0289d7-25d6-4fb0-a9dc-2c8391003dcd.html",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1587
+      "ms": 436
     },
     {
       "url": "https://www.sina.cn/news/detail/5337193763833605.html",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 1358
+      "ms": 132
     },
     {
       "url": "https://www.thepaper.cn/newsDetail_forward_29506925",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 4626
+      "ms": 110
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/69ee08750000000036019671",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b056d64000000002501167e",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
+    },
+    {
+      "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+      "ok": false,
+      "blocked": false,
+      "manual_review": true,
+      "status": null,
+      "error": "manual_review_required",
+      "ms": 0
     },
     {
       "url": "https://yrd.huanqiu.com/article/4ULFNeuTpa9",
       "ok": true,
       "blocked": false,
       "status": 200,
-      "ms": 373
+      "ms": 310
     }
   ]
 }

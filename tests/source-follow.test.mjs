@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   canonicalizeUrl,
+  isManualOnlyHost,
   isTrustedHost,
   runSourceFollow,
   validatePublicSourceUrl,
@@ -24,6 +25,38 @@ function makeRoot(t) {
   fs.cpSync(path.join(ROOT, 'data'), path.join(dir, 'data'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'schemas'), path.join(dir, 'schemas'), { recursive: true });
   return dir;
+}
+
+function nextObservationIdFor(root, prefix = 'sh') {
+  let max = 0;
+  const re = new RegExp(`^obs-${prefix}-(\\d+)$`);
+  for (const name of fs.readdirSync(path.join(root, 'data/observations'))) {
+    if (!name.endsWith('.json')) continue;
+    const m = name.slice(0, -5).match(re);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `obs-${prefix}-${String(max + 1).padStart(3, '0')}`;
+}
+
+// 与 follow.mjs 一致：跳过人工核验平台，仅统计可自动抓取的规范化来源 URL。
+function autoStoreUrls(root) {
+  const urls = new Set();
+  for (const name of fs.readdirSync(path.join(root, 'data/stores'))) {
+    if (!name.endsWith('.json')) continue;
+    const store = JSON.parse(fs.readFileSync(path.join(root, 'data/stores', name), 'utf8'));
+    for (const source of store.sources || []) {
+      let parsed;
+      try {
+        parsed = new URL(source.url);
+      } catch {
+        continue;
+      }
+      if (isManualOnlyHost(parsed.hostname)) continue;
+      const check = validatePublicSourceUrl(source.url);
+      if (check.ok) urls.add(check.url);
+    }
+  }
+  return [...urls];
 }
 
 function writeBatch(dir, name, candidates) {
@@ -74,12 +107,13 @@ test('dry-run：合法候选仅进入计划，不写入 data/ 且不修改门店
   writeBatch(input, 'batch.json', [candidate()]);
   const beforeStores = fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8');
   const beforeObs = fs.readdirSync(path.join(root, 'data/observations')).sort();
+  const expectedId = nextObservationIdFor(root);
   const report = runSourceFollow({ root, input, apply: false, now: NOW });
   assert.equal(report.mode, 'dry-run');
   assert.equal(report.scanned, 1);
   assert.equal(report.accepted, 1);
   assert.equal(report.applied, 0);
-  assert.equal(report.planned[0].id, 'obs-sh-017');
+  assert.equal(report.planned[0].id, expectedId);
   assert.deepEqual(fs.readdirSync(path.join(root, 'data/observations')).sort(), beforeObs);
   assert.equal(fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8'), beforeStores);
 });
@@ -88,12 +122,13 @@ test('apply：追加 community-reported 目击并通过现有数据校验，二�
   const root = makeRoot(t);
   const input = path.join(root, 'inbox');
   writeBatch(input, 'batch.json', [candidate()]);
+  const expectedId = nextObservationIdFor(root);
   const report = runSourceFollow({ root, input, apply: true, now: NOW });
   assert.equal(report.accepted, 1);
   assert.equal(report.applied, 1);
-  const file = path.join(root, 'data/observations/obs-sh-017.json');
+  const file = path.join(root, 'data/observations', `${expectedId}.json`);
   const obs = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(obs.id, 'obs-sh-017');
+  assert.equal(obs.id, expectedId);
   assert.equal(obs.store_id, 'store-sh-001');
   assert.equal(obs.verification, 'community-reported');
   assert.equal(obs.freshness, 'recent');
@@ -215,14 +250,16 @@ test('门店按名称唯一匹配与盒号规范化，batch 顺序稳定生成�
       },
     }),
   ]);
+  const firstId = nextObservationIdFor(root);
+  const secondId = firstId.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(3, '0'));
   const report = runSourceFollow({ root, input, apply: true, now: NOW });
   assert.equal(report.accepted, 2);
-  assert.equal(report.planned[0].id, 'obs-sh-017');
-  assert.equal(report.planned[1].id, 'obs-sh-018');
-  const first = JSON.parse(fs.readFileSync(path.join(root, 'data/observations/obs-sh-017.json'), 'utf8'));
+  assert.equal(report.planned[0].id, firstId);
+  assert.equal(report.planned[1].id, secondId);
+  const first = JSON.parse(fs.readFileSync(path.join(root, 'data/observations', `${firstId}.json`), 'utf8'));
   assert.equal(first.store_id, 'store-sh-001');
   assert.deepEqual(first.box_ids, ['box-pass-52']);
-  const second = JSON.parse(fs.readFileSync(path.join(root, 'data/observations/obs-sh-018.json'), 'utf8'));
+  const second = JSON.parse(fs.readFileSync(path.join(root, 'data/observations', `${secondId}.json`), 'utf8'));
   assert.equal(second.freshness, 'confirm-before-visit');
   const validation = validateData(loadData(root), { root, now: NOW });
   assert.deepEqual(validation.errors, []);
@@ -232,6 +269,7 @@ test('CLI：--dry-run 输出报告不落盘，--apply --report 在临时副本�
   const root = makeRoot(t);
   const input = path.join(root, 'inbox');
   writeBatch(input, 'batch.json', [candidate()]);
+  const expectedId = nextObservationIdFor(root);
   const out = execFileSync(
     process.execPath,
     [SCRIPT, '--root', root, '--input', input, '--dry-run', '--now', NOW.toISOString()],
@@ -240,7 +278,7 @@ test('CLI：--dry-run 输出报告不落盘，--apply --report 在临时副本�
   const report = JSON.parse(out);
   assert.equal(report.mode, 'dry-run');
   assert.equal(report.accepted, 1);
-  assert.equal(fs.existsSync(path.join(root, 'data/observations/obs-sh-017.json')), false);
+  assert.equal(fs.existsSync(path.join(root, 'data/observations', `${expectedId}.json`)), false);
 
   const reportFile = path.join(root, 'report.json');
   execFileSync(
@@ -251,7 +289,7 @@ test('CLI：--dry-run 输出报告不落盘，--apply --report 在临时副本�
   const saved = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
   assert.equal(saved.mode, 'apply');
   assert.equal(saved.applied, 1);
-  assert.equal(fs.existsSync(path.join(root, 'data/observations/obs-sh-017.json')), true);
+  assert.equal(fs.existsSync(path.join(root, 'data/observations', `${expectedId}.json`)), true);
 });
 
 test('工作流护栏：只读权限、受信来源、无密钥、无自动发布/写入/提交', () => {
@@ -407,23 +445,24 @@ test('runDiscovery：增量发现公开候选、链接去重、内容变更、6h
     if (url === 'https://ak.hypergryph.com/news') return mockResponse({ status: 200, body: page });
     return mockResponse({ status: 200, body: `${storeBody}:${url}` });
   };
+  const autoCount = autoStoreUrls(root).length;
   const first = await runDiscovery({
     root,
     cursorPath,
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 15,
+    maxStoreUrls: autoCount,
     now: new Date('2026-12-27T12:00:00Z'),
   });
   assert.equal(first.candidates.length, 1);
   assert.equal(first.candidates[0].url, 'https://ak.hypergryph.com/news/8560');
   assert.equal(first.candidates[0].change, 'new');
   assert.equal(first.candidates[0].first_seen, true);
-  assert.equal(first.changes.length, 15);
+  assert.equal(first.changes.length, autoCount);
   assert.ok(first.changes.every((c) => c.status === 'new'));
   assert.ok(calls.every((c) => c.redirect === 'manual'));
-  assert.ok(calls.length <= 16);
+  assert.ok(calls.length <= autoCount + 1);
   const saved = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
   assert.equal(saved.candidates.length, 1);
   assert.equal(fs.existsSync(cursorPath), true);
@@ -436,7 +475,7 @@ test('runDiscovery：增量发现公开候选、链接去重、内容变更、6h
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 15,
+    maxStoreUrls: autoCount,
     now: new Date('2026-12-27T13:00:00Z'),
   });
   assert.equal(calls.length, 0);
@@ -456,14 +495,14 @@ test('runDiscovery：增量发现公开候选、链接去重、内容变更、6h
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 15,
+    maxStoreUrls: autoCount,
     now: new Date('2026-12-27T18:30:00Z'),
   });
-  assert.ok(calls.length <= 16);
+  assert.ok(calls.length <= autoCount + 1);
   assert.equal(second.candidates.length, 2);
   assert.ok(second.candidates.some((c) => c.url.endsWith('/8560') && c.change === 'title_changed'));
   assert.ok(second.candidates.some((c) => c.url.endsWith('/8561') && c.change === 'new'));
-  assert.equal(second.changes.length, 15);
+  assert.equal(second.changes.length, autoCount);
   assert.ok(second.changes.every((c) => c.status === 'changed'));
 });
 
@@ -539,13 +578,9 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
   const root = makeDiscoverRoot(t);
   const cursorPath = path.join(root, '.follow-cursor/state.json');
   const outputPath = path.join(root, 'out/candidates.json');
-  const storeUrls = [];
-  for (const f of fs.readdirSync(path.join(root, 'data/stores'))) {
-    if (!f.endsWith('.json')) continue;
-    const s = JSON.parse(fs.readFileSync(path.join(root, 'data/stores', f), 'utf8'));
-    for (const src of s.sources || []) storeUrls.push(src.url);
-  }
-  const uniqueCount = new Set(storeUrls).size;
+  const storeUrls = autoStoreUrls(root);
+  const uniqueCount = storeUrls.length;
+  assert.ok(storeUrls.every((u) => !isManualOnlyHost(new URL(u).hostname)), '人工核验平台不得进入自动抓取列表');
   let calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
@@ -561,16 +596,15 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
     maxStoreUrls: 20,
     now: new Date('2026-12-27T12:00:00Z'),
   });
-  // 上限 20 覆盖全部 15 个唯一门店来源 + 1 个官方端点，不遗漏
-  assert.equal(uniqueCount, 15);
-  assert.equal(first.coverage.store_urls_total, 15);
-  assert.equal(first.coverage.store_urls_fetched, 15);
+  // 上限覆盖全部可自动抓取的唯一门店来源 + 1 个官方端点，不遗漏
+  assert.equal(first.coverage.store_urls_total, uniqueCount);
+  assert.equal(first.coverage.store_urls_fetched, uniqueCount);
   assert.equal(first.restricted.length, 1);
   assert.match(first.restricted[0].url, /baike\.baidu\.com/);
   assert.equal(first.coverage.store_urls_restricted, 1);
   assert.equal(first.coverage.store_urls_remaining, 0);
   assert.equal(first.coverage.official_endpoints_ok, 1);
-  assert.ok(calls.length <= 16);
+  assert.ok(calls.length <= uniqueCount + 1);
 
   // 超过 6 小时后再次运行：403 受限来源不再请求，其余轮转；先最久未查排序稳定
   calls = [];
@@ -585,7 +619,7 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
   });
   assert.ok(calls.every((u) => !u.includes('baike.baidu.com')));
   assert.equal(second.restricted.length, 0);
-  assert.equal(second.coverage.store_urls_fetched, 14);
+  assert.equal(second.coverage.store_urls_fetched, uniqueCount - 1);
   assert.equal(second.coverage.store_urls_restricted, 1);
   assert.equal(second.coverage.store_urls_remaining, 0);
   const saved = JSON.parse(fs.readFileSync(cursorPath, 'utf8'));
@@ -751,4 +785,162 @@ test('日期：按上海自然日计算今天，边界时刻 observed_at 校验�
   assert.equal(shanghaiSameDay.accepted, 0);
   assert.equal(shanghaiSameDay.rejected.length, 2);
   assert.ok(shanghaiSameDay.rejected.every((r) => /晚于今天/.test(r.reason)));
+});
+
+// ---- 小红书/微信公众号人工核验笔记离线导入 ----
+
+
+const XHS_URL = 'https://www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1';
+const WX_URL = 'https://mp.weixin.qq.com/s/AbCdEfGh1234567890';
+
+test('人工核验平台 URL：仅允许小红书 /explore/24位十六进制与公众号 /s/公开文章ID', () => {
+  assert.equal(validatePublicSourceUrl(XHS_URL).ok, true);
+  assert.equal(validatePublicSourceUrl(XHS_URL).url, XHS_URL);
+  assert.equal(validatePublicSourceUrl('https://www.xiaohongshu.com/explore/65A1B2C3D4E5F6A7B8C9D0E1').url, XHS_URL);
+  assert.equal(validatePublicSourceUrl(WX_URL).ok, true);
+  assert.equal(validatePublicSourceUrl(WX_URL).url, WX_URL);
+  // 带参数/片段/凭据/跳转/短链/非标准端口/非 https/其他路径或域名全部拒绝
+  const rejected = [
+    `${XHS_URL}?xsec_token=secret&utm_source=share`,
+    `${XHS_URL}#frag`,
+    `https://user:pass@www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1`,
+    'https://www.xiaohongshu.com:8443/explore/65a1b2c3d4e5f6a7b8c9d0e1',
+    'http://www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1',
+    'https://www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e', // 23 位
+    'https://www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1g', // 非十六进制
+    'https://www.xiaohongshu.com/discovery/item/65a1b2c3d4e5f6a7b8c9d0e1',
+    'https://www.xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1/extra',
+    'https://xhslink.com/a/abc',
+    'https://xiaohongshu.com/explore/65a1b2c3d4e5f6a7b8c9d0e1',
+    'https://www.xiaohongshu.com.evil.example/explore/65a1b2c3d4e5f6a7b8c9d0e1',
+    `${WX_URL}?scene=1&__biz=MzA&mid=1&idx=1&sn=abc#rd`,
+    `${WX_URL}?share_token=abc`,
+    'https://user:pass@mp.weixin.qq.com/s/AbCdEfGh1234567890',
+    'http://mp.weixin.qq.com/s/AbCdEfGh1234567890',
+    'https://mp.weixin.qq.com/s?__biz=MzA&mid=1&idx=1&sn=abc',
+    'https://mp.weixin.qq.com/s/',
+    'https://mp.weixin.qq.com/s/abc',
+    'https://mp.weixin.qq.com/mp/profile_ext?action=home',
+    'https://weixin.qq.com/s/AbCdEfGh1234567890',
+    'https://mp.weixin.qq.com.evil.example/s/AbCdEfGh1234567890',
+  ];
+  for (const url of rejected) {
+    const result = validatePublicSourceUrl(url);
+    assert.equal(result.ok, false, `应拒绝 ${url}`);
+  }
+  // 规范化不保留任何查询/片段/凭据
+  assert.equal(canonicalizeUrl(`${XHS_URL}?xsec_token=secret`), null);
+  assert.equal(canonicalizeUrl(`${WX_URL}?share_token=abc`), null);
+  assert.equal(isManualOnlyHost('www.xiaohongshu.com'), true);
+  assert.equal(isManualOnlyHost('xhslink.com'), true);
+  assert.equal(isManualOnlyHost('mp.weixin.qq.com'), true);
+  assert.equal(isManualOnlyHost('www.thepaper.cn'), false);
+});
+
+test('人工核验笔记：离线导入仅写 community-reported 目击，不写门店，保留去重', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const beforeStores = fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8');
+  const beforeObs = fs.readdirSync(path.join(root, 'data/observations')).sort();
+  const make = (url, type, observed_at, extra = {}) =>
+    candidate({
+      observed_at,
+      source: { type, title: '人工核验笔记', url, published_at: '2026-12-26', note: '人工核对公开链接' },
+      ...extra,
+    });
+  writeBatch(input, 'batch.json', [
+    make(XHS_URL, 'web_note', '2026-12-26'),
+    make(WX_URL, 'official_account', '2026-12-25'),
+    // 批内重复（规范化后同一 URL）
+    make('https://www.xiaohongshu.com/explore/65A1B2C3D4E5F6A7B8C9D0E1', 'web_note', '2026-12-24'),
+    // 带参数/短链/原文/私人身份/凭据字段全部拒绝
+    make(`${XHS_URL}?xsec_token=secret`, 'web_note', '2026-12-23'),
+    make('https://xhslink.com/a/abc', 'web_note', '2026-12-22'),
+    make(WX_URL.replace('AbCdEfGh1234567890', 'OtherArticle12345'), 'official_account', '2026-12-21', { content: '原文正文' }),
+    make(WX_URL.replace('AbCdEfGh1234567890', 'OtherArticle67890'), 'official_account', '2026-12-20', {
+      source: { type: 'official_account', title: '含身份', url: WX_URL, author: '公开作者', red_id: 'xhs_red_id_123' },
+    }),
+    make(WX_URL.replace('AbCdEfGh1234567890', 'OtherArticle99999'), 'official_account', '2026-12-19', {
+      source: { type: 'official_account', title: '含凭据', url: WX_URL, token: 'secret-token' },
+    }),
+  ]);
+  const dry = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(dry.accepted, 2, JSON.stringify(dry));
+  assert.equal(dry.duplicates.length, 1);
+  assert.equal(dry.rejected.length, 5);
+  const reasons = dry.rejected.map((r) => r.reason).join('\n');
+  assert.match(reasons, /参数|片段/);
+  assert.match(reasons, /xhslink\.com|短链/);
+  assert.match(reasons, /禁止字段/);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'data/observations')).sort(), beforeObs);
+
+  const applied = runSourceFollow({ root, input, apply: true, now: NOW });
+  assert.equal(applied.applied, 2);
+  assert.equal(fs.readFileSync(path.join(root, 'data/stores/store-sh-001.json'), 'utf8'), beforeStores);
+  const obsFiles = fs.readdirSync(path.join(root, 'data/observations')).sort();
+  assert.equal(obsFiles.length, beforeObs.length + 2);
+  for (const file of obsFiles.filter((f) => !beforeObs.includes(f))) {
+    const text = fs.readFileSync(path.join(root, 'data/observations', file), 'utf8');
+    const obs = JSON.parse(text);
+    assert.equal(obs.verification, 'community-reported');
+    assert.match(obs.source_url, /^https:\/\/(www\.xiaohongshu\.com\/explore\/[0-9a-f]{24}|mp\.weixin\.qq\.com\/s\/[A-Za-z0-9_-]+)$/);
+    assert.doesNotMatch(text, /xsec_token|share_token|secret|原文正文|red_id/);
+  }
+  const second = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(second.accepted, 0);
+  assert.ok(second.duplicates.length >= 2);
+  assert.deepEqual(validateData(loadData(root), { root, now: NOW }).errors, []);
+});
+
+test('禁止自动抓取：follow.mjs 跳过人工核验平台（门店来源、清单、硬编码端点）且 fetch 拒绝', async (t) => {
+  const root = makeDiscoverRoot(t);
+  // 门店来源加入人工核验平台 URL，不得进入自动抓取列表
+  const storeFile = path.join(root, 'data/stores/store-sh-001.json');
+  const store = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+  store.sources.push({ type: 'web_note', title: '人工核验', url: XHS_URL, accessed_at: '2026-12-26' });
+  store.sources.push({ type: 'official_account', title: '人工核验', url: WX_URL, accessed_at: '2026-12-26' });
+  fs.writeFileSync(storeFile, JSON.stringify(store, null, 2) + '\n');
+  const manifestPath = path.join(root, 'scripts/research/follow-sources.json');
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: 1,
+    sources: [
+      { id: 'xhs-manual', name: '小红书人工', url: XHS_URL, status: 'verified', auto_fetch: true, reviewed_at: '2026-12-27', reviewer: 'maintainer', evidence_url: XHS_URL },
+      { id: 'wx-manual', name: '公众号人工', url: WX_URL, status: 'verified', auto_fetch: true, reviewed_at: '2026-12-27', reviewer: 'maintainer', evidence_url: WX_URL },
+    ],
+  }, null, 2));
+  const calls = [];
+  const report = await runDiscovery({
+    root,
+    cursorPath: path.join(root, '.follow-cursor/state.json'),
+    manifestPath,
+    endpoints: [
+      { id: 'xhs-endpoint', url: XHS_URL, host: 'www.xiaohongshu.com', maxBytes: 1024, timeoutMs: 1000, keywords: ['门店'] },
+      ...OFFICIAL_ENDPOINTS,
+    ],
+    fetchImpl: async (url) => { calls.push(url); return mockResponse({ status: 200, body: 'ok' }); },
+    minIntervalMs: 0,
+    maxStoreUrls: 20,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  assert.ok(calls.every((u) => !u.includes('xiaohongshu.com') && !u.includes('mp.weixin.qq.com')));
+  assert.ok(calls.includes('https://ak.hypergryph.com/news'));
+  assert.equal(report.coverage.store_urls_total, autoStoreUrls(root).length);
+  const reasons = report.skipped.map((s) => `${s.source}:${s.reason}`).join('\n');
+  assert.match(reasons, /manifest:xhs-endpoint:manual_only_platform/);
+  assert.match(reasons, /manifest:xhs-manual:manual_only_platform/);
+  assert.match(reasons, /manifest:wx-manual:manual_only_platform/);
+
+  const blocked = await fetchPublicPage(XHS_URL, {
+    fetchImpl: async () => { throw new Error('不应发起请求'); },
+  });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.reason, /manual_only_platform/);
+  const blockedWx = await fetchPublicPage(WX_URL, {
+    fetchImpl: async () => { throw new Error('不应发起请求'); },
+  });
+  assert.equal(blockedWx.ok, false);
+  assert.match(blockedWx.reason, /manual_only_platform/);
+  // 清单文件本身不加入人工核验平台
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/research/follow-sources.json'), 'utf8'));
+  assert.ok(manifest.sources.every((s) => !isManualOnlyHost(new URL(s.url).hostname)));
 });

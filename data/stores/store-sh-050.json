@@ -3,9 +3,9 @@
   "name": "漫魂（迪美M³店）",
   "city": "shanghai",
   "city_name": "上海",
-  "mall": "迪美M³",
-  "floor": "待确认",
-  "address": "上海市普陀区金沙江路118广场迪美M³",
+  "mall": "118广场（迪美M³）",
+  "floor": "1F",
+  "address": "上海市普陀区金沙江路1685号118广场1楼",
   "latitude": 31.2325275,
   "longitude": 121.3786885,
   "coordinate_system": "GCJ-02",
@@ -19,8 +19,8 @@
     "second_hand"
   ],
   "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:20:45Z",
   "sources": [
     {
       "type": "news_article",
@@ -47,7 +47,22 @@
       "author": "百度百科",
       "accessed_at": "2026-12-26",
       "note": "提到试营业首日漫魂新店发售《明日方舟》初代限量版周边售罄。"
+    },
+    {
+      "type": "official_account",
+      "title": "漫魂ComicSoul 迪美M³店开业公告",
+      "url": "https://www.xiaohongshu.com/explore/6b056d64000000002501167e",
+      "author": "漫魂ComicSoul",
+      "accessed_at": "2026-12-28",
+      "note": "商户开业公告（编辑于2026-12-01）：2026-11-28开业，地址为上海市普陀区金沙江路1685号118广场1楼；公告提及11-28通行认证1.0与Mujica SP、11-29通行认证52.0预告（预告不作为目击）。"
+    },
+    {
+      "type": "player_report",
+      "title": "漫魂迪美M³店独立玩家到店笔记",
+      "url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家笔记称2026-11-28在店内见兔和泡，非特定盒号；仅代表当日个人目击，不代表当前库存；不公开个人昵称。"
     }
   ],
-  "notes": "S9/S10 称试运营首日漫魂发售《明日方舟》限量版通行证/限量周边，不到一小时售罄；S22 百度百科也提及。"
+  "notes": "S9/S10 称试运营首日漫魂发售《明日方舟》限量版通行证/限量周边，不到一小时售罄；S22 百度百科也提及。2026-12-28 补充：漫魂ComicSoul开业公告（编辑于2026-12-01）称2026-11-28开业，地址为上海市普陀区金沙江路1685号118广场1楼；公告提及11-28通行认证1.0与Mujica SP，11-29通行认证52.0为预告（不记为目击）；独立玩家笔记称11-28店内见兔和泡（非特定盒号，不代表当前库存），不公开个人昵称。"
 }

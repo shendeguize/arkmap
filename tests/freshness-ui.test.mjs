@@ -16,6 +16,11 @@ const MINI = path.join(ROOT, 'miniprogram');
 
 const bundled = loadBundled();
 const BASE = 'https://cdn.example.test/arkmap';
+const EXPECTED_VERIFY_DATES = Object.fromEntries(
+  bundled.cities.shanghai.stores.map((s) => [s.id, (s.last_verified_at || '').slice(0, 10)])
+);
+const EXPECTED_CITY_UPDATED = bundled.cities.shanghai.updated_at.slice(0, 10);
+const S50 = bundled.stores['store-sh-050'];
 
 function readWxml(rel) {
   return fs.readFileSync(path.join(MINI, rel), 'utf8');
@@ -65,7 +70,7 @@ test('时效展示：附近页每条门店展示核验日期，缺日期诚实�
   await flush(3);
   assert.equal(page.data.updatedAt, bundled.manifest.cities.shanghai.updated_at.slice(0, 10));
   assert.ok(page.data.stores.length > 0);
-  assert.ok(page.data.stores.every((s) => s.verifyDateText === '2026-12-26'));
+  assert.ok(page.data.stores.every((s) => s.verifyDateText === EXPECTED_VERIFY_DATES[s.id]));
 
   // 样本：新日期、旧日期、缺失日期
   const remoteMock = createWxMock({
@@ -125,7 +130,7 @@ test('时效展示：附近页/搜索页更新时间只展示日期，门店卡�
   });
   nearby.page.onLoad();
   await flush(3);
-  assert.equal(nearby.page.data.updatedAt, '2026-12-26', '更新时间截取日期，不展示 ISO 时间');
+  assert.equal(nearby.page.data.updatedAt, EXPECTED_CITY_UPDATED, '更新时间截取日期，不展示 ISO 时间');
   assert.ok(!/T\d{2}:/.test(nearby.page.data.updatedAt));
 
   const detail = loadPage('pages/store/store.js', {
@@ -158,7 +163,7 @@ test('时效展示：附近页/搜索页更新时间只展示日期，门店卡�
   });
   search.page.onLoad();
   await flush(3);
-  assert.equal(search.page.data.updatedAt, '2026-12-26');
+  assert.equal(search.page.data.updatedAt, EXPECTED_CITY_UPDATED);
 });
 
 test('时效展示：门店详情区分发布日期/核验日期/最近核对，未知与历史状态如实展示', async () => {
@@ -170,8 +175,8 @@ test('时效展示：门店详情区分发布日期/核验日期/最近核对，
   page.onLoad({ id: 'store-sh-050' });
   await flush(4);
   assert.equal(page.data.loading, false);
-  assert.equal(page.data.verifyDateText, '2026-12-26');
-  assert.equal(page.data.updatedText, '2026-12-26');
+  assert.equal(page.data.verifyDateText, S50.last_verified_at.slice(0, 10));
+  assert.equal(page.data.updatedText, S50.updated_at.slice(0, 10));
   assert.ok(page.data.sources.length > 0);
   for (const src of page.data.sources) {
     assert.match(src.accessedText, /^\d{4}-\d{2}-\d{2}$/, '核验日期明确展示');
@@ -268,12 +273,12 @@ test('时效展示：搜索页与盒号关联门店保留核验日期数据，�
   page.onLoad();
   await flush(4);
   assert.equal(page.data.stale, false);
-  assert.ok(page.data.stores.every((s) => s.verifyDateText === '2026-12-26'));
+  assert.ok(page.data.stores.every((s) => s.verifyDateText === EXPECTED_VERIFY_DATES[s.id]));
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
   page.onInput({ detail: { value: '52.0' } });
   page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
   assert.ok(page.data.boxStores.length > 0);
-  assert.ok(page.data.boxStores.every((s) => s.verifyDateText === '2026-12-26'));
+  assert.ok(page.data.boxStores.every((s) => s.verifyDateText === EXPECTED_VERIFY_DATES[s.id]));
 
   const remoteMock = createWxMock({
     request: makeRemoteRequest({
@@ -292,7 +297,7 @@ test('时效展示：搜索页与盒号关联门店保留核验日期数据，�
   await flush(5);
   assert.equal(remote.page.data.stale, true, '断网回退应标记 stale');
   const rById = Object.fromEntries(remote.page.data.stores.map((s) => [s.id, s]));
-  assert.equal(rById['store-sh-001'].verifyDateText, '2026-12-26', '回退内置数据仍显示内置核验日期');
+  assert.equal(rById['store-sh-001'].verifyDateText, EXPECTED_VERIFY_DATES['store-sh-001'], '回退内置数据仍显示内置核验日期');
 
   const remoteOk = createWxMock({
     request: makeRemoteRequest({

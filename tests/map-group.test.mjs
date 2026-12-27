@@ -15,12 +15,16 @@ const MINI = path.resolve(HERE, '../miniprogram');
 const bundled = loadBundled();
 const EXPECTED_STORES = bundled.cities.shanghai.store_count;
 const ZX_COORD = { latitude: 31.2370814, longitude: 121.4832523 };
+const ZX_STORES = bundled.cities.shanghai.stores.filter(
+  (s) => s.latitude === ZX_COORD.latitude && s.longitude === ZX_COORD.longitude
+);
+const ZX_COUNT = ZX_STORES.length;
 
 function read(rel) {
   return fs.readFileSync(path.join(MINI, rel), 'utf8');
 }
 
-test('同坐标聚合：真实数据百联ZX 6店聚合为一个标记并展示数量', async () => {
+test('同坐标聚合：真实数据百联ZX 同坐标门店聚合为一个标记并展示数量', async () => {
   const { page, calls } = loadPage('pages/nearby/nearby.js', {
     wxMock: createWxMock({}),
     config: { dataBaseUrl: '' },
@@ -33,26 +37,29 @@ test('同坐标聚合：真实数据百联ZX 6店聚合为一个标记并展示�
     (g) => g.latitude === ZX_COORD.latitude && g.longitude === ZX_COORD.longitude
   );
   assert.ok(zx, '百联ZX 坐标应存在聚合组');
-  assert.equal(zx.count, 6, '百联ZX 6家应聚合同一位置');
+  assert.equal(zx.count, ZX_COUNT, '百联ZX 同坐标门店应聚合同一位置');
   assert.deepEqual(
     zx.stores.map((s) => s.id).sort(),
-    ['store-sh-001', 'store-sh-002', 'store-sh-003', 'store-sh-004', 'store-sh-005', 'store-sh-006']
+    ZX_STORES.map((s) => s.id).sort()
   );
+  for (const id of ['store-sh-001', 'store-sh-002', 'store-sh-003', 'store-sh-004', 'store-sh-005', 'store-sh-006', 'store-sh-008', 'store-sh-051']) {
+    assert.ok(zx.stores.some((s) => s.id === id), '百联ZX 聚合应包含 ' + id);
+  }
   assert.ok(zx.stores.every((s) => s.mall === '百联ZX创趣场'));
   assert.ok(zx.stores.every((s) => s.floor), '聚合门店应带楼层');
   assert.equal(zx.title, '百联ZX创趣场');
   const marker = page.data.markers.find((m) => m.id === zx.id);
   assert.equal(marker.latitude, ZX_COORD.latitude, '标记坐标不偏移');
   assert.equal(marker.longitude, ZX_COORD.longitude, '标记坐标不偏移');
-  assert.equal(marker.label.content, '6', '标记直观展示门店数量');
-  assert.ok(marker.callout.content.includes('6家门店'));
+  assert.equal(marker.label.content, String(ZX_COUNT), '标记直观展示门店数量');
+  assert.ok(marker.callout.content.includes(`${ZX_COUNT}家门店`));
 
   // 多店标记点击：不直接进入某一家，而是在地图下展示可收起门店选择
   page.onMarkerTap({ markerId: zx.id });
   assert.equal(calls.navigateTo.length, 0, '多店标记不应直接进店');
   assert.equal(page.data.groupPanelOpen, true);
   assert.equal(page.data.selectedGroupKey, zx.key);
-  assert.equal(page.data.selectedGroup.stores.length, 6);
+  assert.equal(page.data.selectedGroup.stores.length, ZX_COUNT);
   const wxml = read('pages/nearby/nearby.wxml');
   assert.match(wxml, /bindmarkertap="onMarkerTap"/);
   assert.match(wxml, /bindcallouttap="onCalloutTap"/);
@@ -64,13 +71,13 @@ test('同坐标聚合：真实数据百联ZX 6店聚合为一个标记并展示�
   assert.equal(page.data.groupPanelOpen, false, '门店选择可收起');
   page.onCalloutTap({ detail: { markerId: zx.id } });
   assert.equal(page.data.groupPanelOpen, true, '点气泡也可展开');
-  assert.equal(page.data.selectedGroup.count, 6);
+  assert.equal(page.data.selectedGroup.count, ZX_COUNT);
 
   // 聚合内每家门店均可访问
   for (const store of zx.stores) {
     page.openStore({ currentTarget: { dataset: { id: store.id } } });
   }
-  assert.equal(calls.navigateTo.length, 6);
+  assert.equal(calls.navigateTo.length, ZX_COUNT);
   assert.deepEqual(
     calls.navigateTo.map((c) => c.url),
     zx.stores.map((s) => '/pages/store/store?id=' + encodeURIComponent(s.id))
@@ -109,7 +116,7 @@ test('同坐标聚合：筛选后按剩余门店重新聚合，切换筛选关�
   });
   page.onLoad();
   await flush(3);
-  const zx = page.data.markerGroups.find((g) => g.count === 6);
+  const zx = page.data.markerGroups.find((g) => g.latitude === ZX_COORD.latitude && g.longitude === ZX_COORD.longitude);
   page.onMarkerTap({ markerId: zx.id });
   assert.equal(page.data.groupPanelOpen, true);
 
@@ -118,7 +125,7 @@ test('同坐标聚合：筛选后按剩余门店重新聚合，切换筛选关�
   assert.equal(page.data.groupPanelOpen, false, '切换筛选应关闭门店选择');
   assert.equal(page.data.selectedGroup, null);
   assert.equal(page.data.markerGroups.length, 1);
-  assert.equal(page.data.markerGroups[0].count, 6);
+  assert.equal(page.data.markerGroups[0].count, ZX_COUNT);
 
   // 等级筛选语义保持不变
   page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
@@ -129,7 +136,7 @@ test('同坐标聚合：筛选后按剩余门店重新聚合，切换筛选关�
   page.setLevelFilter({ currentTarget: { dataset: { value: 'all' } } });
   page.clearFilters();
   assert.equal(page.data.stores.length, EXPECTED_STORES);
-  assert.equal(page.data.markerGroups.find((g) => g.key === zx.key).count, 6);
+  assert.equal(page.data.markerGroups.find((g) => g.key === zx.key).count, ZX_COUNT);
 });
 
 test('同坐标聚合：50 上限按位置计，超过 50 个位置时截断到 50 个且映射正确', async () => {
@@ -206,10 +213,11 @@ test('同坐标聚合：返回页面保留筛选且重新加载后标记映射�
   await flush(3);
   assert.equal(page.data.mallFilter, '百联ZX创趣场');
   assert.equal(page.data.markerGroups.length, 1);
-  assert.equal(page.data.markerGroups[0].count, 6);
+  assert.equal(page.data.markerGroups[0].count, ZX_COUNT);
   assert.equal(page.data.groupPanelOpen, false, '返回页面重新应用筛选后关闭旧门店选择');
   page.onMarkerTap({ markerId: 0 });
-  page.openStore({ currentTarget: { dataset: { id: page.data.selectedGroup.stores[5].id } } });
+  assert.ok(page.data.selectedGroup.stores.some((s) => s.id === 'store-sh-006'));
+  page.openStore({ currentTarget: { dataset: { id: 'store-sh-006' } } });
   assert.ok(calls.navigateTo[0].url.includes('store-sh-006'));
 
   // 标签优化但不改变筛选语义

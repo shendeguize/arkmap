@@ -223,12 +223,18 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("link check: total=%d ok=%d blocked=%d unreachable=%d\n", report.Total, report.OK, len(report.Blocked), len(report.Unreachable))
+		fmt.Printf("link check: total=%d ok=%d blocked=%d manual=%d unreachable=%d\n", report.Total, report.OK, len(report.Blocked), len(report.ManualReview), len(report.Unreachable))
 		for i, r := range report.Blocked {
 			if i >= 20 {
 				break
 			}
 			fmt.Printf("  - blocked %s (%v)\n", r.URL, statusValue(r.Status))
+		}
+		for i, r := range report.ManualReview {
+			if i >= 20 {
+				break
+			}
+			fmt.Printf("  - manual review %s (%s)\n", r.URL, r.Error)
 		}
 		for i, r := range report.Unreachable {
 			if i >= 20 {

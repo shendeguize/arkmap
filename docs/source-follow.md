@@ -128,6 +128,22 @@ node scripts/research/follow.mjs \
 - 现有门店来源变化跟踪：`--no-official --max-store-urls 1` 实测 `requests=1 changes=1 errors=0`，
   检查 `https://baijiahao.baidu.com/s?for=pc&id=1858093782128482649` 得到内容哈希 `76f6e2c2ecdb`（`status=new`）。
 
+## 人工核验笔记离线导入（小红书/微信公众号）
+
+- 允许且仅允许以下两种公开链接（不得带 `?` 参数、`#` 片段、凭据、非标准端口、跳转或短链）：
+  - 小红书：`https://www.xiaohongshu.com/explore/<24位十六进制>`（ID 统一小写后落库）；
+  - 微信公众号：`https://mp.weixin.qq.com/s/<公开文章ID>`（8-128 位 `[A-Za-z0-9_-]`）。
+- 拒绝 `xiaohongshu.com` 其他子域/路径、`xhslink.com` 等短链、`mp.weixin.qq.com` 其他路径、
+  带 `utm_*`/`spm`/`share_*` 等任何参数或跟踪参数的链接，防止凭据/跟踪参数落库。
+- 禁止自动抓取：`follow.mjs` 在硬编码端点、清单来源与现有门店来源中显式跳过人工核验平台
+  （`manual_only_platform`）；`fetchPublicPage` 亦拒绝请求这些域名。
+- 拒绝原文与私人身份：候选仅允许白名单字段（`store_id`/`store_name`/`city`/`box_ids`/
+  `box_nos`/`product_types`/`observed_at`/`source`/`notes`；`source` 仅 `type`/`title`/`url`/
+  `author`/`published_at`/`note`），出现 `content`/`text`/`html`/`images`/`uid`/`openid`/`wxid`/
+  `red_id`/`token`/`cookie`/`email`/`phone` 等字段或未知字段一律拒绝；文本仍经隐私扫描。
+- 保留现有 URL 规范化去重与门店/日期/商品组合去重；导入固定 `community-reported`，仅写入
+  `data/observations/`，不修改门店、不自动写门店。
+
 ## 轮转、受限与覆盖统计（2026-12-27 更新）
 
 - **先最久未查**：`follow.mjs` 按游标 `last_checked_at` 升序轮转现有门店来源 URL（未查过排最前），默认每轮上限 `--max-store-urls 20`，足以覆盖当前 15 个唯一 URL；仍保持 1500ms 串行限速、8 秒超时、1 MB 上限、禁止重定向与仅 200。
@@ -135,3 +151,17 @@ node scripts/research/follow.mjs \
 - **覆盖统计**：输出 `coverage`（门店 URL 总数/本轮抓取/受限/剩余/未查、官方端点 ok/error/skipped、清单已核实/未核实/受限数），命令行日志同步打印。
 - **官方候选导入**：`ak.hypergryph.com` 加入受信白名单但仅允许 `/news` 或 `/news/<数字>`；`source-follow.mjs` 对官网候选要求人工补充 `published_at` 与证据说明（`notes` 或 `source.note`）才接受，且仍只做 dry-run/显式 `--apply`，不自动发布。
 - **上海官方/玩家账号跟进清单**：`scripts/research/follow-sources.json` 记录来源状态（`verified`/`pending`/`restricted`）、`auto_fetch`、`reviewed_at`、`reviewer`、`evidence_url`。未核实、`auto_fetch != true`、受限或非受信域名一律跳过；不得虚构账号。自动发现只产出候选 artifact，导入前必须人工复核，禁止未经审核发布。
+
+## 上海当前口径与手工复核（2026-12-28 更新）
+
+- 当前数据以 `data/` 与 `miniprogram/data/` 实际数据为准（`miniprogram/data/manifest.json` 版本 `2026.12.28-32979e0c`）：上海 51 家门店（33 家可见、18 家待核）、19 条目击（城市包可见 18 条，`obs-sh-016` 关联待核门店 `store-sh-042`）、8 个盒号；52.0 可见门店 3 家（`store-sh-001`、`store-sh-028`、`store-sh-048`，另 1 条关联待核门店 `store-sh-042`），54.0 可见门店 1 家（`store-sh-051`）。`docs/testing.md`、`docs/launch-checklist.md` 中 2026-12-27 的 50 / 30 / 16 / 7 等为历史测试与历史快照，不代表本次构建。
+- 上海 7 个手工核实的小红书公开证据 URL（均不含查询参数与片段；`check-links` 标记 `manual_review`，`follow.mjs` 不自动抓取）：
+  - https://www.xiaohongshu.com/explore/69ee08750000000036019671
+  - https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef
+  - https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64
+  - https://www.xiaohongshu.com/explore/6b056d64000000002501167e
+  - https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76
+  - https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575
+  - https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890
+- 商场公告（如百联ZX公告 54.0、漫魂开业公告）仅记录发布当日信息，不是实时库存，也不代表当前仍有货，非实地核实。
+- 微信公众号链接与微信小程序内容需手动复核，不自动抓取；`check-links` 对 `mp.weixin.qq.com` 等同样标记 `manual_review`，`follow-sources.json` 仅记录人工复核过的公开来源状态。

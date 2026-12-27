@@ -52,8 +52,78 @@ const TRUSTED_HOSTS = new Set([
   'mall.bilibili.com',
   'detail.youzan.com',
   'ak.hypergryph.com',
+  // 仅支持人工核验后离线导入，禁止自动抓取（follow.mjs 显式排除）。
+  'www.xiaohongshu.com',
+  'mp.weixin.qq.com',
 ]);
 const TRUSTED_HOST_SUFFIXES = ['bilibili.com', 'weibo.com'];
+
+// 人工核验平台：任何子域/短链（含 xhslink.com）均不得自动抓取，也不得作为自动来源导入。
+const MANUAL_ONLY_HOSTS = new Set(['www.xiaohongshu.com', 'mp.weixin.qq.com']);
+const MANUAL_ONLY_HOST_SUFFIXES = ['xiaohongshu.com', 'xhslink.com', 'weixin.qq.com'];
+
+const XHS_NOTE_ID = /^[0-9a-fA-F]{24}$/;
+const WECHAT_ARTICLE_ID = /^[A-Za-z0-9_-]{8,128}$/;
+
+// 拒绝原文/图片/私人身份/凭据类字段，防止落库。
+const FORBIDDEN_FIELDS = new Set([
+  'content',
+  'full_text',
+  'fulltext',
+  'raw',
+  'raw_text',
+  'body',
+  'html',
+  'text',
+  'article',
+  'markdown',
+  'original',
+  'original_text',
+  'images',
+  'image_urls',
+  'media',
+  'attachments',
+  'author_id',
+  'user_id',
+  'uid',
+  'account_id',
+  'openid',
+  'unionid',
+  'wxid',
+  'red_id',
+  'xhs_id',
+  'phone',
+  'mobile',
+  'email',
+  'wechat',
+  'wechat_id',
+  'contact',
+  'real_name',
+  'id_card',
+  'id_number',
+  'token',
+  'share_token',
+  'cookie',
+  'cookies',
+  'credentials',
+  'password',
+  'secret',
+  'auth',
+  'headers',
+  'session',
+]);
+const CANDIDATE_KEYS = new Set([
+  'store_id',
+  'store_name',
+  'city',
+  'box_ids',
+  'box_nos',
+  'product_types',
+  'observed_at',
+  'source',
+  'notes',
+]);
+const SOURCE_KEYS = new Set(['type', 'title', 'url', 'author', 'published_at', 'note']);
 
 const SOURCE_TYPES = new Set([
   'news_article',
@@ -85,10 +155,41 @@ const TRACKING_PARAMS = new Set([
   'unique_k',
 ]);
 
+export function isManualOnlyHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (MANUAL_ONLY_HOSTS.has(host)) return true;
+  return MANUAL_ONLY_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith('.' + suffix));
+}
+
 export function isTrustedHost(hostname) {
   const host = String(hostname || '').toLowerCase();
   if (TRUSTED_HOSTS.has(host)) return true;
   return TRUSTED_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith('.' + suffix));
+}
+
+function validateManualOnlyUrl(url, raw) {
+  if (url.username || url.password) return { ok: false, reason: '来源链接不得包含凭据' };
+  if (/[?#]/.test(raw) || url.search || url.hash) {
+    return { ok: false, reason: '该平台来源链接不得包含参数、片段或跳转' };
+  }
+  if (url.hostname.toLowerCase() === 'www.xiaohongshu.com') {
+    const match = url.pathname.match(/^\/explore\/([0-9a-fA-F]{24})$/);
+    if (!match) {
+      return { ok: false, reason: '小红书仅允许 https://www.xiaohongshu.com/explore/24位十六进制链接' };
+    }
+    return {
+      ok: true,
+      url: `https://www.xiaohongshu.com/explore/${match[1].toLowerCase()}`,
+    };
+  }
+  if (url.hostname.toLowerCase() === 'mp.weixin.qq.com') {
+    const match = url.pathname.match(/^\/s\/([A-Za-z0-9_-]{8,128})$/);
+    if (!match) {
+      return { ok: false, reason: '微信公众号仅允许 https://mp.weixin.qq.com/s/公开文章ID 链接' };
+    }
+    return { ok: true, url: `https://mp.weixin.qq.com/s/${match[1]}` };
+  }
+  return { ok: false, reason: '人工核验平台仅允许 www.xiaohongshu.com 与 mp.weixin.qq.com' };
 }
 
 export function canonicalizeUrl(raw) {
@@ -97,6 +198,10 @@ export function canonicalizeUrl(raw) {
     url = new URL(String(raw).trim());
   } catch {
     return null;
+  }
+  if (isManualOnlyHost(url.hostname)) {
+    const strict = validateManualOnlyUrl(url, String(raw).trim());
+    return strict.ok ? strict.url : null;
   }
   url.hash = '';
   url.hostname = url.hostname.toLowerCase();
@@ -125,6 +230,13 @@ export function validatePublicSourceUrl(raw) {
   if (url.username || url.password) return { ok: false, reason: '来源链接不得包含凭据' };
   if (url.port && url.port !== '443') return { ok: false, reason: '来源链接不得使用非标准端口' };
   const host = url.hostname.toLowerCase();
+  if (isManualOnlyHost(host)) {
+    if (host !== 'www.xiaohongshu.com' && host !== 'mp.weixin.qq.com') {
+      return { ok: false, reason: `来源域名不在受信公开来源白名单: ${host}` };
+    }
+    if (raw.trim().length > 500) return { ok: false, reason: '来源链接超过 500 字符' };
+    return validateManualOnlyUrl(url, raw.trim());
+  }
   if (!isTrustedHost(host)) {
     return { ok: false, reason: `来源域名不在受信公开来源白名单: ${host}` };
   }
@@ -223,6 +335,23 @@ function tupleKey(storeId, observedAt, boxIds, productTypes) {
   ].join('|');
 }
 
+// 拒绝候选/来源中的原文、私人身份、凭据类字段（含未知字段与嵌套结构）。
+function findForbiddenField(obj, prefix) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const [key, value] of Object.entries(obj)) {
+    const lower = key.toLowerCase();
+    const full = prefix ? `${prefix}.${key}` : key;
+    if (FORBIDDEN_FIELDS.has(lower)) return full;
+    if (prefix === '' && !CANDIDATE_KEYS.has(key)) return full;
+    if (prefix === 'source' && !SOURCE_KEYS.has(key)) return full;
+    if (value && typeof value === 'object') {
+      const nested = findForbiddenField(value, full);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
 // 隐私收件箱文件：以 .private.json 结尾的候选文件会被忽略，避免把私人内容误导入公开数据。
 function isPrivateInboxFile(name) {
   return name.toLowerCase().endsWith('.private.json');
@@ -289,6 +418,11 @@ export function runSourceFollow(options = {}) {
       reject('候选不是 JSON 对象');
       continue;
     }
+    const forbidden = findForbiddenField(candidate, '');
+    if (forbidden) {
+      reject(`候选包含禁止字段（疑似原文/私人身份/凭据）: ${forbidden}`);
+      continue;
+    }
     const { store, reason: storeReason } = resolveStore(candidate, data);
     if (!store) {
       reject(storeReason);
@@ -324,6 +458,11 @@ export function runSourceFollow(options = {}) {
     const source = candidate.source;
     if (!source || typeof source !== 'object' || Array.isArray(source)) {
       reject('缺少 source 对象');
+      continue;
+    }
+    const forbiddenSource = findForbiddenField(source, 'source');
+    if (forbiddenSource) {
+      reject(`source 包含禁止字段（疑似原文/私人身份/凭据）: ${forbiddenSource}`);
       continue;
     }
     if (!SOURCE_TYPES.has(source.type)) {

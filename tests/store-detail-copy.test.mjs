@@ -58,7 +58,7 @@ test('门店详情：store-sh-006 不展示未经整理的采集备注，保留�
   assert.equal(page.data.notesText, '', '含“称…/摘要称…”的采集备注不得展示');
   assert.doesNotMatch(JSON.stringify(renderedTexts(page)), /称万代魂海外首家旗舰店|摘要称L1/);
   assert.equal(page.data.sources.length, 2, '来源保持可查');
-  assert.ok(page.data.sources.every((s) => s.url && s.accessedText === '2026-12-26'));
+  assert.ok(page.data.sources.every((s) => s.url && /^\d{4}-\d{2}-\d{2}$/.test(s.accessedText)));
   assert.ok(page.data.sources.every((s) => !/主干来源|AI\s*摘要|辅助线索/.test(s.noteText || '')));
   assert.equal(page.data.levelLabel, '待核实', '不再重复“方舟相关度”前缀');
   assert.equal(page.data.statusLabel, '上次核对时在营', '不使用“营业中”实时表述');
@@ -71,15 +71,16 @@ test('门店详情：store-sh-006 不展示未经整理的采集备注，保留�
 test('门店详情：store-sh-050 保留目击详情且清理内部编号/采集口径', async () => {
   const page = await loadDetail('store-sh-050');
   assert.equal(page.data.store.name, '漫魂（迪美M³店）');
-  assert.equal(page.data.store.address, '上海市普陀区金沙江路118广场迪美M³');
+  assert.equal(page.data.store.address, '上海市普陀区金沙江路1685号118广场1楼');
   assert.equal(page.data.notesText, '', '整理备注不直接展示');
-  assert.equal(page.data.observations.length, 2);
+  assert.equal(page.data.observations.length, 3);
+  assert.ok(page.data.observations.some((o) => o.id === 'obs-sh-017'));
   const obsNotes = page.data.observations.map((o) => o.notesText);
   assert.ok(obsNotes.every((n) => n && !/^称/.test(n)), '目击备注去掉内部“称”前缀');
   assert.ok(obsNotes.every((n) => !/(^|\s)S\d+/.test(n)));
   assert.ok(obsNotes.some((n) => n.includes('限量版通行证发行')));
   assert.ok(obsNotes.some((n) => n.includes('限量周边不到一小时售罄')));
-  assert.equal(page.data.sources.length, 3);
+  assert.equal(page.data.sources.length, 5);
   assert.ok(
     page.data.sources.some((s) => s.noteText && !/^提到|^(?:摘要)?称/.test(s.noteText)),
     '保留事实来源摘要'
@@ -87,7 +88,7 @@ test('门店详情：store-sh-050 保留目击详情且清理内部编号/采集
   assert.ok(page.data.sources.every((s) => !/^提到|^(?:摘要)?称/.test(s.noteText || '')));
   assert.ok(page.data.sources.every((s) => !/(^|\s)S\d+|百度百科也提及/.test(s.noteText || '')));
   assert.ok(page.data.sources.some((s) => s.noteText.includes('限量版通行证发行')));
-  assert.ok(page.data.sources.every((s) => s.url && s.accessedText === '2026-12-26'));
+  assert.ok(page.data.sources.every((s) => s.url && /^\d{4}-\d{2}-\d{2}$/.test(s.accessedText)));
   assert.equal(page.data.levelLabel, '方舟谷较多');
   assert.equal(page.data.statusLabel, '上次核对时在营');
 });

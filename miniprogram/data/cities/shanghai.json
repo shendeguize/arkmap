@@ -1,11 +1,11 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.26-0e6393a3",
-  "generated_at": "2026-12-26T16:06:37Z",
-  "updated_at": "2026-12-26T00:00:00Z",
-  "store_count": 30,
-  "observation_count": 14,
+  "version": "2026.12.28-32979e0c",
+  "generated_at": "2026-12-27T17:28:12Z",
+  "updated_at": "2026-12-27T17:20:45Z",
+  "store_count": 33,
+  "observation_count": 18,
   "stores": [
     {
       "id": "store-sh-001",
@@ -153,6 +153,31 @@
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
       "updated_at": "2026-12-26T00:00:00Z",
+      "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-008",
+      "name": "摩多摩多（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:14:18Z",
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
@@ -544,6 +569,33 @@
       "box_ids": []
     },
     {
+      "id": "store-sh-028",
+      "name": "三月兽（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "B1",
+      "address": "上海市静安区西藏北路166号静安大悦城南座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:14:18Z",
+      "source_count": 3,
+      "observation_count": 1,
+      "box_ids": [
+        "box-pass-52"
+      ]
+    },
+    {
       "id": "store-sh-030",
       "name": "八吉岛（静安大悦城店）",
       "city": "shanghai",
@@ -721,9 +773,9 @@
       "name": "漫魂（迪美M³店）",
       "city": "shanghai",
       "city_name": "上海",
-      "mall": "迪美M³",
-      "floor": "待确认",
-      "address": "上海市普陀区金沙江路118广场迪美M³",
+      "mall": "118广场（迪美M³）",
+      "floor": "1F",
+      "address": "上海市普陀区金沙江路1685号118广场1楼",
       "latitude": 31.2325275,
       "longitude": 121.3786885,
       "coordinate_precision": "mall",
@@ -736,11 +788,37 @@
         "second_hand"
       ],
       "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:20:45Z",
+      "source_count": 5,
+      "observation_count": 3,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-051",
+      "name": "AKIBA GO（百联ZX创趣场B1店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "B1",
+      "address": "上海市黄浦区南京东路340号百联ZX创趣场B1",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:16:42Z",
       "source_count": 3,
       "observation_count": 2,
-      "box_ids": []
+      "box_ids": [
+        "box-pass-54"
+      ]
     }
   ],
   "observations": [
@@ -937,8 +1015,8 @@
       "source_author": "新民晚报/上观新闻（百家号转载）",
       "verification": "community-reported",
       "freshness": "confirm-before-visit",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。"
+      "updated_at": "2026-12-27T17:20:45Z",
+      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。2026-12-28 补充：漫魂ComicSoul开业公告（编辑于2026-12-01）称2026-11-28开业，11-28有通行认证1.0与Mujica SP；11-29通行认证52.0为预告，不记为目击。"
     },
     {
       "id": "obs-sh-012",
@@ -978,6 +1056,26 @@
       "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。"
     },
     {
+      "id": "obs-sh-014",
+      "store_id": "store-sh-028",
+      "box_ids": [
+        "box-pass-52"
+      ],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "freshness": "historical",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。"
+    },
+    {
       "id": "obs-sh-015",
       "store_id": "store-sh-048",
       "box_ids": [
@@ -996,6 +1094,59 @@
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
       "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
+    },
+    {
+      "id": "obs-sh-017",
+      "store_id": "store-sh-050",
+      "box_ids": [],
+      "product_types": [
+        "pass"
+      ],
+      "observed_at": "2026-11-28",
+      "source_type": "player_report",
+      "source_title": "漫魂迪美M³店独立玩家到店笔记",
+      "source_url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
+      "verification": "community-reported",
+      "freshness": "confirm-before-visit",
+      "updated_at": "2026-12-27T17:20:45Z",
+      "notes": "独立玩家笔记称2026-11-28在店内见兔和泡，非特定盒号；仅代表当日个人目击，不代表当前库存；不公开个人昵称。"
+    },
+    {
+      "id": "obs-sh-018",
+      "store_id": "store-sh-051",
+      "box_ids": [
+        "box-pass-54"
+      ],
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "observed_at": "2026-12-14",
+      "source_type": "official_account",
+      "source_title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0等当日现货",
+      "source_url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+      "source_author": "百联ZX创趣场（公开公告）",
+      "verification": "community-reported",
+      "freshness": "confirm-before-visit",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "商场公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，非实地核实，不代表当前库存。"
+    },
+    {
+      "id": "obs-sh-019",
+      "store_id": "store-sh-051",
+      "box_ids": [],
+      "product_types": [
+        "official_goods"
+      ],
+      "observed_at": "2026-12-02",
+      "source_type": "official_account",
+      "source_title": "百联ZX创趣场公告：AKIBA GO B1 甜点与天使周边上新",
+      "source_url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
+      "source_author": "百联ZX创趣场（公开公告）",
+      "verification": "community-reported",
+      "freshness": "confirm-before-visit",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，非实地核实，不代表当前库存。"
     }
   ]
 }

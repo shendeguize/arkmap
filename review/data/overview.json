@@ -1,22 +1,22 @@
 {
-  "generated_at": "2026-12-26T16:06:37Z",
-  "version": "2026.12.26-0e6393a3",
+  "generated_at": "2026-12-27T17:28:12Z",
+  "version": "2026.12.28-32979e0c",
   "counts": {
-    "stores": 50,
-    "visible_stores": 30,
-    "observations": 16,
-    "boxes": 7,
+    "stores": 51,
+    "visible_stores": 33,
+    "observations": 19,
+    "boxes": 8,
     "cities": 1
   },
   "cities": {
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "719d90d3ee2aa3f251a6dae44bce8e64a858c06acd190eb98e6e28dfa614aeb4",
-      "size": 31563,
-      "store_count": 30,
-      "updated_at": "2026-12-26T00:00:00Z",
-      "version": "2026.12.26-0e6393a3"
+      "sha256": "2dbb53ebe354d3e0f5b00cdfbae3871a2b3ff063cb2b26185832b9a9874a002d",
+      "size": 37057,
+      "store_count": 33,
+      "updated_at": "2026-12-27T17:20:45Z",
+      "version": "2026.12.28-32979e0c"
     }
   },
   "visible_stores": [
@@ -166,6 +166,31 @@
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
       "updated_at": "2026-12-26T00:00:00Z",
+      "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-008",
+      "name": "摩多摩多（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:14:18Z",
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
@@ -557,6 +582,33 @@
       "box_ids": []
     },
     {
+      "id": "store-sh-028",
+      "name": "三月兽（静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "B1",
+      "address": "上海市静安区西藏北路166号静安大悦城南座",
+      "latitude": 31.2429229,
+      "longitude": 121.4722694,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods",
+        "blind_box"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:14:18Z",
+      "source_count": 3,
+      "observation_count": 1,
+      "box_ids": [
+        "box-pass-52"
+      ]
+    },
+    {
       "id": "store-sh-030",
       "name": "八吉岛（静安大悦城店）",
       "city": "shanghai",
@@ -734,9 +786,9 @@
       "name": "漫魂（迪美M³店）",
       "city": "shanghai",
       "city_name": "上海",
-      "mall": "迪美M³",
-      "floor": "待确认",
-      "address": "上海市普陀区金沙江路118广场迪美M³",
+      "mall": "118广场（迪美M³）",
+      "floor": "1F",
+      "address": "上海市普陀区金沙江路1685号118广场1楼",
       "latitude": 31.2325275,
       "longitude": 121.3786885,
       "coordinate_precision": "mall",
@@ -749,16 +801,42 @@
         "second_hand"
       ],
       "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:20:45Z",
+      "source_count": 5,
+      "observation_count": 3,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-051",
+      "name": "AKIBA GO（百联ZX创趣场B1店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "B1",
+      "address": "上海市黄浦区南京东路340号百联ZX创趣场B1",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-28",
+      "updated_at": "2026-12-27T17:16:42Z",
       "source_count": 3,
       "observation_count": 2,
-      "box_ids": []
+      "box_ids": [
+        "box-pass-54"
+      ]
     }
   ],
-  "pending_store_count": 20,
+  "pending_store_count": 18,
   "freshness": {
-    "confirm-before-visit": 2,
+    "confirm-before-visit": 5,
     "historical": 14,
     "recent": 0,
     "recent-intel": 0

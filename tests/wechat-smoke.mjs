@@ -4,10 +4,13 @@
 //   2) cli auto --project <repo> --auto-port 9420 --trust-project
 //   3) ARKmap_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 // 说明：覆盖附近、城市、搜索、门店详情、来源、关于、投稿 7 页的只读浏览与表单本地交互；
-// 不触发真实云函数调用/投稿发布。
+// 不触发真实云函数调用/投稿发布。断言按实际可见数据动态推导，兼容旧版（百联ZX 6 家、
+// 52.0 关联 2 家、无 54.0）与新版（含 008/028/051、52.0 关联 3 家、54.0 关联 051）等合法数据版本。
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const WS_ENDPOINT = process.env.WECHAT_SMOKE_WS || 'ws://127.0.0.1:9420';
 const AUTOMATOR_DIR = process.env.ARKMAP_AUTOMATOR_DIR || '/tmp/arkmap-automator';
@@ -72,6 +75,47 @@ async function findButtonByText(page, text) {
 
 function normalizeText(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
+}
+
+export function buildSmokeExpectations({ stores = [], boxes = [] } = {}) {
+  const storeList = Array.isArray(stores) ? stores : [];
+  const boxList = Array.isArray(boxes) ? boxes : [];
+  const storeIds = new Set(storeList.map((s) => s && s.id).filter(Boolean));
+  const zxStoreIds = storeList
+    .filter((s) => s && s.mall === '百联ZX创趣场')
+    .map((s) => s.id)
+    .sort();
+  const boxStoreIds = (boxId) =>
+    storeList
+      .filter((s) => s && Array.isArray(s.box_ids) && s.box_ids.includes(boxId))
+      .map((s) => s.id)
+      .sort();
+  const box54StoreIds = boxStoreIds('box-pass-54');
+  return {
+    hasExpanded: ['store-sh-008', 'store-sh-028', 'store-sh-051'].some((id) => storeIds.has(id)),
+    hasStore008: storeIds.has('store-sh-008'),
+    hasStore051: storeIds.has('store-sh-051'),
+    store028Visible: storeIds.has('store-sh-028'),
+    zxStoreIds,
+    zxCount: zxStoreIds.length,
+    box52StoreIds: boxStoreIds('box-pass-52'),
+    box54StoreIds,
+    hasBox54:
+      boxList.some((b) => b && (b.box_no === '54.0' || b.id === 'box-pass-54')) ||
+      box54StoreIds.length > 0,
+  };
+}
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      fs.realpathSync(path.resolve(process.argv[1])) ===
+      fs.realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch (err) {
+    return false;
+  }
 }
 
 async function main() {
@@ -139,9 +183,15 @@ async function main() {
       nearTexts.every((t) => !/undefined|null|NaN/.test(t)),
       '卡片不应出现 undefined/null/NaN'
     );
+    const nearStore050 = nearby.stores.find((s) => s.id === 'store-sh-050');
+    assert.ok(nearStore050, '附近数据应包含 store-sh-050');
+    assert.ok(nearStore050.observation_count >= 2, '漫魂应至少有 2 条目击');
     const card050 = nearTexts.find((t) => t.includes('漫魂（迪美M³店）'));
     assert.ok(card050, '应展示漫魂（迪美M³店）卡片');
-    assert.ok(card050.includes('2 条目击'), '附近卡片应展示目击数量');
+    assert.ok(
+      card050.includes(`${nearStore050.observation_count} 条目击`),
+      '附近卡片应展示目击数量'
+    );
     check(
       '附近页',
       `path=${page.path} city=${normalizeText(await cityName.text())} 可见=${nearby.visibleCount}/${nearby.totalCount} source=${nearby.source} version=${nearby.version} updatedAt=${nearby.updatedAt} 定位入口=无 商圈筛选=${chipTexts.filter((t) => t !== '全部商圈').length}`
@@ -157,6 +207,11 @@ async function main() {
     assert.notEqual(detail050.verifyDateText, '未知');
     assert.match(detail050.updatedText, DATE_RE);
     assert.ok(detail050.observations.length > 0);
+    assert.equal(
+      detail050.observations.length,
+      nearStore050.observation_count,
+      '详情目击数应与附近列表一致'
+    );
     assert.ok(
       detail050.observations.every((o) => o.freshnessLabel !== '超过 30 天，历史信息'),
       '8～30 天目击不应标成历史'
@@ -202,24 +257,51 @@ async function main() {
     page = await waitForPath(mp, 'pages/nearby/nearby');
     await waitForLoaded(page);
 
-    // 1c. 附近页同址聚合：百联ZX 6 家聚合标记，真实 markertap 展开门店选择、点选进详情、筛选联动、回页恢复、单店标记直达
+    // 1c. 附近页同址聚合：百联ZX 聚合同址门店（旧版 6 家；新版含 008/051 为 8 家），
+    // 真实 markertap 展开门店选择、点选进详情、筛选联动、回页恢复、单店标记直达
     {
       const nearData = await page.data();
+      const expectations = buildSmokeExpectations({ stores: nearData.stores });
       assert.equal(nearData.markerGroups.length, nearData.markers.length, '标记与聚合组一一对应');
       assert.ok(nearData.markerGroups.length < nearData.stores.length, '同址门店应聚合为更少标记');
       const zxGroup = nearData.markerGroups.find(
-        (g) => g.title === '百联ZX创趣场' && g.count === 6
+        (g) => g.title === '百联ZX创趣场' && g.count === expectations.zxCount
       );
-      assert.ok(zxGroup, '百联ZX 6 家应聚合同一位置');
+      assert.ok(
+        zxGroup,
+        `百联ZX ${expectations.zxCount} 家应聚合同一位置`
+      );
       assert.deepEqual(
         zxGroup.stores.map((s) => s.id).sort(),
-        ['store-sh-001', 'store-sh-002', 'store-sh-003', 'store-sh-004', 'store-sh-005', 'store-sh-006'],
-        '聚合组应包含百联ZX 6 家门店'
+        expectations.zxStoreIds,
+        '聚合组应包含当前可见的百联ZX 门店'
       );
+      // 新版数据：008 摩多摩多、051 AKIBA GO 可见且同址聚合；旧版允许不含
+      if (expectations.hasStore008) {
+        assert.ok(expectations.zxStoreIds.includes('store-sh-008'), '新版百联ZX 应包含 store-sh-008');
+      }
+      if (expectations.hasStore051) {
+        assert.ok(expectations.zxStoreIds.includes('store-sh-051'), '新版百联ZX 应包含 store-sh-051');
+      }
+      // 静安 028 可见（旧版可能缺失）
+      if (expectations.store028Visible) {
+        assert.ok(
+          nearData.stores.some((s) => s.id === 'store-sh-028'),
+          '新版附近数据应包含静安大悦城 store-sh-028'
+        );
+        assert.ok(
+          nearData.mallFilters.some((f) => f.value === '静安大悦城（南座）'),
+          '新版应提供静安大悦城南座商圈筛选项'
+        );
+      }
+      const zxCount = expectations.zxCount;
       const zxMarker = nearData.markers.find((m) => m.id === zxGroup.id);
       assert.ok(zxMarker, '应存在对应聚合标记');
-      assert.equal(zxMarker.label && zxMarker.label.content, '6', '聚合标记应展示门店数量');
-      assert.ok(zxMarker.callout && zxMarker.callout.content.includes('6家门店'), '聚合气泡应提示门店数');
+      assert.equal(zxMarker.label && zxMarker.label.content, String(zxCount), '聚合标记应展示门店数量');
+      assert.ok(
+        zxMarker.callout && zxMarker.callout.content.includes(`${zxCount}家门店`),
+        '聚合气泡应提示门店数'
+      );
       const mapEl = await waitForElement(page, 'map');
       assert.ok(mapEl, '附近页应渲染地图组件');
       // 真实 markertap 事件（detail.markerId）：展开门店选择，不直接跳转
@@ -229,14 +311,17 @@ async function main() {
         return d.groupPanelOpen && d.selectedGroup ? d : null;
       }, { timeout: 3000 });
       assert.equal((await mp.currentPage()).path, 'pages/nearby/nearby', '多店标记不应直接进入门店详情');
-      assert.equal(opened.selectedGroup.count, 6, '门店选择应展示 6 家');
+      assert.equal(opened.selectedGroup.count, zxCount, `门店选择应展示 ${zxCount} 家`);
       assert.equal(opened.selectedGroup.title, '百联ZX创趣场');
       const panel = await waitForElement(page, '.group-panel');
       const panelText = normalizeText(await panel.text());
-      assert.ok(panelText.includes('百联ZX创趣场 · 6 家门店'), '面板标题应展示商圈与门店数');
+      assert.ok(
+        panelText.includes(`百联ZX创趣场 · ${zxCount} 家门店`),
+        '面板标题应展示商圈与门店数'
+      );
       assert.ok(panelText.includes('收起'), '面板应可收起');
       const groupItems = await page.$$('.group-item');
-      assert.equal(groupItems.length, 6, '门店选择应逐家列出 6 家门店');
+      assert.equal(groupItems.length, zxCount, `门店选择应逐家列出 ${zxCount} 家门店`);
       const groupItemTexts = await Promise.all(
         groupItems.map(async (el) => normalizeText(await el.text()))
       );
@@ -260,8 +345,11 @@ async function main() {
       page = await waitForPath(mp, 'pages/nearby/nearby');
       const backData = await waitForLoaded(page);
       assert.equal(backData.groupPanelOpen, false, '返回附近页后应关闭旧门店选择');
-      assert.equal(backData.markerGroups.find((g) => g.title === '百联ZX创趣场').count, 6);
-      // 商圈筛选：百联ZX 只剩 1 个聚合标记（6 家）
+      assert.equal(
+        backData.markerGroups.find((g) => g.title === '百联ZX创趣场').count,
+        zxCount
+      );
+      // 商圈筛选：百联ZX 只剩 1 个聚合标记（当前可见全部门店）
       const mallChipsAgain = await page.$$('.filter-bar .chip');
       let zxChip = null;
       for (const chip of mallChipsAgain) {
@@ -276,9 +364,9 @@ async function main() {
         const d = await page.data();
         return d.mallFilter === '百联ZX创趣场' && d.loading === false ? d : null;
       }, { timeout: 3000 });
-      assert.equal(filtered.visibleCount, 6, '百联ZX 筛选后应显示 6 家');
+      assert.equal(filtered.visibleCount, zxCount, `百联ZX 筛选后应显示 ${zxCount} 家`);
       assert.equal(filtered.markerGroups.length, 1, '百联ZX 筛选后应只有 1 个聚合标记');
-      assert.equal(filtered.markerGroups[0].count, 6);
+      assert.equal(filtered.markerGroups[0].count, zxCount);
       // 筛选后点聚合标记展开，再切换筛选应关闭门店选择
       const mapEl2 = await waitForElement(page, 'map');
       await mapEl2.trigger('markertap', { markerId: filtered.markerGroups[0].id });
@@ -306,7 +394,7 @@ async function main() {
       await waitForLoaded(page);
       check(
         '附近页-同址聚合',
-        `聚合组=${nearData.markerGroups.length}/${nearData.markers.length} 百联ZX=${zxGroup.count}家 门店选择=${groupItems.length}项 点选详情=${firstStore.id} 筛选后聚合=1/6 单店直达=${singleGroup.stores[0].id}`
+        `聚合组=${nearData.markerGroups.length}/${nearData.markers.length} 百联ZX=${zxGroup.count}家 门店选择=${groupItems.length}项 点选详情=${firstStore.id} 筛选后聚合=1/${zxCount} 单店直达=${singleGroup.stores[0].id}`
       );
     }
 
@@ -483,6 +571,22 @@ async function main() {
     const boxStores = await page.data('boxStores');
     assert.ok(selectedBox && selectedBox.name.includes('52.0'));
     assert.ok(boxStores.length >= 1);
+    const boxStoresData = await page.data();
+    const allStores = boxStoresData.allStores || [];
+    const allBoxes = boxStoresData.allBoxes || [];
+    const boxExpectations = buildSmokeExpectations({ stores: allStores, boxes: allBoxes });
+    assert.ok(boxExpectations.box52StoreIds.length >= 1, '52.0 应至少关联 1 家可见门店');
+    assert.deepEqual(
+      boxStores.map((s) => s.id).sort(),
+      boxExpectations.box52StoreIds,
+      '52.0 关联门店应与可见门店数据一致'
+    );
+    if (boxExpectations.store028Visible) {
+      assert.ok(
+        boxStores.some((s) => s.id === 'store-sh-028'),
+        '新版 52.0 关联门店应包含静安大悦城 store-sh-028'
+      );
+    }
     const selectedBoxEl = await waitForElement(page, '.selected-box');
     assert.ok(selectedBoxEl, '应展示盒号关联门店区块');
     assert.ok(
@@ -491,8 +595,44 @@ async function main() {
     );
     check(
       '搜索页-盒号',
-      `mode=box 查询=52.0 命中=${boxes.length} 选中=${selectedBox.name} 关联门店=${boxStores.length} 核验日期=不展示`
+      `mode=box 查询=52.0 命中=${boxes.length} 选中=${selectedBox.name} 关联门店=${boxStores.length}(${boxStores.map((s) => s.id).join('/')}) 核验日期=不展示`
     );
+
+    // 5b. 盒号 54.0：新版目录存在时，应关联 store-sh-051（AKIBA GO B1）；旧版无 54.0 时明确跳过
+    if (boxExpectations.hasBox54) {
+      const clear54Btn = await page.$('.clear-btn');
+      if (clear54Btn) {
+        await clear54Btn.tap();
+        await waitFor(async () => (await page.data('query')) === '', { timeout: 3000 });
+      }
+      await (await page.$('.search-input')).input('54.0');
+      await waitFor(async () => (await page.data('query')) === '54.0', { timeout: 3000 });
+      const boxes54 = await page.data('boxes');
+      assert.ok(boxes54.length >= 1, '搜索盒号 54.0 应命中');
+      const box54Card = await waitForElement(page, '.card-press');
+      assert.ok(box54Card, '应存在 54.0 盒号卡片');
+      await box54Card.tap();
+      await waitFor(async () => (await page.data('selectedBox')) != null, { timeout: 3000 });
+      const selectedBox54 = await page.data('selectedBox');
+      const box54Stores = await page.data('boxStores');
+      assert.ok(selectedBox54 && selectedBox54.name.includes('54.0'));
+      assert.ok(box54Stores.length >= 1, '54.0 应至少关联 1 家门店');
+      assert.deepEqual(
+        box54Stores.map((s) => s.id).sort(),
+        boxExpectations.box54StoreIds,
+        '54.0 关联门店应与可见门店数据一致'
+      );
+      assert.ok(
+        box54Stores.some((s) => s.id === 'store-sh-051'),
+        '54.0 关联门店应包含 store-sh-051（AKIBA GO B1）'
+      );
+      check(
+        '搜索页-盒号54.0',
+        `mode=box 查询=54.0 命中=${boxes54.length} 选中=${selectedBox54.name} 关联门店=${box54Stores.length}(${box54Stores.map((s) => s.id).join('/')})`
+      );
+    } else {
+      console.log('[smoke] skip - 搜索页-盒号54.0 :: 当前数据版本无 54.0 目录条目');
+    }
 
     // 6. 来源页：统计与分级说明在“更多说明”中折叠
     await mp.switchTab('/pages/sources/sources');
@@ -758,7 +898,9 @@ async function main() {
   console.log('[smoke] PASS ' + results.length + ' checks');
 }
 
-main().catch((err) => {
-  console.error('[smoke] FAIL :: ' + (err && err.stack ? err.stack : err));
-  process.exitCode = 1;
-});
+if (isMainModule()) {
+  main().catch((err) => {
+    console.error('[smoke] FAIL :: ' + (err && err.stack ? err.stack : err));
+    process.exitCode = 1;
+  });
+}

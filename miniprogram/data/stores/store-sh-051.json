@@ -1,0 +1,112 @@
+{
+  "id": "store-sh-051",
+  "name": "AKIBA GO（百联ZX创趣场B1店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX创趣场",
+  "floor": "B1",
+  "address": "上海市黄浦区南京东路340号百联ZX创趣场B1",
+  "latitude": 31.2370814,
+  "longitude": 121.4832523,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:16:42Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0等当日现货",
+      "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+      "author": "百联ZX创趣场（公开公告）",
+      "published_at": "2026-12-14",
+      "accessed_at": "2026-12-28",
+      "note": "公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，非实地核实，不代表当前库存。"
+    },
+    {
+      "type": "official_account",
+      "title": "百联ZX创趣场公告：AKIBA GO B1 甜点与天使周边上新",
+      "url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
+      "author": "百联ZX创趣场（公开公告）",
+      "published_at": "2026-12-02",
+      "accessed_at": "2026-12-28",
+      "note": "同账号同店公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，非实地核实，不代表当前库存。"
+    },
+    {
+      "type": "web_note",
+      "title": "玩家公开笔记：确认百联ZX B1 AKIBA GO与通行证",
+      "url": "https://www.xiaohongshu.com/explore/69ee08750000000036019671",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家2026-05-02编辑的公开笔记（编辑日，非到店日）确认同地址B1 AKIBA GO与通行证；非当日库存。"
+    }
+  ],
+  "notes": "商场公开公告与独立玩家笔记确认B1 AKIBA GO；2026-12-14公告记录当日通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；非实地核实，不代表当前库存。",
+  "observations": [
+    {
+      "id": "obs-sh-018",
+      "store_id": "store-sh-051",
+      "box_ids": [
+        "box-pass-54"
+      ],
+      "product_types": [
+        "pass",
+        "official_goods"
+      ],
+      "observed_at": "2026-12-14",
+      "source_type": "official_account",
+      "source_title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0等当日现货",
+      "source_url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+      "source_author": "百联ZX创趣场（公开公告）",
+      "verification": "community-reported",
+      "freshness": "confirm-before-visit",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "商场公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，非实地核实，不代表当前库存。"
+    },
+    {
+      "id": "obs-sh-019",
+      "store_id": "store-sh-051",
+      "box_ids": [],
+      "product_types": [
+        "official_goods"
+      ],
+      "observed_at": "2026-12-02",
+      "source_type": "official_account",
+      "source_title": "百联ZX创趣场公告：AKIBA GO B1 甜点与天使周边上新",
+      "source_url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
+      "source_author": "百联ZX创趣场（公开公告）",
+      "verification": "community-reported",
+      "freshness": "confirm-before-visit",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，非实地核实，不代表当前库存。"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "box-pass-54",
+      "series": "通行认证",
+      "box_no": "54.0",
+      "name": "明日方舟 通行认证54.0（怪奇梦魇系列）",
+      "product_type": "pass",
+      "status": "on_sale",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "2026-12-14商场公开公告记录B1 AKIBA GO当日通行证54.0怪奇梦魇系列现货；具体发售日、规格与名单未确认。",
+      "sources": [
+        {
+          "type": "official_account",
+          "title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0怪奇梦魇系列现货",
+          "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+          "author": "百联ZX创趣场（公开公告）",
+          "published_at": "2026-12-14",
+          "accessed_at": "2026-12-28",
+          "note": "公开公告记录2026-12-14当日通行证54.0（怪奇梦魇系列）现货；仅代表当日，非实地核实。"
+        }
+      ]
+    }
+  ]
+}

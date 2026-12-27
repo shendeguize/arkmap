@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createWxMock,
   flush,
+  loadBundled,
   loadMiniModule,
   loadPage,
 } from './helpers/miniprogram-harness.mjs';
@@ -94,7 +95,7 @@ test('用户界面：城市页仅保留切换与刷新提示且不暴露内部�
   });
   page.onLoad();
   await flush(3);
-  assert.equal(page.data.cities[0].updatedAt, '2026-12-26');
+  assert.equal(page.data.cities[0].updatedAt, loadBundled().cities.shanghai.updated_at.slice(0, 10));
   assert.equal(page.data.version, undefined);
   assert.equal(page.data.source, undefined);
   page.clearCache();

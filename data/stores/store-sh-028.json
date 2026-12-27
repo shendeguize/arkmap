@@ -17,9 +17,9 @@
     "official_goods",
     "blind_box"
   ],
-  "verification": "community-reported",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:14:18Z",
   "sources": [
     {
       "type": "web_note",
@@ -29,7 +29,22 @@
       "published_at": "2026-07-10",
       "accessed_at": "2026-12-26",
       "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+    },
+    {
+      "type": "web_note",
+      "title": "小红书笔记：静安大悦城三月兽明日方舟通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64",
+      "accessed_at": "2026-12-28",
+      "note": "公开笔记称在静安大悦城三月兽见到明日方舟通行证；页面显示 2026-10-31 编辑，编辑日不是精确到店日。"
+    },
+    {
+      "type": "player_report",
+      "title": "小红书玩家笔记：静安大悦城三月兽与百联摩多摩多通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "published_at": "2026-09-27",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家笔记称在静安大悦城三月兽和南京东路百联摩多摩多抽通行证。"
     }
   ],
-  "notes": "S13 称南座B1有三月兽；三月兽官方微博称通行认证52.0登陆全国线下门店（S17 作为目击来源）。"
+  "notes": "S13 称南座B1有三月兽；三月兽官方微博称通行认证52.0登陆全国线下门店（S17 作为目击来源）；另有 2026-10-31 编辑的小红书笔记与 2026-09-27 独立玩家笔记作为近期公开来源（编辑日不等同精确到店日，库存以现场为准）。"
 }

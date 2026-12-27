@@ -119,10 +119,12 @@ test('手动浏览：附近页地图/列表/筛选/商圈/图鉴入口联动', a
   assert.equal(page.data.mallFilter, 'all');
 
   // 多店标记点击展开门店选择，不直接进入单店；单店标记点击直达
-  page.onMarkerTap({ markerId: 0 });
+  const multiIndex = page.data.markerGroups.findIndex((g) => g.count > 1);
+  assert.ok(multiIndex >= 0, '真实数据应存在多店聚合位置');
+  page.onMarkerTap({ markerId: multiIndex });
   assert.equal(calls.navigateTo.length, 0, '多店聚合标记不应直接跳转门店');
   assert.equal(page.data.groupPanelOpen, true);
-  assert.equal(page.data.selectedGroup.count, page.data.markerGroups[0].count);
+  assert.equal(page.data.selectedGroup.count, page.data.markerGroups[multiIndex].count);
   const singleIndex = page.data.markerGroups.findIndex((g) => g.count === 1);
   page.onMarkerTap({ markerId: singleIndex });
   assert.match(calls.navigateTo[0].url, /^\/pages\/store\/store\?id=/);

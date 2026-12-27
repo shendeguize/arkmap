@@ -17,7 +17,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData, writeJson, sha256, scanObjectForPrivacy } from '../lib/io.mjs';
-import { canonicalizeUrl, validatePublicSourceUrl } from './source-follow.mjs';
+import {
+  canonicalizeUrl,
+  isManualOnlyHost,
+  validatePublicSourceUrl,
+} from './source-follow.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(HERE, '../..');
@@ -164,6 +168,15 @@ export async function fetchPublicPage(url, options = {}) {
   const timeoutMs = options.timeoutMs || DEFAULTS.timeoutMs;
   const maxBytes = options.maxBytes || DEFAULTS.maxBytes;
   if (typeof fetchImpl !== 'function') return { ok: false, reason: 'fetch 不可用' };
+  let parsedUrl = null;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return { ok: false, reason: '非法 URL' };
+  }
+  if (isManualOnlyHost(parsedUrl.hostname)) {
+    return { ok: false, reason: 'manual_only_platform' };
+  }
   try {
     const res = await fetchImpl(url, {
       method: 'GET',
@@ -258,6 +271,13 @@ function collectStoreSourceUrls(data) {
   const urls = new Set();
   for (const store of data.stores) {
     for (const source of store.sources || []) {
+      let parsed = null;
+      try {
+        parsed = new URL(source.url);
+      } catch {
+        continue;
+      }
+      if (isManualOnlyHost(parsed.hostname)) continue;
       const check = validatePublicSourceUrl(source.url);
       if (check.ok) urls.add(check.url);
     }
@@ -319,6 +339,16 @@ export async function runDiscovery(options = {}) {
   const endpoints = [];
   const seenEndpointIds = new Set();
   for (const endpoint of baseEndpoints) {
+    let endpointHost = '';
+    try {
+      endpointHost = new URL(endpoint.url).hostname;
+    } catch {
+      endpointHost = '';
+    }
+    if (isManualOnlyHost(endpointHost)) {
+      manifestSkips.push({ source: `manifest:${endpoint.id}`, reason: 'manual_only_platform' });
+      continue;
+    }
     const entry = manifestById.get(endpoint.id);
     if (entry) {
       const gate = gateManifestEntry(entry);
@@ -345,6 +375,10 @@ export async function runDiscovery(options = {}) {
     const check = validatePublicSourceUrl(entry.url);
     if (!check.ok) {
       manifestSkips.push({ source: `manifest:${entry.id}`, reason: 'untrusted_host' });
+      continue;
+    }
+    if (isManualOnlyHost(new URL(check.url).hostname)) {
+      manifestSkips.push({ source: `manifest:${entry.id}`, reason: 'manual_only_platform' });
       continue;
     }
     if (endpoints.some((endpoint) => canonicalizeUrl(endpoint.url) === check.url)) {

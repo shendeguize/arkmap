@@ -1,0 +1,45 @@
+{
+  "id": "store-sh-008",
+  "name": "摩多摩多（百联ZX店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX创趣场",
+  "floor": "4F",
+  "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+  "latitude": 31.2370814,
+  "longitude": 121.4832523,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:14:18Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "🎉上海明日方舟吃谷全攻略🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "author": "有志气常笑的插画狮",
+      "published_at": "2024-09-12",
+      "accessed_at": "2026-12-26",
+      "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "player_report",
+      "title": "小红书玩家笔记：静安大悦城三月兽与百联摩多摩多通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "published_at": "2026-09-27",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家笔记称在南京东路百联摩多摩多抽通行证；按百联ZX南京东路地址与店名关联为本店。"
+    }
+  ],
+  "notes": "S3 列于百联ZX 4F；另一家摩多摩多在静安大悦城；2026-09-27 独立玩家笔记称在南京东路百联摩多摩多抽通行证（库存以现场为准）。",
+  "observations": [],
+  "boxes": []
+}

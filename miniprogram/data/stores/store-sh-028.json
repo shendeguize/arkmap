@@ -1,0 +1,96 @@
+{
+  "id": "store-sh-028",
+  "name": "三月兽（静安大悦城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（南座）",
+  "floor": "B1",
+  "address": "上海市静安区西藏北路166号静安大悦城南座",
+  "latitude": 31.2429229,
+  "longitude": 121.4722694,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "official_goods",
+    "blind_box"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:14:18Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "静安大悦城逛吃逛玩攻略：楼层动线+二次元必逛点与夜宵推荐",
+      "url": "https://baijiahao.baidu.com/s?id=1870323280014773186&wfr=spider&for=pc",
+      "author": "诗与远方笔记",
+      "published_at": "2026-07-10",
+      "accessed_at": "2026-12-26",
+      "note": "提到南座B1漫库、三月兽，北座6F广博潮玩，北座8F八吉岛等。"
+    },
+    {
+      "type": "web_note",
+      "title": "小红书笔记：静安大悦城三月兽明日方舟通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64",
+      "accessed_at": "2026-12-28",
+      "note": "公开笔记称在静安大悦城三月兽见到明日方舟通行证；页面显示 2026-10-31 编辑，编辑日不是精确到店日。"
+    },
+    {
+      "type": "player_report",
+      "title": "小红书玩家笔记：静安大悦城三月兽与百联摩多摩多通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "published_at": "2026-09-27",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家笔记称在静安大悦城三月兽和南京东路百联摩多摩多抽通行证。"
+    }
+  ],
+  "notes": "S13 称南座B1有三月兽；三月兽官方微博称通行认证52.0登陆全国线下门店（S17 作为目击来源）；另有 2026-10-31 编辑的小红书笔记与 2026-09-27 独立玩家笔记作为近期公开来源（编辑日不等同精确到店日，库存以现场为准）。",
+  "observations": [
+    {
+      "id": "obs-sh-014",
+      "store_id": "store-sh-028",
+      "box_ids": [
+        "box-pass-52"
+      ],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "freshness": "historical",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "box-pass-52",
+      "series": "通行认证",
+      "box_no": "52.0",
+      "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
+      "product_type": "pass",
+      "status": "on_sale",
+      "release_date": "2026-08-29",
+      "updated_at": "2026-12-26T00:00:00Z",
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
+      "sources": [
+        {
+          "type": "official_account",
+          "title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+          "url": "https://www.sina.cn/news/detail/5337193763833605.html",
+          "author": "三月兽MARCHMONSTER（新浪微博转载）",
+          "published_at": "2026-08-29",
+          "accessed_at": "2026-12-26",
+          "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
+        }
+      ]
+    }
+  ]
+}

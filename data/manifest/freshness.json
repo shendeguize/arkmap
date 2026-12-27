@@ -1,27 +1,27 @@
 {
-  "generated_at": "2026-12-26T11:33:52.150Z",
+  "generated_at": "2026-12-27T17:30:51Z",
   "stale_days": 90,
   "counts": {
-    "stores": 50,
-    "observations": 16,
-    "boxes": 7,
+    "boxes": 8,
     "dormant_stores": 0,
-    "stale_downgraded_this_run": 0
+    "observations": 19,
+    "stale_downgraded_this_run": 0,
+    "stores": 51
   },
   "freshness": {
+    "confirm_before_visit": 5,
+    "historical": 14,
     "recent": 0,
-    "recent_intel": 0,
-    "confirm_before_visit": 2,
-    "historical": 14
+    "recent_intel": 0
   },
   "cities": {
     "shanghai": {
       "name": "上海",
-      "stores": 50,
-      "visible_stores": 30,
-      "community_reported": 20,
+      "stores": 51,
+      "visible_stores": 33,
+      "community_reported": 18,
       "dormant": 0,
-      "observations": 16,
+      "observations": 19,
       "observations_historical": 14
     }
   },

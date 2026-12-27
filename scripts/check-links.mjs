@@ -2,10 +2,28 @@
 /**
  * 可选：检查公开来源链接可访问性，并生成报告。
  * 网络失败不会让工作流失败，只标记 unreachable。
+ * 小红书/微信公众号链接仅人工核验，不发起网络请求，标记 manual_review。
  */
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PATHS } from './lib/constants.mjs';
 import { loadData, writeJson } from './lib/io.mjs';
+
+const MANUAL_REVIEW_HOST_SUFFIXES = ['xiaohongshu.com', 'xhslink.com', 'weixin.qq.com'];
+
+export function isManualReviewHost(hostname) {
+  const host = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!host) return false;
+  return MANUAL_REVIEW_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith('.' + suffix));
+}
+
+export function isManualReviewUrl(raw) {
+  try {
+    return isManualReviewHost(new URL(String(raw).trim()).hostname);
+  } catch {
+    return false;
+  }
+}
 
 function parseArgs(argv) {
   const args = { apply: false, timeout: 8000 };
@@ -16,10 +34,21 @@ function parseArgs(argv) {
   return args;
 }
 
-async function check(url, timeout) {
+export async function check(url, timeout, fetchImpl = globalThis.fetch) {
+  if (isManualReviewUrl(url)) {
+    return {
+      url,
+      ok: false,
+      blocked: false,
+      manual_review: true,
+      status: null,
+      error: 'manual_review_required',
+      ms: 0,
+    };
+  }
   const started = Date.now();
   try {
-    const res = await fetch(url, {
+    const res = await fetchImpl(url, {
       method: 'GET',
       redirect: 'follow',
       signal: AbortSignal.timeout(timeout),
@@ -29,6 +58,7 @@ async function check(url, timeout) {
       url,
       ok: res.ok,
       blocked: [401, 403, 429].includes(res.status),
+      manual_review: false,
       status: res.status,
       ms: Date.now() - started,
     };
@@ -37,11 +67,25 @@ async function check(url, timeout) {
       url,
       ok: false,
       blocked: false,
+      manual_review: false,
       status: null,
       error: String(err.message || err),
       ms: Date.now() - started,
     };
   }
+}
+
+export function buildLinkReport(results, generatedAt = new Date().toISOString()) {
+  const sorted = [...results].sort((a, b) => a.url.localeCompare(b.url));
+  return {
+    generated_at: generatedAt,
+    total: sorted.length,
+    ok: sorted.filter((r) => r.ok).length,
+    blocked: sorted.filter((r) => r.blocked),
+    manual_review: sorted.filter((r) => r.manual_review),
+    unreachable: sorted.filter((r) => !r.ok && !r.blocked && !r.manual_review),
+    results: sorted,
+  };
 }
 
 async function main() {
@@ -63,28 +107,25 @@ async function main() {
     }
   }
   await Promise.all(Array.from({ length: concurrency }, worker));
-  results.sort((a, b) => a.url.localeCompare(b.url));
-  const report = {
-    generated_at: new Date().toISOString(),
-    total: results.length,
-    ok: results.filter((r) => r.ok).length,
-    blocked: results.filter((r) => r.blocked),
-    unreachable: results.filter((r) => !r.ok && !r.blocked),
-    results,
-  };
+  const report = buildLinkReport(results);
   if (args.apply) writeJson(path.join(PATHS.data, 'manifest/link-report.json'), report);
   console.log(
-    `link check: total=${report.total} ok=${report.ok} blocked=${report.blocked.length} unreachable=${report.unreachable.length}`
+    `link check: total=${report.total} ok=${report.ok} blocked=${report.blocked.length} manual=${report.manual_review.length} unreachable=${report.unreachable.length}`
   );
   for (const r of report.blocked.slice(0, 20)) {
     console.log(`  - blocked ${r.url} (${r.status})`);
+  }
+  for (const r of report.manual_review.slice(0, 20)) {
+    console.log(`  - manual review ${r.url} (${r.error})`);
   }
   for (const r of report.unreachable.slice(0, 20)) {
     console.log(`  - ${r.url} (${r.status || r.error})`);
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

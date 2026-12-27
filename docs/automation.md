@@ -100,4 +100,6 @@ go run ./cmd/arkmap check-links --apply
 go run ./cmd/arkmap sync-labels --repo shendeguize/arkmap
 ```
 
+`check-links` 对小红书（`xiaohongshu.com`/`xhslink.com`）与微信公众号（`weixin.qq.com`）来源在发起网络请求前拦截，单独列入报告的 `manual_review`，不计入 `ok`、`blocked` 或 `unreachable`；这些链接由人工核验，其余公开链接仍按原方式检查。
+
 修改 Schema、Actions、脚本属于维护者职责，请通过 PR 审核，不开放给普通数据 Issue 自动发布。

@@ -1,0 +1,20 @@
+{
+  "id": "obs-sh-018",
+  "store_id": "store-sh-051",
+  "box_ids": [
+    "box-pass-54"
+  ],
+  "product_types": [
+    "pass",
+    "official_goods"
+  ],
+  "observed_at": "2026-12-14",
+  "source_type": "official_account",
+  "source_title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0等当日现货",
+  "source_url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+  "source_author": "百联ZX创趣场（公开公告）",
+  "verification": "community-reported",
+  "freshness": "confirm-before-visit",
+  "updated_at": "2026-12-27T17:14:33Z",
+  "notes": "商场公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，非实地核实，不代表当前库存。"
+}

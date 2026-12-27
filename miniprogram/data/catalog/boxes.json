@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.26-0e6393a3",
-  "generated_at": "2026-12-26T16:06:37Z",
+  "version": "2026.12.28-32979e0c",
+  "generated_at": "2026-12-27T17:28:12Z",
   "boxes": [
     {
       "id": "box-pass-24",
@@ -123,6 +123,27 @@
           "published_at": "2026-08-29",
           "accessed_at": "2026-12-26",
           "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
+        }
+      ]
+    },
+    {
+      "id": "box-pass-54",
+      "series": "通行认证",
+      "box_no": "54.0",
+      "name": "明日方舟 通行认证54.0（怪奇梦魇系列）",
+      "product_type": "pass",
+      "status": "on_sale",
+      "updated_at": "2026-12-27T17:14:33Z",
+      "notes": "2026-12-14商场公开公告记录B1 AKIBA GO当日通行证54.0怪奇梦魇系列现货；具体发售日、规格与名单未确认。",
+      "sources": [
+        {
+          "type": "official_account",
+          "title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0怪奇梦魇系列现货",
+          "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+          "author": "百联ZX创趣场（公开公告）",
+          "published_at": "2026-12-14",
+          "accessed_at": "2026-12-28",
+          "note": "公开公告记录2026-12-14当日通行证54.0（怪奇梦魇系列）现货；仅代表当日，非实地核实。"
         }
       ]
     },

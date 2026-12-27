@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -342,24 +343,56 @@ func ApplyIssue(root, eventPath string, apply, noPush bool, now time.Time) (Appl
 }
 
 type LinkCheckResult struct {
-	URL     string `json:"url"`
-	OK      bool   `json:"ok"`
-	Blocked bool   `json:"blocked"`
-	Status  *int   `json:"status"`
-	Error   string `json:"error,omitempty"`
-	MS      int64  `json:"ms"`
+	URL          string `json:"url"`
+	OK           bool   `json:"ok"`
+	Blocked      bool   `json:"blocked"`
+	ManualReview bool   `json:"manual_review,omitempty"`
+	Status       *int   `json:"status"`
+	Error        string `json:"error,omitempty"`
+	MS           int64  `json:"ms"`
 }
 
 type LinkReport struct {
-	GeneratedAt string            `json:"generated_at"`
-	Total       int               `json:"total"`
-	OK          int               `json:"ok"`
-	Blocked     []LinkCheckResult `json:"blocked"`
-	Unreachable []LinkCheckResult `json:"unreachable"`
-	Results     []LinkCheckResult `json:"results"`
+	GeneratedAt  string            `json:"generated_at"`
+	Total        int               `json:"total"`
+	OK           int               `json:"ok"`
+	Blocked      []LinkCheckResult `json:"blocked"`
+	ManualReview []LinkCheckResult `json:"manual_review"`
+	Unreachable  []LinkCheckResult `json:"unreachable"`
+	Results      []LinkCheckResult `json:"results"`
+}
+
+// manualReviewHostSuffixes lists platforms whose links are verified by humans
+// and must never be fetched automatically by link checking (they may require
+// login or block crawlers, so an automated failure would be misleading).
+var manualReviewHostSuffixes = []string{"xiaohongshu.com", "xhslink.com", "weixin.qq.com"}
+
+func isManualReviewHost(hostname string) bool {
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(hostname)), ".")
+	if host == "" {
+		return false
+	}
+	for _, suffix := range manualReviewHostSuffixes {
+		if host == suffix || strings.HasSuffix(host, "."+suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isManualReviewURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	return isManualReviewHost(u.Hostname())
 }
 
 func CheckLinks(root string, apply bool, timeout time.Duration, now time.Time) (LinkReport, error) {
+	return checkLinksWithClient(root, apply, timeout, now, &http.Client{Timeout: timeout})
+}
+
+func checkLinksWithClient(root string, apply bool, timeout time.Duration, now time.Time, client *http.Client) (LinkReport, error) {
 	data, err := LoadData(root)
 	if err != nil {
 		return LinkReport{}, err
@@ -386,7 +419,6 @@ func CheckLinks(root string, apply bool, timeout time.Duration, now time.Time) (
 	}
 	sort.Strings(urls)
 	results := make([]LinkCheckResult, len(urls))
-	client := &http.Client{Timeout: timeout}
 	sem := make(chan struct{}, 5)
 	var wg sync.WaitGroup
 	for i, u := range urls {
@@ -395,6 +427,14 @@ func CheckLinks(root string, apply bool, timeout time.Duration, now time.Time) (
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			if isManualReviewURL(u) {
+				results[i] = LinkCheckResult{
+					URL:          u,
+					ManualReview: true,
+					Error:        "manual_review_required",
+				}
+				return
+			}
 			started := time.Now()
 			req, err := http.NewRequest("GET", u, nil)
 			res := LinkCheckResult{URL: u, MS: time.Since(started).Milliseconds()}
@@ -422,14 +462,17 @@ func CheckLinks(root string, apply bool, timeout time.Duration, now time.Time) (
 	}
 	wg.Wait()
 	report := LinkReport{
-		GeneratedAt: NowISO(now),
-		Total:       len(results),
-		Blocked:     []LinkCheckResult{},
-		Unreachable: []LinkCheckResult{},
-		Results:     results,
+		GeneratedAt:  NowISO(now),
+		Total:        len(results),
+		Blocked:      []LinkCheckResult{},
+		ManualReview: []LinkCheckResult{},
+		Unreachable:  []LinkCheckResult{},
+		Results:      results,
 	}
 	for _, r := range results {
-		if r.OK {
+		if r.ManualReview {
+			report.ManualReview = append(report.ManualReview, r)
+		} else if r.OK {
 			report.OK++
 		} else if r.Blocked {
 			report.Blocked = append(report.Blocked, r)

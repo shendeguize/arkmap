@@ -13,12 +13,13 @@
   "status": "open",
   "arknights_level": "some",
   "product_types": [
+    "pass",
     "official_goods",
     "blind_box"
   ],
-  "verification": "community-reported",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-28",
+  "updated_at": "2026-12-27T17:14:18Z",
   "sources": [
     {
       "type": "web_note",
@@ -28,7 +29,15 @@
       "published_at": "2024-09-12",
       "accessed_at": "2026-12-26",
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "player_report",
+      "title": "小红书玩家笔记：静安大悦城三月兽与百联摩多摩多通行证",
+      "url": "https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef",
+      "published_at": "2026-09-27",
+      "accessed_at": "2026-12-28",
+      "note": "独立玩家笔记称在南京东路百联摩多摩多抽通行证；按百联ZX南京东路地址与店名关联为本店。"
     }
   ],
-  "notes": "S3 列于百联ZX 4F；另一家摩多摩多在静安大悦城。"
+  "notes": "S3 列于百联ZX 4F；另一家摩多摩多在静安大悦城；2026-09-27 独立玩家笔记称在南京东路百联摩多摩多抽通行证（库存以现场为准）。"
 }

@@ -16,6 +16,8 @@ const bundled = require('../miniprogram/data/bundled.js');
 const stores = bundled.cities.shanghai.stores;
 const boxes = bundled.catalog.boxes;
 const cityPkg = bundled.cities.shanghai;
+const BOX52_STORE_IDS = ['store-sh-001', 'store-sh-028', 'store-sh-048'];
+const PASS_BOX_COUNT = boxes.filter((b) => b.series === '通行认证').length;
 
 function storeIds(query) {
   return search.searchStores(stores, query).map((s) => s.id).sort();
@@ -31,9 +33,9 @@ test('52.0 与第52弹两家门店', () => {
   }
   assert.ok(boxIds('52').includes('box-pass-52'));
   const boxStores = search.storesForBox(cityPkg, 'box-pass-52').map((s) => s.id).sort();
-  assert.deepEqual(boxStores, ['store-sh-001', 'store-sh-048']);
+  assert.deepEqual(boxStores, BOX52_STORE_IDS);
   for (const q of ['52.0', '第52弹', '52弹', '通行证 52.0', '通行认证52.0', '三月兽 52.0', '52.0 三月兽']) {
-    assert.deepEqual(storeIds(q), ['store-sh-001', 'store-sh-048'], '门店查询 ' + q);
+    assert.deepEqual(storeIds(q), BOX52_STORE_IDS, '门店查询 ' + q);
   }
 });
 
@@ -95,7 +97,7 @@ test('多词查询 AND 与顺序无关', () => {
 
 test('全半角与标点归一', () => {
   assert.deepEqual(storeIds('百联ＺＸ'), storeIds('百联ZX'));
-  assert.deepEqual(storeIds('５２．０'), ['store-sh-001', 'store-sh-048']);
+  assert.deepEqual(storeIds('５２．０'), BOX52_STORE_IDS);
   assert.deepEqual(boxIds('５２．０'), ['box-pass-52']);
   assert.deepEqual(boxIds('（通行认证）５２．０'), ['box-pass-52']);
   assert.equal(search.normalize('ＡＢＣ　１２３（测试）'), 'abc123测试');
@@ -109,7 +111,7 @@ test('拼音全拼与首字母', () => {
   assert.ok(storeIds('blzx').includes('store-sh-001'));
   assert.ok(storeIds('xinshijiecheng').length > 0);
   assert.ok(storeIds('xsjc').length > 0);
-  assert.deepEqual(boxIds('tongxingrenzheng').length, 7);
+  assert.deepEqual(boxIds('tongxingrenzheng').length, PASS_BOX_COUNT);
   assert.ok(boxIds('txrz').length >= 7);
   assert.deepEqual(boxIds('lapulande'), ['box-pass-44']);
 });
@@ -119,7 +121,7 @@ test('未实现/边界：无意义查询返回空且空查询返回全量', () =
   assert.equal(search.searchBoxes(boxes, '   ').length, boxes.length);
   assert.deepEqual(storeIds('zzzzzz'), []);
   assert.deepEqual(boxIds('不存在的店'), []);
-  assert.deepEqual(storeIds('52.0'), ['store-sh-001', 'store-sh-048']);
+  assert.deepEqual(storeIds('52.0'), BOX52_STORE_IDS);
   assert.equal(aliases.toHalfWidth('１２３ＡＢＣ'), '123ABC');
 });
 
@@ -171,15 +173,16 @@ test('数字查询避免误匹配，地址搜索保留且精确盒号优先', ()
     'store-sh-004',
     'store-sh-005',
     'store-sh-006',
+    'store-sh-008',
   ]);
   assert.deepEqual(storeIds('5F'), ['store-sh-003']);
   // 精确盒号优先于地址/门店名称中的数字
-  assert.deepEqual(storeIds('三月兽 52.0'), ['store-sh-001', 'store-sh-048']);
-  assert.deepEqual(storeIds('52.0 三月兽'), ['store-sh-001', 'store-sh-048']);
+  assert.deepEqual(storeIds('三月兽 52.0'), BOX52_STORE_IDS);
+  assert.deepEqual(storeIds('52.0 三月兽'), BOX52_STORE_IDS);
   // 52 变体在盒号与门店两侧保持同一组结果
   for (const q of ['52', '52.0', '第52弹', '52弹', '５２．０', 'box-pass-52', '通行证 52.0', '通行认证第52弹']) {
     assert.deepEqual(boxIds(q), ['box-pass-52'], '盒号查询 ' + q);
-    assert.deepEqual(storeIds(q), ['store-sh-001', 'store-sh-048'], '门店查询 ' + q);
+    assert.deepEqual(storeIds(q), BOX52_STORE_IDS, '门店查询 ' + q);
   }
 });
 

@@ -46,6 +46,19 @@ function fixtureVersion() {
   return manifest.version;
 }
 
+function fixtureCounts() {
+  const manifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
+  const city = readJson(path.join(SNAPSHOT, 'cities/shanghai.json'));
+  const catalog = readJson(path.join(SNAPSHOT, 'catalog/boxes.json'));
+  return {
+    visibleStores: manifest.counts.visible_stores,
+    boxes: manifest.counts.boxes,
+    cityStores: city.stores.length,
+    cityObservations: city.observations.length,
+    catalogBoxes: catalog.boxes.length,
+  };
+}
+
 function distinctVersion(base, suffix) {
   const date = base.split('-')[0];
   const candidate = `${date}-${suffix}`;
@@ -172,6 +185,7 @@ function snapshotStorage(storage) {
 test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且不命中内置兜底', async (t) => {
   const { site, result } = makeRealSite(t);
   const expectedVersion = fixtureVersion();
+  const counts = fixtureCounts();
   assert.equal(result.version, expectedVersion);
   const { server, requests, baseUrl } = await startStaticServer(site);
   t.after(() => server.close());
@@ -180,16 +194,16 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   assert.equal(report.ok, true, JSON.stringify(report.errors));
   assert.equal(report.dataBaseUrl, `${baseUrl}/map-data`);
   assert.equal(report.version, result.version);
-  assert.equal(report.counts.visible_stores, 30);
-  assert.equal(report.counts.boxes, 7);
+  assert.equal(report.counts.visible_stores, counts.visibleStores);
+  assert.equal(report.counts.boxes, counts.boxes);
   assert.equal(report.catalog.source, 'remote');
   assert.equal(report.catalog.stale, false);
   assert.equal(report.catalog.version, result.version);
-  assert.equal(report.catalog.boxes, 7);
+  assert.equal(report.catalog.boxes, counts.catalogBoxes);
   assert.deepEqual(report.cities, [
-    { city: 'shanghai', source: 'remote', stale: false, version: result.version, stores: 30, observations: 14 },
+    { city: 'shanghai', source: 'remote', stale: false, version: result.version, stores: counts.cityStores, observations: counts.cityObservations },
   ]);
-  assert.equal(report.details.checked, 30);
+  assert.equal(report.details.checked, counts.visibleStores);
   assert.equal(report.details.failed, 0);
   assert.ok(report.checks.every((c) => c.ok));
 
@@ -201,8 +215,8 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   assert.equal(city.manifest.version, result.version);
   assert.equal(city.cityPkg.version, result.version);
   assert.equal(city.catalog.version, result.version);
-  assert.equal(city.cityPkg.stores.length, 30);
-  assert.equal(city.cityPkg.observations.length, 14);
+  assert.equal(city.cityPkg.stores.length, counts.cityStores);
+  assert.equal(city.cityPkg.observations.length, counts.cityObservations);
   const detail = await data.getStoreDetail('store-sh-001');
   assert.equal(detail.source, 'remote');
   assert.equal(detail.stale, false);
@@ -216,7 +230,7 @@ test('真实 Pages 打包数据 + 本地 HTTP：check-map-endpoint 走远程且�
   ]);
   assert.equal(mock.storage.get('arkmap:manifest').data.version, result.version);
 
-  // 本地 HTTP 服务确实收到 manifest/目录/城市/30 家详情请求，且都在 /map-data/ 下。
+  // 本地 HTTP 服务确实收到 manifest/目录/城市/全部门店详情请求，且都在 /map-data/ 下。
   const dataRequests = requests.filter((u) => u.startsWith('/map-data/'));
   assert.ok(dataRequests.includes('/map-data/manifest.json'));
   assert.ok(dataRequests.includes('/map-data/catalog/boxes.json'));
@@ -357,7 +371,7 @@ test('断网缓存、版本更新与恢复：真实 HTTP → 缓存 → 新版�
   assert.equal(cachedCity.manifest.version, onlineV1.manifest.version);
   assert.equal(cachedCity.cityPkg.version, onlineV1.cityPkg.version);
   assert.equal(cachedCity.catalog.version, onlineV1.catalog.version);
-  assert.equal(cachedCity.cityPkg.stores.length, 30);
+  assert.equal(cachedCity.cityPkg.stores.length, fixtureCounts().cityStores);
   const cachedDetail = await offline.data.getStoreDetail('store-sh-001');
   assert.equal(cachedDetail.source, 'cache');
   assert.equal(cachedDetail.stale, true);

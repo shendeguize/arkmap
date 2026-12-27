@@ -1,0 +1,16 @@
+{
+  "id": "obs-sh-017",
+  "store_id": "store-sh-050",
+  "box_ids": [],
+  "product_types": [
+    "pass"
+  ],
+  "observed_at": "2026-11-28",
+  "source_type": "player_report",
+  "source_title": "漫魂迪美M³店独立玩家到店笔记",
+  "source_url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
+  "verification": "community-reported",
+  "updated_at": "2026-12-27T17:20:45Z",
+  "notes": "独立玩家笔记称2026-11-28在店内见兔和泡，非特定盒号；仅代表当日个人目击，不代表当前库存；不公开个人昵称。",
+  "freshness": "confirm-before-visit"
+}
