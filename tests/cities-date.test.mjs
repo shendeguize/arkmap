@@ -18,25 +18,31 @@ const BASE = 'https://cdn.example.test/arkmap';
 
 test('城市页：实际日期按 YYYY-MM-DD 展示，不显示原始 ISO 时间', async () => {
   const { page } = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
+  const expected = loadMiniModule('data/bundled.js').manifest.cities.shanghai.updated_at.slice(0, 10);
+  assert.match(expected, /^\d{4}-\d{2}-\d{2}$/);
   page.onLoad();
   await flush(3);
   assert.equal(page.data.loading, false);
   assert.equal(page.data.cities.length, 1);
-  assert.equal(page.data.cities[0].updatedAt, '2026-12-26');
+  assert.equal(page.data.cities[0].updatedAt, expected);
   assert.doesNotMatch(page.data.cities[0].updatedAt, /T\d{2}:\d{2}/);
 });
 
 test('城市页：缺省日期回退 manifest.generated_at，全部缺失标未知', async () => {
   const first = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
-  loadMiniModule('data/bundled.js').manifest.cities.shanghai.updated_at = '';
+  const bundled = loadMiniModule('data/bundled.js');
+  const fallbackDate = bundled.manifest.generated_at.slice(0, 10);
+  assert.match(fallbackDate, /^\d{4}-\d{2}-\d{2}$/);
+  bundled.manifest.cities.shanghai.updated_at = '';
   first.page.onLoad();
   await flush(3);
-  assert.equal(first.page.data.cities[0].updatedAt, '2026-12-26');
+  assert.equal(first.page.data.cities[0].updatedAt, fallbackDate);
 
   const second = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
-  const bundled = loadMiniModule('data/bundled.js');
-  bundled.manifest.cities.shanghai.updated_at = '';
-  bundled.manifest.generated_at = '';
+  const bundledSecond = loadMiniModule('data/bundled.js');
+  assert.equal(bundledSecond.manifest.generated_at.slice(0, 10), fallbackDate);
+  bundledSecond.manifest.cities.shanghai.updated_at = '';
+  bundledSecond.manifest.generated_at = '';
   second.page.onLoad();
   await flush(3);
   assert.equal(second.page.data.cities[0].updatedAt, '未知');

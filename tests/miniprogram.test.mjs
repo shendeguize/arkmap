@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
@@ -20,8 +20,13 @@ test('小程序本地距离与新鲜度计算', () => {
   const d = geo.haversineKm(31.2370814, 121.4832523, 31.235026, 121.473636);
   assert.ok(d > 0.8 && d < 1.2);
   assert.match(geo.formatDistance(d), /米|公里/);
-  assert.equal(geo.freshness('2026-12-26').key, 'recent');
-  assert.equal(geo.freshness('2024-09-12').key, 'historical');
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 27) });
+  try {
+    assert.equal(geo.freshness('2026-12-26').key, 'recent');
+    assert.equal(geo.freshness('2024-09-12').key, 'historical');
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('小程序本地搜索门店、盒号与盒号关联门店', () => {

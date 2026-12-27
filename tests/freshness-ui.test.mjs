@@ -115,7 +115,9 @@ test('时效展示：附近页断网回退内置时标记可能过期，历史�
   assert.match(storeWxml, /核验日期 \{\{item\.accessedText\}\}/, '来源核验日期保留在详情');
 });
 
-test('时效展示：附近页/搜索页更新时间只展示日期，门店卡不把 8～30 天目击误标为历史', async () => {
+test('时效展示：附近页/搜索页更新时间只展示日期，门店卡不把 8～30 天目击误标为历史', async (t) => {
+  // 固定参考时间，避免随真实日期推移使 2026-11-29 / 2026-12-08 目击超过 30 天
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-27T12:00:00Z') });
   const mock = createWxMock({});
   const nearby = loadPage('pages/nearby/nearby.js', {
     wxMock: mock,
