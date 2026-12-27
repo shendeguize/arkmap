@@ -1,6 +1,7 @@
 import { CITY_NAMES, CITY_PREFIX, CITY_CENTERS } from './constants.mjs';
 import { issuePayloadHash } from './issue.mjs';
 import { uniqueSources, stableStringify, sha256 } from './io.mjs';
+import { exactNameKey } from './validate.mjs';
 
 export function nextId(prefix, ids) {
   let max = 0;
@@ -48,8 +49,10 @@ function appendNote(existing, addition) {
 
 function findStore(stores, submission) {
   if (submission.store_id) return stores.find((s) => s.id === submission.store_id) || null;
+  const key = exactNameKey(submission.name);
+  if (!key) return null;
   const matches = stores.filter(
-    (s) => s.city === submission.city && s.name === submission.name
+    (s) => s.city === submission.city && exactNameKey(s.name) === key
   );
   return matches.length === 1 ? matches[0] : null;
 }

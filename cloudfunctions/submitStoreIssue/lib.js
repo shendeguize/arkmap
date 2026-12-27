@@ -49,7 +49,9 @@ const SOURCE_TYPE_LABELS = {
 };
 
 function todayString(now = new Date()) {
-  return (now instanceof Date ? now : new Date(now)).toISOString().slice(0, 10);
+  const base = now instanceof Date ? now : new Date(now);
+  const shifted = new Date(base.getTime() + 8 * 3600000);
+  return shifted.toISOString().slice(0, 10);
 }
 
 function isValidDateOnly(value) {
@@ -69,10 +71,19 @@ function isValidDateOnly(value) {
 function privacyFindings(text) {
   const out = [];
   if (typeof text !== 'string' || !text) return out;
-  if (/(?<!\d)1[3-9]\d{9}(?!\d)/.test(text)) out.push('手机号');
-  if (/(?<!\d)\d{17}[\dXx](?!\d)/.test(text)) out.push('身份证号');
-  if (/(openid|wxid[_-])/i.test(text)) out.push('OpenID/wxid');
-  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text)) out.push('邮箱');
+  const patterns = [
+    { name: '手机号', re: /(?<!\d)1[3-9][0-9](?:[ -]?[0-9]{4}){2}(?!\d)/ },
+    { name: '身份证号', re: /(?<!\d)[0-9]{17}[0-9Xx](?!\d)/ },
+    {
+      name: 'OpenID/wxid',
+      re: /(wxid[_-]|(?<![A-Za-z0-9])openid(?:[\s:=：_-]+[A-Za-z0-9_-]{6,}|(?![A-Za-z0-9_-]))|(?<![A-Za-z0-9])o[A-Za-z0-9_-]{27,})/i,
+    },
+    { name: 'URL凭据', re: /https?:\/\/[^/\s@]+@[^/\s]+/i },
+    { name: '邮箱', re: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i },
+  ];
+  for (const { name, re } of patterns) {
+    if (re.test(text)) out.push(name);
+  }
   return out;
 }
 
@@ -118,6 +129,10 @@ function validateInput(event, now = new Date()) {
   } else if (typeof e.source_url !== 'string') {
     errors.push('来源链接必须是 http/https 公开链接');
   }
+  if (typeof e.source_url === 'string') {
+    const findings = privacyFindings(e.source_url);
+    if (findings.length) errors.push(`source_url 疑似包含隐私内容（${findings.join('、')}）`);
+  }
   if (typeof e.visited_at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.visited_at)) {
     errors.push('探访日期格式应为 YYYY-MM-DD');
   } else if (!isValidDateOnly(e.visited_at)) {
@@ -143,7 +158,16 @@ function validateInput(event, now = new Date()) {
   }
   if (e.box_nos !== undefined) {
     if (!Array.isArray(e.box_nos) || e.box_nos.length > 10) errors.push('盒号数量过多');
-    else if (e.box_nos.some((b) => typeof b !== 'string' || b.length > 20)) errors.push('盒号格式不合法');
+    else {
+      if (e.box_nos.some((b) => typeof b !== 'string' || b.length > 20)) {
+        errors.push('盒号格式不合法');
+      }
+      for (const b of e.box_nos) {
+        if (typeof b !== 'string') continue;
+        const findings = privacyFindings(b);
+        if (findings.length) errors.push(`box_nos 疑似包含隐私内容（${findings.join('、')}）`);
+      }
+    }
   }
   const hasLatitude = e.latitude !== undefined;
   const hasLongitude = e.longitude !== undefined;

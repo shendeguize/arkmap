@@ -311,3 +311,133 @@ test('投稿 UX：闭店公开字段与后端正文一致（保留载荷，正�
   assert.ok(!/### 补充说明/.test(body), '未填写补充说明时正文不输出该节');
   assert.ok(!/### 盒号/.test(body), '未填写盒号时正文不输出该节');
 });
+
+test('投稿 UX：搬迁预填门店详情后仍不携带旧坐标/旧精度', async () => {
+  const requestHandler = makeBundledRequest();
+  const mock = createWxMock({ cloudResult: { ok: true, issue_number: 901 }, request: requestHandler });
+  const { page, calls } = loadSubmit({
+    wxMock: mock,
+    config: { cloudEnv: 'test-env', dataBaseUrl: '' },
+  });
+  page.onLoad({ type: 'move', storeId: 'store-sh-001', storeName: '三月兽（百联ZX创趣场店）' });
+  await flush(4);
+  assert.equal(page.data.form.latitude, '31.2370814', '详情预填应带出原门店坐标供页面展示');
+  assert.equal(page.data.form.longitude, '121.4832523');
+  page.onFieldInput({ currentTarget: { dataset: { field: 'address' } }, detail: { value: '上海市黄浦区新地址 99 号' } });
+  page.onFieldInput({ currentTarget: { dataset: { field: 'source_url' } }, detail: { value: 'https://example.com/ux-move' } });
+  page.onPrivacyChange({ detail: { value: ['ack'] } });
+  await page.submit();
+  await flush(2);
+  const call = calls.cloud.find((c) => c.type === 'callFunction');
+  assert.ok(call, '应调用云函数');
+  const payload = call.opts.data;
+  assert.equal(payload.type, 'move');
+  assert.equal(payload.address, '上海市黄浦区新地址 99 号');
+  assert.equal(payload.latitude, undefined, '搬迁无坐标时不得携带旧门店纬度');
+  assert.equal(payload.longitude, undefined, '搬迁无坐标时不得携带旧门店经度');
+  assert.equal(payload.coordinate_precision, undefined, '搬迁无坐标时不得携带精度');
+  const lib = createRequire(import.meta.url)('../cloudfunctions/submitStoreIssue/lib.js');
+  assert.deepEqual(lib.validateInput(payload), []);
+  const body = lib.buildIssueBody(payload);
+  assert.ok(!/### 新纬度|### 新经度/.test(body), '搬迁正文不得写入旧门店坐标');
+});
+
+test('投稿 UX：新增门店即使表单残留坐标也不携带坐标/精度', async () => {
+  const mock = createWxMock({ cloudResult: { ok: true, issue_number: 902 } });
+  const { page, calls } = loadSubmit({ wxMock: mock, config: { cloudEnv: 'test-env' } });
+  page.onLoad({ type: 'new-store' });
+  await flush(1);
+  page.setData({
+    'form.latitude': '31.2370814',
+    'form.longitude': '121.4832523',
+    'form.coordinate_precision': 'store',
+  });
+  const set = (field, value) =>
+    page.onFieldInput({ currentTarget: { dataset: { field } }, detail: { value } });
+  set('name', '测试新店');
+  set('address', '上海市黄浦区测试路 1 号');
+  set('source_url', 'https://example.com/ux-new');
+  page.onPrivacyChange({ detail: { value: ['ack'] } });
+  await page.submit();
+  await flush(2);
+  const payload = calls.cloud.find((c) => c.type === 'callFunction').opts.data;
+  assert.equal(payload.latitude, undefined);
+  assert.equal(payload.longitude, undefined);
+  assert.equal(payload.coordinate_precision, undefined);
+});
+
+test('投稿 UX：隐私拦截疑似 OpenID 与带凭据 URL，但放行普通 openid-guide 链接', async () => {
+  const mock = createWxMock({ cloudResult: { ok: true, issue_number: 903 } });
+  const { page, calls } = loadSubmit({ wxMock: mock, config: { cloudEnv: 'test-env' } });
+  page.onLoad({ type: 'new-store' });
+  await flush(1);
+  const set = (field, value) =>
+    page.onFieldInput({ currentTarget: { dataset: { field } }, detail: { value } });
+  set('name', '测试新店');
+  set('address', '上海市黄浦区测试路 1 号');
+  page.onPrivacyChange({ detail: { value: ['ack'] } });
+
+  for (const url of [
+    'https://user:pass@example.com/note',
+    'https://user@example.com/note',
+    'https://example.com/oABCDEFGHIJKLMNOPQRSTUVWXYZ12',
+  ]) {
+    set('source_url', url);
+    const errors = page.validate();
+    assert.ok(errors.some((e) => e.includes('隐私')), `${url} 应被隐私拦截`);
+  }
+  for (const notes of [
+    '用户 openid: abc123456789',
+    'wxid_abc123',
+    'oABCDEFGHIJKLMNOPQRSTUVWXYZ12',
+  ]) {
+    set('source_url', 'https://example.com/openid-guide');
+    set('notes', notes);
+    assert.ok(page.validate().some((e) => e.includes('OpenID')), `${notes} 应判为 OpenID/wxid`);
+  }
+  set('notes', '普通说明');
+  set('source_url', 'https://example.com/openid-guide');
+  assert.deepEqual(page.validate(), [], '普通 openid-guide 链接应允许提交');
+  await page.submit();
+  await flush(2);
+  assert.equal(calls.cloud.filter((c) => c.type === 'callFunction').length, 1);
+});
+
+test('投稿 UX：今天按 UTC+8 计算并同步到表单', async () => {
+  const RealDate = Date;
+  const fixed = Date.UTC(2026, 11, 27, 16, 30, 0); // 上海 2026-12-28 00:30
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixed);
+      else super(...args);
+    }
+    static now() {
+      return fixed;
+    }
+  }
+  globalThis.Date = FakeDate;
+  try {
+    const mock = createWxMock({ cloudResult: { ok: true, issue_number: 904 } });
+    const { page, calls } = loadSubmit({ wxMock: mock, config: { cloudEnv: 'test-env' } });
+    const geo = createRequire(import.meta.url)('../miniprogram/utils/geo.js');
+    assert.equal(geo.todayString(), '2026-12-28');
+    assert.equal(geo.todayString(new RealDate('2026-12-27T15:59:59Z')), '2026-12-27');
+    assert.equal(geo.todayString(new RealDate('2026-12-27T16:00:00Z')), '2026-12-28');
+    page.onLoad({ type: 'new-store' });
+    await flush(1);
+    assert.equal(page.data.today, '2026-12-28');
+    assert.equal(page.data.form.visited_at, '2026-12-28');
+    const set = (field, value) =>
+      page.onFieldInput({ currentTarget: { dataset: { field } }, detail: { value } });
+    set('name', '跨天测试店');
+    set('address', '上海市黄浦区测试路 1 号');
+    set('source_url', 'https://example.com/tz');
+    page.onPrivacyChange({ detail: { value: ['ack'] } });
+    assert.deepEqual(page.validate(), []);
+    await page.submit();
+    await flush(2);
+    assert.equal(calls.cloud.find((c) => c.type === 'callFunction').opts.data.visited_at, '2026-12-28');
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});

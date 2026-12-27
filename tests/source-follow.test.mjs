@@ -270,6 +270,25 @@ test('工作流护栏：只读权限、受信来源、无密钥、无自动发�
   assert.match(text, /concurrency:\n  group: source-follow/);
 });
 
+test('工作流依赖：全新 runner 在运行脚本前以 npm ci --ignore-scripts 安装锁定依赖，不加权限/密钥', () => {
+  const text = fs.readFileSync(path.join(ROOT, '.github/workflows/source-follow.yml'), 'utf8');
+  assert.match(text, /run: npm ci --ignore-scripts/);
+  assert.match(text, /node-version: 24/);
+  const installAt = text.indexOf('npm ci --ignore-scripts');
+  const followAt = text.indexOf('node scripts/research/follow.mjs');
+  const sourceAt = text.indexOf('node scripts/research/source-follow.mjs');
+  assert.ok(installAt > 0 && followAt > installAt && sourceAt > installAt);
+  assert.ok(installAt < text.indexOf('Restore discovery cursor'));
+  assert.doesNotMatch(text, /npm install|npm i\b|npx |yarn |pnpm /);
+  assert.doesNotMatch(text, /contents:\s*write|issues:\s*write|actions:\s*write|pull-requests:\s*write|id-token:\s*write/);
+  assert.doesNotMatch(text, /secrets\.|GITHUB_TOKEN|GH_TOKEN/);
+  // 锁定依赖存在，clean checkout 可直接 npm ci
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+  assert.ok(lock.lockfileVersion >= 2);
+  assert.ok(lock.packages && lock.packages['node_modules/ajv']);
+  assert.ok(lock.packages && lock.packages['node_modules/ajv-formats']);
+});
+
 // ---- 自动发现（follow.mjs）离线测试 ----
 
 import {
@@ -508,10 +527,228 @@ test('工作流护栏（发现）：6h 定时、只读权限、cache 游标、ar
   assert.match(text, /actions\/upload-artifact@v4/);
   assert.match(text, /--min-interval-hours 6/);
   assert.match(text, /--min-interval-ms 1500/);
-  assert.match(text, /--max-store-urls 5/);
+  assert.match(text, /--max-store-urls 20/);
   assert.match(text, /node scripts\/research\/follow\.mjs/);
   assert.doesNotMatch(text, /run:.*https?:\/\//);
   const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   assert.match(ignore, /follow-inbox\/\*\.private\.json/);
   assert.match(ignore, /\.follow-cursor\//);
+});
+
+test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动重试、覆盖统计', async (t) => {
+  const root = makeDiscoverRoot(t);
+  const cursorPath = path.join(root, '.follow-cursor/state.json');
+  const outputPath = path.join(root, 'out/candidates.json');
+  const storeUrls = [];
+  for (const f of fs.readdirSync(path.join(root, 'data/stores'))) {
+    if (!f.endsWith('.json')) continue;
+    const s = JSON.parse(fs.readFileSync(path.join(root, 'data/stores', f), 'utf8'));
+    for (const src of s.sources || []) storeUrls.push(src.url);
+  }
+  const uniqueCount = new Set(storeUrls).size;
+  let calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.includes('baike.baidu.com')) return mockResponse({ status: 403, body: 'forbidden' });
+    return mockResponse({ status: 200, body: `page:${url}` });
+  };
+  const first = await runDiscovery({
+    root,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    maxStoreUrls: 20,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  // 上限 20 覆盖全部 15 个唯一门店来源 + 1 个官方端点，不遗漏
+  assert.equal(uniqueCount, 15);
+  assert.equal(first.coverage.store_urls_total, 15);
+  assert.equal(first.coverage.store_urls_fetched, 15);
+  assert.equal(first.restricted.length, 1);
+  assert.match(first.restricted[0].url, /baike\.baidu\.com/);
+  assert.equal(first.coverage.store_urls_restricted, 1);
+  assert.equal(first.coverage.store_urls_remaining, 0);
+  assert.equal(first.coverage.official_endpoints_ok, 1);
+  assert.ok(calls.length <= 16);
+
+  // 超过 6 小时后再次运行：403 受限来源不再请求，其余轮转；先最久未查排序稳定
+  calls = [];
+  const second = await runDiscovery({
+    root,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    maxStoreUrls: 20,
+    now: new Date('2026-12-27T18:30:00Z'),
+  });
+  assert.ok(calls.every((u) => !u.includes('baike.baidu.com')));
+  assert.equal(second.restricted.length, 0);
+  assert.equal(second.coverage.store_urls_fetched, 14);
+  assert.equal(second.coverage.store_urls_restricted, 1);
+  assert.equal(second.coverage.store_urls_remaining, 0);
+  const saved = JSON.parse(fs.readFileSync(cursorPath, 'utf8'));
+  assert.equal(saved.sources['store:https://baike.baidu.com/item/%E8%BF%AA%E7%BE%8EM%C2%B3/69854180'].restricted, true);
+});
+
+test('runDiscovery：跟进清单仅允许已核实且 auto_fetch 的受信来源，受限/未核实/未知账号不抓取', async (t) => {
+  const root = makeDiscoverRoot(t);
+  const manifestPath = path.join(root, 'scripts/research/follow-sources.json');
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: 1,
+    sources: [
+      { id: 'ak-official', name: '官网', url: 'https://ak.hypergryph.com/news', status: 'verified', auto_fetch: true, reviewed_at: '2026-12-27', reviewer: 'maintainer', evidence_url: 'https://ak.hypergryph.com/news' },
+      { id: 'unverified-account', name: '未核实账号', url: 'https://www.thepaper.cn/newsDetail_forward_1', status: 'pending', auto_fetch: true },
+      { id: 'restricted-account', name: '受限账号', url: 'https://weibo.com/u/1', status: 'verified', auto_fetch: true, restricted: true, reviewed_at: '2026-12-27', reviewer: 'maintainer', evidence_url: 'https://weibo.com/u/1' },
+      { id: 'untrusted-site', name: '非白名单', url: 'https://evil.example.com/feed', status: 'verified', auto_fetch: true, reviewed_at: '2026-12-27', reviewer: 'maintainer', evidence_url: 'https://evil.example.com/feed' },
+    ],
+  }, null, 2));
+  let calls = [];
+  const report = await runDiscovery({
+    root,
+    cursorPath: path.join(root, '.follow-cursor/state.json'),
+    manifestPath,
+    fetchImpl: async (url) => { calls.push(url); return mockResponse({ status: 200, body: officialHtml([{ cid: '9', title: '通行认证 线下门店', displayTime: 1796184000, brief: '' }]) }); },
+    minIntervalMs: 0,
+    maxStoreUrls: 0,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  assert.deepEqual(calls, ['https://ak.hypergryph.com/news']);
+  assert.equal(report.candidates.length, 1);
+  assert.equal(report.candidates[0].url, 'https://ak.hypergryph.com/news/9');
+  const reasons = report.skipped.map((s) => `${s.source}:${s.reason}`).join('\n');
+  assert.match(reasons, /unverified-account:unverified_account/);
+  assert.match(reasons, /restricted-account:restricted_account/);
+  assert.match(reasons, /untrusted-site:untrusted_host/);
+  assert.equal(report.coverage.manifest_sources_total, 4);
+  assert.equal(report.coverage.manifest_verified, 2);
+  assert.equal(report.coverage.manifest_unverified, 1);
+  assert.equal(report.coverage.manifest_restricted, 1);
+});
+
+test('source-follow：官网候选经人工补证据后允许导入，缺证据被拒；自动候选不直接发布', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const base = {
+    store_id: 'store-sh-001',
+    product_types: ['official_goods'],
+    box_ids: [],
+    observed_at: '2026-12-22',
+    source: {
+      type: 'official_site',
+      title: '《明日方舟》制作组通讯#72期',
+      url: 'https://ak.hypergryph.com/news/2804',
+      published_at: '2026-12-22',
+      note: '官网情报中心公开页面，人工核对后导入',
+    },
+    notes: '人工复核：仅结构化事实与公开链接',
+  };
+  writeBatch(input, 'batch.json', [
+    base,
+    { ...base, observed_at: '2026-12-23', source: { ...base.source, url: 'https://ak.hypergryph.com/news/4912', published_at: undefined } },
+    { ...base, observed_at: '2026-12-24', source: { ...base.source, url: 'https://ak.hypergryph.com/other' } },
+  ]);
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.accepted, 1);
+  assert.equal(report.rejected.length, 2);
+  assert.match(report.rejected.map((r) => r.reason).join('\n'), /published_at/);
+  assert.match(report.rejected.map((r) => r.reason).join('\n'), /\/news/);
+  assert.equal(report.applied, 0);
+  assert.equal(validatePublicSourceUrl('https://ak.hypergryph.com/news/2804').ok, true);
+  assert.equal(validatePublicSourceUrl('https://ak.hypergryph.com/news').ok, true);
+});
+
+test('门店匹配：仅精确唯一名称（格式差异）绑定，模糊/包含名称拒绝，store_id 优先', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const src = (n) => ({
+    type: 'news_article',
+    title: `来源 ${n}`,
+    url: `https://www.thepaper.cn/newsDetail_forward_${n}`,
+  });
+  writeBatch(input, 'batch.json', [
+    // 精确名称（空白、全半角括号、大小写差异）唯一绑定
+    candidate({ store_id: undefined, store_name: ' 广博潮玩(静安大悦城店) ', source: src('7001') }),
+    candidate({ store_id: undefined, store_name: 'goodslove（静安大悦城店）', source: src('7002') }),
+    // 模糊/包含名称不得自动绑定
+    candidate({ store_id: undefined, store_name: '广博潮玩（静安店）', source: src('7003') }),
+    candidate({ store_id: undefined, store_name: '三月兽（百联店）', source: src('7004') }),
+    candidate({ store_id: undefined, store_name: '百联ZX店', source: src('7005') }),
+    // 已验证 store_id 优先：即使名称模糊或指向他店也按 ID 绑定
+    candidate({ store_id: 'store-sh-029', store_name: '不存在的门店XYZ', observed_at: '2026-12-25', source: src('7006') }),
+    candidate({ store_id: 'store-sh-001', store_name: '广博潮玩（静安大悦城店）', source: src('7007') }),
+    // 指定城市但城市不符（当前仅 shanghai）同样拒绝
+    candidate({ store_id: undefined, store_name: '广博潮玩（静安大悦城店）', city: 'beijing', source: src('7008') }),
+  ]);
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.accepted, 4, JSON.stringify(report));
+  assert.deepEqual(
+    report.planned.map((p) => p.store_id),
+    ['store-sh-029', 'store-sh-023', 'store-sh-029', 'store-sh-001']
+  );
+  assert.equal(report.rejected.length, 4);
+  const reasons = report.rejected.map((r) => r.reason).join('\n');
+  assert.match(reasons, /找不到匹配门店/);
+});
+
+test('门店匹配：同名歧义必须填写 store_id，不自动绑定', (t) => {
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const storeDir = path.join(root, 'data/stores');
+  const base = JSON.parse(fs.readFileSync(path.join(storeDir, 'store-sh-029.json'), 'utf8'));
+  fs.writeFileSync(
+    path.join(storeDir, 'store-sh-901.json'),
+    JSON.stringify({ ...base, id: 'store-sh-901' }, null, 2) + '\n'
+  );
+  const src = (n) => ({
+    type: 'news_article',
+    title: `歧义 ${n}`,
+    url: `https://www.thepaper.cn/newsDetail_forward_${n}`,
+  });
+  writeBatch(input, 'batch.json', [
+    candidate({ store_id: undefined, store_name: base.name, source: src('7101') }),
+    candidate({ store_id: 'store-sh-901', store_name: base.name, source: src('7102') }),
+  ]);
+  const report = runSourceFollow({ root, input, apply: false, now: NOW });
+  assert.equal(report.accepted, 1);
+  assert.equal(report.planned[0].store_id, 'store-sh-901');
+  assert.equal(report.rejected.length, 1);
+  assert.match(report.rejected[0].reason, /匹配到多家/);
+});
+
+test('日期：按上海自然日计算今天，边界时刻 observed_at 校验一致', (t) => {
+  // 2026-12-27T16:30Z = 上海 2026-12-28 00:30
+  const root = makeRoot(t);
+  const input = path.join(root, 'inbox');
+  const src = (n) => ({
+    type: 'news_article',
+    title: `日期 ${n}`,
+    url: `https://www.thepaper.cn/newsDetail_forward_${n}`,
+  });
+  writeBatch(input, 'batch.json', [
+    candidate({ observed_at: '2026-12-28', source: src('7201') }),
+    candidate({ observed_at: '2026-12-29', source: src('7202') }),
+  ]);
+  const shanghaiNextDay = runSourceFollow({
+    root,
+    input,
+    apply: false,
+    now: new Date('2026-12-27T16:30:00Z'),
+  });
+  assert.equal(shanghaiNextDay.accepted, 1);
+  assert.equal(shanghaiNextDay.rejected.length, 1);
+  assert.match(shanghaiNextDay.rejected[0].reason, /晚于今天/);
+  assert.equal(shanghaiNextDay.planned[0].observed_at, '2026-12-28');
+
+  // 2026-12-27T15:59:59Z = 上海 2026-12-27 23:59:59，12-28 仍为未来日期
+  const shanghaiSameDay = runSourceFollow({
+    root,
+    input,
+    apply: false,
+    now: new Date('2026-12-27T15:59:59Z'),
+  });
+  assert.equal(shanghaiSameDay.accepted, 0);
+  assert.equal(shanghaiSameDay.rejected.length, 2);
+  assert.ok(shanghaiSameDay.rejected.every((r) => /晚于今天/.test(r.reason)));
 });

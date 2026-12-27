@@ -49,7 +49,7 @@
       </view>
       <view wx:if="{{manualStoreName}}" class="field">
         <view class="field-label">门店名称 *</view>
-        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="填写要关联或更正的门店名称" />
+        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="请填写包含分店名的完整店名" />
       </view>
       <block wx:if="{{form.type === 'update' || form.type === 'move'}}">
         <view class="field">

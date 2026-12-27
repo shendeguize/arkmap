@@ -1,8 +1,8 @@
 <view class="page safe-bottom">
   <view class="lead">
-    arkmap 是玩家整理的《明日方舟》非官方谷店地图。
+    arkmap 是玩家整理的《明日方舟》非官方谷店地图，与鹰角网络及《明日方舟》官方无关。
   </view>
-  <view class="lead-note">信息来自公开来源与玩家投稿，可能过期，到店前请以现场为准。</view>
+  <view class="lead-note">信息来自公开来源与玩家投稿，可能过期；目击不代表实时库存，到店前请先确认。</view>
 
   <view class="card">
     <view class="entries">
@@ -33,9 +33,6 @@
     <view wx:if="{{showMore}}">
       <view class="divider"></view>
       <view class="small">
-        这是非官方玩家工具，与鹰角网络及《明日方舟》官方无关。目击记录不代表实时库存，到店前请先确认。
-      </view>
-      <view class="small" style="margin-top: 10rpx;">
         我们不读取你的当前位置。导航由微信提供。
       </view>
       <view class="small" style="margin-top: 10rpx;">
@@ -44,7 +41,7 @@
       <view class="action-row">
         <view class="action-text">
           <view class="action-title">清理本机数据</view>
-          <view class="small">清理本机数据会删除已选城市、搜索记录和地图缓存，不会删除公开报料。</view>
+          <view class="small">会删除已选城市、搜索记录和地图缓存，不会删除公开报料。</view>
         </view>
         <button class="btn btn-small action-btn" bindtap="clearLocalData">清理</button>
       </view>

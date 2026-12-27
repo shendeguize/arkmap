@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func ReadJSON(path string, v any) error {
@@ -258,7 +259,7 @@ func ParseDateOnly(value string) (time.Time, bool) {
 }
 
 func TodayString(now time.Time) string {
-	return now.UTC().Format("2006-01-02")
+	return now.In(time.FixedZone("UTC+8", 8*60*60)).Format("2006-01-02")
 }
 
 func NowISO(now time.Time) string {
@@ -312,9 +313,10 @@ var privacyPatterns = []struct {
 	name string
 	re   *regexp.Regexp
 }{
-	{"手机号", regexp.MustCompile(`(?:\D|^)1[3-9]\d{9}(?:\D|$)`)},
-	{"身份证号", regexp.MustCompile(`(?:\D|^)\d{17}[\dXx](?:\D|$)`)},
-	{"OpenID/wxid", regexp.MustCompile(`(?i)(openid|wxid[_-]|o[A-Za-z0-9_-]{27})`)},
+	{"手机号", regexp.MustCompile(`(?:^|[^0-9])1[3-9][0-9](?:[ -]?[0-9]{4}){2}(?:[^0-9]|$)`)},
+	{"身份证号", regexp.MustCompile(`(?:^|[^0-9])[0-9]{17}[0-9Xx](?:[^0-9]|$)`)},
+	{"OpenID/wxid", regexp.MustCompile(`(?i)(?:wxid[_-]|(?:^|[^A-Za-z0-9])openid(?:[\s:=：_-]+[A-Za-z0-9_-]{6,}|(?:[^A-Za-z0-9_-]|$))|(?:^|[^A-Za-z0-9])o[A-Za-z0-9_-]{27,})`)},
+	{"URL凭据", regexp.MustCompile(`(?i)https?://[^/\s@]+@[^/\s]+`)},
 	{"邮箱", regexp.MustCompile(`(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}`)},
 }
 
@@ -327,10 +329,14 @@ func PrivacyFindings(text string) []PrivacyFinding {
 		m := p.re.FindString(text)
 		if m != "" {
 			m = strings.TrimSpace(m)
-			// Remove the leading non-digit boundary we consumed for lookbehind emulation.
-			if p.name == "手机号" || p.name == "身份证号" {
-				if len(m) > 0 && (m[0] < '0' || m[0] > '9') {
-					m = m[1:]
+			// Remove the leading non-token boundary we consumed for lookbehind emulation.
+			if p.name == "手机号" || p.name == "身份证号" || p.name == "OpenID/wxid" {
+				if len(m) > 0 {
+					c := m[0]
+					if !(c >= '0' && c <= '9') && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') {
+						_, size := utf8.DecodeRuneInString(m)
+						m = m[size:]
+					}
 				}
 			}
 			if len(m) > 6 {

@@ -11,9 +11,11 @@ const LEVEL_WEIGHT = { main: 0, many: 1, some: 2, formerly: 3, unknown: 4, none:
 const VERIFY_WEIGHT = { reviewed: 0, published: 0, corroborated: 1, dormant: 2 };
 const LEVEL_FILTERS = [
   { value: 'all', label: '全部' },
-  { value: 'some-plus', label: '有方舟谷+' },
-  { value: 'main-many', label: '主营/较多' },
+  { value: 'some-plus', label: '有方舟谷及以上' },
+  { value: 'main-many', label: '主营或方舟谷较多' },
 ];
+const MAX_MARKER_LOCATIONS = 50;
+
 function dateText(value) {
   if (typeof value !== 'string') return '';
   const raw = value.trim();
@@ -30,6 +32,53 @@ function sortStores(stores) {
   });
 }
 
+function coordinateKey(store) {
+  return `${store.latitude},${store.longitude}`;
+}
+
+function groupTitle(stores) {
+  if (stores.length === 1) return stores[0].name;
+  const malls = stores.map((store) => store.mall).filter(Boolean);
+  if (malls.length && malls.every((mall) => mall === malls[0])) return malls[0];
+  return `${stores[0].name}等`;
+}
+
+// 按筛选后门店的实际坐标聚合，不修改、不偏移坐标；保持排序后的首次出现顺序
+function groupStoresByCoordinate(stores) {
+  const groups = [];
+  const byKey = new Map();
+  for (const store of stores) {
+    const key = coordinateKey(store);
+    let group = byKey.get(key);
+    if (!group) {
+      group = {
+        key,
+        latitude: store.latitude,
+        longitude: store.longitude,
+        stores: [],
+        count: 0,
+        title: '',
+      };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.stores.push(store);
+  }
+  for (const group of groups) {
+    group.count = group.stores.length;
+    group.title = groupTitle(group.stores);
+  }
+  return groups;
+}
+
+function closedGroupPatch() {
+  return {
+    selectedGroupKey: '',
+    selectedGroup: null,
+    groupPanelOpen: false,
+  };
+}
+
 Page({
   data: {
     city: config.defaultCity,
@@ -37,6 +86,10 @@ Page({
     stores: [],
     markers: [],
     markerStores: [],
+    markerGroups: [],
+    selectedGroupKey: '',
+    selectedGroup: null,
+    groupPanelOpen: false,
     mapCenter: { lat: 31.2304, lng: 121.4737 },
     mapScale: 12,
     loading: true,
@@ -159,27 +212,51 @@ Page({
     });
     const sorted = sortStores(filtered);
     const mapCenter = this.cityCenter(sorted.length ? sorted : this.allStores || []);
-    const topMarkers = sorted.slice(0, 50);
-    const markers = topMarkers.map((store, index) => ({
-      id: index,
-      latitude: store.latitude,
-      longitude: store.longitude,
-      title: store.name,
-      iconPath: '/assets/marker.png',
-      width: 30,
-      height: 30,
-      callout: {
-        content: store.name,
-        display: 'BYCLICK',
-        padding: 6,
-        borderRadius: 6,
-        fontSize: 12,
-      },
-    }));
+    const markerGroups = groupStoresByCoordinate(sorted)
+      .slice(0, MAX_MARKER_LOCATIONS)
+      .map((group, index) => ({ ...group, id: index }));
+    const markers = markerGroups.map((group) => {
+      const marker = {
+        id: group.id,
+        latitude: group.latitude,
+        longitude: group.longitude,
+        title: group.title,
+        iconPath: '/assets/marker.png',
+        width: 30,
+        height: 30,
+        callout: {
+          content:
+            group.count > 1
+              ? `${group.title} · ${group.count}家门店，点击选择`
+              : group.stores[0].name,
+          display: 'BYCLICK',
+          padding: 6,
+          borderRadius: 6,
+          fontSize: 12,
+        },
+      };
+      if (group.count > 1) {
+        marker.label = {
+          content: String(group.count),
+          color: '#ffffff',
+          fontSize: 11,
+          bgColor: '#1e6b4c',
+          borderRadius: 10,
+          padding: 2,
+          textAlign: 'center',
+          anchorX: 12,
+          anchorY: -6,
+        };
+      }
+      return marker;
+    });
+    const markerStores = markerGroups.map((group) => group.stores[0]);
     this.setData({
       stores: sorted,
       markers,
-      markerStores: topMarkers,
+      markerStores,
+      markerGroups,
+      ...closedGroupPatch(),
       mapCenter,
       visibleCount: sorted.length,
     });
@@ -188,29 +265,67 @@ Page({
   setLevelFilter(e) {
     const value = e.currentTarget.dataset.value;
     if (!value || value === this.data.levelFilter) return;
-    this.setData({ levelFilter: value }, () => this.applyFilters());
+    this.setData({ levelFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
   setMallFilter(e) {
     const value = e.currentTarget.dataset.value;
     if (!value || value === this.data.mallFilter) return;
-    this.setData({ mallFilter: value }, () => this.applyFilters());
+    this.setData({ mallFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
   toggleVerifyFilter() {
     this.setData(
-      { verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified' },
+      { verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified', ...closedGroupPatch() },
       () => this.applyFilters()
     );
   },
 
   clearFilters() {
-    this.setData({ levelFilter: 'all', verifyFilter: 'all', mallFilter: 'all' }, () => this.applyFilters());
+    this.setData(
+      { levelFilter: 'all', verifyFilter: 'all', mallFilter: 'all', ...closedGroupPatch() },
+      () => this.applyFilters()
+    );
+  },
+
+  markerIdFromEvent(e) {
+    if (!e) return undefined;
+    if (e.detail && e.detail.markerId !== undefined) return e.detail.markerId;
+    return e.markerId;
   },
 
   onMarkerTap(e) {
-    const store = (this.data.markerStores || [])[e.markerId];
-    if (store) this.openStoreById(store.id);
+    this.handleMarkerTap(e);
+  },
+
+  onCalloutTap(e) {
+    this.handleMarkerTap(e);
+  },
+
+  handleMarkerTap(e) {
+    const markerId = this.markerIdFromEvent(e);
+    const group = (this.data.markerGroups || [])[markerId];
+    if (!group) return;
+    if (group.count === 1) {
+      this.openStoreById(group.stores[0].id);
+      return;
+    }
+    this.selectGroup(group.key);
+  },
+
+  selectGroup(key) {
+    const group = (this.data.markerGroups || []).find((item) => item.key === key);
+    if (!group) return;
+    this.setData({
+      selectedGroupKey: key,
+      selectedGroup: group,
+      groupPanelOpen: true,
+    });
+  },
+
+  toggleGroupPanel() {
+    if (!this.data.selectedGroup) return;
+    this.setData({ groupPanelOpen: !this.data.groupPanelOpen });
   },
 
   openStore(e) {

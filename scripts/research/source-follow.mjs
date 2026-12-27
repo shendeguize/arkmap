@@ -15,6 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { CITY_PREFIX } from '../lib/constants.mjs';
 import {
@@ -24,6 +25,11 @@ import {
   parseDateOnly,
   daysBetween,
 } from '../lib/io.mjs';
+import { exactNameKey } from '../lib/validate.mjs';
+
+const require = createRequire(import.meta.url);
+// 复用云函数既有的上海自然日 todayString，保持日期口径一致。
+const { todayString } = require('../../cloudfunctions/submitStoreIssue/lib.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(HERE, '../..');
@@ -45,6 +51,7 @@ const TRUSTED_HOSTS = new Set([
   'www.bilibili.com',
   'mall.bilibili.com',
   'detail.youzan.com',
+  'ak.hypergryph.com',
 ]);
 const TRUSTED_HOST_SUFFIXES = ['bilibili.com', 'weibo.com'];
 
@@ -122,6 +129,9 @@ export function validatePublicSourceUrl(raw) {
     return { ok: false, reason: `来源域名不在受信公开来源白名单: ${host}` };
   }
   if (raw.trim().length > 500) return { ok: false, reason: '来源链接超过 500 字符' };
+  if (host === 'ak.hypergryph.com' && !/^\/news(?:\/\d+)?\/?$/.test(url.pathname)) {
+    return { ok: false, reason: '官方情报中心仅允许 /news 公开链接' };
+  }
   const canonical = canonicalizeUrl(url.href);
   if (!canonical || canonical.length > 500) {
     return { ok: false, reason: '来源链接规范化后非法或超过 500 字符' };
@@ -175,11 +185,12 @@ function resolveStore(candidate, data) {
   if (typeof candidate.store_name !== 'string' || !candidate.store_name.trim()) {
     return { reason: '缺少 store_id 或 store_name' };
   }
-  const name = candidate.store_name.trim().toLowerCase();
+  // 复用精确唯一规则：仅格式差异（空白、全半角、大小写）允许绑定，不做模糊/包含匹配。
+  const key = exactNameKey(candidate.store_name);
+  if (!key) return { reason: '缺少 store_id 或 store_name' };
   const matches = data.stores.filter((s) => {
     if (candidate.city && s.city !== candidate.city) return false;
-    const current = String(s.name || '').toLowerCase();
-    return current === name || current.includes(name) || name.includes(current);
+    return exactNameKey(s.name) === key;
   });
   if (matches.length === 1) return { store: matches[0] };
   if (matches.length === 0) return { reason: `找不到匹配门店: ${candidate.store_name}` };
@@ -247,7 +258,7 @@ export function runSourceFollow(options = {}) {
   const inputPath = path.resolve(options.input || path.join(root, 'scripts/research/follow-inbox'));
   const apply = Boolean(options.apply);
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
-  const today = now.toISOString().slice(0, 10);
+  const today = todayString(now);
   const data = loadData(root);
   const entries = readCandidates(inputPath);
   const existingUrls = collectExistingUrls(data);
@@ -345,6 +356,21 @@ export function runSourceFollow(options = {}) {
     if (!urlCheck.ok) {
       reject(urlCheck.reason);
       continue;
+    }
+    if (new URL(urlCheck.url).hostname === 'ak.hypergryph.com') {
+      if (!source.published_at) {
+        reject('官网候选需人工补充 published_at');
+        continue;
+      }
+      const evidence = typeof candidate.notes === 'string' && candidate.notes.trim()
+        ? candidate.notes
+        : typeof source.note === 'string' && source.note.trim()
+          ? source.note
+          : '';
+      if (!evidence) {
+        reject('官网候选需人工补充证据说明（notes 或 source.note）');
+        continue;
+      }
     }
     const privacy = scanObjectForPrivacy({
       store_name: candidate.store_name,

@@ -182,7 +182,7 @@ function makeHarness(options = {}) {
       ARKMAP_SILENT_ERRORS: '1',
       ...(options.env || {}),
     },
-    now: () => NOW,
+    now: options.now || (() => NOW),
     sleep: async () => {},
   });
   return { handler, db, calls };
@@ -699,4 +699,57 @@ test('云函数：finish 遇到 -502004 服务异常时返回暂不可用且不�
   const replay = await makeHarness({ db: inner }).handler.main(baseEvent({ requestId: 'req-finish-502-1' }));
   assert.equal(replay.ok, false);
   assert.equal(replay.code, 'PENDING');
+});
+
+test('云函数：今天按上海自然日计算，且不改变绝对时间 TTL', () => {
+  assert.equal(lib.todayString(new Date('2026-12-27T15:59:59Z')), '2026-12-27');
+  assert.equal(lib.todayString(new Date('2026-12-27T16:00:00Z')), '2026-12-28');
+  assert.equal(lib.todayString(new Date('2026-12-27T00:00:00+08:00')), '2026-12-27');
+  const now = new Date('2026-12-27T16:30:00Z'); // 上海 2026-12-28 00:30
+  assert.deepEqual(lib.validateInput(baseEvent({ visited_at: '2026-12-28' }), now), []);
+  const errors = lib.validateInput(baseEvent({ visited_at: '2026-12-29' }), now);
+  assert.ok(errors.some((e) => e.includes('探访日期不能晚于今天')));
+});
+
+test('云函数：上海 00-08 点投稿按上海自然日通过，TTL 仍为绝对 7 天', async () => {
+  const fixed = new Date('2026-12-27T16:30:00Z'); // 上海 2026-12-28 00:30
+  const db = makeDb();
+  const { handler, calls } = makeHarness({ db, now: () => fixed });
+  const res = await handler.main(baseEvent({ visited_at: '2026-12-28', requestId: 'req-sh-early-1' }));
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 1);
+  const docs = [...db._snapshot('submission_limits').values()];
+  const daily = docs.find((d) => d.day === '2026-12-28');
+  assert.ok(daily, '限流日键应使用上海自然日');
+  for (const doc of docs) {
+    assert.equal(new Date(doc.expireAt).getTime(), fixed.getTime() + 7 * 86400000);
+  }
+});
+
+test('云函数：公开字段中的 OpenID、凭据 URL 与隐私内容被拒绝，openid-guide 放行', async () => {
+  const { handler, calls } = makeHarness();
+  for (const overrides of [
+    { source_url: 'https://user:pass@example.com/note' },
+    { source_url: 'https://user@example.com/note' },
+    { source_url: 'https://example.com/oABCDEFGHIJKLMNOPQRSTUVWXYZ12' },
+    { notes: '用户 openid: abc123456789' },
+    { notes: 'wxid_abc123' },
+    { notes: 'oABCDEFGHIJKLMNOPQRSTUVWXYZ12' },
+    { box_nos: ['wxid_abc123'] },
+  ]) {
+    const res = await handler.main(baseEvent({ requestId: 'req-priv-' + JSON.stringify(overrides).length, ...overrides }));
+    assert.equal(res.ok, false, JSON.stringify(overrides));
+    assert.equal(res.code, 'VALIDATION_FAILED');
+    assert.ok(res.message.includes('隐私'), JSON.stringify(overrides));
+  }
+  assert.equal(calls.length, 0);
+  const ok = await handler.main(
+    baseEvent({
+      requestId: 'req-openid-guide',
+      source_url: 'https://example.com/openid-guide',
+      notes: 'openid-guide 是公开链接路径',
+    })
+  );
+  assert.equal(ok.ok, true);
+  assert.equal(calls.length, 1);
 });

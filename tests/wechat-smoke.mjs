@@ -202,6 +202,114 @@ async function main() {
     page = await waitForPath(mp, 'pages/nearby/nearby');
     await waitForLoaded(page);
 
+    // 1c. 附近页同址聚合：百联ZX 6 家聚合标记，真实 markertap 展开门店选择、点选进详情、筛选联动、回页恢复、单店标记直达
+    {
+      const nearData = await page.data();
+      assert.equal(nearData.markerGroups.length, nearData.markers.length, '标记与聚合组一一对应');
+      assert.ok(nearData.markerGroups.length < nearData.stores.length, '同址门店应聚合为更少标记');
+      const zxGroup = nearData.markerGroups.find(
+        (g) => g.title === '百联ZX创趣场' && g.count === 6
+      );
+      assert.ok(zxGroup, '百联ZX 6 家应聚合同一位置');
+      assert.deepEqual(
+        zxGroup.stores.map((s) => s.id).sort(),
+        ['store-sh-001', 'store-sh-002', 'store-sh-003', 'store-sh-004', 'store-sh-005', 'store-sh-006'],
+        '聚合组应包含百联ZX 6 家门店'
+      );
+      const zxMarker = nearData.markers.find((m) => m.id === zxGroup.id);
+      assert.ok(zxMarker, '应存在对应聚合标记');
+      assert.equal(zxMarker.label && zxMarker.label.content, '6', '聚合标记应展示门店数量');
+      assert.ok(zxMarker.callout && zxMarker.callout.content.includes('6家门店'), '聚合气泡应提示门店数');
+      const mapEl = await waitForElement(page, 'map');
+      assert.ok(mapEl, '附近页应渲染地图组件');
+      // 真实 markertap 事件（detail.markerId）：展开门店选择，不直接跳转
+      await mapEl.trigger('markertap', { markerId: zxGroup.id });
+      const opened = await waitFor(async () => {
+        const d = await page.data();
+        return d.groupPanelOpen && d.selectedGroup ? d : null;
+      }, { timeout: 3000 });
+      assert.equal((await mp.currentPage()).path, 'pages/nearby/nearby', '多店标记不应直接进入门店详情');
+      assert.equal(opened.selectedGroup.count, 6, '门店选择应展示 6 家');
+      assert.equal(opened.selectedGroup.title, '百联ZX创趣场');
+      const panel = await waitForElement(page, '.group-panel');
+      const panelText = normalizeText(await panel.text());
+      assert.ok(panelText.includes('百联ZX创趣场 · 6 家门店'), '面板标题应展示商圈与门店数');
+      assert.ok(panelText.includes('收起'), '面板应可收起');
+      const groupItems = await page.$$('.group-item');
+      assert.equal(groupItems.length, 6, '门店选择应逐家列出 6 家门店');
+      const groupItemTexts = await Promise.all(
+        groupItems.map(async (el) => normalizeText(await el.text()))
+      );
+      assert.ok(
+        groupItemTexts.every((t) => /[0-9]+F|B[0-9]+|待确认/.test(t)),
+        '门店选择应展示楼层信息'
+      );
+      // 点选聚合内门店 -> 进入单店详情
+      const firstStore = zxGroup.stores[0];
+      await groupItems[0].tap();
+      const detailFromGroup = await waitForPath(mp, 'pages/store/store');
+      const groupDetail = await waitForLoaded(detailFromGroup);
+      assert.equal(groupDetail.error, '');
+      assert.equal(groupDetail.id, firstStore.id, '点选聚合门店应进入对应门店详情');
+      assert.ok(groupDetail.store && groupDetail.store.name === firstStore.name);
+      const groupDetailTitle = await waitForElement(detailFromGroup, '.store-title');
+      assert.equal(normalizeText(await groupDetailTitle.text()), firstStore.name);
+      assert.match(groupDetail.verifyDateText, DATE_RE, '聚合点选详情应展示核验日期');
+      // 返回附近页：重新加载后关闭旧门店选择，筛选与聚合仍正确
+      await mp.navigateBack();
+      page = await waitForPath(mp, 'pages/nearby/nearby');
+      const backData = await waitForLoaded(page);
+      assert.equal(backData.groupPanelOpen, false, '返回附近页后应关闭旧门店选择');
+      assert.equal(backData.markerGroups.find((g) => g.title === '百联ZX创趣场').count, 6);
+      // 商圈筛选：百联ZX 只剩 1 个聚合标记（6 家）
+      const mallChipsAgain = await page.$$('.filter-bar .chip');
+      let zxChip = null;
+      for (const chip of mallChipsAgain) {
+        if (normalizeText(await chip.text()) === '百联ZX创趣场') {
+          zxChip = chip;
+          break;
+        }
+      }
+      assert.ok(zxChip, '应存在百联ZX创趣场商圈筛选项');
+      await zxChip.tap();
+      const filtered = await waitFor(async () => {
+        const d = await page.data();
+        return d.mallFilter === '百联ZX创趣场' && d.loading === false ? d : null;
+      }, { timeout: 3000 });
+      assert.equal(filtered.visibleCount, 6, '百联ZX 筛选后应显示 6 家');
+      assert.equal(filtered.markerGroups.length, 1, '百联ZX 筛选后应只有 1 个聚合标记');
+      assert.equal(filtered.markerGroups[0].count, 6);
+      // 筛选后点聚合标记展开，再切换筛选应关闭门店选择
+      const mapEl2 = await waitForElement(page, 'map');
+      await mapEl2.trigger('markertap', { markerId: filtered.markerGroups[0].id });
+      await waitFor(async () => (await page.data('groupPanelOpen')) === true, { timeout: 3000 });
+      const clearLink = await waitForElement(page, '.filter-bar .link');
+      await clearLink.tap();
+      const cleared = await waitFor(async () => {
+        const d = await page.data();
+        return d.mallFilter === 'all' && d.loading === false ? d : null;
+      }, { timeout: 3000 });
+      assert.equal(cleared.groupPanelOpen, false, '切换筛选应关闭门店选择');
+      assert.equal(cleared.visibleCount, cleared.totalCount, '清除筛选后应恢复全部门店');
+      // 单店标记：真实 markertap 直达门店详情
+      const singleGroup = cleared.markerGroups.find((g) => g.count === 1);
+      assert.ok(singleGroup, '应存在单店标记');
+      const mapEl3 = await waitForElement(page, 'map');
+      await mapEl3.trigger('markertap', { markerId: singleGroup.id });
+      const singleDetailPage = await waitForPath(mp, 'pages/store/store');
+      const singleDetail = await waitForLoaded(singleDetailPage);
+      assert.equal(singleDetail.error, '');
+      assert.equal(singleDetail.id, singleGroup.stores[0].id, '单店标记应直达对应门店详情');
+      assert.ok(singleDetail.store && singleDetail.store.name === singleGroup.title);
+      await mp.navigateBack();
+      page = await waitForPath(mp, 'pages/nearby/nearby');
+      await waitForLoaded(page);
+      check(
+        '附近页-同址聚合',
+        `聚合组=${nearData.markerGroups.length}/${nearData.markers.length} 百联ZX=${zxGroup.count}家 门店选择=${groupItems.length}项 点选详情=${firstStore.id} 筛选后聚合=1/6 单店直达=${singleGroup.stores[0].id}`
+      );
+    }
+
     // 2. 城市页：仅保留切换与刷新，不展示版本/数据来源
     const citySwitch = await page.$('.city-switch');
     assert.ok(citySwitch, '附近页应可进入城市页');
@@ -308,10 +416,50 @@ async function main() {
       `path=${page.path} id=${store.id} 名称=${normalizeText(await storeTitle.text())} 目击=${store.observations.length} 来源=${store.sources.length} 盒号=${store.boxes.length} 核验=${store.verifyDateText}`
     );
 
-    // 5. 返回搜索页（盒号模式）
+    // 4b. 门店详情：模玩熊（store-sh-002）历史目击保留客观信息，不展示品质背书
     await mp.navigateBack();
     page = await waitForPath(mp, 'pages/search/search');
     await waitForLoaded(page);
+    page = await mp.navigateTo('/pages/store/store?id=store-sh-002');
+    page = await waitForPath(mp, 'pages/store/store');
+    const detail002 = await waitForLoaded(page);
+    assert.equal(detail002.error, '');
+    assert.equal(detail002.id, 'store-sh-002');
+    assert.ok(detail002.store && detail002.store.name === '模玩熊（Kuma Toys）');
+    const store002Title = await page.$('.store-title');
+    assert.ok(store002Title, '模玩熊详情页应使用 .store-title');
+    assert.equal(normalizeText(await store002Title.text()), '模玩熊（Kuma Toys）');
+    assert.equal(detail002.notesText, '', '采集/整理备注不得展示');
+    assert.equal(detail002.statusLabel, '上次核对时在营', '状态应限定为上次核对时');
+    assert.equal(detail002.observations.length, 1, '应保留 1 条历史目击');
+    const obs002 = detail002.observations[0];
+    assert.equal(obs002.observedText, '2024-09-12', '应保留原始目击日期');
+    assert.equal(obs002.freshnessLabel, '超过 30 天，历史信息', '历史目击应标注历史信息');
+    assert.equal(obs002.sourceTypeLabel, '公开笔记/攻略');
+    assert.equal(obs002.source_title, '🎉上海明日方舟吃谷全攻略🎉');
+    assert.equal(obs002.notesText, '', '宣传评价不得展示');
+    const detail002Root = await page.$('.page');
+    const detail002Text = normalizeText(await detail002Root.text());
+    assert.ok(detail002Text.includes('目击记录'), '应使用“目击记录”标题');
+    assert.ok(!detail002Text.includes('近期目击'), '历史目击不应标为近期目击');
+    assert.ok(detail002Text.includes('目击日期 2024-09-12'), '详情应展示目击日期');
+    assert.ok(detail002Text.includes('超过 30 天，历史信息'), '详情应展示历史时效标签');
+    assert.ok(detail002Text.includes('上次核对时在营'), '详情应展示限定后的门店状态');
+    assert.ok(detail002Text.includes('状态非实时，到店前请先确认'), '详情应保留到店前确认提示');
+    assert.ok(
+      !/品质有保障|原价谷子|商家背书|品质背书/.test(detail002Text),
+      '详情不得展示品质/宣传背书'
+    );
+    assert.ok(!/undefined|null|NaN/.test(detail002Text), '模玩熊详情渲染不应出现 undefined/null/NaN');
+    check(
+      '门店详情-模玩熊历史',
+      `id=${detail002.id} 名称=${normalizeText(await store002Title.text())} 目击=${obs002.observedText}/${obs002.freshnessLabel} 状态=${detail002.statusLabel} 品质背书=不展示`
+    );
+    await mp.navigateBack();
+    page = await waitForPath(mp, 'pages/search/search');
+    await waitForLoaded(page);
+
+    // 5. 返回搜索页（盒号模式）
     const modeButtons = await page.$$('.mode-row .btn');
     assert.equal(modeButtons.length, 2);
     await modeButtons[1].tap();
@@ -398,7 +546,8 @@ async function main() {
     assert.equal(aboutData.generatedAt, undefined, '关于页不再展示生成时间');
     assert.equal(aboutData.source, undefined, '关于页不再展示数据来源');
     let aboutText = normalizeText(await (await page.$('.page')).text());
-    assert.ok(aboutText.includes('arkmap 是玩家整理的《明日方舟》非官方谷店地图。'));
+    assert.ok(aboutText.includes('arkmap 是玩家整理的《明日方舟》非官方谷店地图，与鹰角网络及《明日方舟》官方无关。'));
+    assert.ok(aboutText.includes('目击不代表实时库存，到店前请先确认'), '首屏应保留库存与到店提示');
     assert.ok(!aboutText.includes('数据版本'), '关于页不展示数据版本');
     assert.ok(!/\d{4}\.\d{2}\.\d{2}-[0-9a-f]{8}/.test(aboutText), '关于页不展示数据版本号');
     const entries = await page.$$('.entry');
@@ -419,17 +568,19 @@ async function main() {
     }
     assert.equal(aboutData.showMore, false, '关于页更多说明默认折叠');
     aboutText = normalizeText(await (await page.$('.page')).text());
-    assert.ok(!aboutText.includes('与鹰角网络及《明日方舟》官方无关'), '折叠时隐藏更多说明');
+    assert.ok(aboutText.includes('与鹰角网络及《明日方舟》官方无关'), '首屏应展示非官方关系');
+    assert.ok(aboutText.includes('目击不代表实时库存'), '首屏应展示库存提示');
+    assert.ok(!aboutText.includes('报料会直接公开在 GitHub'), '折叠时隐藏更多说明');
     await (await page.$('.more-head')).tap();
     await waitFor(async () => (await page.data('showMore')) === true, { timeout: 3000 });
     aboutText = normalizeText(await (await page.$('.page')).text());
-    assert.ok(aboutText.includes('这是非官方玩家工具，与鹰角网络及《明日方舟》官方无关'));
     assert.ok(aboutText.includes('报料会直接公开在 GitHub'));
     assert.ok(aboutText.includes('可能包含所选门店的位置'));
     assert.ok(aboutText.includes('请勿填写个人信息'));
     assert.ok(aboutText.includes('审核通过后才会更新地图'));
     assert.ok(aboutText.includes('经处理的账号标识'));
-    assert.ok(aboutText.includes('清理本机数据会删除已选城市、搜索记录和地图缓存'));
+    assert.ok(aboutText.includes('清理本机数据'));
+    assert.ok(aboutText.includes('会删除已选城市、搜索记录和地图缓存'));
     assert.ok(aboutText.includes('不会删除公开报料'));
     assert.ok(aboutText.includes('MIT'));
     assert.ok(aboutText.includes('CC BY 4.0'));

@@ -7,11 +7,21 @@
 .store-head {
   padding: 26rpx;
 }
+.store-head-row {
+  align-items: flex-start;
+}
 .store-title {
+  flex: 1;
+  min-width: 0;
   font-size: 36rpx;
   font-weight: 800;
   line-height: 1.3;
   color: #17201b;
+  word-break: break-word;
+}
+.verify-tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .store-location {
   margin-top: 12rpx;

@@ -18,6 +18,10 @@ const EXPECTED_STORES = bundled.cities.shanghai.store_count;
 const EXPECTED_BOXES = bundled.catalog.boxes.length;
 const EXPECTED_OBSERVATIONS = bundled.cities.shanghai.observation_count;
 
+function uniqueCoordCount(stores) {
+  return new Set(stores.map((s) => `${s.latitude},${s.longitude}`)).size;
+}
+
 test('小程序模拟：附近页加载门店、按等级/核实排序、标记点击跳转详情', async () => {
   const mock = createWxMock({});
   const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
@@ -26,7 +30,8 @@ test('小程序模拟：附近页加载门店、按等级/核实排序、标记�
   assert.equal(page.data.loading, false);
   assert.equal(page.data.cityName, '上海');
   assert.equal(page.data.stores.length, EXPECTED_STORES);
-  assert.equal(page.data.markers.length, EXPECTED_STORES);
+  assert.equal(page.data.markers.length, uniqueCoordCount(page.data.stores));
+  assert.equal(page.data.markerGroups.length, page.data.markers.length);
   assert.equal(page.data.visibleCount, EXPECTED_STORES);
   assert.equal(page.data.totalCount, EXPECTED_STORES);
 
@@ -48,11 +53,13 @@ test('小程序模拟：附近页加载门店、按等级/核实排序、标记�
 
   const firstMarkerStore = page.data.markerStores[0];
   assert.equal(firstMarkerStore.id, page.data.stores[0].id);
-  assert.equal(page.data.markers[0].title, firstMarkerStore.name);
-  page.onMarkerTap({ markerId: 0 });
+  assert.equal(page.data.markers[0].title, page.data.markerGroups[0].title);
+  const singleIndex = page.data.markerGroups.findIndex((g) => g.count === 1);
+  const singleStore = page.data.markerGroups[singleIndex].stores[0];
+  page.onMarkerTap({ markerId: singleIndex });
   assert.equal(calls.navigateTo.length, 1);
   assert.match(calls.navigateTo[0].url, /^\/pages\/store\/store\?id=store-sh-/);
-  assert.ok(calls.navigateTo[0].url.includes(firstMarkerStore.id));
+  assert.ok(calls.navigateTo[0].url.includes(singleStore.id));
 
   page.openStore({ currentTarget: { dataset: { id: 'store-sh-002' } } });
   assert.match(calls.navigateTo[1].url, /store-sh-002/);
@@ -99,7 +106,7 @@ test('小程序模拟：无定位数据时仍可按商圈手选筛选并进入�
   assert.ok(page.data.stores.length > 0 && page.data.stores.length < EXPECTED_STORES);
   assert.ok(page.data.stores.every((s) => s.mall === mall));
   assert.equal(page.data.visibleCount, page.data.stores.length);
-  assert.equal(page.data.markers.length, page.data.stores.length);
+  assert.equal(page.data.markers.length, uniqueCoordCount(page.data.stores));
   assert.equal(page.data.totalCount, EXPECTED_STORES);
   assert.equal(calls.getLocation.length, 0);
   page.goCities();
@@ -218,7 +225,7 @@ test('小程序模拟：筛选无结果时展示空态并保留地图中心回�
   page.clearFilters();
   assert.equal(page.data.mallFilter, 'all');
   assert.equal(page.data.stores.length, EXPECTED_STORES);
-  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+  assert.equal(page.data.markers.length, Math.min(uniqueCoordCount(page.data.stores), 50));
 });
 
 test('小程序模拟：商圈筛选后地图中心与标记随结果同步', async () => {
@@ -228,15 +235,24 @@ test('小程序模拟：商圈筛选后地图中心与标记随结果同步', as
   const mall = page.data.mallFilters[1].value;
   page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
   assert.ok(page.data.stores.length > 0);
-  assert.equal(page.data.markers.length, page.data.stores.length);
-  assert.deepEqual(page.data.markerStores.map((s) => s.id), page.data.stores.map((s) => s.id));
+  assert.equal(page.data.markers.length, uniqueCoordCount(page.data.stores));
+  const expectedFirstIds = [];
+  const seen = new Set();
+  for (const store of page.data.stores) {
+    const key = `${store.latitude},${store.longitude}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      expectedFirstIds.push(store.id);
+    }
+  }
+  assert.deepEqual(page.data.markerStores.map((s) => s.id), expectedFirstIds);
   const center = page.cityCenter(page.data.stores);
   assert.ok(Math.abs(page.data.mapCenter.lat - center.lat) < 1e-9);
   assert.ok(Math.abs(page.data.mapCenter.lng - center.lng) < 1e-9);
   page.clearFilters();
   const allCenter = page.cityCenter(page.data.stores);
   assert.ok(Math.abs(page.data.mapCenter.lat - allCenter.lat) < 1e-9);
-  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+  assert.equal(page.data.markers.length, Math.min(uniqueCoordCount(page.data.stores), 50));
 });
 
 test('小程序模拟：标记最多 50 个且按筛选排序映射到门店', async () => {
@@ -255,6 +271,8 @@ test('小程序模拟：标记最多 50 个且按筛选排序映射到门店', a
       verification: 'corroborated',
       trusted: true,
       last_verified_at: '2026-12-26',
+      latitude: 31 + i * 0.01,
+      longitude: 121 + i * 0.01,
     });
   }
   page.allStores = many;

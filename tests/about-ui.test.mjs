@@ -19,7 +19,7 @@ function findDataModule() {
 }
 
 test('关于页：主次结构、四个入口与无开发信息', async () => {
-  assert.match(WXML, /class="lead">\s*arkmap 是玩家整理的《明日方舟》非官方谷店地图。\s*<\/view>/);
+  assert.match(WXML, /class="lead">\s*arkmap 是玩家整理的《明日方舟》非官方谷店地图，与鹰角网络及《明日方舟》官方无关。\s*<\/view>/);
   const entries = WXML.match(/class="entry"/g) || [];
   assert.equal(entries.length, 4);
   for (const label of ['隐私政策', '用户协议', '纠错、反馈与撤下', '版权与许可']) {
@@ -59,9 +59,8 @@ test('关于页：展开说明精简且保留必要披露', () => {
 
 test('关于页：文案与当前实际行为一致，保留必要披露', () => {
   for (const required of [
-    /非官方/,
-    /这是非官方玩家工具，与鹰角网络及《明日方舟》官方无关/,
-    /目击记录不代表实时库存/,
+    /非官方谷店地图，与鹰角网络及《明日方舟》官方无关/,
+    /目击不代表实时库存/,
     /到店前请先确认/,
     /我们不读取你的当前位置/,
     /导航由微信提供/,
@@ -71,7 +70,7 @@ test('关于页：文案与当前实际行为一致，保留必要披露', () =>
     /审核通过后才会更新地图/,
     /为防止重复提交和滥用/,
     /经处理的账号标识/,
-    /清理本机数据会删除已选城市、搜索记录和地图缓存/,
+    /会删除已选城市、搜索记录和地图缓存/,
     /不会删除公开报料/,
     /纠错/,
     /撤下/,
@@ -95,6 +94,16 @@ test('关于页：文案与当前实际行为一致，保留必要披露', () =>
   ]) {
     assert.doesNotMatch(WXML, stale, `关于页不应保留旧文案或技术细节：${stale}`);
   }
+  // 非官方关系与到店前确认只各说一次，且不出现“以现场为准”式矛盾措辞
+  assert.equal((WXML.match(/非官方/g) || []).length, 1, '非官方关系只出现一次');
+  assert.equal((WXML.match(/官方无关/g) || []).length, 1, '与官方无关只出现一次');
+  assert.equal((WXML.match(/到店前/g) || []).length, 1, '到店前确认只出现一次');
+  assert.equal((WXML.match(/实时库存/g) || []).length, 1, '库存提示只出现一次');
+  assert.doesNotMatch(WXML, /以现场为准/, '不应与“到店前请先确认”语义矛盾');
+  const moreStart = WXML.indexOf('wx:if="{{showMore}}"');
+  const moreBlock = WXML.slice(moreStart);
+  assert.doesNotMatch(moreBlock, /非官方|官方无关|到店前|实时库存/, '展开说明不重复首屏关系与时效声明');
+  assert.match(moreBlock, /清理本机数据/);
 });
 
 test('公开隐私与内部说明：与无定位版 about 同步，无过时承诺与技术细节', () => {

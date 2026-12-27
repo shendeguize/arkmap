@@ -48,9 +48,10 @@
 
 ### 远程数据（可选）
 
-- [ ] 若配置 `dataBaseUrl`：提供 HTTPS 静态数据域名，并加入 request 合法域名（已配置 `https://shendeguize.github.io/arkmap/map-data`；直连域名仍未配置为 request 合法域名，仅影响直接 HTTPS 回退路径，经 `getMapData` 云函数在 2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`、版本 `2026.12.27-0e6393a3`、30 家门店、未捕获异常 0）
+- [x] 静态数据地址 `dataBaseUrl` 已配置为 `https://shendeguize.github.io/arkmap/map-data`（服务器端数据 URL，末尾无 `/`，`map-data/manifest.json` 可访问；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 经 `getMapData` 冷启动页面实测 `source=remote`、`stale=false`、版本 `2026.12.27-0e6393a3`、30 家门店、未捕获异常 0）
+- [ ] 微信后台 request 合法域名：`https://shendeguize.github.io` 尚未配置（仅影响绕过云函数的直接 HTTPS 回退路径，不影响经 `getMapData` 云函数的远程更新；数据 URL 已就绪不代表微信后台域名已添加，需在微信公众平台后台核对/添加）
 - [ ] 在 GitHub Secrets 配置 `ARKMAP_CLOUD_STORAGE_BASE_URL` / `ARKMAP_CLOUD_STORAGE_TOKEN`（或手动上传 `dist/`）
-- [x] 确认 `dataBaseUrl` 末尾不带 `/`，且根目录包含 `manifest.json`（2026-12-27 实测 `dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`，末尾无 `/`，`map-data/manifest.json` HTTP 200，公网版本 `2026.12.27-0e6393a3`）
+- [x] 确认 `dataBaseUrl` 末尾不带 `/`，且根目录包含 `manifest.json`（2026-12-27 实测 `dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`，末尾无 `/`，`map-data/manifest.json` HTTP 200，公网版本 `2026.12.27-0e6393a3`；此项仅核对现有数据 URL，微信后台 request 合法域名见上方单独条目）
 - [x] 只读云函数通道核对（`dataCloudFunction: 'getMapData'`；独立副本 `urlCheck=true` 模拟器 `callFunction` 与页面冷启动实测 `source=remote`、`stale=false`（版本 `2026.12.27-0e6393a3`、30 家门店、`store-sh-050` 两条目击、搜索“三月兽”2 家、盒号 `52.0` 命中 1 条、未捕获异常 0），云函数使用 `cloudEnv` 对应的独立云开发环境，不依赖 request 合法域名；直接 HTTPS 回退仍受 request 域名白名单限制，当前直连域名未配置；真机未验收）
 
 ## 提交审核前自检

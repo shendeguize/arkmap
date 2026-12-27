@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install dependencies (lockfile, no scripts)
+        run: npm ci --ignore-scripts
       - name: Restore discovery cursor
         uses: actions/cache/restore@v4
         with:
@@ -43,7 +45,7 @@ jobs:
             --output "$CANDIDATE_FILE" \
             --min-interval-hours 6 \
             --min-interval-ms 1500 \
-            --max-store-urls 5
+            --max-store-urls 20
       - name: Save discovery cursor
         if: always()
         uses: actions/cache/save@v4

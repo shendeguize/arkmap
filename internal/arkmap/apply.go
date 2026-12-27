@@ -117,14 +117,9 @@ func findStore(stores []Store, sub Submission) *Store {
 		}
 		return nil
 	}
-	var matches []Store
-	for _, s := range stores {
-		if s.City == sub.City && s.Name == sub.Name {
-			matches = append(matches, s)
-		}
-	}
+	matches := matchStoresByExactName(stores, sub.City, sub.Name)
 	if len(matches) == 1 {
-		return &matches[0]
+		return &stores[matches[0]]
 	}
 	return nil
 }

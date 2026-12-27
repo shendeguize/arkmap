@@ -159,7 +159,7 @@ test('用户界面：门店详情保留位置精度提示、目击免责声明�
   assert.match(wxml, /纠错/);
   assert.match(wxml, /补充目击/);
   const aboutWxml = readWxml('about/about');
-  assert.match(aboutWxml, /非官方玩家/, '非官方说明移至关于页');
+  assert.match(aboutWxml, /非官方谷店地图，与鹰角网络及《明日方舟》官方无关/, '非官方说明移至关于页');
 
   const { page } = loadPage('pages/store/store.js', {
     wxMock: createWxMock({}),
@@ -189,15 +189,18 @@ test('用户界面：来源与关于页保留必要披露且不加载数据版�
   assert.match(sourcesWxml, /复制数据许可链接/);
 
   const aboutWxml = readWxml('about/about');
-  assert.match(aboutWxml, /arkmap 是玩家整理的《明日方舟》非官方谷店地图。/);
-  assert.match(aboutWxml, /class="lead">\s*arkmap 是玩家整理的《明日方舟》非官方谷店地图。\s*<\/view>/);
+  assert.match(aboutWxml, /arkmap 是玩家整理的《明日方舟》非官方谷店地图，与鹰角网络及《明日方舟》官方无关。/);
+  assert.match(aboutWxml, /class="lead">\s*arkmap 是玩家整理的《明日方舟》非官方谷店地图，与鹰角网络及《明日方舟》官方无关。\s*<\/view>/);
+  assert.equal((aboutWxml.match(/非官方/g) || []).length, 1, '非官方关系只说明一次');
+  assert.equal((aboutWxml.match(/到店前/g) || []).length, 1, '到店前确认只说明一次');
+  assert.doesNotMatch(aboutWxml, /以现场为准/, '不使用与到店前确认矛盾的措辞');
   const aboutWxss = fs.readFileSync(path.join(MINI, 'pages/about/about.wxss'), 'utf8');
   assert.match(aboutWxss, /\.entry button\.btn\.entry-copy\s*\{[^}]*margin:\s*0 0 0 auto;/);
   assert.match(aboutWxss, /\.entry button\.btn\.entry-copy\s*\{[^}]*flex-shrink:\s*0;/);
-  assert.match(aboutWxml, /非官方/);
-  assert.match(aboutWxml, /非官方玩家工具/);
+  assert.match(aboutWxml, /非官方谷店地图/);
   assert.match(aboutWxml, /与鹰角网络及《明日方舟》官方无关/);
-  assert.match(aboutWxml, /目击记录不代表实时库存/);
+  assert.match(aboutWxml, /目击不代表实时库存/);
+  assert.match(aboutWxml, /到店前请先确认/);
   assert.match(aboutWxml, /我们不读取你的当前位置/);
   assert.match(aboutWxml, /导航由微信提供/);
   assert.match(aboutWxml, /报料会直接公开在 GitHub/);
@@ -205,7 +208,8 @@ test('用户界面：来源与关于页保留必要披露且不加载数据版�
   assert.match(aboutWxml, /请勿填写个人信息/);
   assert.match(aboutWxml, /审核通过后才会更新地图/);
   assert.match(aboutWxml, /经处理的账号标识/);
-  assert.match(aboutWxml, /清理本机数据会删除已选城市、搜索记录和地图缓存/);
+  assert.match(aboutWxml, /清理本机数据/);
+  assert.match(aboutWxml, /会删除已选城市、搜索记录和地图缓存/);
   assert.match(aboutWxml, /不会删除公开报料/);
   assert.match(aboutWxml, /隐私政策/);
   assert.match(aboutWxml, /用户协议/);
@@ -219,6 +223,8 @@ test('用户界面：来源与关于页保留必要披露且不加载数据版�
     /getLocation|chooseLocation/,
     /不保存原始账号标识|仅短期保留|实际清理情况以当前运行为准/,
     /不会清除已公开的投稿|也不会修改微信授权设置/,
+    /以现场为准/,
+    /这是非官方玩家工具/,
   ]) {
     assert.doesNotMatch(aboutWxml, stale, `关于页不应保留旧定位文案：${stale}`);
   }

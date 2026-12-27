@@ -82,9 +82,13 @@ export function privacyFindings(text) {
   const findings = [];
   if (typeof text !== 'string' || !text) return findings;
   const patterns = [
-    { name: '手机号', regex: /(?<!\d)1[3-9]\d{9}(?!\d)/g },
-    { name: '身份证号', regex: /(?<!\d)\d{17}[\dXx](?!\d)/g },
-    { name: 'OpenID/wxid', regex: /(openid|wxid[_-]|o[A-Za-z0-9_-]{27})/gi },
+    { name: '手机号', regex: /(?<!\d)1[3-9][0-9](?:[ -]?[0-9]{4}){2}(?!\d)/g },
+    { name: '身份证号', regex: /(?<!\d)[0-9]{17}[0-9Xx](?!\d)/g },
+    {
+      name: 'OpenID/wxid',
+      regex: /(wxid[_-]|(?<![A-Za-z0-9])openid(?:[\s:=：_-]+[A-Za-z0-9_-]{6,}|(?![A-Za-z0-9_-]))|(?<![A-Za-z0-9])o[A-Za-z0-9_-]{27,})/gi,
+    },
+    { name: 'URL凭据', regex: /https?:\/\/[^/\s@]+@[^/\s]+/gi },
     { name: '邮箱', regex: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi },
   ];
   for (const { name, regex } of patterns) {

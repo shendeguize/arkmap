@@ -49,3 +49,27 @@
 .store-card {
   padding: 22rpx;
 }
+.group-panel {
+  margin-top: 12rpx;
+  padding: 18rpx 22rpx;
+}
+.group-head {
+  padding-bottom: 8rpx;
+}
+.group-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #17201b;
+}
+.group-item {
+  padding: 14rpx 0;
+  border-top: 1rpx solid #eef2ee;
+}
+.group-item-name {
+  font-size: 28rpx;
+  color: #17201b;
+}
+.group-floor {
+  color: #1e6b4c;
+  font-weight: 600;
+}

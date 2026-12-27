@@ -11,6 +11,32 @@ import (
 
 var httpURLRe = regexp.MustCompile(`(?i)^https?://`)
 
+// exactNameKey canonicalizes only formatting (whitespace, full/half width,
+// case) while preserving branch names in parentheses. It is shared by intake
+// validation and apply so a manual name-only link binds the same unique store
+// in both places and never fuzzy-matches a different store.
+func exactNameKey(value string) string {
+	return normalizeFormatText(value)
+}
+
+// matchStoresByExactName returns indexes of stores in the same city whose
+// exact name key equals the submitted name. Fuzzy/substring matching is
+// deliberately not used for store linkage; ambiguous identical names require
+// a store ID.
+func matchStoresByExactName(stores []Store, city, name string) []int {
+	key := exactNameKey(name)
+	if key == "" {
+		return nil
+	}
+	var matches []int
+	for i := range stores {
+		if stores[i].City == city && exactNameKey(stores[i].Name) == key {
+			matches = append(matches, i)
+		}
+	}
+	return matches
+}
+
 func findDuplicateCandidates(store Store, stores []Store) []DuplicateCandidate {
 	var out []DuplicateCandidate
 	for _, other := range stores {
@@ -222,14 +248,18 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 	if sub.VisitedAt != "" && sub.VisitedAt > TodayString(now) {
 		res.Errors = append(res.Errors, "探访日期不能晚于今天")
 	}
-	res.Errors = append(res.Errors, privacyErrors("", map[string]string{
+	privacyFields := map[string]string{
 		"name":       sub.Name,
 		"mall":       sub.Mall,
 		"floor":      sub.Floor,
 		"address":    sub.Address,
 		"notes":      sub.Notes,
 		"source_url": sub.SourceURL,
-	})...)
+	}
+	for i, b := range sub.BoxNos {
+		privacyFields[fmt.Sprintf("box_nos.%d", i)] = b
+	}
+	res.Errors = append(res.Errors, privacyErrors("", privacyFields)...)
 
 	var matched *Store
 	if sub.Type == "update" || sub.Type == "observation" || sub.Type == "closure" || sub.Type == "move" {
@@ -244,14 +274,9 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 				res.Errors = append(res.Errors, "关联门店ID不存在: "+sub.StoreID)
 			}
 		} else {
-			var matches []Store
-			for _, s := range data.Stores {
-				if s.City == sub.City && IsNameSimilar(s.Name, sub.Name) {
-					matches = append(matches, s)
-				}
-			}
+			matches := matchStoresByExactName(data.Stores, sub.City, sub.Name)
 			if len(matches) == 1 {
-				matched = &matches[0]
+				matched = &data.Stores[matches[0]]
 			} else if len(matches) > 1 {
 				res.Errors = append(res.Errors, "门店名称匹配到多家门店，请填写关联门店ID")
 			} else {
@@ -264,10 +289,11 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 	if (sub.Type == "new-store" || sub.Type == "update" || sub.Type == "move") && sub.Latitude != nil && sub.Longitude != nil {
 		probe := Store{ID: "__probe__", Name: sub.Name, Mall: sub.Mall, Latitude: *sub.Latitude, Longitude: *sub.Longitude}
 		candidates := findDuplicateCandidates(probe, data.Stores)
-		// An update/move linked to an existing store by ID naturally matches
-		// that store itself (same name/coordinates). Exclude only that store;
-		// any other duplicate candidate is still reported.
-		if (sub.Type == "update" || sub.Type == "move") && sub.StoreID != "" && matched != nil && matched.ID == sub.StoreID {
+		// An update/move linked to an existing store (by ID or unique exact
+		// name) naturally matches that store itself (same name/coordinates).
+		// Exclude only that store; any other duplicate candidate is still
+		// reported.
+		if (sub.Type == "update" || sub.Type == "move") && matched != nil {
 			filtered := make([]DuplicateCandidate, 0, len(candidates))
 			for _, c := range candidates {
 				if c.ID != matched.ID {

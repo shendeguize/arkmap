@@ -230,7 +230,13 @@ export function issuePayloadHash(submission) {
 export function computeIssueLabels(submission, validation, existingLabels = []) {
   const add = new Set();
   const remove = new Set();
-  add.add(`type/${submission.type}`);
+  const desiredType = `type/${submission.type}`;
+  add.add(desiredType);
+  for (const label of existingLabels || []) {
+    if (typeof label === 'string' && label.startsWith('type/') && label !== desiredType) {
+      remove.add(label);
+    }
+  }
   add.add(submission.city === 'shanghai' ? 'city/shanghai' : 'city/other');
   if (!existingLabels.includes('source/miniprogram')) add.add('source/github');
 
@@ -240,8 +246,10 @@ export function computeIssueLabels(submission, validation, existingLabels = []) 
     add.add('help/need-source');
     add.add('effort/one-minute');
   }
-  if (submission.latitude == null || submission.longitude == null) {
+  if (['new-store', 'move'].includes(submission.type) && (submission.latitude == null || submission.longitude == null)) {
     add.add('help/need-location');
+  } else {
+    remove.add('help/need-location');
   }
   if (validation.duplicateCandidates.length > 0) {
     add.add('risk/duplicate');

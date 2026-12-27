@@ -34,7 +34,32 @@ function ajvMessages(errors) {
 }
 
 function todayString(now) {
-  return (now instanceof Date ? now : new Date()).toISOString().slice(0, 10);
+  const base = now === undefined ? new Date() : now instanceof Date ? now : new Date(now);
+  const shifted = new Date(base.getTime() + 8 * 3600000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+// Canonicalizes only formatting (whitespace, full/half width punctuation,
+// case) while preserving branch names in parentheses. Shared by validation
+// and apply so name-only linkage binds the same unique store in both places.
+export function exactNameKey(value) {
+  return String(value || '')
+    .trim()
+    .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/　/g, ' ')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+// Returns stores in the same city whose exact name key equals the submitted
+// name. Manual name-only links must bind a single exact store; fuzzy/substring
+// matching is deliberately not used for store linkage.
+function matchStoresByExactName(stores, city, name) {
+  const key = exactNameKey(name);
+  if (!key) return [];
+  return stores.filter((s) => s.city === city && exactNameKey(s.name) === key);
 }
 
 function findDuplicateCandidates(store, stores) {
@@ -241,6 +266,7 @@ export function validateSubmission(submission, data, options = {}) {
     address: submission.address,
     notes: submission.notes,
     source_url: submission.source_url,
+    box_nos: submission.box_nos || [],
   });
   for (const finding of privacy) {
     errors.push(`疑似包含隐私内容（${finding.type}）于 ${finding.path}`);
@@ -252,10 +278,8 @@ export function validateSubmission(submission, data, options = {}) {
       matchedStore = data.stores.find((s) => s.id === submission.store_id) || null;
       if (!matchedStore) errors.push(`关联门店ID不存在: ${submission.store_id}`);
     } else {
-      // 允许按名称+城市匹配唯一门店
-      const matches = data.stores.filter(
-        (s) => s.city === submission.city && isNameSimilar(s.name, submission.name)
-      );
+      // 允许按名称+城市精确匹配唯一门店；模糊或同名歧义须填写关联门店ID
+      const matches = matchStoresByExactName(data.stores || [], submission.city, submission.name);
       if (matches.length === 1) matchedStore = matches[0];
       else if (matches.length > 1) {
         errors.push('门店名称匹配到多家门店，请填写关联门店ID');
@@ -275,6 +299,11 @@ export function validateSubmission(submission, data, options = {}) {
       longitude: submission.longitude,
     };
     duplicateCandidates = findDuplicateCandidates(probe, data.stores || []);
+    // An update/move linked to an existing store (by ID or unique exact name)
+    // naturally matches that store itself; exclude only that store.
+    if (['update', 'move'].includes(submission.type) && matchedStore) {
+      duplicateCandidates = duplicateCandidates.filter((c) => c.id !== matchedStore.id);
+    }
     if (duplicateCandidates.length > 0) {
       warnings.push(
         `疑似与已有门店重复: ${duplicateCandidates

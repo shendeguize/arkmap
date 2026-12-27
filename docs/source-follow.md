@@ -127,3 +127,11 @@ node scripts/research/follow.mjs \
   `https://ak.hypergryph.com/robots.txt` 404。
 - 现有门店来源变化跟踪：`--no-official --max-store-urls 1` 实测 `requests=1 changes=1 errors=0`，
   检查 `https://baijiahao.baidu.com/s?for=pc&id=1858093782128482649` 得到内容哈希 `76f6e2c2ecdb`（`status=new`）。
+
+## 轮转、受限与覆盖统计（2026-12-27 更新）
+
+- **先最久未查**：`follow.mjs` 按游标 `last_checked_at` 升序轮转现有门店来源 URL（未查过排最前），默认每轮上限 `--max-store-urls 20`，足以覆盖当前 15 个唯一 URL；仍保持 1500ms 串行限速、8 秒超时、1 MB 上限、禁止重定向与仅 200。
+- **403 人工受限**：门店来源返回 `HTTP 403` 时写入 `report.restricted`，游标标记 `restricted: true` 与 `last_status: "restricted"`；后续运行跳过该来源、不再自动重试，需人工整理证据走收件箱或审核后解除。
+- **覆盖统计**：输出 `coverage`（门店 URL 总数/本轮抓取/受限/剩余/未查、官方端点 ok/error/skipped、清单已核实/未核实/受限数），命令行日志同步打印。
+- **官方候选导入**：`ak.hypergryph.com` 加入受信白名单但仅允许 `/news` 或 `/news/<数字>`；`source-follow.mjs` 对官网候选要求人工补充 `published_at` 与证据说明（`notes` 或 `source.note`）才接受，且仍只做 dry-run/显式 `--apply`，不自动发布。
+- **上海官方/玩家账号跟进清单**：`scripts/research/follow-sources.json` 记录来源状态（`verified`/`pending`/`restricted`）、`auto_fetch`、`reviewed_at`、`reviewer`、`evidence_url`。未核实、`auto_fetch != true`、受限或非受信域名一律跳过；不得虚构账号。自动发现只产出候选 artifact，导入前必须人工复核，禁止未经审核发布。

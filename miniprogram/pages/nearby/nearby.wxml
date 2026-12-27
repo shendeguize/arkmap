@@ -35,7 +35,27 @@
         scale="{{mapScale}}"
         markers="{{markers}}"
         bindmarkertap="onMarkerTap"
+        bindcallouttap="onCalloutTap"
       ></map>
+      <view wx:if="{{selectedGroup && groupPanelOpen}}" class="group-panel card">
+        <view class="row-between group-head card-press" bindtap="toggleGroupPanel">
+          <text class="group-title">{{selectedGroup.title}} · {{selectedGroup.count}} 家门店</text>
+          <text class="link">收起</text>
+        </view>
+        <view
+          wx:for="{{selectedGroup.stores}}"
+          wx:key="id"
+          class="group-item card-press"
+          data-id="{{item.id}}"
+          bindtap="openStore"
+        >
+          <view class="group-item-name">{{item.name}}</view>
+          <view class="small">
+            <text wx:if="{{item.floor}}" class="group-floor">{{item.floor}}</text>
+            <text wx:if="{{item.mall}}">{{item.floor ? ' · ' : ''}}{{item.mall}}</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <view class="filter-bar">

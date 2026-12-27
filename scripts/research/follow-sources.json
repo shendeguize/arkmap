@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "scope": "上海",
+  "updated_at": "2026-12-27",
+  "policy": {
+    "review": "账号/页面须经人工复核并记录 reviewed_at、reviewer、evidence_url；未核实不得虚构或加入。",
+    "auto_fetch": "仅 status=verified、auto_fetch=true 且未被标记 restricted 的公开来源可由 follow.mjs 只读抓取；受限平台（登录/验证码/反爬）仅人工整理入收件箱。",
+    "publish": "自动发现仅输出公开候选 artifact；导入需人工补证据并 dry-run/apply，禁止未经审核发布。"
+  },
+  "sources": [
+    {
+      "id": "arknights-official-news",
+      "name": "明日方舟官网情报中心",
+      "type": "official",
+      "platform": "official_site",
+      "url": "https://ak.hypergryph.com/news",
+      "host": "ak.hypergryph.com",
+      "city": "上海",
+      "status": "verified",
+      "auto_fetch": true,
+      "restricted": false,
+      "reviewed_at": "2026-12-27",
+      "reviewer": "maintainer",
+      "evidence_url": "https://ak.hypergryph.com/news",
+      "note": "公开页面 HTTP 200，无可用 RSS；候选仅含标题/链接，导入前须人工补门店、日期与证据说明。"
+    }
+  ]
+}

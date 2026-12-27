@@ -36,11 +36,13 @@ function freshness(observedAt) {
   return { key: 'historical', label: '超过 30 天，历史信息', tone: 'warn', days };
 }
 
-function todayString() {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return d.getFullYear() + '-' + m + '-' + day;
+// 用户看到的“今天”统一按 UTC+8（北京时间），与云函数/Issue 校验使用的日期口径保持一致。
+function todayString(now) {
+  const base = now ? new Date(now) : new Date();
+  const shifted = new Date(base.getTime() + 8 * 3600000);
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return shifted.getUTCFullYear() + '-' + m + '-' + day;
 }
 
 module.exports = {

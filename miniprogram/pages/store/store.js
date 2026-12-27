@@ -27,6 +27,42 @@ function cleanNote(value) {
     .trim();
 }
 
+// 门店 notes 多为采集/整理期备注（“称…”“摘要称…”“列于…”等），含内部表述时不对外展示
+const RAW_STORE_NOTE = /称|(^|[，,。；;\s])列|摘要|写作|走访|提到|待补充|未核实|可能为|坐标先定位|作为目击来源|百度百科|主干来源|首版门店清单|辅助线索|AI\s*摘要|未点名/;
+
+function storeNoteText(value) {
+  const text = cleanNote(value);
+  if (!text || RAW_STORE_NOTE.test(text)) return '';
+  return text;
+}
+
+// 宣传/评价类表述不对外展示，避免把来源转述包装成事实或商家背书
+const PROMO_NOTE = /品质有保障|有保障|必去|最多|人少|余留|风格相似|谷多|推荐|值得|口碑|首选|圣地|宝藏|好吃|不错|最佳|最全|最好|一绝|靠谱|实惠|便宜/;
+
+function observationNoteText(value) {
+  const text = cleanNote(value);
+  if (!text || /摘要/.test(text) || PROMO_NOTE.test(text)) return '';
+  if (/^(?:称|提到)\s*/.test(text)) {
+    const rest = text.replace(/^(?:称|提到)\s*/, '').replace(/^[，,、\s]+/, '').trim();
+    if (!rest || PROMO_NOTE.test(rest)) return '';
+    return (text.indexOf('提到') === 0 ? '来源提到：' : '来源称：') + rest;
+  }
+  return text;
+}
+
+// 来源备注里的整理口径/采集说明不对外展示，其余事实摘要保留
+const RAW_SOURCE_NOTE = /主干来源|首版门店清单|辅助线索|AI\s*摘要|待补充|未点名|作为目击来源|摘要(?:称|也|提到)/;
+
+function sourceNoteText(value) {
+  const text = cleanNote(value);
+  if (!text || RAW_SOURCE_NOTE.test(text) || PROMO_NOTE.test(text)) return '';
+  if (/^(?:提到|称)\s*/.test(text)) {
+    const rest = text.replace(/^(?:提到|称)\s*/, '').replace(/^[，,、\s]+/, '').trim();
+    return rest ? '来源提到：' + rest : '';
+  }
+  return text;
+}
+
 Page({
   data: {
     id: '',
@@ -47,6 +83,7 @@ Page({
     updatedText: '未知',
     source: 'bundled',
     stale: false,
+    staleNotice: '',
     showAllSources: false,
   },
 
@@ -61,6 +98,8 @@ Page({
       return;
     }
     this.setData({ loading: true, error: '', showAllSources: false });
+    const isRetry = Boolean(this._loadedOnce);
+    this._loadedOnce = true;
     try {
       const result = await data.getStoreDetail(this.data.id);
       if (!result || !result.detail) {
@@ -96,7 +135,7 @@ Page({
             .join('、'),
           productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
           sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
-          notesText: cleanNote(obs.notes),
+          notesText: observationNoteText(obs.notes),
         };
       });
       const sources = (detail.sources || []).map((src) => ({
@@ -104,7 +143,7 @@ Page({
         typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
         publishedText: dateText(src.published_at) || '未知',
         accessedText: dateText(src.accessed_at) || '未知',
-        noteText: cleanNote(src.note),
+        noteText: sourceNoteText(src.note),
       }));
       const seenNotes = new Set();
       for (const item of [...observations, ...boxes, ...sources]) {
@@ -120,21 +159,31 @@ Page({
           : detail.coordinate_precision === 'area'
             ? '大致区域'
             : '商场/建筑位置';
+      const rawLevelLabel = LEVEL_LABELS[detail.arknights_level] || '';
+      const levelLabel = rawLevelLabel === '方舟相关度待核实' || !rawLevelLabel ? '待核实' : rawLevelLabel;
+      // “营业中”容易被理解为实时状态，明确限定为上次核对时的状态
+      const statusLabel =
+        detail.status === 'open'
+          ? '上次核对时在营'
+          : STATUS_LABELS[detail.status] || detail.status;
       this.setData({
         loading: false,
         store: detail,
         observations,
         sources,
         boxes,
-        levelLabel: LEVEL_LABELS[detail.arknights_level] || '方舟相关度待核实',
+        levelLabel,
         verifyLabel: VERIFY_LABELS[detail.verification] || detail.verification,
-        statusLabel: STATUS_LABELS[detail.status] || detail.status,
+        statusLabel,
         productsText: (detail.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
         precisionLabel,
-        notesText: cleanNote(detail.notes),
+        notesText: storeNoteText(detail.notes),
         isAreaLocation: detail.coordinate_precision !== 'store',
         source: result.source,
         stale: Boolean(result.stale),
+        staleNotice: result.stale
+          ? (result.error && isRetry ? '重试未成功，当前仍为可能过期的信息' : '当前信息可能过期')
+          : '',
         verifyDateText: dateText(detail.last_verified_at) || '未知',
         updatedText:
           dateText(detail.updated_at) ||

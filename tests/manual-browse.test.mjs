@@ -19,6 +19,10 @@ const EXPECTED_STORES = bundled.cities.shanghai.store_count;
 const EXPECTED_BOXES = bundled.catalog.boxes.length;
 const PAGES = ['nearby/nearby', 'cities/cities', 'search/search', 'sources/sources'];
 
+function uniqueCoordCount(stores) {
+  return new Set(stores.map((s) => `${s.latitude},${s.longitude}`)).size;
+}
+
 function read(rel) {
   return fs.readFileSync(path.join(MINI, rel), 'utf8');
 }
@@ -75,7 +79,7 @@ test('手动浏览：附近页地图/列表/筛选/商圈/图鉴入口联动', a
   assert.equal(page.data.cityName, '上海');
   assert.equal(page.data.stores.length, EXPECTED_STORES);
   assert.equal(page.data.visibleCount, EXPECTED_STORES);
-  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+  assert.equal(page.data.markers.length, Math.min(uniqueCoordCount(page.data.stores), 50));
   assert.equal(typeof page.locate, 'undefined');
   assert.equal(typeof page.setRadiusFilter, 'undefined');
   assert.ok(!('hasLocation' in page.data));
@@ -90,8 +94,9 @@ test('手动浏览：附近页地图/列表/筛选/商圈/图鉴入口联动', a
   assert.equal(page.data.mallFilter, mall);
   assert.ok(page.data.stores.length > 0 && page.data.stores.length < EXPECTED_STORES);
   assert.ok(page.data.stores.every((s) => s.mall === mall));
-  // 地图标记与筛选同步
-  assert.equal(page.data.markers.length, page.data.stores.length);
+  // 地图标记与筛选同步：同坐标聚合后按位置计
+  assert.equal(page.data.markers.length, uniqueCoordCount(page.data.stores));
+  assert.equal(page.data.markerGroups.length, page.data.markers.length);
 
   // 叠加等级/核实筛选后清空
   page.setLevelFilter({ currentTarget: { dataset: { value: 'some-plus' } } });
@@ -113,12 +118,17 @@ test('手动浏览：附近页地图/列表/筛选/商圈/图鉴入口联动', a
   assert.equal(page.data.stores.length, EXPECTED_STORES);
   assert.equal(page.data.mallFilter, 'all');
 
-  // 标记与列表跳转
+  // 多店标记点击展开门店选择，不直接进入单店；单店标记点击直达
   page.onMarkerTap({ markerId: 0 });
+  assert.equal(calls.navigateTo.length, 0, '多店聚合标记不应直接跳转门店');
+  assert.equal(page.data.groupPanelOpen, true);
+  assert.equal(page.data.selectedGroup.count, page.data.markerGroups[0].count);
+  const singleIndex = page.data.markerGroups.findIndex((g) => g.count === 1);
+  page.onMarkerTap({ markerId: singleIndex });
+  assert.match(calls.navigateTo[0].url, /^\/pages\/store\/store\?id=/);
   page.openStore({ currentTarget: { dataset: { id: 'store-sh-002' } } });
   page.goCities();
   page.goSearch();
-  assert.match(calls.navigateTo[0].url, /^\/pages\/store\/store\?id=/);
   assert.match(calls.navigateTo[1].url, /store-sh-002/);
   assert.equal(calls.navigateTo[2].url, '/pages/cities/cities');
   assert.equal(calls.switchTab[0].url, '/pages/search/search');
@@ -167,7 +177,7 @@ test('手动浏览：筛选与地图联动，地图中心随筛选结果更新',
   const mall = page.data.mallFilters[1].value;
   page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
   assert.ok(page.data.markers.length > 0);
-  assert.equal(page.data.markers.length, page.data.stores.length);
+  assert.equal(page.data.markers.length, uniqueCoordCount(page.data.stores));
   const center = page.cityCenter(page.data.stores);
   assert.ok(Math.abs(page.data.mapCenter.lat - center.lat) < 1e-9);
   assert.ok(Math.abs(page.data.mapCenter.lng - center.lng) < 1e-9);
@@ -180,7 +190,7 @@ test('手动浏览：筛选与地图联动，地图中心随筛选结果更新',
   page.clearFilters();
   const allCenter = page.cityCenter(page.data.stores);
   assert.ok(Math.abs(page.data.mapCenter.lat - allCenter.lat) < 1e-9);
-  assert.equal(page.data.markers.length, Math.min(EXPECTED_STORES, 50));
+  assert.equal(page.data.markers.length, Math.min(uniqueCoordCount(page.data.stores), 50));
 });
 
 test('手动浏览：关于页清理本机数据后回到附近页重新加载生效', async () => {

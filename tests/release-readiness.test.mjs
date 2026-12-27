@@ -80,6 +80,12 @@ function makeFixture(t, {
   checklist = true,
   checklistText = null,
   autoReviewGuard = true,
+  dataCloudFunction = 'getMapData',
+  mapCloudFunction = true,
+  mapCloudFunctionDeps = {},
+  mapCloudFunctionFiles = ['index.js', 'lib.js', 'package.json'],
+  locationCode = '',
+  appJson = { pages: ['pages/nearby/nearby'], window: {} },
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-release-readiness-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -90,6 +96,7 @@ function makeFixture(t, {
       {
         dataBaseUrl,
         cloudEnv,
+        ...(dataCloudFunction === null ? {} : { dataCloudFunction }),
         repoUrl: 'https://github.com/shendeguize/arkmap',
         siteUrl: 'https://shendeguize.github.io/arkmap',
         defaultCity: 'shanghai',
@@ -108,6 +115,28 @@ function makeFixture(t, {
     recursive: true,
   });
   fs.copyFileSync(path.join(SNAPSHOT, 'bundled.js'), path.join(root, 'miniprogram/data/bundled.js'));
+  writeJson(path.join(root, 'miniprogram/app.json'), appJson);
+  if (locationCode) {
+    fs.mkdirSync(path.join(root, 'miniprogram/pages/nearby'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'miniprogram/pages/nearby/nearby.js'), locationCode);
+  }
+  const mapFnDir = path.join(root, 'cloudfunctions/getMapData');
+  if (mapCloudFunction) {
+    fs.mkdirSync(mapFnDir, { recursive: true });
+    for (const name of mapCloudFunctionFiles) {
+      if (name === 'package.json') {
+        writeJson(path.join(mapFnDir, name), {
+          name: 'get-map-data',
+          version: '0.1.0',
+          private: true,
+          main: 'index.js',
+          dependencies: mapCloudFunctionDeps,
+        });
+      } else {
+        fs.writeFileSync(path.join(mapFnDir, name), '// fixture\n');
+      }
+    }
+  }
   writeJson(path.join(root, 'dist/manifest.json'), { version: LOCAL_VERSION });
 
   const fnDir = path.join(root, 'cloudfunctions/submitStoreIssue');
@@ -876,4 +905,199 @@ test('脱敏与开发环境判定工具函数', () => {
   assert.ok(!text.includes('13800138000'));
   assert.ok(!text.includes('sk-abcdefghijklmnop'));
   assert.ok(text.includes('[REDACTED]'));
+});
+
+test('getMapData 配置/文件/依赖缺失或异常均阻塞，配置正确时通过', async (t) => {
+  const base = { dataBaseUrl: 'https://cdn.example.test/map-data' };
+
+  // 配置缺失：dataCloudFunction 未配置。
+  const noConfig = makeFixture(t, { ...base, dataCloudFunction: null });
+  const noConfigReport = await runReleaseReadiness({ root: noConfig });
+  assert.ok(noConfigReport.blockers.some((b) => b.code === 'MAP_CLOUD_FUNCTION_CONFIG_MISSING'));
+  assert.equal(noConfigReport.miniprogram.dataCloudFunctionConfigured, false);
+
+  // 配置为其它函数名：同样阻塞。
+  const otherConfig = makeFixture(t, { ...base, dataCloudFunction: 'otherFn' });
+  const otherReport = await runReleaseReadiness({ root: otherConfig });
+  const otherBlock = otherReport.blockers.find((b) => b.code === 'MAP_CLOUD_FUNCTION_CONFIG_MISSING');
+  assert.ok(otherBlock);
+  assert.ok(otherBlock.detail.includes('otherFn'));
+
+  // 云函数目录整体缺失：package 与 files 均阻塞。
+  const noFn = makeFixture(t, { ...base, mapCloudFunction: false });
+  const noFnReport = await runReleaseReadiness({ root: noFn });
+  assert.ok(noFnReport.blockers.some((b) => b.code === 'MAP_CLOUD_FUNCTION_PACKAGE_MISSING'));
+  assert.ok(noFnReport.blockers.some((b) => b.code === 'MAP_CLOUD_FUNCTION_FILE_MISSING'));
+
+  // 缺少 lib.js：文件阻塞。
+  const missingLib = makeFixture(t, {
+    ...base,
+    mapCloudFunctionFiles: ['index.js', 'package.json'],
+  });
+  const missingLibReport = await runReleaseReadiness({ root: missingLib });
+  const fileBlock = missingLibReport.blockers.find((b) => b.code === 'MAP_CLOUD_FUNCTION_FILE_MISSING');
+  assert.ok(fileBlock);
+  assert.ok(fileBlock.detail.includes('lib.js'));
+  assert.equal(missingLibReport.mapCloudFunction.files['lib.js'], false);
+
+  // 声明第三方依赖（如 wx-server-sdk）：阻塞。
+  const withDeps = makeFixture(t, {
+    ...base,
+    mapCloudFunctionDeps: { 'wx-server-sdk': '^2.6.3' },
+  });
+  const withDepsReport = await runReleaseReadiness({ root: withDeps });
+  const depBlock = withDepsReport.blockers.find((b) => b.code === 'MAP_CLOUD_FUNCTION_DEPS_UNEXPECTED');
+  assert.ok(depBlock);
+  assert.ok(depBlock.detail.includes('wx-server-sdk'));
+  assert.equal(withDepsReport.mapCloudFunction.noDependencies, false);
+
+  // 正例夹具：全部通过且无相关阻塞。
+  const okRoot = makeFixture(t, base);
+  const okReport = await runReleaseReadiness({ root: okRoot });
+  const codes = okReport.blockers.map((b) => b.code);
+  assert.ok(!codes.some((code) => code.startsWith('MAP_CLOUD_FUNCTION')));
+  assert.equal(okReport.mapCloudFunction.noDependencies, true);
+  assert.equal(okReport.miniprogram.dataCloudFunctionConfigured, true);
+  assert.ok(okReport.checks.some((c) => c.name === 'map-cloud-function-files' && c.status === 'pass'));
+});
+
+test('无定位版：前端定位调用或 app.json 定位权限声明均阻塞', async (t) => {
+  const base = { dataBaseUrl: 'https://cdn.example.test/map-data' };
+
+  // 页面调用 wx.getLocation。
+  const getLocation = makeFixture(t, {
+    ...base,
+    locationCode: 'Page({\n  onLoad() {\n    wx.getLocation({ type: "gcj02" });\n  },\n});\n',
+  });
+  const getLocationReport = await runReleaseReadiness({ root: getLocation });
+  const usageBlock = getLocationReport.blockers.find((b) => b.code === 'MINIPROGRAM_LOCATION_USAGE');
+  assert.ok(usageBlock);
+  assert.ok(usageBlock.detail.includes('miniprogram/pages/nearby/nearby.js:3'));
+  assert.ok(usageBlock.detail.includes('wx.getLocation'));
+  assert.equal(getLocationReport.miniprogram.locationUsages.length, 1);
+
+  // 页面调用 wx.chooseLocation / startLocationUpdate。
+  const choose = makeFixture(t, {
+    ...base,
+    locationCode: 'wx.chooseLocation({});\nwx.startLocationUpdate({});\nwx.choosePoi({});\n',
+  });
+  const chooseReport = await runReleaseReadiness({ root: choose });
+  const chooseApis = chooseReport.miniprogram.locationUsages.map((u) => u.api);
+  assert.ok(chooseReport.blockers.some((b) => b.code === 'MINIPROGRAM_LOCATION_USAGE'));
+  assert.ok(chooseApis.includes('wx.chooseLocation'));
+  assert.ok(chooseApis.includes('wx.startLocationUpdate'));
+  assert.ok(chooseApis.includes('wx.choosePoi'));
+
+  // app.json 声明 permission（定位权限）。
+  const permission = makeFixture(t, {
+    ...base,
+    appJson: {
+      pages: ['pages/nearby/nearby'],
+      permission: { 'scope.userLocation': { desc: '用于展示附近门店' } },
+    },
+  });
+  const permissionReport = await runReleaseReadiness({ root: permission });
+  const permBlock = permissionReport.blockers.find(
+    (b) => b.code === 'MINIPROGRAM_LOCATION_PERMISSION_DECLARED'
+  );
+  assert.ok(permBlock);
+  assert.ok(permBlock.detail.includes('permission'));
+  assert.equal(permissionReport.miniprogram.hasPermission, true);
+
+  // app.json 声明 requiredPrivateInfos（getLocation / chooseLocation）。
+  const privateInfos = makeFixture(t, {
+    ...base,
+    appJson: {
+      pages: ['pages/nearby/nearby'],
+      requiredPrivateInfos: ['getLocation', 'chooseLocation'],
+    },
+  });
+  const privateReport = await runReleaseReadiness({ root: privateInfos });
+  const privBlock = privateReport.blockers.find(
+    (b) => b.code === 'MINIPROGRAM_LOCATION_PERMISSION_DECLARED'
+  );
+  assert.ok(privBlock);
+  assert.ok(privBlock.detail.includes('requiredPrivateInfos'));
+  assert.equal(privateReport.miniprogram.hasRequiredPrivateInfos, true);
+
+  // 页面文件里的 permission/定位 字段文本也需被扫描到（wxml/json/wxs）。
+  const jsonFile = makeFixture(t, { ...base });
+  fs.mkdirSync(path.join(jsonFile, 'miniprogram/pages/nearby'), { recursive: true });
+  fs.writeFileSync(
+    path.join(jsonFile, 'miniprogram/pages/nearby/nearby.json'),
+    JSON.stringify({ requiredPrivateInfos: ['getLocation'] }) + '\n'
+  );
+  const jsonReport = await runReleaseReadiness({ root: jsonFile });
+  assert.ok(jsonReport.blockers.some((b) => b.code === 'MINIPROGRAM_LOCATION_USAGE'));
+
+  // app.json 缺失或 pages 不含入口：阻塞。
+  const badAppJson = makeFixture(t, {
+    ...base,
+    appJson: { pages: ['pages/other/other'] },
+  });
+  const badAppReport = await runReleaseReadiness({ root: badAppJson });
+  assert.ok(badAppReport.blockers.some((b) => b.code === 'APP_JSON_INVALID'));
+
+  // 正例夹具：无定位调用与权限声明时通过。
+  const okRoot = makeFixture(t, base);
+  const okReport = await runReleaseReadiness({ root: okRoot });
+  assert.ok(!okReport.blockers.some((b) => /LOCATION|APP_JSON/.test(b.code)));
+  assert.ok(okReport.checks.some((c) => c.name === 'miniprogram-location' && c.status === 'pass'));
+});
+
+test('远端变量作用域：仓库级完整未设置 → 人工项+组织级未知；查询异常/列表不完整不伪造结论', async (t) => {
+  const base = { dataBaseUrl: 'https://cdn.example.test/map-data' };
+
+  const unsetRoot = makeFixture(t, base);
+  const unsetReport = await runReleaseReadiness({
+    root: unsetRoot,
+    checkGithub: true,
+    githubRunner: async () => ({
+      status: 'unset',
+      value: '',
+      reason: '仓库级变量 ARKMAP_AUTO_REVIEW 未设置（已完整核对 0/0 条）',
+    }),
+  });
+  assert.equal(unsetReport.ok, true);
+  assert.equal(unsetReport.readyForRelease, false);
+  assert.ok(unsetReport.manual.some((m) => m.code === 'AUTO_REVIEW_REPO_VAR_UNSET'));
+  assert.ok(unsetReport.unknown.some((u) => u.code === 'AUTO_REVIEW_ORG_SCOPE_UNKNOWN'));
+  assert.equal(unsetReport.autoReview.remote.enabled, false);
+  assert.equal(unsetReport.autoReview.remote.scope, 'repository');
+
+  const unknownRoot = makeFixture(t, base);
+  const unknownReport = await runReleaseReadiness({
+    root: unknownRoot,
+    checkGithub: true,
+    githubRunner: async () => ({
+      status: 'unknown',
+      value: null,
+      reason: '仓库变量列表分页不完整',
+    }),
+  });
+  assert.ok(unknownReport.unknown.some((u) => u.code === 'AUTO_REVIEW_REMOTE_UNKNOWN'));
+  assert.equal(unknownReport.autoReview.remote.enabled, null);
+  assert.equal(unknownReport.autoReview.remote.scope, 'unknown');
+  assert.ok(!unknownReport.manual.some((m) => m.code === 'AUTO_REVIEW_REPO_VAR_UNSET'));
+
+  // 列表查询抛错（如 404/权限不足）→ 仅 unknown，不宣称未设置或已启用。
+  const throwReport = await runReleaseReadiness({
+    root: makeFixture(t, base),
+    checkGithub: true,
+    githubRunner: async () => {
+      throw new Error('gh: Not Found (HTTP 404)');
+    },
+  });
+  assert.ok(throwReport.unknown.some((u) => u.code === 'AUTO_REVIEW_REMOTE_UNKNOWN'));
+  assert.ok(!throwReport.manual.some((m) => m.code === 'AUTO_REVIEW_REPO_VAR_UNSET'));
+  assert.equal(throwReport.autoReview.remote.enabled, null);
+
+  // 设置但非 1 → 人工确认未启用。
+  const disabledReport = await runReleaseReadiness({
+    root: makeFixture(t, base),
+    checkGithub: true,
+    githubRunner: async () => ({ status: 'set', value: '0', reason: '已设置' }),
+  });
+  assert.ok(disabledReport.manual.some((m) => m.code === 'AUTO_REVIEW_REMOTE_DISABLED'));
+  assert.equal(disabledReport.autoReview.remote.enabled, false);
 });

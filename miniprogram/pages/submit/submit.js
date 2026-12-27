@@ -15,14 +15,19 @@ const TYPE_OPTIONS = [
   { value: 'move', label: '反馈搬迁' },
 ];
 
-const MANUAL_STORE_LABEL = '找不到门店，手动填写名称';
+const MANUAL_STORE_LABEL = '找不到门店，手动填写完整店名';
 
 const SUBMIT_TIMEOUT_MS = 15000;
 
 const PRIVACY_PATTERNS = [
   { label: '手机号', re: /(^|[^0-9])1[3-9][0-9](?:[ -]?[0-9]{4}){2}(?![0-9])/ },
   { label: '身份证号', re: /(^|[^0-9])[0-9]{17}[0-9Xx](?![0-9])/ },
-  { label: 'OpenID/wxid', re: /(openid|wxid[_-])/i },
+  {
+    label: 'OpenID/wxid',
+    // 允许普通链接中的 openid-guide 之类路径，但拦截疑似微信 OpenID/wxid 值。
+    re: /(wxid[_-]|(?:^|[^A-Za-z0-9])openid(?:[\s:=：_-]+[A-Za-z0-9_-]{6,}|(?![A-Za-z0-9_-]))|(?:^|[^A-Za-z0-9])o[A-Za-z0-9_-]{27,})/i,
+  },
+  { label: 'URL凭据', re: /https?:\/\/[^/\s@]+@[^/\s]+/i },
   { label: '邮箱', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/ },
 ];
 
@@ -96,6 +101,25 @@ function makeRequestId() {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
+function payloadSignature(payload) {
+  // 保持用户实际提交的字段顺序与文本语义；仅对无序数组（商品类型）按值排序以稳定签名。
+  const UNORDERED_ARRAY_KEYS = { product_types: true };
+  const normalized = {};
+  Object.keys(payload || {})
+    .filter((key) => key !== 'requestId' && payload[key] !== undefined)
+    .forEach((key) => {
+      const value = payload[key];
+      if (Array.isArray(value)) {
+        const items = value.slice();
+        if (UNORDERED_ARRAY_KEYS[key]) items.sort();
+        normalized[key] = items;
+      } else {
+        normalized[key] = value;
+      }
+    });
+  return JSON.stringify(normalized);
+}
+
 Page({
   data: {
     typeOptions: TYPE_OPTIONS,
@@ -146,14 +170,19 @@ Page({
   },
 
   onLoad(options) {
+    const today = geo.todayString();
+    const previousToday = this.data.today;
     const type = (options && options.type) || 'new-store';
     const typeIndex = Math.max(0, TYPE_OPTIONS.findIndex((o) => o.value === type));
     const form = { ...this.data.form };
     form.type = TYPE_OPTIONS[typeIndex].value;
     form.requestId = makeRequestId();
+    if (!form.visited_at || form.visited_at === previousToday) form.visited_at = today;
     if (options && options.storeId) form.store_id = decodeURIComponent(options.storeId);
     if (options && options.storeName) form.name = decodeURIComponent(options.storeName);
     const manualStoreName = Boolean(options && options.storeName && !options.storeId);
+    this.submitRecord = null;
+    this._submitSeq = 0;
     this.storeList = [];
     this.storesLoaded = false;
     this.storeLoading = false;
@@ -161,6 +190,7 @@ Page({
       {
         typeIndex,
         typeLabel: TYPE_OPTIONS[typeIndex].label,
+        today,
         form,
         publicFields: publicFieldsFor(form.type),
         manualStoreName,
@@ -176,6 +206,14 @@ Page({
   },
 
   onShow() {
+    const today = geo.todayString();
+    if (today !== this.data.today) {
+      const patch = { today };
+      if (this.data.form && this.data.form.visited_at === this.data.today) {
+        patch['form.visited_at'] = today;
+      }
+      this.setData(patch);
+    }
     if (this.data.form && this.data.form.type !== 'new-store') this.loadStores();
   },
 
@@ -410,7 +448,7 @@ Page({
     const f = this.data.form;
     const errors = [];
     const needStore = ['update', 'observation', 'closure', 'move'].includes(f.type);
-    if (needStore && !f.store_id && !f.name) errors.push('请选择门店或填写门店名称');
+    if (needStore && !f.store_id && !f.name) errors.push('请选择门店或填写包含分店名的完整店名');
     const trimmed = (value) => String(value || '').trim();
     if (f.type === 'new-store') {
       if (!trimmed(f.name)) errors.push('请填写门店名称');
@@ -493,8 +531,9 @@ Page({
     }
     const f = this.data.form;
     const text = (value) => String(value || '').trim();
-    const latRaw = text(f.latitude);
-    const lngRaw = text(f.longitude);
+    const allowsCoords = f.type !== 'new-store' && f.type !== 'move';
+    const latRaw = allowsCoords ? text(f.latitude) : '';
+    const lngRaw = allowsCoords ? text(f.longitude) : '';
     const hasCoords = latRaw !== '' && lngRaw !== '';
     const payload = {
       type: f.type,
@@ -507,7 +546,7 @@ Page({
       latitude: hasCoords ? Number(latRaw) : undefined,
       longitude: hasCoords ? Number(lngRaw) : undefined,
       coordinate_precision:
-        (f.type === 'new-store' || f.type === 'move') && !hasCoords ? undefined : f.coordinate_precision,
+        !allowsCoords || !hasCoords ? undefined : f.coordinate_precision,
       arknights_level: f.arknights_level,
       product_types: f.product_types,
       box_nos: String(f.box_nos || '')
@@ -521,7 +560,21 @@ Page({
       privacy_ack: f.privacy_ack,
       requestId: f.requestId,
     };
+    const signature = payloadSignature(payload);
+    const previous = this.submitRecord;
+    const requestId =
+      previous && previous.signature === signature
+        ? previous.requestId
+        : previous
+          ? makeRequestId()
+          : text(f.requestId) || makeRequestId();
+    payload.requestId = requestId;
+    this.submitRecord = { signature, requestId };
+    if (f.requestId !== requestId) {
+      this.setData({ 'form.requestId': requestId });
+    }
     const snapshot = this.buildFormSnapshot();
+    snapshot.requestId = requestId;
 
     if (!this.data.cloudConfigured) {
       wx.showModal({
@@ -532,6 +585,8 @@ Page({
       return;
     }
 
+    const seq = (this._submitSeq || 0) + 1;
+    this._submitSeq = seq;
     this.setData({ submitting: true });
     try {
       if (!wx.cloud) throw new Error('提交暂不可用');
@@ -539,11 +594,17 @@ Page({
       const timeoutMs =
         Number(this.submitTimeoutMs) > 0 ? Number(this.submitTimeoutMs) : SUBMIT_TIMEOUT_MS;
       let timer = null;
+      const callPromise = wx.cloud.callFunction({
+        name: 'submitStoreIssue',
+        data: payload,
+      });
+      // 迟到响应（例如超时后才返回）不得覆盖当前表单或后续提交状态。
+      callPromise.then(
+        () => {},
+        () => {}
+      );
       const res = await Promise.race([
-        wx.cloud.callFunction({
-          name: 'submitStoreIssue',
-          data: payload,
-        }),
+        callPromise,
         new Promise((resolve, reject) => {
           timer = setTimeout(() => {
             const timeoutError = new Error('提交超时');
@@ -554,6 +615,7 @@ Page({
       ]).finally(() => {
         if (timer) clearTimeout(timer);
       });
+      if (seq !== this._submitSeq) return;
       const result = res && typeof res === 'object' ? res.result : null;
       const issueNumber = result ? Number(result.issue_number) : NaN;
       const hasIssueNumber = Number.isInteger(issueNumber) && issueNumber > 0;
@@ -567,6 +629,7 @@ Page({
         error.code = 'INVALID_RECEIPT';
         throw error;
       }
+      this.submitRecord = null;
       wx.showModal({
         title: '提交成功',
         content: '投稿编号：#' + issueNumber,
@@ -599,6 +662,7 @@ Page({
         }
       );
     } catch (err) {
+      if (seq !== this._submitSeq) return;
       this.restoreFormSnapshot(snapshot);
       this.setData({ submitting: false });
       if (err && err.code === 'PENDING') {

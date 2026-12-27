@@ -433,7 +433,13 @@ func ComputeIssueLabels(sub Submission, validation ValidationResult, existingLab
 			remove = append(remove, name)
 		}
 	}
-	addLabel("type/" + sub.Type)
+	desiredType := "type/" + sub.Type
+	addLabel(desiredType)
+	for _, label := range existingLabels {
+		if strings.HasPrefix(label, "type/") && label != desiredType {
+			removeLabel(label)
+		}
+	}
 	if sub.City == "shanghai" {
 		addLabel("city/shanghai")
 	} else {
@@ -447,8 +453,10 @@ func ComputeIssueLabels(sub Submission, validation ValidationResult, existingLab
 		addLabel("help/need-source")
 		addLabel("effort/one-minute")
 	}
-	if sub.Latitude == nil || sub.Longitude == nil {
+	if (sub.Type == "new-store" || sub.Type == "move") && (sub.Latitude == nil || sub.Longitude == nil) {
 		addLabel("help/need-location")
+	} else {
+		removeLabel("help/need-location")
 	}
 	if len(validation.DuplicateCandidates) > 0 {
 		addLabel("risk/duplicate")

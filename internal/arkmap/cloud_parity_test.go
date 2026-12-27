@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -119,6 +120,32 @@ func TestCloudJSParity(t *testing.T) {
 	coords.Latitude, coords.Longitude = &outLat, &outLng
 	cases = append(cases, coords)
 
+	validCoords := cloudFixture()
+	validCoords.RequestID = "req-parity-valid-coords"
+	edgeLat, edgeLng := 30.6, 122.2
+	validCoords.Latitude, validCoords.Longitude = &edgeLat, &edgeLng
+	cases = append(cases, validCoords)
+
+	privacyURL := cloudFixture()
+	privacyURL.RequestID = "req-parity-priv-url"
+	privacyURL.SourceURL = "https://user:pass@example.com/note"
+	cases = append(cases, privacyURL)
+
+	openidURL := cloudFixture()
+	openidURL.RequestID = "req-parity-priv-openid"
+	openidURL.SourceURL = "https://example.com/oABCDEFGHIJKLMNOPQRSTUVWXYZ12"
+	cases = append(cases, openidURL)
+
+	guideURL := cloudFixture()
+	guideURL.RequestID = "req-parity-openid-guide"
+	guideURL.SourceURL = "https://example.com/openid-guide"
+	cases = append(cases, guideURL)
+
+	privacyBox := cloudFixture()
+	privacyBox.RequestID = "req-parity-priv-box"
+	privacyBox.BoxNos = []string{"wxid_abc123"}
+	cases = append(cases, privacyBox)
+
 	noCoordsNew := cloudFixture()
 	noCoordsNew.RequestID = "req-parity-nocoord-new"
 	noCoordsNew.Latitude, noCoordsNew.Longitude = nil, nil
@@ -208,5 +235,144 @@ process.stdout.write(JSON.stringify(out));
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("case %d (%s/%s) parity mismatch:\nGo: %+v\nJS: %+v", i, e.Type, e.RequestID, got, want)
 		}
+	}
+}
+
+func TestCloudPrivacyDateCrossLanguage(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available")
+	}
+	root := FindRoot()
+	libPath := filepath.Join(root, "cloudfunctions", "submitStoreIssue", "lib.js")
+	ioPath := filepath.Join(root, "scripts", "lib", "io.mjs")
+	for _, p := range []string{libPath, ioPath} {
+		if _, err := os.Stat(p); err != nil {
+			t.Skipf("%s not found: %v", p, err)
+		}
+	}
+
+	times := []string{
+		"2026-12-27T15:59:59Z",
+		"2026-12-27T16:00:00Z",
+		"2026-12-26T16:30:00Z",
+		"2026-12-31T15:59:59Z",
+		"2026-12-31T16:00:00Z",
+	}
+	texts := []string{
+		"店主手机号 13800138000",
+		"电话 138-1234-5678",
+		"身份证 11010519491231002X",
+		"用户 openid: abc123456789",
+		"wxid_abc123",
+		"oABCDEFGHIJKLMNOPQRSTUVWXYZ12",
+		"o12345678901234567890123456",
+		"https://example.com/openid-guide",
+		"openid-guide",
+		"https://user:pass@example.com/note",
+		"https://user@example.com/note",
+		"联系 a@b.com",
+		"普通说明",
+		"见 https://example.com/openid-guide?openid=abc123456789",
+	}
+
+	payload, err := json.Marshal(map[string]any{"times": times, "texts": texts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const lib = require(process.argv[1]);
+const io = await import(process.argv[2]);
+const inputs = JSON.parse(fs.readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify({
+  dates: inputs.times.map((t) => lib.todayString(new Date(t))),
+  privacy: inputs.texts.map((text) => io.privacyFindings(text).map((f) => f.type)),
+}));
+`
+	cmd := exec.Command(node, "--input-type=module", "-e", script, libPath, ioPath)
+	cmd.Stdin = bytes.NewReader(payload)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	output, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node cross-language check failed: %v: %s", err, stderr.String())
+	}
+	var jsResult struct {
+		Dates   []string   `json:"dates"`
+		Privacy [][]string `json:"privacy"`
+	}
+	if err := json.Unmarshal(output, &jsResult); err != nil {
+		t.Fatalf("decode node output: %v: %s", err, output)
+	}
+	if len(jsResult.Dates) != len(times) || len(jsResult.Privacy) != len(texts) {
+		t.Fatalf("unexpected node output: %s", output)
+	}
+	for i, ts := range times {
+		parsed, err := time.Parse(time.RFC3339, ts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := TodayString(parsed); got != jsResult.Dates[i] {
+			t.Fatalf("today mismatch for %s: Go=%s JS=%s", ts, got, jsResult.Dates[i])
+		}
+	}
+	for i, text := range texts {
+		types := make([]string, 0)
+		for _, f := range PrivacyFindings(text) {
+			types = append(types, f.Type)
+		}
+		if !reflect.DeepEqual(types, jsResult.Privacy[i]) {
+			t.Fatalf("privacy mismatch for %q: Go=%v JS=%v", text, types, jsResult.Privacy[i])
+		}
+	}
+}
+
+func TestValidateSubmissionBoxNoPrivacy(t *testing.T) {
+	root := FindRoot()
+	data, err := LoadData(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 27, 16, 30, 0, 0, time.UTC)
+	lat, lng := 31.2385, 121.484
+	base := func() Submission {
+		return Submission{
+			Type: "new-store", City: "shanghai", Name: "测试谷店", Mall: "测试商场",
+			Floor: "2F", Address: "上海市黄浦区测试路 1 号", Latitude: &lat, Longitude: &lng,
+			CoordinatePrecision: "mall", ArknightsLevel: "some", ProductTypes: []string{"official_goods"},
+			BoxNos: []string{"52.0"}, VisitedAt: "2026-12-20", SourceURL: "https://example.com/note",
+			SourceType: "web_note", Notes: "普通说明", PrivacyAck: true,
+		}
+	}
+	ok := base()
+	res, err := ValidateSubmission(root, data, ok, now)
+	if err != nil || !res.Valid {
+		t.Fatalf("legal box 52.0 should pass: %v %v", res.Errors, err)
+	}
+	for _, bad := range []string{"wxid_abc123", "13800138000", "oABCDEFGHIJKLMNOPQRSTUVWXYZ12", "a@b.com"} {
+		sub := base()
+		sub.BoxNos = []string{"52.0", bad}
+		res, err := ValidateSubmission(root, data, sub, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, e := range res.Errors {
+			if strings.Contains(e, "疑似隐私内容") && strings.Contains(e, "box_nos") {
+				found = true
+			}
+		}
+		if !found || res.Valid {
+			t.Fatalf("box_nos privacy not rejected for %q: %v", bad, res.Errors)
+		}
+	}
+	guide := base()
+	guide.BoxNos = []string{"52.0", "openid-guide"}
+	res, err = ValidateSubmission(root, data, guide, now)
+	if err != nil || !res.Valid {
+		t.Fatalf("openid-guide should not be flagged: %v %v", res.Errors, err)
 	}
 }

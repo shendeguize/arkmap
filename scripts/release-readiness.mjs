@@ -26,6 +26,21 @@ const execFileAsync = promisify(execFile);
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLOUD_FUNCTION_DIR = 'cloudfunctions/submitStoreIssue';
 const CLOUD_FUNCTION_FILES = ['index.js', 'handler.js', 'lib.js', 'reservation.js'];
+const MAP_CLOUD_FUNCTION_DIR = 'cloudfunctions/getMapData';
+const MAP_CLOUD_FUNCTION_NAME = 'getMapData';
+const MAP_CLOUD_FUNCTION_FILES = ['index.js', 'lib.js', 'package.json'];
+// 无定位版小程序禁止调用或声明的位置相关接口/权限。
+const FORBIDDEN_LOCATION_PATTERNS = [
+  { re: /\bwx\.getLocation\b/, label: 'wx.getLocation' },
+  { re: /\bwx\.chooseLocation\b/, label: 'wx.chooseLocation' },
+  { re: /\bwx\.getFuzzyLocation\b/, label: 'wx.getFuzzyLocation' },
+  { re: /\bwx\.startLocationUpdate(?:Background)?\b/, label: 'wx.startLocationUpdate' },
+  { re: /\bwx\.onLocationChange\b/, label: 'wx.onLocationChange' },
+  { re: /\bwx\.choosePoi\b/, label: 'wx.choosePoi' },
+  { re: /['"`]?requiredPrivateInfos['"`]?\s*:/, label: 'requiredPrivateInfos' },
+  { re: /scope\.userLocation/, label: 'scope.userLocation' },
+];
+const MINIPROGRAM_TEXT_EXT_RE = /\.(?:js|mjs|cjs|json|wxml|wxs|wxss)$/;
 const DEV_ENV_RE = /(^|[-_])dev(?:elop(?:ment)?)?([-_]|$)/i;
 const SENSITIVE_KEY_RE = /(token|secret|password|passwd|salt|authorization|cookie|credential|api[_-]?key)/i;
 const SECRET_PATTERNS = [
@@ -199,8 +214,12 @@ async function probeBundledFallback(root, defaultCity) {
   }
 }
 
-export function loadCloudFunctionInfo(root = ROOT) {
-  const dir = path.join(root, CLOUD_FUNCTION_DIR);
+export function loadCloudFunctionInfo(root = ROOT, {
+  dir: relDir = CLOUD_FUNCTION_DIR,
+  files = CLOUD_FUNCTION_FILES,
+  requireDeps = true,
+} = {}) {
+  const dir = path.join(root, relDir);
   const pkg = readJson(path.join(dir, 'package.json'));
   const lock = readJson(path.join(dir, 'package-lock.json'));
   const installed = readJson(path.join(dir, 'node_modules', 'wx-server-sdk', 'package.json'));
@@ -214,8 +233,9 @@ export function loadCloudFunctionInfo(root = ROOT) {
     ? config.permissions.openapi
     : [];
   return {
-    dir: CLOUD_FUNCTION_DIR,
+    dir: relDir,
     packageJsonPresent: Boolean(pkg),
+    requiredDepsDeclared: Boolean(requireDeps),
     declared: declared ? String(declared) : null,
     lockPresent: Boolean(lock),
     locked: locked ? String(locked) : null,
@@ -223,8 +243,101 @@ export function loadCloudFunctionInfo(root = ROOT) {
     installed: installed && installed.version ? String(installed.version) : null,
     openapi,
     files: Object.fromEntries(
-      CLOUD_FUNCTION_FILES.map((name) => [name, fs.existsSync(path.join(dir, name))])
+      files.map((name) => [name, fs.existsSync(path.join(dir, name))])
     ),
+  };
+}
+
+/**
+ * 读取 getMapData 只读云函数交付信息：文件齐全、无第三方依赖。
+ */
+export function loadMapCloudFunctionInfo(root = ROOT) {
+  const dir = MAP_CLOUD_FUNCTION_DIR;
+  const pkg = readJson(path.join(root, dir, 'package.json'));
+  const deps = pkg && pkg.dependencies && typeof pkg.dependencies === 'object' ? pkg.dependencies : null;
+  const missingFiles = MAP_CLOUD_FUNCTION_FILES.filter(
+    (name) => !fs.existsSync(path.join(root, dir, name))
+  );
+  return {
+    dir,
+    name: MAP_CLOUD_FUNCTION_NAME,
+    packageJsonPresent: Boolean(pkg),
+    dependencies: deps ? Object.keys(deps) : null,
+    noDependencies: Boolean(pkg) && deps !== null && Object.keys(deps).length === 0,
+    files: Object.fromEntries(
+      MAP_CLOUD_FUNCTION_FILES.map((name) => [name, !missingFiles.includes(name)])
+    ),
+    missingFiles,
+  };
+}
+
+/**
+ * 校验 miniprogram/config.js 的 getMapData 配置与前端定位调用/权限声明。
+ * 返回 { configured, appJsonPresent, appJsonValid, matchesAppPath, appPath,
+ *        hasPermission, hasRequiredPrivateInfos, locationUsages }。
+ */
+export function loadMiniprogramLocationInfo(root = ROOT) {
+  const configPath = path.join(root, 'miniprogram', 'config.js');
+  let dataCloudFunction = '';
+  let configError = null;
+  try {
+    const req = createRequire(configPath);
+    delete req.cache[configPath];
+    const config = req(configPath);
+    dataCloudFunction = String((config && config.dataCloudFunction) || '').trim();
+  } catch (err) {
+    configError = String((err && err.message) || err);
+  }
+  const appJsonPath = path.join(root, 'miniprogram', 'app.json');
+  const appJson = readJson(appJsonPath);
+  const validPages = appJson && Array.isArray(appJson.pages) && appJson.pages.length > 0;
+  // 小程序入口页面必须出现在 app.json pages 中，且路径不得含 .. 或绝对路径。
+  const appPath = 'pages/nearby/nearby';
+  const matchesAppPath = validPages && appJson.pages.includes(appPath);
+  const appJsonText = readText(appJsonPath) || '';
+  const usages = [];
+  const miniRoot = path.join(root, 'miniprogram');
+  const walk = (dir, rel) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (err) {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === 'data' || entry.name.startsWith('.')) continue;
+      // app.json 的权限字段由 hasPermission / hasRequiredPrivateInfos 单独判定，避免重复报告。
+      if (rel === '' && entry.name === 'app.json') continue;
+      const abs = path.join(dir, entry.name);
+      const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(abs, relPath);
+      } else if (entry.isFile() && MINIPROGRAM_TEXT_EXT_RE.test(entry.name)) {
+        const text = readText(abs);
+        if (text === null) continue;
+        for (const { re, label } of FORBIDDEN_LOCATION_PATTERNS) {
+          // 逐行匹配，定位到文件与行号（脱敏报告不输出源码内容）。
+          text.split(/\r?\n/).forEach((line, index) => {
+            const hit = line.match(re);
+            if (hit) usages.push({ file: `miniprogram/${relPath}`, line: index + 1, api: label });
+          });
+        }
+      }
+    }
+  };
+  walk(miniRoot, '');
+  void appJsonText;
+  return {
+    configured: dataCloudFunction === MAP_CLOUD_FUNCTION_NAME,
+    dataCloudFunction: dataCloudFunction || '',
+    configError,
+    appJsonPresent: Boolean(appJson),
+    appJsonValid: Boolean(validPages),
+    matchesAppPath,
+    appPath,
+    hasPermission: Boolean(appJson && appJson.permission),
+    hasRequiredPrivateInfos: Boolean(appJson && appJson.requiredPrivateInfos),
+    locationUsages: usages,
   };
 }
 
@@ -296,14 +409,59 @@ export function parseLaunchChecklist(root = ROOT) {
   };
 }
 
-async function defaultGithubRunner(repo, timeoutMs) {
-  const { stdout } = await execFileAsync(
-    'gh',
-    ['api', `repos/${repo}/actions/variables/ARKMAP_AUTO_REVIEW`],
-    { timeout: Math.max(1000, timeoutMs), env: process.env }
-  );
-  const parsed = JSON.parse(stdout);
-  return parsed && parsed.value !== undefined && parsed.value !== null ? String(parsed.value) : '';
+const AUTO_REVIEW_VAR = 'ARKMAP_AUTO_REVIEW';
+
+async function ghApiJson(args, timeoutMs) {
+  const { stdout } = await execFileAsync('gh', ['api', ...args], {
+    timeout: Math.max(1000, timeoutMs),
+    env: process.env,
+  });
+  return JSON.parse(stdout);
+}
+
+/**
+ * 只读查询仓库级 Actions 变量并验证列表完整性。
+ * 返回 { status: 'set' | 'unset' | 'unknown', value, reason }。
+ * - 列表可完整取回（total_count 与实际条目一致）且变量存在 → set；
+ * - 列表可完整取回且变量不存在 → unset（仅代表仓库级未设置）；
+ * - 列表失败、格式异常、分页不完整 → unknown（不伪造未设置/已启用）。
+ * 组织级、环境级变量不在仓库级列表内，由调用方继续记为未知条件。
+ */
+export async function defaultGithubRunner(repo, timeoutMs) {
+  let all = [];
+  let total = null;
+  const perPage = 100;
+  for (let page = 1; page <= 20; page++) {
+    const data = await ghApiJson(
+      [`repos/${repo}/actions/variables?per_page=${perPage}&page=${page}`],
+      timeoutMs
+    );
+    if (!data || !Array.isArray(data.variables) || typeof data.total_count !== 'number') {
+      return { status: 'unknown', value: null, reason: '仓库变量列表响应结构异常' };
+    }
+    total = data.total_count;
+    all = all.concat(data.variables);
+    if (all.length >= total) break;
+    if (data.variables.length === 0) {
+      return { status: 'unknown', value: null, reason: '仓库变量列表分页不完整' };
+    }
+  }
+  if (total === null || all.length !== total) {
+    return { status: 'unknown', value: null, reason: '仓库变量列表未完整取回' };
+  }
+  const hit = all.find((item) => item && item.name === AUTO_REVIEW_VAR);
+  if (!hit) {
+    return {
+      status: 'unset',
+      value: '',
+      reason: `仓库级变量 ${AUTO_REVIEW_VAR} 未设置（已完整核对 ${all.length}/${total} 条）`,
+    };
+  }
+  return {
+    status: 'set',
+    value: hit.value === undefined || hit.value === null ? '' : String(hit.value),
+    reason: `仓库级变量 ${AUTO_REVIEW_VAR} 已设置`,
+  };
 }
 
 function repoFromUrl(url) {
@@ -511,6 +669,88 @@ export async function runReleaseReadiness({
     addPass('cloud-function-files', `云函数文件齐全（${CLOUD_FUNCTION_FILES.length} 个）`);
   }
 
+  // 6b) 只读数据云函数 getMapData 与小程序定位调用/权限
+  const mapCloudFunction = loadMapCloudFunctionInfo(root);
+  const locationInfo = loadMiniprogramLocationInfo(root);
+  if (!locationInfo.configError && !locationInfo.configured) {
+    addFail(
+      'map-cloud-function-config',
+      'MAP_CLOUD_FUNCTION_CONFIG_MISSING',
+      locationInfo.dataCloudFunction
+        ? `miniprogram/config.js dataCloudFunction=${locationInfo.dataCloudFunction}，不是 ${MAP_CLOUD_FUNCTION_NAME}`
+        : 'miniprogram/config.js 未配置 dataCloudFunction: getMapData'
+    );
+  } else if (!locationInfo.configError) {
+    addPass('map-cloud-function-config', `miniprogram/config.js dataCloudFunction=${MAP_CLOUD_FUNCTION_NAME}`);
+  }
+  if (!mapCloudFunction.packageJsonPresent) {
+    addFail(
+      'map-cloud-function-package',
+      'MAP_CLOUD_FUNCTION_PACKAGE_MISSING',
+      `${MAP_CLOUD_FUNCTION_DIR}/package.json 缺失`
+    );
+  } else if (!mapCloudFunction.noDependencies) {
+    addFail(
+      'map-cloud-function-package',
+      'MAP_CLOUD_FUNCTION_DEPS_UNEXPECTED',
+      `${MAP_CLOUD_FUNCTION_DIR}/package.json 声明了依赖（${(mapCloudFunction.dependencies || []).join(', ')}），只读数据函数应为无第三方依赖`
+    );
+  } else {
+    addPass('map-cloud-function-package', 'getMapData package.json 无第三方依赖');
+  }
+  if (mapCloudFunction.missingFiles.length > 0) {
+    addFail(
+      'map-cloud-function-files',
+      'MAP_CLOUD_FUNCTION_FILE_MISSING',
+      `getMapData 缺少文件：${mapCloudFunction.missingFiles.join(', ')}`
+    );
+  } else {
+    addPass('map-cloud-function-files', `getMapData 文件齐全（${MAP_CLOUD_FUNCTION_FILES.length} 个）`);
+  }
+  if (locationInfo.configError) {
+    // 配置不可读已由 delivery-config 阻塞，这里不重复报同一根因。
+  } else if (
+    !locationInfo.appJsonPresent ||
+    !locationInfo.appJsonValid ||
+    !locationInfo.matchesAppPath
+  ) {
+    addFail(
+      'miniprogram-app-json',
+      'APP_JSON_INVALID',
+      locationInfo.appJsonPresent && locationInfo.appJsonValid
+        ? `miniprogram/app.json pages 缺少入口页面 ${locationInfo.appPath}`
+        : 'miniprogram/app.json 缺失或 pages 不合法'
+    );
+  } else {
+    addPass('miniprogram-app-json', `app.json pages 含入口 ${locationInfo.appPath}`);
+  }
+  if (
+    !locationInfo.appJsonPresent ||
+    !locationInfo.appJsonValid ||
+    !locationInfo.matchesAppPath
+  ) {
+    // 已阻塞，跳过定位权限检查以免误导。
+  } else if (locationInfo.locationUsages.length > 0) {
+    addFail(
+      'miniprogram-location',
+      'MINIPROGRAM_LOCATION_USAGE',
+      `无定位版小程序发现禁止的定位调用/权限：${locationInfo.locationUsages
+        .map((item) => `${item.file}:${item.line} ${item.api}`)
+        .join('；')}`
+    );
+  } else if (locationInfo.hasPermission || locationInfo.hasRequiredPrivateInfos) {
+    const keys = [];
+    if (locationInfo.hasPermission) keys.push('permission');
+    if (locationInfo.hasRequiredPrivateInfos) keys.push('requiredPrivateInfos');
+    addFail(
+      'miniprogram-location',
+      'MINIPROGRAM_LOCATION_PERMISSION_DECLARED',
+      `miniprogram/app.json 声明了定位相关字段：${keys.join(', ')}（无定位版不得申请）`
+    );
+  } else {
+    addPass('miniprogram-location', '未发现定位 API 调用或权限声明');
+  }
+
   // 7) GitHub 自动审核：本地工作流护栏 + 可选只读远端变量
   // 自动发布开关位于 issue-intake.yml 的 auto-publish job；auto-review.yml
   // 仅保留不受开关限制的手动回退。
@@ -529,7 +769,7 @@ export async function runReleaseReadiness({
     intakeWorkflowPresent: Boolean(intakeText),
     switchInIntake: Boolean(autoPublishJob),
     defaultOffGuard: false,
-    remote: { checked: false, enabled: null },
+    remote: { checked: false, enabled: null, status: 'unknown', scope: 'unknown' },
   };
   if (!autoReviewText) {
     addFail(
@@ -579,19 +819,52 @@ export async function runReleaseReadiness({
       addUnknown('auto-review-remote', 'AUTO_REVIEW_REPO_UNKNOWN', '无法从 config.repoUrl 解析 GitHub 仓库');
     } else {
       try {
-        const value = await githubRunner(repo, timeoutMs);
-        autoReview.remote = { checked: true, enabled: value === '1' };
-        if (value === '1') {
-          addPass('auto-review-remote', `远端仓库变量 ARKMAP_AUTO_REVIEW=1（${repo}）`);
-        } else {
+        const raw = await githubRunner(repo, timeoutMs);
+        const result =
+          typeof raw === 'string'
+            ? {
+                status: raw === '1' ? 'set' : 'unset',
+                value: raw,
+                reason: '仓库级变量查询结果',
+              }
+            : raw || { status: 'unknown', value: null, reason: '无效查询结果' };
+        autoReview.remote = {
+          checked: true,
+          enabled: null,
+          status: result.status,
+          scope: result.status === 'unset' ? 'repository' : result.status === 'set' ? 'repository' : 'unknown',
+        };
+        if (result.status === 'unknown') {
+          addUnknown(
+            'auto-review-remote',
+            'AUTO_REVIEW_REMOTE_UNKNOWN',
+            `远端只读检查无法确认：${result.reason || '未知原因'}`
+          );
+        } else if (result.status === 'set' && result.value === '1') {
+          autoReview.remote.enabled = true;
+          addPass('auto-review-remote', `远端仓库变量 ${AUTO_REVIEW_VAR}=1（${repo}）`);
+        } else if (result.status === 'set') {
+          autoReview.remote.enabled = false;
           addManual(
             'auto-review-remote',
             'AUTO_REVIEW_REMOTE_DISABLED',
-            `远端仓库变量 ARKMAP_AUTO_REVIEW 未设为 1（当前为 ${value || '未设置'}），自动审核未启用`
+            `远端仓库级变量 ${AUTO_REVIEW_VAR} 未设为 1（当前为 ${result.value || '空'}），自动审核未启用`
+          );
+        } else {
+          autoReview.remote.enabled = false;
+          addManual(
+            'auto-review-remote',
+            'AUTO_REVIEW_REPO_VAR_UNSET',
+            `仓库级变量 ${AUTO_REVIEW_VAR} 未设置（${result.reason}）；${repo} 为仓库级未设置，组织级/环境级变量可能覆盖，自动审核是否启用需人工确认`
+          );
+          addUnknown(
+            'auto-review-remote-org',
+            'AUTO_REVIEW_ORG_SCOPE_UNKNOWN',
+            '仓库级变量列表不包含组织级/环境级变量；本工具未核对这些作用域，自动审核开关仍为未知条件'
           );
         }
       } catch (err) {
-        autoReview.remote = { checked: true, enabled: null };
+        autoReview.remote = { checked: true, enabled: null, status: 'unknown', scope: 'unknown' };
         addUnknown(
           'auto-review-remote',
           'AUTO_REVIEW_REMOTE_UNKNOWN',
@@ -769,6 +1042,22 @@ export async function runReleaseReadiness({
       nodeModulesPresent: cloudFunction.nodeModulesPresent,
       lockPresent: cloudFunction.lockPresent,
       openapi: cloudFunction.openapi,
+    },
+    mapCloudFunction: {
+      dir: mapCloudFunction.dir,
+      name: mapCloudFunction.name,
+      packageJsonPresent: mapCloudFunction.packageJsonPresent,
+      noDependencies: mapCloudFunction.noDependencies,
+      files: mapCloudFunction.files,
+    },
+    miniprogram: {
+      dataCloudFunction: locationInfo.dataCloudFunction,
+      dataCloudFunctionConfigured: locationInfo.configured,
+      appPath: locationInfo.appPath,
+      appPathInPages: locationInfo.matchesAppPath,
+      locationUsages: locationInfo.locationUsages,
+      hasPermission: locationInfo.hasPermission,
+      hasRequiredPrivateInfos: locationInfo.hasRequiredPrivateInfos,
     },
     mapData,
     autoReview,

@@ -18,14 +18,14 @@
   </view>
   <block wx:else>
     <view wx:if="{{stale}}" class="notice notice-warn row-between">
-      <text>当前信息可能过期</text>
+      <text>{{staleNotice || '当前信息可能过期'}}</text>
       <text class="link" bindtap="load">重试</text>
     </view>
 
     <view class="card store-head">
-      <view class="row-between">
+      <view class="row-between store-head-row">
         <view class="store-title">{{store.name}}</view>
-        <view class="tag {{store.verification === 'corroborated' || store.verification === 'reviewed' || store.verification === 'published' ? 'tag-good' : 'tag-warn'}}">
+        <view class="tag verify-tag {{store.verification === 'corroborated' || store.verification === 'reviewed' || store.verification === 'published' ? 'tag-good' : 'tag-warn'}}">
           {{verifyLabel}}
         </view>
       </view>
@@ -50,12 +50,11 @@
       <view class="info-row"><text class="info-key">商品类型</text><text class="info-val">{{productsText || '待核实'}}</text></view>
       <view class="info-row"><text class="info-key">门店状态</text><text class="info-val">{{statusLabel}}</text></view>
       <view class="field-hint">状态非实时，到店前请先确认</view>
-      <view wx:if="{{notesText}}" class="small store-notes">备注：{{notesText}}</view>
     </view>
 
     <view class="card">
-      <view class="card-title">近期目击</view>
-      <view class="card-sub">目击只代表当时见过，不代表现在有货</view>
+      <view class="card-title">目击记录</view>
+      <view wx:if="{{observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
       <view wx:if="{{observations.length === 0}}" class="small">暂无目击记录</view>
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">
@@ -63,6 +62,7 @@
           <view class="small">目击日期 {{item.observedText}}</view>
         </view>
         <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
+        <view wx:if="{{item.source_title}}" class="small obs-source">{{item.source_title}}{{item.source_author ? ' · ' + item.source_author : ''}}</view>
         <view wx:if="{{item.notesText}}" class="small obs-note">{{item.notesText}}</view>
         <view class="row wrap obs-foot">
           <view class="tag">{{item.sourceTypeLabel}}</view>
@@ -71,9 +71,8 @@
       </view>
     </view>
 
-    <view class="card">
+    <view wx:if="{{boxes.length > 0}}" class="card">
       <view class="card-title">盒号信息</view>
-      <view wx:if="{{boxes.length === 0}}" class="small">暂无盒号信息</view>
       <view
         wx:for="{{boxes}}"
         wx:key="id"

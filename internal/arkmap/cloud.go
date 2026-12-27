@@ -97,6 +97,13 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 	if !cloudURLRe.MatchString(e.SourceURL) || cloudUTF16Len(e.SourceURL) > 500 {
 		errs = append(errs, "来源链接必须是 http/https 公开链接")
 	}
+	if findings := PrivacyFindings(e.SourceURL); len(findings) > 0 {
+		types := make([]string, 0, len(findings))
+		for _, f := range findings {
+			types = append(types, f.Type)
+		}
+		errs = append(errs, fmt.Sprintf("source_url 疑似包含隐私内容（%s）", strings.Join(types, "、")))
+	}
 	if !cloudDateRe.MatchString(e.VisitedAt) {
 		errs = append(errs, "探访日期格式应为 YYYY-MM-DD")
 	} else if !cloudValidDateOnly(e.VisitedAt) {
@@ -129,6 +136,15 @@ func CloudValidate(e CloudSubmission, now time.Time) []string {
 			if cloudUTF16Len(b) > 20 {
 				errs = append(errs, "盒号格式不合法")
 				break
+			}
+		}
+		for _, b := range e.BoxNos {
+			if findings := PrivacyFindings(b); len(findings) > 0 {
+				types := make([]string, 0, len(findings))
+				for _, f := range findings {
+					types = append(types, f.Type)
+				}
+				errs = append(errs, fmt.Sprintf("box_nos 疑似包含隐私内容（%s）", strings.Join(types, "、")))
 			}
 		}
 	}

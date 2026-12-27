@@ -51,7 +51,7 @@ export const DEFAULTS = {
   timeoutMs: 8000,
   maxBytes: 1024 * 1024,
   minIntervalMs: 1500,
-  maxStoreUrls: 5,
+  maxStoreUrls: 20,
   minIntervalHours: 6,
 };
 
@@ -191,6 +191,39 @@ export async function fetchPublicPage(url, options = {}) {
   }
 }
 
+const DEFAULT_MANIFEST = path.join('scripts/research/follow-sources.json');
+
+function loadFollowManifest(root, manifestPath) {
+  const file = manifestPath ? path.resolve(manifestPath) : path.join(root, DEFAULT_MANIFEST);
+  if (!fs.existsSync(file)) return { version: 1, sources: [] };
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('跟进清单格式非法');
+  }
+  const sources = Array.isArray(parsed.sources) ? parsed.sources : [];
+  return { ...parsed, sources };
+}
+
+function gateManifestEntry(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return 'invalid_entry';
+  if (entry.restricted === true || entry.status === 'restricted') return 'restricted_account';
+  if (entry.status !== 'verified') return 'unverified_account';
+  if (entry.auto_fetch !== true) return 'manual_only';
+  if (!entry.reviewed_at || !entry.reviewer || !entry.evidence_url) return 'missing_review';
+  return null;
+}
+
+function manifestCoverage(sources) {
+  const counts = { total: sources.length, verified: 0, unverified: 0, restricted: 0 };
+  for (const entry of sources) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.restricted === true || entry.status === 'restricted') counts.restricted += 1;
+    else if (entry.status === 'verified') counts.verified += 1;
+    else counts.unverified += 1;
+  }
+  return counts;
+}
+
 function loadCursor(cursorPath) {
   if (!cursorPath || !fs.existsSync(cursorPath)) {
     return { version: 1, updated_at: null, sources: {} };
@@ -260,7 +293,13 @@ export async function runDiscovery(options = {}) {
   const maxBytes = options.maxBytes || DEFAULTS.maxBytes;
   const includeOfficial = options.includeOfficial !== false;
   const includeStoreUrls = options.includeStoreUrls !== false;
-  const endpoints = Array.isArray(options.endpoints) ? options.endpoints : OFFICIAL_ENDPOINTS;
+  const baseEndpoints = Array.isArray(options.endpoints) ? options.endpoints : OFFICIAL_ENDPOINTS;
+  const manifest = loadFollowManifest(root, options.manifestPath);
+  const manifestById = new Map(
+    manifest.sources
+      .filter((entry) => entry && typeof entry === 'object' && typeof entry.id === 'string')
+      .map((entry) => [entry.id, entry])
+  );
 
   const data = loadData(root);
   const existingUrls = collectExistingUrls(data);
@@ -273,7 +312,62 @@ export async function runDiscovery(options = {}) {
     changes: [],
     skipped: [],
     errors: [],
+    restricted: [],
+    coverage: null,
   };
+  const manifestSkips = [];
+  const endpoints = [];
+  const seenEndpointIds = new Set();
+  for (const endpoint of baseEndpoints) {
+    const entry = manifestById.get(endpoint.id);
+    if (entry) {
+      const gate = gateManifestEntry(entry);
+      if (gate) {
+        manifestSkips.push({ source: `manifest:${endpoint.id}`, reason: gate });
+        continue;
+      }
+      if (entry.url && canonicalizeUrl(entry.url) !== canonicalizeUrl(endpoint.url)) {
+        manifestSkips.push({ source: `manifest:${endpoint.id}`, reason: 'manifest_url_mismatch' });
+        continue;
+      }
+    }
+    endpoints.push(endpoint);
+    seenEndpointIds.add(endpoint.id);
+  }
+  for (const entry of manifest.sources) {
+    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string') continue;
+    if (seenEndpointIds.has(entry.id)) continue;
+    const gate = gateManifestEntry(entry);
+    if (gate) {
+      manifestSkips.push({ source: `manifest:${entry.id}`, reason: gate });
+      continue;
+    }
+    const check = validatePublicSourceUrl(entry.url);
+    if (!check.ok) {
+      manifestSkips.push({ source: `manifest:${entry.id}`, reason: 'untrusted_host' });
+      continue;
+    }
+    if (endpoints.some((endpoint) => canonicalizeUrl(endpoint.url) === check.url)) {
+      manifestSkips.push({ source: `manifest:${entry.id}`, reason: 'duplicate_url' });
+      continue;
+    }
+    endpoints.push({
+      id: entry.id,
+      url: check.url,
+      host: new URL(check.url).hostname,
+      maxBytes: DEFAULTS.maxBytes,
+      timeoutMs: DEFAULTS.timeoutMs,
+      keywords:
+        Array.isArray(entry.keywords) && entry.keywords.length > 0
+          ? entry.keywords
+          : OFFICIAL_ENDPOINTS[0].keywords,
+    });
+    seenEndpointIds.add(entry.id);
+  }
+  for (const skip of manifestSkips) report.skipped.push(skip);
+  let officialOk = 0;
+  let officialError = 0;
+  let officialSkipped = manifestSkips.filter((s) => s.source.startsWith('manifest:')).length;
 
   let lastRequestAt = 0;
   async function throttledFetch(url, extra) {
@@ -291,10 +385,12 @@ export async function runDiscovery(options = {}) {
       const prev = cursor.sources[endpoint.id] || {};
       if (withinInterval(prev.last_checked_at, now, minIntervalHours)) {
         report.skipped.push({ source: endpoint.id, reason: 'min_interval_hours' });
+        officialSkipped += 1;
         continue;
       }
       const result = await throttledFetch(endpoint.url, {});
       if (!result.ok) {
+        officialError += 1;
         report.errors.push({ source: endpoint.id, url: endpoint.url, reason: result.reason });
         cursor.sources[endpoint.id] = {
           ...prev,
@@ -329,6 +425,7 @@ export async function runDiscovery(options = {}) {
         report.candidates.push(candidate);
         seenItems[canonical] = titleHash;
       }
+      officialOk += 1;
       cursor.sources[endpoint.id] = {
         url: endpoint.url,
         last_checked_at: now.toISOString(),
@@ -340,26 +437,52 @@ export async function runDiscovery(options = {}) {
     }
   }
 
+  const allStoreUrls = collectStoreSourceUrls(data);
+  const storeFetchedThisRun = new Set();
   if (includeStoreUrls && maxStoreUrls > 0) {
-    const allUrls = collectStoreSourceUrls(data);
-    const ordered = allUrls.sort((a, b) => {
-      const ta = cursor.sources[`store:${a}`]?.last_checked_at || '';
-      const tb = cursor.sources[`store:${b}`]?.last_checked_at || '';
-      if (ta !== tb) return ta < tb ? -1 : 1;
-      return a.localeCompare(b);
-    });
+    // 先最久未查：last_checked_at 升序（未查过为空串排最前）；受限来源不参与轮转、不自动重试。
+    const ordered = allStoreUrls
+      .filter((url) => !cursor.sources[`store:${url}`]?.restricted)
+      .sort((a, b) => {
+        const ta = cursor.sources[`store:${a}`]?.last_checked_at || '';
+        const tb = cursor.sources[`store:${b}`]?.last_checked_at || '';
+        if (ta !== tb) return ta < tb ? -1 : 1;
+        return a.localeCompare(b);
+      });
     let processed = 0;
     for (const url of ordered) {
       if (processed >= maxStoreUrls) break;
       const key = `store:${url}`;
       const prev = cursor.sources[key] || {};
+      if (prev.restricted) {
+        report.skipped.push({ source: key, reason: 'restricted' });
+        continue;
+      }
       if (withinInterval(prev.last_checked_at, now, minIntervalHours)) {
         report.skipped.push({ source: key, reason: 'min_interval_hours' });
         continue;
       }
       processed += 1;
+      storeFetchedThisRun.add(url);
       const result = await throttledFetch(url, {});
       if (!result.ok) {
+        if (/^HTTP 403\b/.test(result.reason)) {
+          report.restricted.push({
+            source: key,
+            url,
+            reason: result.reason,
+            restricted_at: now.toISOString(),
+          });
+          cursor.sources[key] = {
+            url,
+            last_checked_at: now.toISOString(),
+            last_status: 'restricted',
+            restricted: true,
+            restricted_reason: result.reason,
+            ...(prev.content_hash ? { content_hash: prev.content_hash } : {}),
+          };
+          continue;
+        }
         report.errors.push({ source: key, url, reason: result.reason });
         cursor.sources[key] = {
           url,
@@ -389,6 +512,37 @@ export async function runDiscovery(options = {}) {
       };
     }
   }
+  for (const url of allStoreUrls) {
+    if (cursor.sources[`store:${url}`]?.restricted && !storeFetchedThisRun.has(url)) {
+      // 已标记受限的来源不发起请求，保持跳过记录便于统计。
+      if (!report.skipped.some((s) => s.source === `store:${url}` && s.reason === 'restricted')) {
+        report.skipped.push({ source: `store:${url}`, reason: 'restricted' });
+      }
+    }
+  }
+  const restrictedStoreUrls = allStoreUrls.filter((url) => cursor.sources[`store:${url}`]?.restricted);
+  const remainingStoreUrls = allStoreUrls.filter(
+    (url) => !storeFetchedThisRun.has(url) && !cursor.sources[`store:${url}`]?.restricted
+  );
+  const neverCheckedStoreUrls = allStoreUrls.filter(
+    (url) => !cursor.sources[`store:${url}`]?.last_checked_at
+  );
+  const manifestStats = manifestCoverage(manifest.sources);
+  report.coverage = {
+    store_urls_total: allStoreUrls.length,
+    store_urls_fetched: storeFetchedThisRun.size,
+    store_urls_restricted: restrictedStoreUrls.length,
+    store_urls_remaining: remainingStoreUrls.length,
+    store_urls_never_checked: neverCheckedStoreUrls.length,
+    official_endpoints_total: endpoints.length,
+    official_endpoints_ok: officialOk,
+    official_endpoints_error: officialError,
+    official_endpoints_skipped: officialSkipped,
+    manifest_sources_total: manifestStats.total,
+    manifest_verified: manifestStats.verified,
+    manifest_unverified: manifestStats.unverified,
+    manifest_restricted: manifestStats.restricted,
+  };
 
   cursor.updated_at = now.toISOString();
   if (cursorPath) {
@@ -402,7 +556,9 @@ export async function runDiscovery(options = {}) {
       candidates: report.candidates,
       changes: report.changes,
       errors: report.errors,
+      restricted: report.restricted,
       skipped: report.skipped,
+      coverage: report.coverage,
     });
   }
   return report;
@@ -457,8 +613,9 @@ async function main() {
     includeStoreUrls: args.includeStoreUrls,
     now: args.now ? new Date(args.now) : new Date(),
   });
+  const cov = report.coverage || {};
   console.error(
-    `follow discover: requests=${report.requests} candidates=${report.candidates.length} changes=${report.changes.length} skipped=${report.skipped.length} errors=${report.errors.length}`
+    `follow discover: requests=${report.requests} candidates=${report.candidates.length} changes=${report.changes.length} skipped=${report.skipped.length} restricted=${report.restricted.length} errors=${report.errors.length} coverage=store ${cov.store_urls_fetched}/${cov.store_urls_total} restricted=${cov.store_urls_restricted} remaining=${cov.store_urls_remaining}`
   );
 }
 

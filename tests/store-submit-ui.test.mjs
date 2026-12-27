@@ -201,7 +201,8 @@ test('门店页：无目击/无盒号/无来源展示空状态，缺参数提示
   await flush(3);
   assert.equal(second.page.data.error, '');
   assert.match(STORE_WXML, /observations\.length === 0[\s\S]*暂无目击记录/);
-  assert.match(STORE_WXML, /boxes\.length === 0[\s\S]*暂无盒号信息/);
+  assert.match(STORE_WXML, /wx:if="\{\{boxes\.length > 0\}\}" class="card"[\s\S]*盒号信息/);
+  assert.doesNotMatch(STORE_WXML, /暂无盒号信息/, '空盒号卡片应直接隐藏');
   assert.match(STORE_WXML, /sources\.length === 0[\s\S]*暂无公开来源/);
   assert.match(STORE_WXML, /暂无地址/);
 });
