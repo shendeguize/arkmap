@@ -59,6 +59,271 @@ test('小程序模拟：未授权定位时降级为手动城市列表', async ()
   assert.equal(page.data.stores.length, EXPECTED_STORES);
 });
 
+test('小程序模拟：定位平台拒绝/不可用时提示定位暂不可用并可手动选城市', async () => {
+  const mock = createWxMock({});
+  mock.wx.getLocation = (opts) => {
+    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail api scope is not declared in the privacy agreement' });
+  };
+  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  page.onLoad();
+  await flush(3);
+  page.locate();
+  await flush(2);
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.match(page.data.locationText, /定位暂不可用/);
+  assert.match(page.data.locationText, /手动选城市/);
+  assert.ok(calls.showToast.some((t) => String(t.title).includes('定位暂不可用')));
+  assert.ok(!calls.showToast.some((t) => String(t.title).includes('未授权定位')));
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  page.goCities();
+  assert.equal(calls.navigateTo[0].url, '/pages/cities/cities');
+});
+
+test('小程序模拟：系统定位失败也按定位暂不可用处理', async () => {
+  const mock = createWxMock({});
+  mock.wx.getLocation = (opts) => {
+    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail:ERROR_NOCELL&WIFI_LOCATIONSWITCHOFF' });
+  };
+  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  page.onLoad();
+  await flush(3);
+  page.locate();
+  await flush(2);
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.ok(calls.showToast.some((t) => String(t.title).includes('定位暂不可用')));
+  assert.ok(!calls.showToast.some((t) => String(t.title).includes('未授权定位')));
+});
+
+test('小程序模拟：明确用户拒绝定位时才提示未授权', async () => {
+  const mock = createWxMock({});
+  mock.wx.getLocation = (opts) => {
+    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail auth deny' });
+  };
+  const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  page.onLoad();
+  await flush(3);
+  page.locate();
+  await flush(2);
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationState, 'denied');
+  assert.match(page.data.locationText, /未授权定位/);
+  assert.ok(calls.showToast.some((t) => String(t.title).includes('未授权定位')));
+});
+
+test('小程序模拟：重定位失败清除旧坐标距离筛选，回页不残留旧定位', async () => {
+  const mock = createWxMock({ location: { latitude: 31.2371, longitude: 121.4833 } });
+  const { page, app } = loadPage('pages/nearby/nearby.js', { wxMock: mock });
+  page.onLoad();
+  await flush(3);
+  page.locate();
+  await flush(2);
+  assert.equal(page.data.hasLocation, true);
+  assert.ok(app.globalData.lastLocation);
+  page.setRadiusFilter({ currentTarget: { dataset: { value: 3 } } });
+  assert.ok(page.data.stores.length > 0);
+  assert.ok(page.data.stores.every((s) => s.distance <= 3));
+
+  mock.wx.getLocation = (opts) => {
+    if (opts.fail) opts.fail({ errMsg: 'getLocation:fail api scope is not declared in the privacy agreement' });
+  };
+  page.locate();
+  await flush(2);
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.equal(page.data.radiusFilter, 0);
+  assert.equal(app.globalData.lastLocation, null);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.ok(page.data.stores.every((s) => s.distance == null && s.distanceText === ''));
+  assert.deepEqual(page.data.mapCenter, page.cityCenter(page.allStores));
+  assert.notEqual(page.data.mapCenter.lat, 31.2371);
+  assert.equal(page.data.mapScale, 12);
+
+  page.onShow();
+  await flush(3);
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.radiusFilter, 0);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+  assert.ok(page.data.stores.every((s) => s.distance == null && s.distanceText === ''));
+});
+
+test('小程序模拟：定位超时按暂不可用降级并忽略迟到回调', async (t) => {
+  const mock = createWxMock({});
+  const pending = [];
+  mock.wx.getLocation = (opts) => {
+    pending.push(opts);
+  };
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '', cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  page.locate();
+  page.locate();
+  assert.equal(pending.length, 1, '定位中重复点击不应重复调用');
+  assert.equal(page.data.locationState, 'loading');
+
+  t.mock.timers.tick(14999);
+  assert.equal(page.data.locationState, 'loading');
+  assert.equal(calls.showToast.length, 0);
+
+  t.mock.timers.tick(1);
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationText, '定位暂不可用，可手动选城市');
+  assert.ok(calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
+  assert.ok(!calls.showToast.some((s) => String(s.title).includes('未授权定位')));
+  assert.equal(app.globalData.lastLocation, null);
+  assert.equal(page.data.stores.length, EXPECTED_STORES);
+
+  // 超时后迟到的成功/失败回调都不应污染状态
+  pending[0].success({ latitude: 31.2371, longitude: 121.4833 });
+  pending[0].fail({ errMsg: 'getLocation:fail timeout' });
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(app.globalData.lastLocation, null);
+  assert.equal(calls.showToast.length, 1);
+});
+
+test('小程序模拟：定位成功清除超时定时器且不再触发超时提示', async (t) => {
+  const mock = createWxMock({});
+  let pending = null;
+  mock.wx.getLocation = (opts) => {
+    pending = opts;
+  };
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '', cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  page.locate();
+  assert.equal(page.data.locationState, 'loading');
+  pending.success({ latitude: 31.2371, longitude: 121.4833 });
+  assert.equal(page.data.locationState, 'granted');
+  assert.equal(page.data.hasLocation, true);
+  assert.deepEqual(app.globalData.lastLocation, { latitude: 31.2371, longitude: 121.4833 });
+  assert.ok(calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
+
+  t.mock.timers.tick(20000);
+  assert.equal(page.data.locationState, 'granted');
+  assert.equal(page.data.hasLocation, true);
+  assert.ok(!calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
+});
+
+test('小程序模拟：取消定位或卸载后忽略迟到回调并清理定时器', async (t) => {
+  const mock = createWxMock({});
+  const pending = [];
+  mock.wx.getLocation = (opts) => {
+    pending.push(opts);
+  };
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '', cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  page.locate();
+  const first = pending[0];
+  page.clearLocation();
+  assert.equal(page.data.locationState, 'idle');
+  first.success({ latitude: 31.2371, longitude: 121.4833 });
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(app.globalData.lastLocation, null);
+  t.mock.timers.tick(20000);
+  assert.equal(calls.showToast.length, 0);
+
+  page.locate();
+  const second = pending[1];
+  page.onUnload();
+  second.success({ latitude: 31.2371, longitude: 121.4833 });
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(app.globalData.lastLocation, null);
+  t.mock.timers.tick(20000);
+  assert.equal(calls.showToast.length, 0);
+  assert.notEqual(page.data.locationState, 'granted');
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(app.globalData.lastLocation, null);
+});
+
+test('小程序模拟：切换城市后迟到的定位结果不污染新城市页面', async (t) => {
+  const mock = createWxMock({});
+  const pending = [];
+  mock.wx.getLocation = (opts) => {
+    pending.push(opts);
+  };
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '', cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  page.locate();
+  // 模拟城市页 chooseCity：改全局城市并清空定位
+  app.globalData.city = 'beijing';
+  app.globalData.lastLocation = null;
+  pending[0].success({ latitude: 31.2371, longitude: 121.4833 });
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationState, 'idle');
+  assert.equal(app.globalData.lastLocation, null);
+  assert.ok(!calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
+  t.mock.timers.tick(20000);
+  assert.ok(!calls.showToast.some((s) => String(s.title).includes('定位暂不可用')));
+
+  // 切城后重新定位，旧请求回调（含明确拒绝）也应被忽略
+  app.globalData.city = 'shanghai';
+  page.locate();
+  const second = pending[1];
+  app.globalData.city = 'beijing';
+  app.globalData.lastLocation = null;
+  second.fail({ errMsg: 'getLocation:fail auth deny' });
+  assert.equal(page.data.hasLocation, false);
+  assert.equal(page.data.locationState, 'idle');
+  assert.ok(!calls.showToast.some((s) => String(s.title).includes('未授权定位')));
+});
+
+test('小程序模拟：定位超时后仍可再次点击定位（不残留并发锁）', async (t) => {
+  const mock = createWxMock({});
+  const pending = [];
+  mock.wx.getLocation = (opts) => {
+    pending.push(opts);
+  };
+  const { page, calls, app } = loadPage('pages/nearby/nearby.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '', cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(3);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  page.locate();
+  t.mock.timers.tick(15000);
+  assert.equal(page.data.locationState, 'unavailable');
+  assert.equal(pending.length, 1);
+
+  page.locate();
+  assert.equal(pending.length, 2);
+  pending[1].success({ latitude: 31.2371, longitude: 121.4833 });
+  assert.equal(page.data.locationState, 'granted');
+  assert.equal(page.data.hasLocation, true);
+  assert.deepEqual(app.globalData.lastLocation, { latitude: 31.2371, longitude: 121.4833 });
+  assert.ok(calls.showToast.some((s) => String(s.title).includes('已按距离排序')));
+
+  // 超时前第一次请求的迟到失败回调不应覆盖成功状态
+  pending[0].fail({ errMsg: 'getLocation:fail timeout' });
+  assert.equal(page.data.locationState, 'granted');
+  assert.equal(page.data.hasLocation, true);
+});
+
 test('小程序模拟：附近页等级/距离筛选与清除筛选', async () => {
   const mock = createWxMock({ location: { latitude: 31.2371, longitude: 121.4833 } });
   const { page, calls } = loadPage('pages/nearby/nearby.js', { wxMock: mock });

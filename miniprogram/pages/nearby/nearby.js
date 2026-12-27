@@ -20,6 +20,12 @@ const RADIUS_FILTERS = [
   { value: 3, label: '3km 内' },
   { value: 10, label: '10km 内' },
 ];
+const LOCATE_TIMEOUT_MS = 15000;
+
+function isExplicitLocationDenial(err) {
+  const msg = String((err && (err.errMsg || err.message)) || '').toLowerCase();
+  return /auth\s*den(?:y|ied)/.test(msg) || /user\s*den(?:y|ied)/.test(msg);
+}
 
 function dateText(value) {
   if (typeof value !== 'string') return '';
@@ -75,13 +81,32 @@ Page({
     if (this.loaded) this.load();
   },
 
+  onUnload() {
+    this.cancelPendingLocate();
+  },
+
   async onPullDownRefresh() {
     await this.load();
     wx.stopPullDownRefresh();
   },
 
+  cancelPendingLocate() {
+    if (this._locateTimer) {
+      clearTimeout(this._locateTimer);
+      this._locateTimer = null;
+    }
+    this._locatePending = false;
+    this._locateSeq = (this._locateSeq || 0) + 1;
+    return this._locateSeq;
+  },
+
   async load() {
-    this.setData({ loading: true, error: '' });
+    this.cancelPendingLocate();
+    const patch = { loading: true, error: '' };
+    if (this.data.locationState === 'loading') {
+      patch.locationState = this.data.hasLocation ? 'granted' : 'idle';
+    }
+    this.setData(patch);
     try {
       const city = getApp().globalData.city || config.defaultCity;
       const result = await data.loadCityData(city);
@@ -116,6 +141,7 @@ Page({
           hasLocation: Boolean(userLoc),
           locationState: userLoc ? 'granted' : 'idle',
           locationText: userLoc ? '已按距离排序' : '未定位，按推荐排序',
+          radiusFilter: userLoc ? this.data.radiusFilter : 0,
           mapCenter: userLoc
             ? { lat: userLoc.latitude, lng: userLoc.longitude }
             : this.cityCenter(baseStores),
@@ -188,43 +214,90 @@ Page({
   },
 
   locate() {
-    if (this.data.locationState === 'loading') return;
+    if (this._locatePending || this.data.locationState === 'loading') return;
     if (!this.cityPkg) {
       wx.showToast({ title: '数据尚未加载完成', icon: 'none' });
       return;
     }
+    const seq = this.cancelPendingLocate();
+    const startedCity = getApp().globalData.city || config.defaultCity;
+    this._locatePending = true;
     this.setData({ locationState: 'loading' });
-    wx.getLocation({
-      type: 'gcj02',
-      success: (loc) => {
-        getApp().globalData.lastLocation = { latitude: loc.latitude, longitude: loc.longitude };
-        this.allStores = (this.allStores || []).map((store) =>
-          this.withDistance(store, getApp().globalData.lastLocation)
-        );
-        this.setData(
-          {
-            locationState: 'granted',
-            hasLocation: true,
-            locationText: '已按距离排序',
-            mapCenter: { lat: loc.latitude, lng: loc.longitude },
-            mapScale: 13,
-          },
-          () => this.applyFilters()
-        );
-        wx.showToast({ title: '已按距离排序', icon: 'none' });
-      },
-      fail: () => {
-        this.setData({
-          locationState: 'denied',
+
+    const cityChanged = () => (getApp().globalData.city || config.defaultCity) !== startedCity;
+    const settle = () => {
+      if (!this._locatePending || this._locateSeq !== seq) return false;
+      this._locatePending = false;
+      if (this._locateTimer) {
+        clearTimeout(this._locateTimer);
+        this._locateTimer = null;
+      }
+      return true;
+    };
+    const applySuccess = (loc) => {
+      if (!settle()) return;
+      if (cityChanged()) {
+        this.setData({ locationState: this.data.hasLocation ? 'granted' : 'idle' });
+        return;
+      }
+      getApp().globalData.lastLocation = { latitude: loc.latitude, longitude: loc.longitude };
+      this.allStores = (this.allStores || []).map((store) =>
+        this.withDistance(store, getApp().globalData.lastLocation)
+      );
+      this.setData(
+        {
+          locationState: 'granted',
+          hasLocation: true,
+          locationText: '已按距离排序',
+          mapCenter: { lat: loc.latitude, lng: loc.longitude },
+          mapScale: 13,
+        },
+        () => this.applyFilters()
+      );
+      wx.showToast({ title: '已按距离排序', icon: 'none' });
+    };
+    const applyFailure = (err) => {
+      if (!settle()) return;
+      if (cityChanged()) {
+        this.setData({ locationState: this.data.hasLocation ? 'granted' : 'idle' });
+        return;
+      }
+      const denied = isExplicitLocationDenial(err);
+      const text = denied ? '未授权定位，可手动选城市' : '定位暂不可用，可手动选城市';
+      getApp().globalData.lastLocation = null;
+      this.allStores = (this.allStores || []).map((store) => this.withDistance(store, null));
+      this.setData(
+        {
+          locationState: denied ? 'denied' : 'unavailable',
           hasLocation: false,
-          locationText: '未授权定位，可手动选城市',
-        });
-        wx.showToast({ title: '未授权定位，可手动选城市', icon: 'none' });
-      },
-    });
+          radiusFilter: 0,
+          locationText: text,
+          mapCenter: this.cityCenter(this.allStores),
+          mapScale: 12,
+        },
+        () => this.applyFilters()
+      );
+      wx.showToast({ title: text, icon: 'none' });
+    };
+
+    this._locateTimer = setTimeout(() => {
+      this._locateTimer = null;
+      applyFailure(null);
+    }, LOCATE_TIMEOUT_MS);
+
+    try {
+      wx.getLocation({
+        type: 'gcj02',
+        success: applySuccess,
+        fail: applyFailure,
+      });
+    } catch (err) {
+      applyFailure(err);
+    }
   },
 
   clearLocation() {
+    this.cancelPendingLocate();
     getApp().globalData.lastLocation = null;
     this.allStores = (this.allStores || []).map((store) =>
       this.withDistance(store, null)

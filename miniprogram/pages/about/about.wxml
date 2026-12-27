@@ -20,7 +20,7 @@
   <view class="card">
     <view class="card-title">隐私与定位</view>
     <view class="small">
-      不需要登录，不保存 OpenID，不收集手机号/微信号/通讯录。定位只在你主动点击“使用我的位置”时申请一次，坐标仅在本机用于计算距离，不会上传、不写日志、不生成轨迹。拒绝定位后仍可手动选择城市。投稿不要求上传图片，也不收集当前位置。
+      不需要登录，不保存 OpenID，不收集手机号/微信号/通讯录。定位只在你主动点击“使用我的位置”时申请一次，坐标仅在本机用于附近地图展示和距离计算，不会上传、不写日志、不生成轨迹。拒绝定位后仍可手动选择城市。投稿不要求上传图片，投稿中的门店坐标来自地图选点、手动输入或已有门店预填，会随投稿公开，不会自动使用你的当前位置。
     </view>
     <view class="row wrap" style="margin-top: 14rpx;">
       <button class="btn btn-small" data-url="{{privacyUrl}}" bindtap="copyLink">复制隐私政策链接</button>

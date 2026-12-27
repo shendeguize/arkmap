@@ -29,7 +29,7 @@
   },
   "permission": {
     "scope.userLocation": {
-      "desc": "用于计算你与门店的距离，位置仅在本地使用，不会上传"
+      "desc": "用于附近地图展示和距离计算，投稿门店坐标（含手动输入）会公开"
     }
   },
   "requiredPrivateInfos": ["getLocation", "chooseLocation"],
