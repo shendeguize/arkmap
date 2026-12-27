@@ -475,8 +475,25 @@ export async function runReleaseReadiness({
   }
 
   // 7) GitHub 自动审核：本地工作流护栏 + 可选只读远端变量
+  // 自动发布开关位于 issue-intake.yml 的 auto-publish job；auto-review.yml
+  // 仅保留不受开关限制的手动回退。
   const autoReviewText = readText(path.join(root, '.github', 'workflows', 'auto-review.yml'));
-  const autoReview = { workflowPresent: Boolean(autoReviewText), defaultOffGuard: false, remote: { checked: false, enabled: null } };
+  const intakeText = readText(path.join(root, '.github', 'workflows', 'issue-intake.yml'));
+  const autoPublishJob = (() => {
+    if (!intakeText) return '';
+    const start = intakeText.search(/^  auto-publish:\s*$/m);
+    if (start < 0) return '';
+    const rest = intakeText.slice(start + 1);
+    const next = rest.search(/^  [A-Za-z0-9_-]+:\s*$/m);
+    return next < 0 ? intakeText.slice(start) : intakeText.slice(start, start + 1 + next);
+  })();
+  const autoReview = {
+    workflowPresent: Boolean(autoReviewText),
+    intakeWorkflowPresent: Boolean(intakeText),
+    switchInIntake: Boolean(autoPublishJob),
+    defaultOffGuard: false,
+    remote: { checked: false, enabled: null },
+  };
   if (!autoReviewText) {
     addFail(
       'auto-review-workflow',
@@ -484,15 +501,33 @@ export async function runReleaseReadiness({
       '.github/workflows/auto-review.yml 不存在'
     );
   } else {
-    autoReview.defaultOffGuard = /vars\.ARKMAP_AUTO_REVIEW\s*==\s*'1'/.test(autoReviewText);
+    addPass('auto-review-workflow', 'auto-review.yml 存在（仅保留手动回退）');
+  }
+  if (!autoPublishJob) {
+    addFail(
+      'auto-review-guard',
+      'AUTO_REVIEW_GUARD_MISSING',
+      'issue-intake.yml 缺少 auto-publish job，无法确认自动审核默认关闭护栏'
+    );
+  } else {
+    const hasSwitch = /vars\.ARKMAP_AUTO_REVIEW\s*==\s*'1'/.test(autoPublishJob);
+    const needsIntake = /needs:\s*intake/.test(autoPublishJob);
+    const onlyOpenedEdited = /github\.event\.action\s*==\s*'opened'\s*\|\|\s*github\.event\.action\s*==\s*'edited'/.test(autoPublishJob);
+    const notPullRequest = /github\.event\.issue\.pull_request\s*==\s*null/.test(autoPublishJob);
+    autoReview.defaultOffGuard = hasSwitch && needsIntake && onlyOpenedEdited && notPullRequest;
     if (!autoReview.defaultOffGuard) {
+      const missing = [];
+      if (!hasSwitch) missing.push("vars.ARKMAP_AUTO_REVIEW == '1'");
+      if (!needsIntake) missing.push('needs: intake');
+      if (!onlyOpenedEdited) missing.push('仅 opened/edited');
+      if (!notPullRequest) missing.push('非 PR');
       addFail(
-        'auto-review-workflow',
+        'auto-review-guard',
         'AUTO_REVIEW_GUARD_MISSING',
-        'auto-review.yml 缺少 vars.ARKMAP_AUTO_REVIEW == \'1\' 默认关闭护栏'
+        `issue-intake.yml auto-publish 缺少默认关闭护栏：${missing.join('、')}`
       );
     } else {
-      addPass('auto-review-workflow', 'auto-review.yml 存在且默认关闭（需 ARKMAP_AUTO_REVIEW=1）');
+      addPass('auto-review-guard', 'issue-intake.yml auto-publish 默认关闭（需 ARKMAP_AUTO_REVIEW=1，仅 intake 成功后的非 PR opened/edited）');
     }
   }
   if (!checkGithub) {

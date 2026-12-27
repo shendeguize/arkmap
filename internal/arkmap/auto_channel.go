@@ -114,9 +114,11 @@ type RollbackOutcome struct {
 
 var commitHashRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
-// RollbackAutoIssue reverts a specific automatic publish commit and restores
-// the Issue to the manual review queue. It refuses any commit that is not an
-// auto-publish commit for the given Issue number.
+// RollbackAutoIssue reverts only the original data facts written by one
+// automatic publish commit, rebuilds derived artifacts, and restores the
+// Issue to the manual review queue. It refuses commits that are not an
+// auto-publish commit for the given Issue number and refuses when the facts
+// were modified by a later submission (conflict, no working tree pollution).
 func RollbackAutoIssue(root string, issue int, commit string, apply, noPush bool) (RollbackOutcome, error) {
 	outcome := RollbackOutcome{Issue: issue, Commit: commit}
 	if issue <= 0 {
@@ -125,7 +127,11 @@ func RollbackAutoIssue(root string, issue int, commit string, apply, noPush bool
 	if !commitHashRe.MatchString(commit) {
 		return outcome, fmt.Errorf("无效的提交哈希（仅允许 7-40 位十六进制）")
 	}
-	subject, err := gitRun(root, "show", "-s", "--format=%s", commit)
+	fullCommit, err := rollbackResolveCommit(root, commit)
+	if err != nil {
+		return outcome, err
+	}
+	subject, err := gitRun(root, "show", "-s", "--format=%s", fullCommit)
 	if err != nil {
 		return outcome, fmt.Errorf("无法读取提交 %s: %w", commit, err)
 	}
@@ -133,30 +139,7 @@ func RollbackAutoIssue(root string, issue int, commit string, apply, noPush bool
 	if !strings.HasPrefix(subject, expected) {
 		return outcome, fmt.Errorf("提交 %s 不是 Issue #%d 的自动发布提交", commit, issue)
 	}
-	outcome.Comment = fmt.Sprintf("↩️ 已回退自动发布提交 `%s`（Issue #%d），数据文件恢复为回退前状态，Issue 回到 `status/ready` 等待人工复核。", commit, issue)
-	if !apply {
-		outcome.Skipped = "dry-run"
-		return outcome, nil
-	}
-	if out, err := gitRun(root, "revert", "--no-edit", commit); err != nil {
-		return outcome, fmt.Errorf("git revert 失败（可能需要手工处理冲突）: %v %s", err, out)
-	}
-	if !noPush {
-		if out, err := gitRun(root, "push"); err != nil {
-			return outcome, fmt.Errorf("git push failed: %v %s", err, out)
-		}
-	}
-	outcome.Applied = true
-	outcome.Restored = true
-	outcome.Revert, _ = gitRun(root, "rev-parse", "--short", "HEAD")
-	repo := os.Getenv("GITHUB_REPOSITORY")
-	client := NewGitHubClientExact(repo, os.Getenv("GITHUB_TOKEN"))
-	if repo != "" && client.Token != "" {
-		replaceIssueStatus(client, issue, []string{"status/published"}, []string{"status/ready"})
-		_, _, _ = client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, issue), map[string]string{"state": "open"})
-		_ = client.Comment(issue, outcome.Comment)
-	}
-	return outcome, nil
+	return executeRollbackAutoIssue(root, issue, commit, fullCommit, apply, noPush)
 }
 
 func autoIssuePublished(data Data, issue int) bool {
@@ -212,6 +195,14 @@ func restoreFiles(snaps []fileSnapshot) {
 // It is idempotent, gated by its own switch and daily quota, and never
 // replaces the human review path. When anything is uncertain it returns a
 // Skipped outcome and leaves the Issue untouched for manual review.
+//
+// Before deciding it always fetches the latest Issue through the GitHub API:
+// the original event is checked against the latest snapshot (allowing only
+// known labels added by intake and the intake timestamp change), and all
+// label/status/risk gates and the submission itself are recomputed from that
+// latest snapshot. Real writes additionally require GITHUB_TOKEN and perform
+// a second strict pre-publish verification immediately before writing; any
+// change or conflict stops the task without writing data or commenting.
 func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) (AutoReviewOutcome, error) {
 	outcome := AutoReviewOutcome{Auto: true}
 	event, err := ReadEvent(eventPath)
@@ -238,8 +229,8 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		outcome.Skipped = "unsupported action: " + event.Action
 		return outcome, nil
 	}
-	labels := issue.LabelNames()
-	if containsString(labels, "status/published") {
+	eventLabels := issue.LabelNames()
+	if containsString(eventLabels, "status/published") {
 		if event.Action == "edited" {
 			outcome.Skipped = "已发布 Issue 正文被修改，需人工复核"
 			return outcome, nil
@@ -248,17 +239,23 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		outcome.Skipped = "issue has status/published"
 		return outcome, nil
 	}
-	if containsString(labels, "status/reviewed") || labelName == "status/reviewed" {
+	if containsString(eventLabels, "status/reviewed") || labelName == "status/reviewed" {
 		outcome.Skipped = "issue has status/reviewed，交由人工发布路径"
 		return outcome, nil
 	}
-	if event.Action == "labeled" && !containsString(labels, "status/ready") {
+	if event.Action == "labeled" && !containsString(eventLabels, "status/ready") {
 		outcome.Skipped = "labeled 事件缺少 status/ready"
 		return outcome, nil
 	}
-	if event.Action == "edited" && containsString(labels, "status/disputed") {
+	if containsString(eventLabels, "status/disputed") {
 		outcome.Skipped = "issue has status/disputed，自动通道不处理"
 		return outcome, nil
+	}
+	for _, name := range eventLabels {
+		if strings.HasPrefix(name, "risk/") {
+			outcome.Skipped = "当前 Issue 存在风险告警: " + name
+			return outcome, nil
+		}
 	}
 	if issueHasPublishCommit(root, issue.Number) {
 		if event.Action == "edited" {
@@ -273,6 +270,71 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		outcome.Skipped = "自动审核开关未启用（" + AutoReviewEnableEnv + "）"
 		return outcome, nil
 	}
+	repo := event.RepoName()
+	if repo == "" {
+		repo = os.Getenv("GITHUB_REPOSITORY")
+	}
+	if strings.TrimSpace(repo) == "" {
+		return outcome, fmt.Errorf("缺少仓库名，无法核验最新 Issue")
+	}
+	token := os.Getenv("GITHUB_TOKEN")
+	if apply && strings.TrimSpace(token) == "" {
+		outcome.Skipped = "自动发布需要 GITHUB_TOKEN，拒绝无 token 写入"
+		return outcome, nil
+	}
+	client := autoReviewGitHubClient(repo, token)
+	if event.Action == "labeled" && !autoReviewTrustedLabelSender(client, event) {
+		outcome.Skipped = "labeled 事件操作者未授权，拒绝自动审核绕过"
+		return outcome, nil
+	}
+	latest, err := client.FetchIssueSnapshot(issue.Number, now)
+	if err != nil {
+		outcome.Skipped = "读取最新 Issue 失败或最新 Issue 不符合 open 非 PR 条件"
+		outcome.Reason = err.Error()
+		return outcome, nil
+	}
+	if containsString(latest.Labels, "status/published") {
+		if event.Action == "edited" {
+			outcome.Skipped = "已发布 Issue 正文被修改，需人工复核"
+			return outcome, nil
+		}
+		outcome.Already = true
+		outcome.Skipped = "issue has status/published"
+		return outcome, nil
+	}
+	if containsString(latest.Labels, "status/reviewed") {
+		outcome.Skipped = "issue has status/reviewed，交由人工发布路径"
+		return outcome, nil
+	}
+	expected := autoSnapshotExpectedFromEvent(issue, repo, latest, now)
+	verification := VerifyIssueSnapshot(expected, latest, SnapshotVerifyOptions{
+		AllowNewLabels: true,
+		Now:            now,
+	})
+	if !verification.OK {
+		outcome.Skipped = "事件与最新 Issue 不一致，需人工复核"
+		outcome.Reason = strings.Join(verification.Reasons, "；")
+		return outcome, nil
+	}
+	latestIssue := autoIssueFromSnapshot(latest)
+	labels := latest.Labels
+	if containsString(labels, "status/published") {
+		if event.Action == "edited" {
+			outcome.Skipped = "已发布 Issue 正文被修改，需人工复核"
+			return outcome, nil
+		}
+		outcome.Already = true
+		outcome.Skipped = "issue has status/published"
+		return outcome, nil
+	}
+	if containsString(labels, "status/reviewed") {
+		outcome.Skipped = "issue has status/reviewed，交由人工发布路径"
+		return outcome, nil
+	}
+	if skip := autoReviewLatestLabelSkip(labels); skip != "" {
+		outcome.Skipped = skip
+		return outcome, nil
+	}
 	data, err := LoadData(root)
 	if err != nil {
 		return outcome, err
@@ -282,9 +344,9 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		outcome.Skipped = "数据中已存在该 Issue 的发布记录"
 		return outcome, nil
 	}
-	sub, _, _, resolvedType := IssueToSubmission(*issue)
+	sub, _, _, resolvedType := IssueToSubmission(*latestIssue)
 	outcome.Type = resolvedType
-	decision := AutoReviewSubmission(root, data, issue, sub, now)
+	decision := AutoReviewSubmission(root, data, latestIssue, sub, now)
 	outcome.ChangedFields = decision.ChangedFields
 	if !decision.Approved || decision.NeedManual {
 		outcome.Skipped = "未通过低风险自动审核，转人工"
@@ -305,7 +367,7 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 	}
 
 	applied := ApplySubmissionToData(sub, data, ApplyOptions{
-		Issue:    issue,
+		Issue:    latestIssue,
 		Reviewer: AutoReviewer,
 		Today:    TodayString(now),
 		Now:      NowISO(now),
@@ -313,6 +375,21 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 	})
 	if !applied.OK {
 		outcome.Skipped = "自动写入失败：" + applied.Error
+		return outcome, nil
+	}
+	// Second strict check immediately before writing: the latest Issue must
+	// still exactly match the snapshot used for the decision (labels, title,
+	// body, repo, number, open non-PR, fresh). Any conflict stops without
+	// writing data, committing, or commenting.
+	_, prePublish, err := client.VerifyIssueBeforePublish(latest, now)
+	if err != nil {
+		outcome.Skipped = "写入前核验最新 Issue 失败，已停止且未写入"
+		outcome.Reason = err.Error()
+		return outcome, nil
+	}
+	if !prePublish.OK {
+		outcome.Skipped = "写入前 Issue 发生变动或冲突，已停止且未写入"
+		outcome.Reason = strings.Join(prePublish.Reasons, "；")
 		return outcome, nil
 	}
 	snaps, err := snapshotFiles(root, applied.Changes)
@@ -339,11 +416,6 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 			return outcome, fmt.Errorf("git commit failed: %v %s", err, out)
 		}
 	}
-	repo := event.RepoName()
-	if repo == "" {
-		repo = os.Getenv("GITHUB_REPOSITORY")
-	}
-	client := NewGitHubClientExact(repo, os.Getenv("GITHUB_TOKEN"))
 	hasToken := repo != "" && client.Token != ""
 	if !noPush {
 		if out, err := gitRun(root, "push"); err != nil {
@@ -354,13 +426,13 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		}
 	}
 	commitHash, _ := gitRun(root, "rev-parse", "--short", "HEAD")
-	replaceIssueStatus(client, issue.Number, []string{"status/reviewed", "status/ready", "status/community-reported", "status/corroborated"}, []string{"status/published"})
+	comment := fmt.Sprintf("🤖 低风险自动审核通过并已入库（审核标识 `%s`）。\n\n- 类型：%s\n- 记录：`%s`\n- 变更字段：%s\n- 提交：`%s`\n\n如发现误发，可由维护者回退该提交并把 Issue 改回 `status/ready` 重新人工核对；人工审核路径不变。",
+		AutoReviewer, resolvedType, applied.RecordID, strings.Join(decision.ChangedFields, ", "), commitHash)
+	replaceIssueStatus(client, latest.Number, []string{"status/reviewed", "status/ready", "status/community-reported", "status/corroborated"}, []string{"status/published"})
 	if hasToken {
-		comment := fmt.Sprintf("🤖 低风险自动审核通过并已入库（审核标识 `%s`）。\n\n- 类型：%s\n- 记录：`%s`\n- 变更字段：%s\n- 提交：`%s`\n\n如发现误发，可由维护者回退该提交并把 Issue 改回 `status/ready` 重新人工核对；人工审核路径不变。",
-			AutoReviewer, resolvedType, applied.RecordID, strings.Join(decision.ChangedFields, ", "), commitHash)
-		_ = client.Comment(issue.Number, comment)
-		if issue.State == "open" {
-			_ = client.CloseIssue(issue.Number)
+		_ = client.Comment(latest.Number, comment)
+		if latest.State == "open" {
+			_ = client.CloseIssue(latest.Number)
 		}
 	}
 	appendGitHubOutput([]string{

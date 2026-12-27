@@ -1,10 +1,13 @@
 package arkmap
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -41,6 +44,172 @@ func autoChannelEventFile(t *testing.T, dir string, issue *GitHubIssue, action s
 		t.Fatal(err)
 	}
 	return path
+}
+
+func autoChannelEventFileWith(t *testing.T, dir string, issue *GitHubIssue, action, labelName, sender, repo string) string {
+	t.Helper()
+	event := IssueEvent{
+		Action:     action,
+		Issue:      issue,
+		Repository: &GitHubRepo{FullName: repo},
+	}
+	if labelName != "" {
+		event.Label = &GitHubLabel{Name: labelName}
+	}
+	if sender != "" {
+		event.Sender = &GitHubUser{Login: sender}
+	}
+	path := filepath.Join(dir, ".auto-event.json")
+	if err := WriteJSON(path, event); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// autoChannelGitHubServer is a real httptest GitHub API used by the auto
+// channel tests. AutoReviewIssue builds its real GitHubClient against it via
+// GITHUB_API_URL; no mock client or fake transport is injected.
+type autoChannelGitHubServer struct {
+	srv         *httptest.Server
+	mu          sync.Mutex
+	issues      map[int]map[string]any
+	sequences   map[int][]map[string]any
+	getCounts   map[int]int
+	permissions map[string]string
+	rec         *snapshotRecorder
+}
+
+func newAutoChannelGitHubServer(t *testing.T) *autoChannelGitHubServer {
+	t.Helper()
+	s := &autoChannelGitHubServer{
+		issues:      map[int]map[string]any{},
+		sequences:   map[int][]map[string]any{},
+		getCounts:   map[int]int{},
+		permissions: map[string]string{},
+		rec:         &snapshotRecorder{},
+	}
+	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.rec.add(r)
+		path := r.URL.Path
+		switch {
+		case r.Method == http.MethodGet && strings.Contains(path, "/issues/"):
+			number, err := strconv.Atoi(path[strings.LastIndex(path, "/")+1:])
+			if err != nil {
+				http.Error(w, `{"message":"bad number"}`, http.StatusBadRequest)
+				return
+			}
+			s.mu.Lock()
+			idx := s.getCounts[number]
+			s.getCounts[number] = idx + 1
+			var payload map[string]any
+			if seq := s.sequences[number]; len(seq) > 0 {
+				if idx >= len(seq) {
+					idx = len(seq) - 1
+				}
+				payload = seq[idx]
+			} else {
+				payload = s.issues[number]
+			}
+			s.mu.Unlock()
+			if payload == nil {
+				snapshotWriteJSON(t, w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+				return
+			}
+			snapshotWriteJSON(t, w, http.StatusOK, payload)
+		case r.Method == http.MethodGet && strings.Contains(path, "/collaborators/") && strings.HasSuffix(path, "/permission"):
+			start := strings.Index(path, "/collaborators/") + len("/collaborators/")
+			login := path[start : len(path)-len("/permission")]
+			s.mu.Lock()
+			perm := s.permissions[login]
+			s.mu.Unlock()
+			if perm == "" {
+				perm = "none"
+			}
+			snapshotWriteJSON(t, w, http.StatusOK, map[string]any{"permission": perm})
+		case r.Method == http.MethodPost && strings.HasSuffix(path, "/comments"):
+			snapshotWriteJSON(t, w, http.StatusCreated, map[string]any{"id": 1})
+		case r.Method == http.MethodPost && strings.HasSuffix(path, "/labels"):
+			snapshotWriteJSON(t, w, http.StatusOK, []any{})
+		case r.Method == http.MethodDelete && strings.Contains(path, "/labels/"):
+			snapshotWriteJSON(t, w, http.StatusOK, []any{})
+		case r.Method == http.MethodPatch && strings.Contains(path, "/issues/"):
+			snapshotWriteJSON(t, w, http.StatusOK, map[string]any{})
+		default:
+			http.Error(w, `{"message":"unexpected"}`, http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(s.srv.Close)
+	t.Setenv("GITHUB_TOKEN", "test-token-not-real")
+	t.Setenv("GITHUB_API_URL", s.srv.URL)
+	t.Setenv("GITHUB_REPOSITORY", "")
+	return s
+}
+
+func (s *autoChannelGitHubServer) setIssue(number int, payload map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.issues[number] = payload
+}
+
+func (s *autoChannelGitHubServer) setSequence(number int, payloads ...map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sequences[number] = payloads
+}
+
+func (s *autoChannelGitHubServer) setPermission(login, permission string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.permissions[login] = permission
+}
+
+func (s *autoChannelGitHubServer) requests() []recordedRequest {
+	return s.rec.snapshot()
+}
+
+func autoChannelPayload(issue GitHubIssue, repo string, labels []string, mutate func(map[string]any)) map[string]any {
+	createdAt := issue.CreatedAt
+	if createdAt == "" {
+		createdAt = "2026-12-26T10:00:00Z"
+	}
+	updatedAt := issue.UpdatedAt
+	if updatedAt == "" {
+		updatedAt = createdAt
+	}
+	author := issue.User.Login
+	if author == "" {
+		author = "tester"
+	}
+	payload := snapshotIssueResponse(issue.Number, repo, func(p map[string]any) {
+		p["title"] = issue.Title
+		p["body"] = issue.Body
+		p["user"] = map[string]any{"login": author}
+		p["created_at"] = createdAt
+		p["updated_at"] = updatedAt
+		githubLabels := make([]map[string]any, 0, len(labels))
+		for i, name := range labels {
+			githubLabels = append(githubLabels, map[string]any{
+				"id":    i + 1,
+				"name":  name,
+				"color": "ededed",
+			})
+		}
+		p["labels"] = githubLabels
+	})
+	if mutate != nil {
+		mutate(payload)
+	}
+	return payload
+}
+
+func autoChannelRequestCount(requests []recordedRequest, method, pathPart string) int {
+	count := 0
+	for _, req := range requests {
+		if req.Method == method && strings.Contains(req.Path, pathPart) {
+			count++
+		}
+	}
+	return count
 }
 
 // autoChannelUpdateBody renders a form body matching the update-store Issue Form.
@@ -103,6 +272,12 @@ func TestAutoChannelPublishesIdempotentlyAndRespectsLimit(t *testing.T) {
 	issue := autoTestIssue(951, "type/update", "status/ready")
 	issue.Body = autoChannelUpdateBody(store, "2F")
 	eventPath := autoChannelEventFile(t, repo, issue, "opened")
+	eventBytes, err := os.ReadFile(eventPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gh := newAutoChannelGitHubServer(t)
+	gh.setIssue(951, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
 	t.Setenv(AutoReviewEnableEnv, "1")
 	t.Setenv(AutoReviewDailyLimitEnv, "1")
 
@@ -112,6 +287,10 @@ func TestAutoChannelPublishesIdempotentlyAndRespectsLimit(t *testing.T) {
 	}
 	if !outcome.Published || outcome.RecordType != "store" || outcome.CommitHash == "" {
 		t.Fatalf("expected auto publish, got %+v", outcome)
+	}
+	afterEvent, err := os.ReadFile(eventPath)
+	if err != nil || string(afterEvent) != string(eventBytes) {
+		t.Fatalf("original event file must stay unchanged")
 	}
 	subject, _ := gitRun(repo, "log", "-1", "--pretty=%s")
 	if !strings.HasPrefix(subject, autoCommitPrefix+"951 ") {
@@ -124,6 +303,16 @@ func TestAutoChannelPublishesIdempotentlyAndRespectsLimit(t *testing.T) {
 	updated := autoTestStore(t, after, store.ID)
 	if updated.Floor != "2F" || updated.LastVerifiedAt != store.LastVerifiedAt || updated.Verification != store.Verification {
 		t.Fatalf("unexpected auto update result: %+v", updated)
+	}
+	requests := gh.requests()
+	if autoChannelRequestCount(requests, http.MethodGet, "/repos/"+DefaultRepo+"/issues/951") != 2 {
+		t.Fatalf("expected latest snapshot + strict pre-publish GET, got %+v", requests)
+	}
+	if autoChannelRequestCount(requests, http.MethodGet, "/collaborators/") != 0 {
+		t.Fatalf("opened event must not require collaborator permission check")
+	}
+	if autoChannelRequestCount(requests, http.MethodPost, "/comments") != 1 {
+		t.Fatalf("expected one comment after publish, got %+v", requests)
 	}
 	// Re-running the same event is idempotent.
 	again, err := AutoReviewIssue(repo, eventPath, true, true, now)
@@ -138,6 +327,7 @@ func TestAutoChannelPublishesIdempotentlyAndRespectsLimit(t *testing.T) {
 	issue2 := autoTestIssue(952, "type/update", "status/ready")
 	issue2.Body = autoChannelUpdateBody(other, "3F")
 	eventPath2 := autoChannelEventFile(t, repo, issue2, "opened")
+	gh.setIssue(952, autoChannelPayload(*issue2, DefaultRepo, issue2.LabelNames(), nil))
 	limited, err := AutoReviewIssue(repo, eventPath2, true, true, now)
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +345,7 @@ func TestAutoChannelLeavesManualPathAndSubstantiveChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
 	t.Setenv(AutoReviewEnableEnv, "1")
 	t.Setenv(AutoReviewDailyLimitEnv, "10")
 
@@ -166,6 +357,7 @@ func TestAutoChannelLeavesManualPathAndSubstantiveChanges(t *testing.T) {
 
 	bad := autoTestIssue(954, "type/update", "status/ready")
 	bad.Body = strings.Replace(autoChannelUpdateBody(store, "2F"), store.Name, "三月兽（人民广场店）", 1)
+	gh.setIssue(954, autoChannelPayload(*bad, DefaultRepo, bad.LabelNames(), nil))
 	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, bad, "opened"), true, true, now)
 	if err != nil {
 		t.Fatal(err)
@@ -193,6 +385,8 @@ func TestAutoChannelRollbackRestoresData(t *testing.T) {
 	issue := autoTestIssue(955, "type/update", "status/ready")
 	issue.Body = autoChannelUpdateBody(store, "2F")
 	eventPath := autoChannelEventFile(t, repo, issue, "opened")
+	gh := newAutoChannelGitHubServer(t)
+	gh.setIssue(955, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
 	t.Setenv(AutoReviewEnableEnv, "1")
 	outcome, err := AutoReviewIssue(repo, eventPath, true, true, now)
 	if err != nil || !outcome.Published {
@@ -225,5 +419,340 @@ func TestAutoChannelRollbackRestoresData(t *testing.T) {
 	}
 	if got := autoTestStore(t, after, store.ID); got.Floor != store.Floor {
 		t.Fatalf("store floor should be restored, got %s", got.Floor)
+	}
+}
+
+func TestAutoChannelRejectsStaleEventAndTitleRepoMismatch(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+
+	// The event body was edited after the event snapshot: latest body differs.
+	stale := autoTestIssue(960, "type/update", "status/ready")
+	stale.Body = autoChannelUpdateBody(store, "2F")
+	latest := *stale
+	latest.Body = autoChannelUpdateBody(store, "3F")
+	latest.UpdatedAt = stale.CreatedAt
+	gh.setIssue(960, autoChannelPayload(latest, DefaultRepo, latest.LabelNames(), func(p map[string]any) {
+		p["updated_at"] = "2026-12-26T11:00:00Z"
+	}))
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, stale, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Reason, "正文不一致") {
+		t.Fatalf("stale event body must be rejected, got %+v", outcome)
+	}
+
+	// Title changed after the event.
+	titleEvent := autoTestIssue(961, "type/update", "status/ready")
+	titleEvent.Body = autoChannelUpdateBody(store, "2F")
+	titleLatest := *titleEvent
+	titleLatest.Title = "[测试] 自动审核（已改标题）"
+	gh.setIssue(961, autoChannelPayload(titleLatest, DefaultRepo, titleLatest.LabelNames(), nil))
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFile(t, repo, titleEvent, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Reason, "标题不一致") {
+		t.Fatalf("changed title must be rejected, got %+v", outcome)
+	}
+
+	// Cross-repo response for the latest Issue fetch.
+	repoEvent := autoTestIssue(962, "type/update", "status/ready")
+	repoEvent.Body = autoChannelUpdateBody(store, "2F")
+	gh.setIssue(962, autoChannelPayload(*repoEvent, "other/arkmap", repoEvent.LabelNames(), nil))
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFile(t, repo, repoEvent, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Reason, "跨库") {
+		t.Fatalf("cross-repo latest Issue must be rejected, got %+v", outcome)
+	}
+
+	if subject, _ := gitRun(repo, "log", "-1", "--pretty=%s"); !strings.Contains(subject, "baseline") {
+		t.Fatalf("rejected events must not commit: %s", subject)
+	}
+}
+
+func TestAutoChannelAllowsIntakeLabelAndTimeDifference(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+
+	eventIssue := autoTestIssue(963, "type/update", "status/community-reported")
+	eventIssue.Body = autoChannelUpdateBody(store, "2F")
+	eventIssue.UpdatedAt = "2026-12-26T10:05:00Z"
+	// Intake added known labels and changed updated_at.
+	latest := *eventIssue
+	latest.Labels = append(latest.Labels,
+		GitHubLabel{Name: "status/ready"},
+		GitHubLabel{Name: "source/github"},
+		GitHubLabel{Name: "effort/one-minute"},
+		GitHubLabel{Name: "help/need-confirmation"},
+		GitHubLabel{Name: "city/shanghai"},
+	)
+	latest.UpdatedAt = "2026-12-26T10:06:00Z"
+	gh.setIssue(963, autoChannelPayload(latest, DefaultRepo, latest.LabelNames(), nil))
+
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, eventIssue, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Published || outcome.CommitHash == "" {
+		t.Fatalf("intake-added known labels and timestamp change should publish, got %+v", outcome)
+	}
+	after, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := autoTestStore(t, after, store.ID); got.Floor != "2F" {
+		t.Fatalf("latest snapshot recomputation should apply floor 2F, got %s", got.Floor)
+	}
+}
+
+func TestAutoChannelRiskAndManualTakeover(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+
+	// Latest Issue gained a risk label after the event.
+	riskEvent := autoTestIssue(964, "type/update", "status/ready")
+	riskEvent.Body = autoChannelUpdateBody(store, "2F")
+	riskLatest := *riskEvent
+	riskLatest.Labels = append(append([]GitHubLabel{}, riskEvent.Labels...), GitHubLabel{Name: "risk/conflict"})
+	gh.setIssue(964, autoChannelPayload(riskLatest, DefaultRepo, riskLatest.LabelNames(), nil))
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, riskEvent, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "risk/conflict") {
+		t.Fatalf("latest risk label must block auto publish, got %+v", outcome)
+	}
+
+	// Latest Issue was taken over by a human with status/reviewed.
+	manualEvent := autoTestIssue(965, "type/update", "status/ready")
+	manualEvent.Body = autoChannelUpdateBody(store, "2F")
+	manualLatest := *manualEvent
+	manualLatest.Labels = append(append([]GitHubLabel{}, manualEvent.Labels...), GitHubLabel{Name: "status/reviewed"})
+	gh.setIssue(965, autoChannelPayload(manualLatest, DefaultRepo, manualLatest.LabelNames(), nil))
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFile(t, repo, manualEvent, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "人工") {
+		t.Fatalf("human takeover must leave issue alone, got %+v", outcome)
+	}
+
+	// Latest Issue lost status/ready (label removed).
+	lostEvent := autoTestIssue(966, "type/update", "status/ready")
+	lostEvent.Body = autoChannelUpdateBody(store, "2F")
+	lostLatest := *lostEvent
+	lostLatest.Labels = []GitHubLabel{{Name: "type/update"}}
+	gh.setIssue(966, autoChannelPayload(lostLatest, DefaultRepo, lostLatest.LabelNames(), nil))
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFile(t, repo, lostEvent, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Reason, "标签缺失") {
+		t.Fatalf("removed status/ready must block, got %+v", outcome)
+	}
+
+	if subject, _ := gitRun(repo, "log", "-1", "--pretty=%s"); !strings.Contains(subject, "baseline") {
+		t.Fatalf("blocked issues must not commit: %s", subject)
+	}
+}
+
+func TestAutoChannelPrePublishChangeStopsWithoutWritingOrComment(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+
+	issue := autoTestIssue(967, "type/update", "status/ready")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	first := autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil)
+	// Between decision and write, the Issue body changes (or a label is added).
+	changed := autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), func(p map[string]any) {
+		p["body"] = autoChannelUpdateBody(store, "3F")
+		p["updated_at"] = "2026-12-26T11:30:00Z"
+	})
+	gh.setSequence(967, first, changed)
+
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, issue, "opened"), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "写入前") || !strings.Contains(outcome.Reason, "正文不一致") {
+		t.Fatalf("pre-publish change must stop task, got %+v", outcome)
+	}
+	if subject, _ := gitRun(repo, "log", "-1", "--pretty=%s"); !strings.Contains(subject, "baseline") {
+		t.Fatalf("pre-publish conflict must not commit: %s", subject)
+	}
+	after, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := autoTestStore(t, after, store.ID); got.Floor != store.Floor {
+		t.Fatalf("pre-publish conflict must not write data, got floor %s", got.Floor)
+	}
+	requests := gh.requests()
+	if autoChannelRequestCount(requests, http.MethodPost, "/comments") != 0 ||
+		autoChannelRequestCount(requests, http.MethodPost, "/labels") != 0 ||
+		autoChannelRequestCount(requests, http.MethodDelete, "/labels/") != 0 {
+		t.Fatalf("pre-publish conflict must not comment or change labels, got %+v", requests)
+	}
+}
+
+func TestAutoChannelRequiresTokenForApplyButKeepsDryRun(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	issue := autoTestIssue(968, "type/update", "status/ready")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	eventPath := autoChannelEventFile(t, repo, issue, "opened")
+	gh := newAutoChannelGitHubServer(t)
+	gh.setIssue(968, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+	t.Setenv("GITHUB_TOKEN", "")
+
+	outcome, err := AutoReviewIssue(repo, eventPath, true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "GITHUB_TOKEN") {
+		t.Fatalf("apply without token must be refused, got %+v", outcome)
+	}
+	if len(gh.requests()) != 0 {
+		t.Fatalf("no-token apply must not call GitHub API, got %+v", gh.requests())
+	}
+	if subject, _ := gitRun(repo, "log", "-1", "--pretty=%s"); !strings.Contains(subject, "baseline") {
+		t.Fatalf("no-token apply must not commit: %s", subject)
+	}
+
+	// Dry-run still works without token (read-only fetch).
+	dry, err := AutoReviewIssue(repo, eventPath, false, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !dry.DryRun || dry.Published || !dry.Auto {
+		t.Fatalf("dry-run without token must still succeed read-only, got %+v", dry)
+	}
+	requests := gh.requests()
+	if len(requests) != 1 || requests[0].Method != http.MethodGet || requests[0].Header.Get("Authorization") != "" {
+		t.Fatalf("dry-run without token must only GET without auth, got %+v", requests)
+	}
+}
+
+func TestAutoChannelLabeledRequiresTrustedSender(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	t.Setenv(AutoReviewDailyLimitEnv, "10")
+
+	issue := autoTestIssue(969, "type/update", "status/ready")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	gh.setIssue(969, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
+
+	// Ordinary author (no collaborator permission) cannot bypass via labeled.
+	gh.setPermission("random-user", "none")
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFileWith(t, repo, issue, "labeled", "status/ready", "random-user", DefaultRepo), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "未授权") {
+		t.Fatalf("unauthorized labeled sender must be rejected, got %+v", outcome)
+	}
+	if len(gh.requests()) != 1 || autoChannelRequestCount(gh.requests(), http.MethodGet, "/collaborators/random-user/permission") != 1 {
+		t.Fatalf("unauthorized labeled sender must only do the permission lookup, got %+v", gh.requests())
+	}
+
+	// Trusted triage collaborator can trigger via labeled.
+	gh.setPermission("trusted-triage", "triage")
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFileWith(t, repo, issue, "labeled", "status/ready", "trusted-triage", DefaultRepo), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Published {
+		t.Fatalf("trusted triage labeled sender should publish, got %+v", outcome)
+	}
+
+	// github-actions[bot] (intake) is trusted without a permission lookup.
+	gh2 := newAutoChannelGitHubServer(t)
+	issue2 := autoTestIssue(970, "type/update", "status/ready")
+	issue2.Body = autoChannelUpdateBody(autoTestStore(t, data, "store-sh-002"), "3F")
+	gh2.setIssue(970, autoChannelPayload(*issue2, DefaultRepo, issue2.LabelNames(), nil))
+	outcome, err = AutoReviewIssue(repo, autoChannelEventFileWith(t, repo, issue2, "labeled", "status/ready", "github-actions[bot]", DefaultRepo), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Published {
+		t.Fatalf("github-actions[bot] labeled sender should publish, got %+v", outcome)
+	}
+	if autoChannelRequestCount(gh2.requests(), http.MethodGet, "/collaborators/") != 0 {
+		t.Fatalf("github-actions[bot] must not require permission lookup")
+	}
+}
+
+func TestAutoChannelLabeledNonReadyLabelIgnored(t *testing.T) {
+	repo := autoChannelRepo(t)
+	now := time.Now().UTC()
+	data, err := LoadData(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := autoTestStore(t, data, "store-sh-001")
+	gh := newAutoChannelGitHubServer(t)
+	t.Setenv(AutoReviewEnableEnv, "1")
+	issue := autoTestIssue(971, "type/update", "status/ready")
+	issue.Body = autoChannelUpdateBody(store, "2F")
+	gh.setIssue(971, autoChannelPayload(*issue, DefaultRepo, issue.LabelNames(), nil))
+	outcome, err := AutoReviewIssue(repo, autoChannelEventFileWith(t, repo, issue, "labeled", "status/reviewed", "trusted-triage", DefaultRepo), true, true, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Published || !strings.Contains(outcome.Skipped, "非 status/ready") {
+		t.Fatalf("non-ready label event must be ignored, got %+v", outcome)
+	}
+	if len(gh.requests()) != 0 {
+		t.Fatalf("non-ready label event must not call API")
 	}
 }

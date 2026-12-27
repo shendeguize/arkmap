@@ -128,9 +128,45 @@ function makeFixture(t, {
   fs.mkdirSync(path.join(root, '.github/workflows'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.github/workflows/auto-review.yml'),
+    [
+      'name: Auto review',
+      'on:',
+      '  workflow_dispatch:',
+      'jobs:',
+      '  rollback:',
+      "    if: github.event_name == 'workflow_dispatch'",
+      '    runs-on: ubuntu-latest',
+      '',
+    ].join('\n')
+  );
+  fs.writeFileSync(
+    path.join(root, '.github/workflows/issue-intake.yml'),
     autoReviewGuard
-      ? "name: Auto review\njobs:\n  auto-review:\n    if: vars.ARKMAP_AUTO_REVIEW == '1'\n"
-      : 'name: Auto review\njobs:\n  auto-review:\n    runs-on: ubuntu-latest\n'
+      ? [
+          'name: Issue intake',
+          'jobs:',
+          '  intake:',
+          '    runs-on: ubuntu-latest',
+          '  auto-publish:',
+          '    needs: intake',
+          '    if: >-',
+          "      github.event_name == 'issues' &&",
+          "      (github.event.action == 'opened' || github.event.action == 'edited') &&",
+          '      github.event.issue.pull_request == null &&',
+          "      vars.ARKMAP_AUTO_REVIEW == '1'",
+          '    runs-on: ubuntu-latest',
+          '',
+        ].join('\n')
+      : [
+          'name: Issue intake',
+          'jobs:',
+          '  intake:',
+          '    runs-on: ubuntu-latest',
+          '  auto-publish:',
+          '    needs: intake',
+          '    runs-on: ubuntu-latest',
+          '',
+        ].join('\n')
   );
   if (checklist) {
     fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
@@ -225,6 +261,8 @@ test('实际运行：读取当前仓库配置，dev 环境/无真机证据等如
   assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
   // 自动审核本地护栏可正常识别
   assert.equal(report.autoReview.workflowPresent, true);
+  assert.equal(report.autoReview.intakeWorkflowPresent, true);
+  assert.equal(report.autoReview.switchInIntake, true);
   assert.equal(report.autoReview.defaultOffGuard, true);
   assert.ok(report.cloudFunction.lockPresent);
   assert.ok(report.mapData.expectedVersion);
@@ -489,6 +527,43 @@ test('云函数依赖包与工作流护栏缺失/不一致均阻塞', async (t) 
   });
   const report2 = await runReleaseReadiness({ root: root2 });
   assert.ok(report2.blockers.some((b) => b.code === 'CLOUD_DEPS_VERSION_MISMATCH'));
+});
+
+test('自动审核开关护栏必须在 issue-intake.yml 的 auto-publish：auto-review.yml 单独有开关不通过', async (t) => {
+  const root = makeFixture(t, { dataBaseUrl: 'https://cdn.example.test/map-data' });
+  // 仅 auto-review.yml 带开关、issue-intake.yml 缺少护栏 → 仍阻塞。
+  fs.writeFileSync(
+    path.join(root, '.github/workflows/auto-review.yml'),
+    "name: Auto review\njobs:\n  rollback:\n    if: vars.ARKMAP_AUTO_REVIEW == '1'\n"
+  );
+  fs.writeFileSync(
+    path.join(root, '.github/workflows/issue-intake.yml'),
+    [
+      'name: Issue intake',
+      'jobs:',
+      '  intake:',
+      '    runs-on: ubuntu-latest',
+      '  auto-publish:',
+      '    needs: intake',
+      '    runs-on: ubuntu-latest',
+      '',
+    ].join('\n')
+  );
+  const report = await runReleaseReadiness({ root });
+  assert.equal(report.ok, false);
+  assert.equal(report.autoReview.switchInIntake, true);
+  assert.equal(report.autoReview.defaultOffGuard, false);
+  assert.ok(report.blockers.some((b) => b.code === 'AUTO_REVIEW_GUARD_MISSING'));
+  assert.ok(report.blockers.find((b) => b.code === 'AUTO_REVIEW_GUARD_MISSING').detail.includes('vars.ARKMAP_AUTO_REVIEW'));
+
+  // 缺少 auto-publish job 同样阻塞。
+  fs.writeFileSync(
+    path.join(root, '.github/workflows/issue-intake.yml'),
+    'name: Issue intake\njobs:\n  intake:\n    runs-on: ubuntu-latest\n'
+  );
+  const report2 = await runReleaseReadiness({ root });
+  assert.equal(report2.autoReview.switchInIntake, false);
+  assert.ok(report2.blockers.some((b) => b.code === 'AUTO_REVIEW_GUARD_MISSING'));
 });
 
 test('脱敏与开发环境判定工具函数', () => {

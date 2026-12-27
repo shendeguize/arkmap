@@ -36,9 +36,12 @@ gh workflow enable publish-approved.yml --repo shendeguize/arkmap
 gh workflow disable build-deploy-data.yml --repo shendeguize/arkmap
 ```
 
-低风险自动通道（`auto-review.yml`，已本地接入但默认关闭，当前未启用）：
+低风险自动通道（位于 `issue-intake.yml` 的 `auto-publish` job，已本地接入但默认关闭，当前未启用）：
 
-- 关闭：把仓库变量 `ARKMAP_AUTO_REVIEW` 设为 `0`/删除，或把 `ARKMAP_AUTO_DAILY_LIMIT` 设为 `0`；已发布数据按回退步骤处理；
+- 开关：仓库变量 `ARKMAP_AUTO_REVIEW == '1'` 只在 `issue-intake.yml` 的 `auto-publish` job 上生效（`needs: intake`，仅原始 `opened`/`edited` 非 PR）；`auto-review.yml` 仅保留手动回退，不受该开关限制。`scripts/release-readiness.mjs` 会检查开关位于 `issue-intake.yml`；
+- 原始事件：工作流直接把原始 `GITHUB_EVENT_PATH` 传给 `go run ./cmd/arkmap auto-review --event "$GITHUB_EVENT_PATH" --apply`，不生成派生事件；Go CLI 自行 GET 最新 Issue 与原始事件核对，写入前再次严格 GET 核验，不一致则跳过且不写入/不评论；
+- 下游：仅当 CLI 输出 `published=true` 时才派发 `build-deploy-data.yml` 与 `pages.yml`；
+- 关闭：把仓库变量 `ARKMAP_AUTO_REVIEW` 设为 `0`/删除，或把 `ARKMAP_AUTO_DAILY_LIMIT` 设为 `0`；关闭后 `auto-publish` 被跳过，新投稿留在人工路径，`auto-review.yml` 回退仍可用；已发布数据按回退步骤处理；
 - 回退某次自动发布（仅接受该 Issue 的 `data: auto-publish issue #N (...)` 提交）：在 Actions 手动运行 `auto-review.yml`（`workflow_dispatch`，输入 Issue 号与自动发布提交哈希），或本地执行 `go run ./cmd/arkmap rollback-auto --issue <N> --commit <HASH> --apply`（先不加 `--apply` 预览）；随后重新触发 `build-deploy-data.yml` 与 `pages.yml`。
 
 ## 3. 恢复上一版数据

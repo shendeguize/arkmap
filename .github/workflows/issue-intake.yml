@@ -24,3 +24,48 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARKMAP_NOW: ${{ github.event.issue.updated_at }}
+
+  auto-publish:
+    needs: intake
+    if: >-
+      github.event_name == 'issues' &&
+      (github.event.action == 'opened' || github.event.action == 'edited') &&
+      github.event.issue.pull_request == null &&
+      vars.ARKMAP_AUTO_REVIEW == '1'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-approved
+      cancel-in-progress: false
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # Pass the original event payload directly: Go re-fetches the latest
+      # Issue, verifies it against this event, and performs a second strict
+      # GET immediately before writing. Do not derive or rewrite the event.
+      - name: Evaluate low-risk automatic publish
+        id: auto
+        run: go run ./cmd/arkmap auto-review --event "$GITHUB_EVENT_PATH" --apply
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARKMAP_AUTO_REVIEW: ${{ vars.ARKMAP_AUTO_REVIEW }}
+          ARKMAP_AUTO_DAILY_LIMIT: ${{ vars.ARKMAP_AUTO_DAILY_LIMIT }}
+      - name: Trigger data build and Pages deploy
+        if: steps.auto.outputs.published == 'true'
+        run: |
+          gh workflow run build-deploy-data.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
