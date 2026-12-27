@@ -9,9 +9,10 @@
       </view>
       <view class="field field-half">
         <view class="field-label">投稿类型</view>
-        <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange">
+        <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange" disabled="{{sessionLocked}}">
           <view class="picker">{{typeLabel}}</view>
         </picker>
+        <view wx:if="{{sessionLocked}}" class="field-hint">上次投稿结果未确认，请先重试或放弃后新建。</view>
       </view>
     </view>
 
@@ -38,7 +39,7 @@
     <block wx:if="{{form.type !== 'new-store'}}">
       <view class="field">
         <view class="field-label">门店 *</view>
-        <picker mode="selector" range="{{storeOptions}}" range-key="label" value="{{storeIndex}}" bindchange="onStoreChange">
+        <picker mode="selector" range="{{storeOptions}}" range-key="label" value="{{storeIndex}}" bindchange="onStoreChange" disabled="{{sessionLocked}}">
           <view class="picker">{{storeLabel}}</view>
         </picker>
         <view wx:if="{{!manualStoreName && form.store_id && form.type !== 'update' && form.type !== 'move' && (form.mall || form.floor)}}" class="field-hint">{{form.mall}}{{form.floor ? (form.mall ? ' · ' : '') + form.floor : ''}}</view>
@@ -49,7 +50,7 @@
       </view>
       <view wx:if="{{manualStoreName}}" class="field">
         <view class="field-label">门店名称 *</view>
-        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" placeholder="请填写包含分店名的完整店名" />
+        <input class="input" value="{{form.name}}" data-field="name" bindinput="onFieldInput" disabled="{{sessionLocked}}" placeholder="请填写包含分店名的完整店名" />
       </view>
       <block wx:if="{{form.type === 'update' || form.type === 'move'}}">
         <view class="field">
@@ -143,6 +144,15 @@
           <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号、邮箱等联系方式或个人信息</text>
         </label>
       </checkbox-group>
+    </view>
+
+    <view wx:if="{{pendingSubmission}}" class="card" style="margin-bottom: 16rpx;">
+      <view class="card-title">上次投稿结果尚未确认</view>
+      <view class="small">请勿重复提交。可稍后重试原投稿，或放弃后新建。</view>
+      <view class="row wrap" style="margin-top: 12rpx;">
+        <button class="btn btn-small" bindtap="retryPending" disabled="{{submitting}}">重试原投稿</button>
+        <button class="btn btn-small" bindtap="abandonPending" disabled="{{submitting}}">放弃并新建</button>
+      </view>
     </view>
 
     <view wx:if="{{errors.length > 0}}" class="card error-card" style="margin-bottom: 16rpx;">

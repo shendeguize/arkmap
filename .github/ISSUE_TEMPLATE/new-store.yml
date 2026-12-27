@@ -7,7 +7,10 @@ body:
     attributes:
       value: |
         感谢顺手补充！协作完全自愿：没有城市责任、处理时限和贡献 KPI。
-        请只填写**公开可核实**的信息，不要填写手机号、微信号、OpenID、用户当前位置等隐私内容。
+
+        **提交前请知悉**：提交此表单需要**登录 GitHub 账号**，填写内容与你的账号会**公开可见、不匿名**，并受 GitHub 规则约束。请保护隐私，只填写**公开可核实**的信息，不要填写手机号、微信号、邮箱、OpenID 或你的当前位置等隐私内容。
+
+        普通新增门店只需填写门店名称、商场或建筑和地址（楼层不确定可写“待确认”），**无需填写坐标**。未填写坐标的投稿会留在待核验流程，由管理员核实公开店址后再补齐坐标，不会自动发布；可选坐标字段仅保留给管理员核实公开店址坐标时使用。
   - type: input
     id: store-name
     attributes:
@@ -37,28 +40,24 @@ body:
   - type: input
     id: latitude
     attributes:
-      label: 纬度
-      description: GCJ-02 坐标；不确定时请填写商场/建筑位置，并在“坐标精度”中注明。
-      placeholder: "31.2371"
-    validations:
-      required: true
+      label: 纬度（管理员可选公开店址坐标）
+      description: 普通投稿无需填写，请留空；仅管理员基于公开店址核实后可选填写 GCJ-02 坐标，并与经度成对填写。请勿填写个人当前位置。
+      placeholder: ""
   - type: input
     id: longitude
     attributes:
-      label: 经度
-      placeholder: "121.4833"
-    validations:
-      required: true
+      label: 经度（管理员可选公开店址坐标）
+      description: 普通投稿无需填写，请留空；仅管理员基于公开店址核实后可选填写 GCJ-02 坐标，并与纬度成对填写。请勿填写个人当前位置。
+      placeholder: ""
   - type: dropdown
     id: precision
     attributes:
-      label: 坐标精度
+      label: 坐标精度（可选）
+      description: 仅当填写管理员公开店址坐标时选择；普通投稿留空即可。
       options:
         - 商场/建筑位置
         - 门店位置
         - 大致区域
-    validations:
-      required: true
   - type: dropdown
     id: arknights-level
     attributes:
@@ -127,5 +126,5 @@ body:
     attributes:
       label: 隐私确认
       options:
-        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+        - label: 我已知悉内容会公开显示在 GitHub Issue（需登录 GitHub 账号、不匿名），并确认不包含手机号、微信号、OpenID、邮箱、精确当前位置等隐私信息，且来源为公开链接
           required: true

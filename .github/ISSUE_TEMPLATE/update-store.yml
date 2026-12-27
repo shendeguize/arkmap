@@ -7,6 +7,8 @@ body:
     attributes:
       value: |
         只填写需要修正的字段即可。不确定是正常选项；如果无法确认，请不要提交。
+
+        **提交前请知悉**：提交此表单需要**登录 GitHub 账号**，填写内容与你的账号会**公开可见、不匿名**，并受 GitHub 规则约束。请保护隐私，只填写**公开可核实**的信息，不要填写手机号、微信号、邮箱、OpenID 或你的当前位置等隐私内容。
   - type: input
     id: store-id
     attributes:
@@ -101,5 +103,5 @@ body:
     attributes:
       label: 隐私确认
       options:
-        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+        - label: 我已知悉内容会公开显示在 GitHub Issue（需登录 GitHub 账号、不匿名），并确认不包含手机号、微信号、OpenID、邮箱、精确当前位置等隐私信息，且来源为公开链接
           required: true

@@ -1,5 +1,6 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
+const session = require('../../utils/submission-session.js');
 
 Page({
   data: {
@@ -32,7 +33,8 @@ Page({
   clearLocalData() {
     wx.showModal({
       title: '清理本机数据',
-      content: '将清除本机保存的城市、搜索记录与地图数据，不会影响已公开的投稿，也不会修改微信授权设置。',
+      content:
+        '将清除本机保存的城市、搜索记录与地图数据，以及未确认的投稿恢复记录；不会影响已公开的投稿，也不能撤回已公开内容，也不会修改微信授权设置。',
       confirmText: '清理',
       success: (res) => {
         if (res && res.confirm) this.confirmClearLocalData();
@@ -53,6 +55,8 @@ Page({
       wx.showToast({ title: '已清理本机数据', icon: 'none' });
     } catch (err) {
       wx.showToast({ title: '清理失败，请稍后重试', icon: 'none' });
+    } finally {
+      session.clearAll();
     }
   },
 });

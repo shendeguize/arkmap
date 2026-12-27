@@ -1,6 +1,7 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
 const geo = require('../../utils/geo.js');
+const session = require('../../utils/submission-session.js');
 const {
   ARKNIGHTS_LEVEL_OPTIONS,
   PRODUCT_TYPE_OPTIONS,
@@ -144,6 +145,8 @@ Page({
     locationName: '',
     showRenameStore: false,
     submitting: false,
+    pendingSubmission: null,
+    sessionLocked: false,
     errors: [],
     today: geo.todayString(),
     form: {
@@ -180,12 +183,27 @@ Page({
     if (!form.visited_at || form.visited_at === previousToday) form.visited_at = today;
     if (options && options.storeId) form.store_id = decodeURIComponent(options.storeId);
     if (options && options.storeName) form.name = decodeURIComponent(options.storeName);
-    const manualStoreName = Boolean(options && options.storeName && !options.storeId);
+    let manualStoreName = Boolean(options && options.storeName && !options.storeId);
     this.submitRecord = null;
     this._submitSeq = 0;
     this.storeList = [];
     this.storesLoaded = false;
     this.storeLoading = false;
+    this.entry = (options && options.entry) || 'submit';
+    this.loadOptions = options || {};
+    this._pageId = session.newPageId();
+    this._sessionEpoch = session.getEpoch();
+    this._unloaded = false;
+    this._hidden = false;
+    session.claimActivePage(this._pageId);
+    const restored = this.currentSessionFor(form, manualStoreName, form.name);
+    this._pendingSession = restored;
+    if (restored) {
+      Object.assign(form, restored.snapshot);
+      form.requestId = restored.requestId;
+      manualStoreName = Boolean(restored.manualStoreName);
+    }
+    this.syncPickers(form);
     this.setData(
       {
         typeIndex,
@@ -194,9 +212,12 @@ Page({
         form,
         publicFields: publicFieldsFor(form.type),
         manualStoreName,
+        pendingSubmission: this.pendingView(restored),
+        sessionLocked: this.isSessionLocked(restored),
       },
       () => {
         this.applyStoreOptions();
+        if (restored) return;
         if (form.type !== 'new-store') {
           if (form.store_id) this.prefillStore(form.store_id, false);
           else this.loadStores();
@@ -205,7 +226,105 @@ Page({
     );
   },
 
+  sessionKeyFor(form, manualStoreName, storeName) {
+    const f = form || this.data.form || {};
+    const manual =
+      manualStoreName !== undefined ? Boolean(manualStoreName) : Boolean(this.data.manualStoreName);
+    return session.makeSessionKey({
+      entry: this.entry || 'submit',
+      storeId: f.store_id || '',
+      type: f.type || 'new-store',
+      manualStoreName: manual,
+      storeName: storeName !== undefined ? storeName : f.name,
+    });
+  },
+
+  currentSessionFor(form, manualStoreName, storeName) {
+    const key = this.sessionKeyFor(form, manualStoreName, storeName);
+    const record = session.get(key, this._sessionNow());
+    if (!record) return null;
+    return record;
+  },
+
+  isSessionLocked(record) {
+    return Boolean(record && (record.state === 'pending' || record.state === 'unknown'));
+  },
+
+  isPageActive(seq) {
+    if (this._unloaded || this._hidden) return false;
+    if (this._sessionEpoch !== session.getEpoch()) return false;
+    if (!session.isActivePage(this._pageId)) return false;
+    if (seq !== undefined && seq !== this._submitSeq) return false;
+    return true;
+  },
+
+  syncSessionEpoch() {
+    const epoch = session.getEpoch();
+    if (this._sessionEpoch === epoch) return false;
+    this._sessionEpoch = epoch;
+    this._pendingSession = null;
+    this.submitRecord = null;
+    this._submitSeq = (this._submitSeq || 0) + 1;
+    const resetForm = {
+      ...this.data.form,
+      ...blankStoreFields(),
+      store_id: '',
+      name: '',
+      box_nos: '',
+      visited_at: geo.todayString(),
+      source_url: '',
+      notes: '',
+      privacy_ack: false,
+      requestId: makeRequestId(),
+    };
+    this.setData(
+      {
+        submitting: false,
+        errors: [],
+        pendingSubmission: null,
+        sessionLocked: false,
+        locationName: '',
+        showRenameStore: false,
+        manualStoreName: false,
+        form: resetForm,
+      },
+      () => {
+        this.syncPickers(resetForm);
+        this.applyStoreOptions();
+      }
+    );
+    return true;
+  },
+
+  pendingView(record) {
+    if (!record) return null;
+    return {
+      state: record.state,
+      requestId: record.requestId,
+      cooldown: Boolean(record.cooldownUntil > this._sessionNow()),
+    };
+  },
+
+  refreshPending() {
+    const record = this.currentSessionFor(this.data.form);
+    this._pendingSession = record;
+    const view = this.pendingView(record);
+    const locked = this.isSessionLocked(record);
+    const prev = this.data.pendingSubmission;
+    if (JSON.stringify(prev) !== JSON.stringify(view) || this.data.sessionLocked !== locked) {
+      this.setData({ pendingSubmission: view, sessionLocked: locked });
+    }
+    return record;
+  },
+
+  _sessionNow() {
+    return Date.now();
+  },
+
   onShow() {
+    this._hidden = false;
+    this.syncSessionEpoch();
+    session.claimActivePage(this._pageId);
     const today = geo.todayString();
     if (today !== this.data.today) {
       const patch = { today };
@@ -214,7 +333,21 @@ Page({
       }
       this.setData(patch);
     }
+    this.refreshPending();
+    if (this.data.submitting && !this.currentSessionFor(this.data.form)) {
+      this.setData({ submitting: false });
+    }
     if (this.data.form && this.data.form.type !== 'new-store') this.loadStores();
+  },
+
+  onHide() {
+    this._hidden = true;
+    session.releaseActivePage(this._pageId);
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    session.releaseActivePage(this._pageId);
   },
 
   async loadStores() {
@@ -262,6 +395,7 @@ Page({
   },
 
   async prefillStore(storeId, overwrite) {
+    if (this._pendingSession) return;
     try {
       const result = await data.getStoreDetail(storeId);
       if (!result || !result.detail) return;
@@ -315,7 +449,21 @@ Page({
     });
   },
 
+  showLockedModal() {
+    wx.showModal({
+      title: '上次投稿结果未确认',
+      content: '请先重试原投稿或选择“放弃并新建”，再切换投稿类型或门店。',
+      showCancel: false,
+    });
+  },
+
   onTypeChange(e) {
+    if (this.syncSessionEpoch()) return;
+    if (this.isSessionLocked(this.currentSessionFor(this.data.form))) {
+      this.showLockedModal();
+      this.refreshPending();
+      return;
+    }
     const index = Number(e.detail.value);
     const option = TYPE_OPTIONS[index] || TYPE_OPTIONS[0];
     const prevType = this.data.form.type;
@@ -341,10 +489,17 @@ Page({
       locationName,
       errors: [],
     });
+    this.refreshPending();
     if (option.value !== 'new-store') this.loadStores();
   },
 
   onStoreChange(e) {
+    if (this.syncSessionEpoch()) return;
+    if (this.isSessionLocked(this.currentSessionFor(this.data.form))) {
+      this.showLockedModal();
+      this.refreshPending();
+      return;
+    }
     const index = Number(e.detail.value);
     const option = (this.data.storeOptions || [])[index];
     if (!option) return;
@@ -359,6 +514,7 @@ Page({
         errors: [],
         locationName: '',
       });
+      this.refreshPending();
       return;
     }
     const form = {
@@ -381,6 +537,7 @@ Page({
         this.prefillStore(option.id, true);
       }
     );
+    this.refreshPending();
   },
 
   onPrecisionChange(e) {
@@ -434,6 +591,14 @@ Page({
   onFieldInput(e) {
     const field = e.currentTarget.dataset.field;
     if (!field) return;
+    if (
+      this.data.sessionLocked &&
+      field === 'name' &&
+      (this.data.manualStoreName || (this.data.form && this.data.form.type !== 'new-store'))
+    ) {
+      this.showLockedModal();
+      return;
+    }
     if (this.data.form.type === 'observation' && (field === 'mall' || field === 'floor')) return;
     const value = e.detail.value;
     const patch = { ['form.' + field]: value, errors: [] };
@@ -521,21 +686,14 @@ Page({
     this.setData({ form, publicFields: publicFieldsFor(form.type) });
   },
 
-  async submit() {
-    if (this.data.submitting) return;
-    const errors = this.validate();
-    if (errors.length > 0) {
-      this.setData({ errors });
-      wx.showModal({ title: '还需要补充', content: errors.join('\n'), showCancel: false });
-      return;
-    }
-    const f = this.data.form;
+  buildPayload(form, requestId) {
+    const f = form;
     const text = (value) => String(value || '').trim();
     const allowsCoords = f.type !== 'new-store' && f.type !== 'move';
     const latRaw = allowsCoords ? text(f.latitude) : '';
     const lngRaw = allowsCoords ? text(f.longitude) : '';
     const hasCoords = latRaw !== '' && lngRaw !== '';
-    const payload = {
+    return {
       type: f.type,
       city: f.city,
       store_id: text(f.store_id) || undefined,
@@ -558,8 +716,107 @@ Page({
       source_type: f.source_type,
       notes: text(f.notes) || undefined,
       privacy_ack: f.privacy_ack,
-      requestId: f.requestId,
+      requestId,
     };
+  },
+
+  async retrySession(record) {
+    const currentPayload = this.buildPayload(this.data.form, record.requestId);
+    const sameContent = payloadSignature(currentPayload) === record.signature;
+    const payload = sameContent ? currentPayload : record.payload;
+    const snapshot = sameContent ? this.buildFormSnapshot() : record.snapshot;
+    snapshot.requestId = record.requestId;
+    if (!sameContent) this.restoreFormSnapshot(snapshot);
+    this.setData({ 'form.requestId': record.requestId });
+    await this.sendSubmission(payload, snapshot, record, true);
+  },
+
+  async retryPending() {
+    if (this.data.submitting) return;
+    if (this.syncSessionEpoch()) return;
+    const record = this.currentSessionFor(this.data.form);
+    if (!record) {
+      this.setData({ pendingSubmission: null });
+      this._pendingSession = null;
+      return;
+    }
+    if (record.cooldownUntil > this._sessionNow()) {
+      wx.showModal({
+        title: '请稍后重试',
+        content: '上次投稿结果尚未确认，请稍等片刻再重试。',
+        showCancel: false,
+      });
+      return;
+    }
+    const currentPayload = this.buildPayload(this.data.form, record.requestId);
+    if (payloadSignature(currentPayload) !== record.signature) {
+      wx.showModal({
+        title: '上次投稿结果未确认',
+        content: '你已修改投稿内容，请选择“放弃并新建”后再提交新内容。',
+        showCancel: false,
+      });
+      return;
+    }
+    await this.retrySession(record);
+  },
+
+  async abandonPending() {
+    if (this.data.submitting) return;
+    if (this.syncSessionEpoch()) return;
+    const record = this.currentSessionFor(this.data.form);
+    if (record) session.clearIfCurrent(record.key, record.requestId, this._sessionNow());
+    this._pendingSession = null;
+    this.submitRecord = null;
+    this.setData({
+      pendingSubmission: null,
+      sessionLocked: false,
+      'form.requestId': makeRequestId(),
+    });
+  },
+
+  async submit() {
+    if (this.data.submitting) return;
+    if (this.syncSessionEpoch()) return;
+    const pending = this.currentSessionFor(this.data.form);
+    if (pending && pending.state === 'pending') {
+      this._pendingSession = pending;
+      this.setData({ pendingSubmission: this.pendingView(pending), sessionLocked: true });
+      wx.showModal({
+        title: '投稿正在处理中',
+        content: '上次投稿结果尚未确认，请勿重复提交。可稍后重试原投稿，或放弃后新建。',
+        showCancel: false,
+      });
+      return;
+    }
+    const errors = this.validate();
+    if (errors.length > 0) {
+      this.setData({ errors });
+      wx.showModal({ title: '还需要补充', content: errors.join('\n'), showCancel: false });
+      return;
+    }
+    const existing = pending;
+    if (existing) {
+      const currentPayload = this.buildPayload(this.data.form, existing.requestId);
+      if (payloadSignature(currentPayload) !== existing.signature) {
+        session.clearIfCurrent(existing.key, existing.requestId, this._sessionNow());
+        this._pendingSession = null;
+        this.setData({ pendingSubmission: null, sessionLocked: false, 'form.requestId': makeRequestId() });
+      } else if (existing.cooldownUntil > this._sessionNow()) {
+        this._pendingSession = existing;
+        this.setData({ pendingSubmission: this.pendingView(existing), sessionLocked: true });
+        wx.showModal({
+          title: '请稍后重试',
+          content: '上次投稿结果尚未确认，请稍等片刻再重试。',
+          showCancel: false,
+        });
+        return;
+      } else {
+        await this.retrySession(existing);
+        return;
+      }
+    }
+    const f = this.data.form;
+    const payload = this.buildPayload(f, f.requestId);
     const signature = payloadSignature(payload);
     const previous = this.submitRecord;
     const requestId =
@@ -567,7 +824,7 @@ Page({
         ? previous.requestId
         : previous
           ? makeRequestId()
-          : text(f.requestId) || makeRequestId();
+          : payload.requestId || makeRequestId();
     payload.requestId = requestId;
     this.submitRecord = { signature, requestId };
     if (f.requestId !== requestId) {
@@ -585,12 +842,43 @@ Page({
       return;
     }
 
+    const saved = session.save({
+      key: this.sessionKeyFor(f),
+      entry: this.entry || 'submit',
+      storeId: f.store_id || '',
+      type: f.type || 'new-store',
+      requestId,
+      payload,
+      snapshot,
+      signature,
+      manualStoreName: Boolean(this.data.manualStoreName),
+      state: 'pending',
+      now: this._sessionNow(),
+      cooldownMs: 0,
+    });
+    this._pendingSession = saved;
+    this.setData({ pendingSubmission: this.pendingView(saved), sessionLocked: true });
+    await this.sendSubmission(payload, snapshot, saved, false);
+  },
+
+  async sendSubmission(payload, snapshot, record, isRetry) {
     const seq = (this._submitSeq || 0) + 1;
+    let callRejected = false;
     this._submitSeq = seq;
     this.setData({ submitting: true });
     try {
-      if (!wx.cloud) throw new Error('提交暂不可用');
-      wx.cloud.init({ env: config.cloudEnv, traceUser: false });
+      if (!wx.cloud) {
+        const unavailable = new Error('提交暂不可用');
+        unavailable.code = 'UNSENT';
+        throw unavailable;
+      }
+      try {
+        wx.cloud.init({ env: config.cloudEnv, traceUser: false });
+      } catch (initErr) {
+        const unavailable = new Error('提交暂不可用');
+        unavailable.code = 'UNSENT';
+        throw unavailable;
+      }
       const timeoutMs =
         Number(this.submitTimeoutMs) > 0 ? Number(this.submitTimeoutMs) : SUBMIT_TIMEOUT_MS;
       let timer = null;
@@ -601,7 +889,9 @@ Page({
       // 迟到响应（例如超时后才返回）不得覆盖当前表单或后续提交状态。
       callPromise.then(
         () => {},
-        () => {}
+        () => {
+          callRejected = true;
+        }
       );
       const res = await Promise.race([
         callPromise,
@@ -616,6 +906,7 @@ Page({
         if (timer) clearTimeout(timer);
       });
       if (seq !== this._submitSeq) return;
+      if (this._sessionEpoch !== session.getEpoch()) return;
       const result = res && typeof res === 'object' ? res.result : null;
       const issueNumber = result ? Number(result.issue_number) : NaN;
       const hasIssueNumber = Number.isInteger(issueNumber) && issueNumber > 0;
@@ -629,7 +920,12 @@ Page({
         error.code = 'INVALID_RECEIPT';
         throw error;
       }
+      if (record && record.key) {
+        session.clearIfCurrent(record.key, record.requestId, this._sessionNow());
+      }
+      if (!this.isPageActive(seq)) return;
       this.submitRecord = null;
+      this._pendingSession = null;
       wx.showModal({
         title: '提交成功',
         content: '投稿编号：#' + issueNumber,
@@ -654,6 +950,8 @@ Page({
           locationName: '',
           showRenameStore: false,
           manualStoreName: false,
+          pendingSubmission: null,
+          sessionLocked: false,
           form: resetForm,
         },
         () => {
@@ -663,9 +961,46 @@ Page({
       );
     } catch (err) {
       if (seq !== this._submitSeq) return;
-      this.restoreFormSnapshot(snapshot);
-      this.setData({ submitting: false });
-      if (err && err.code === 'PENDING') {
+      const epochStale = this._sessionEpoch !== session.getEpoch();
+      const pageActive = !epochStale && this.isPageActive(seq);
+      if (pageActive) {
+        this.restoreFormSnapshot(snapshot);
+      }
+      if (!this._unloaded) this.setData({ submitting: false });
+      const code = err && err.code;
+      let nextState = 'unknown';
+      let cooldownMs = 0;
+      if (code === 'PENDING') {
+        nextState = 'pending';
+        cooldownMs = session.RETRY_COOLDOWN_MS;
+      } else if (
+        code === 'UNSENT' ||
+        code === 'RATE_LIMITED' ||
+        code === 'VALIDATION_FAILED' ||
+        code === 'NO_IDENTITY'
+      ) {
+        nextState = 'failed';
+      }
+      let updated = null;
+      if (!epochStale && record && record.key) {
+        if (nextState === 'failed') {
+          session.clearIfCurrent(record.key, record.requestId, this._sessionNow());
+        } else {
+          updated =
+            session.updateIfCurrent(record.key, record.requestId, {
+              state: nextState,
+              cooldownMs,
+              now: this._sessionNow(),
+            }) || null;
+        }
+      }
+      if (!pageActive) return;
+      this._pendingSession = updated;
+      this.setData({
+        pendingSubmission: this.pendingView(updated),
+        sessionLocked: this.isSessionLocked(updated),
+      });
+      if (code === 'PENDING') {
         wx.showModal({
           title: '投稿正在处理中',
           content: '已保留你填写的内容，请勿重复提交，请稍后重试。',
@@ -673,7 +1008,7 @@ Page({
         });
         return;
       }
-      if (err && err.code === 'TIMEOUT') {
+      if (code === 'TIMEOUT') {
         wx.showModal({
           title: '提交失败',
           content: '提交超时，已保留你填写的内容，请稍后重试。',
@@ -681,7 +1016,7 @@ Page({
         });
         return;
       }
-      if (err && err.code === 'INVALID_RECEIPT') {
+      if (code === 'INVALID_RECEIPT') {
         wx.showModal({
           title: '提交失败',
           content: '提交结果暂未确认，已保留你填写的内容，请稍后重试。',
@@ -689,7 +1024,7 @@ Page({
         });
         return;
       }
-      if (err && err.code === 'RATE_LIMITED') {
+      if (code === 'RATE_LIMITED') {
         wx.showModal({
           title: '提交失败',
           content: '今天提交次数已达上限，明天再来吧。已保留你填写的内容。',
@@ -697,7 +1032,7 @@ Page({
         });
         return;
       }
-      if (err && err.code === 'VALIDATION_FAILED') {
+      if (code === 'VALIDATION_FAILED') {
         wx.showModal({
           title: '提交失败',
           content: '提交内容未通过校验，已保留你填写的内容，请检查后重试。',

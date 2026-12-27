@@ -18,18 +18,15 @@
 
 ## 当前数据（本次构建快照）
 
-以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本与生成时间请查看 `miniprogram/data/manifest.json` 的 `version` / `generated_at`（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。本次变更见 [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md)（待发布，仅 GitHub 包，微信小程序尚未上架）。
+以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本、生成时间与门店/目击/盒号统计请查看 `miniprogram/data/manifest.json` 及构建产物（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。本次变更见 [docs/releases/v0.3.2.md](docs/releases/v0.3.2.md)。
 
-- 上海 **51** 家门店记录：
-  - **33** 家多来源印证（进入正式地图，标记为“社区反馈（多来源）”或“已核实”）；
-  - **18** 家单来源待核（只进入社区协作台，等待补充第二独立来源）；
-- **19** 条商品/盒号目击记录；城市包可见 **18** 条（`obs-sh-016` 关联待核门店 `store-sh-042`，不进入可见城市包）；
-- **8** 个通行认证盒号目录条目（24.0 / 26.0 / 43.0 / 44.0 / 52.0 / 54.0 / 55.0 / 56.0）；
-- 盒号目击：52.0 共 4 条，其中可见门店 3 家（`store-sh-001`、`store-sh-028`、`store-sh-048`），另 1 条关联待核门店 `store-sh-042`；54.0 共 1 条，关联可见门店 `store-sh-051`；
-- 上海手工核实 **7** 个小红书公开证据 URL（不含查询参数；`check-links` 全部标记 `manual_review`，不自动抓取），清单见 [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md)；
-- 商场公告仅记录发布当日信息（如百联ZX公告 54.0），不是实时库存，也不代表当前仍有货；微信公众号链接与微信小程序内容需手动复核。
+- 上海门店记录：多来源印证门店进入正式地图（标记为“社区反馈（多来源）”或“已核实”）；单来源待核只进入社区协作台，等待补充第二独立来源；
+- 商品/盒号目击与通行认证盒号目录以 `data/`、`dist/`、`miniprogram/data/` 实际内容为准；城市包只包含可见门店及其目击；
+- 上海手工核实的公开证据 URL（不含查询参数；`check-links` 全部标记 `manual_review`，不自动抓取）清单见 [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md)；
+- 商场公告仅记录发布当日信息，不是实时库存，也不代表当前仍有货；微信公众号链接与微信小程序内容需手动复核；
+- **发布标签**：客户端 `vX.Y.Z`（如 `v0.3.1`）的 GitHub Release 已发布，仅含构建包，微信小程序尚未上架；`v0.3.2` 发布说明见 [docs/releases/v0.3.2.md](docs/releases/v0.3.2.md)（版本说明，仅 GitHub 发布包，微信小程序尚未上架）；云函数 `cloud-vX.Y.Z`（如 `cloud-v0.3.1`）仅由只读工作流生成 Actions artifact，不创建 GitHub Release、不上传微信、不部署云函数。
 
-> 区分历史测试与本次构建：`docs/testing.md`、`docs/launch-checklist.md` 中 2026-12-27 的 50 家门店 / 30 家可见 / 16 条目击 / 7 个盒号、30/30 详情等为当时的历史测试与历史快照，不代表本次构建；本次构建以上述 51 / 33 / 18 / 19 / 18 / 8 口径为准。本段不改动任何发布门禁或上线检查标记。
+> 区分历史测试与当前构建：`docs/testing.md` 及本仓库历史记录中标注为 2026-12-27 等日期的门店/目击/盒号与详情检查数量（包括首版快照）均为当时的历史测试记录，不代表当前构建；当前口径以上述 `manifest.json` 与构建产物为准。本段不改动任何发布门禁或上线检查标记。
 
 ## 架构
 
@@ -46,12 +43,12 @@ GitHub Pages 社区协作台（纯静态，无 Token）
                 ↓
 Actions 再次校验 → 写入 data/ → 构建城市包/目录 → 提交并推送
                 ↓
-云存储 / 静态 CDN（可选）→ 微信小程序按版本下载并缓存
+GitHub Pages `map-data/`（当前实际分发路径，由 `.github/workflows/pages.yml` 白名单打包 `dist/`；云存储 / 静态 CDN 为可选替代）→ 微信小程序按版本下载并缓存
                 ↓
 手机端按城市浏览、搜索、排序、地图导航
 ```
 
-- **读链路**：GitHub 公开数据 → Actions 构建 `manifest.json`、城市包、门店详情、盒号目录 → 云存储/CDN（或只读云函数 `getMapData` 转发）→ 小程序缓存；不读取定位，浏览、搜索、排序全部在手机端完成。
+- **读链路**：GitHub 公开数据 → Actions 构建 `manifest.json`、城市包、门店详情、盒号目录 → GitHub Pages `map-data/`（当前实际分发路径；云存储/CDN 为可选替代）或只读云函数 `getMapData` 转发 → 小程序按版本缓存；不读取定位，浏览、搜索、排序全部在手机端完成。
 - **写链路**：小程序结构化表单 → `submitStoreIssue` 云函数（限流、幂等、内容安全、转公开 Issue）→ 标签状态机 → Actions 自动入库。
 - **协作**：开放协作、自愿参与、无人负责、自动降级。没有城市负责人、排班、审核时限、KPI 或排行榜；审核权限只是能力，不是职责。
 
@@ -106,14 +103,14 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 ### 小程序
 
-> 以下第 3–6 条中的 2026-12-27 远程/模拟器实测为历史测试记录（当时版本 `2026.12.27-0e6393a3`、30 家门店、7 盒号），不代表本次构建；本次构建口径见上节“当前数据”。
+> 以下第 3–6 条保留 2026-12-27 模拟器与 dev 环境实测历史记录；其中的版本、门店/盒号数量等以当时为准，不代表当前构建。当前构建口径见上节“当前数据”，真机验收仍未完成，模拟器/预览不替代真机。
 
 1. 用微信开发者工具打开仓库根目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
 2. `project.config.json` 的 `appid` 已填入 AppID（非 `touristappid`）；仅在更换小程序账号时需要修改。
-3. `miniprogram/config.js` 的 `cloudEnv` 已填入云开发环境 ID（当前为 dev 环境）；`dataBaseUrl` 默认指向 GitHub Pages 静态数据 `https://shendeguize.github.io/arkmap/map-data`（2026-12-27 随 `02d8b71` 上线，公网版本 `2026.12.27-0e6393a3`，只读检查 30/30 详情、33 次请求、`source=remote` 非回退），按 `manifest` 版本增量下载；拉取失败先用本地缓存、无缓存再回退 `miniprogram/data/bundled.js` 内置兜底数据。2026-12-27 微信官方模拟器隔离副本开启 `urlCheck=true` 冷启动页面实测命中远程数据（`source=remote`、`stale=false`，版本 `2026.12.27-0e6393a3`、30 家门店）；直连 `https://shendeguize.github.io` 仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径）；真机未验收。
-4. dev 环境 `submitStoreIssue` 云函数已通过 2026-12-27 官方 CLI 增量部署并验证 Active（回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue）；仅开发环境输入校验已验证，真实数据库事务/TTL、环境变量、有效投稿与真机尚未验收。本地代码已接入数据库事务预占（`reservation.js`，Node mock 45 项通过）。部署与凭证配置见 [docs/setup.md](docs/setup.md)。
-5. `cloudfunctions/getMapData` 只读数据云函数：无第三方依赖（不依赖 `wx-server-sdk`），仅接受 `manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径，固定向 `https://shendeguize.github.io/arkmap/map-data/` 发起 HTTPS 请求（拒绝重定向、非 200、超过 2 MB、超时与结构非法响应），不读取或记录用户数据；进程内缓存 60 秒、最多 64 条，失败不缓存。配置 `dataCloudFunction: 'getMapData'` 后小程序优先走云函数，失败依次回退 HTTPS、本地缓存与内置数据（`dataBaseUrl` 为空时仍只用内置数据，不发起云端或 HTTP 请求）。2026-12-27 已部署到当前 dev 云环境并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；在独立副本开启 `urlCheck=true` 的模拟器中真实 `callFunction` 成功（公网版本 `2026.12.27-0e6393a3`、30 门店、7 盒号、`store-sh-050` 详情两条目击，非法路径返回 `INVALID_PATH`）。云函数调用使用 `cloudEnv` 对应的独立云开发环境（当前为 dev 环境），不依赖 request 域名白名单，`urlCheck=true` 冷启动即可远程更新；直接 HTTPS 回退路径仍需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名（当前未配置）。2026-12-27 隔离副本 `urlCheck=true` 页面实测：门店 `store-sh-050` 两条目击、搜索“三月兽”命中 2 家、盒号 `52.0` 命中 1 条，未捕获异常 0。真机未验收，模拟器结果不替代真机验收。部署方式：开发者工具右键 `cloudfunctions/getMapData` → 上传并部署（云端安装依赖，实际无依赖）；缓存、限额/费用与手工检查见 [docs/runbook.md](docs/runbook.md) 与 [docs/testing.md](docs/testing.md)。
-6. 开发者工具模拟器冒烟 10 项通过、`cli preview` 已生成预览包（均不替代真机验收）；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`（详见第 5 条）；真机验收状态见 [docs/testing.md](docs/testing.md) 与 [docs/launch-checklist.md](docs/launch-checklist.md)。
+3. `miniprogram/config.js` 的 `cloudEnv` 已填入云开发环境 ID（当前为 dev 环境）；`dataBaseUrl` 默认指向 GitHub Pages 静态数据 `https://shendeguize.github.io/arkmap/map-data`，由 `.github/workflows/pages.yml` 在 main 自动构建 `dist/` 后按白名单打包 `map-data/` 并部署（当前实际分发路径，无需另购云存储；云存储/CDN Secrets 仅为可选替代），按 `manifest` 版本增量下载；拉取失败先用本地缓存、无缓存再回退 `miniprogram/data/bundled.js` 内置兜底数据。2026-12-28 `release-readiness --online --github` 只读核验：线上 manifest 与全部可见门店详情、城市包核对通过且版本与本地交付一致（非回退），但仍存在未完成人工/未知项和三项真机 `pending`，`verdict=not_ready`。2026-12-27 微信官方模拟器隔离副本开启 `urlCheck=true` 冷启动页面实测命中远程数据（`source=remote`、`stale=false`、未捕获异常 0）；直连 `https://shendeguize.github.io` 仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径）；真机未验收。
+4. dev 环境 `submitStoreIssue` 云函数已部署，曾于 2026-12-27 通过官方 CLI 增量部署并验证 Active（回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与当时本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue）；2026-12-28 官方 CLI 只读核验仍为 Active、timeout=14 秒（同日通过官方 CLI 增量更新 dev 环境的 `handler.js`、`index.js` 至 `cloud-v0.3.1`，重新下载回读的已知源码文件与该标签包逐字一致；`package-lock.json` 未被官方 CLI 导出，未回读）。上述仅指开发环境已部署，正式环境尚未部署/核对，不能视为正式上线。仅开发环境输入校验已验证，真实数据库事务/TTL、环境变量、内容安全权限、有效投稿与真机尚未验收。本地代码已接入数据库事务预占（`reservation.js`，Node 模拟测试通过，见 [docs/testing.md](docs/testing.md)）。部署与凭证配置见 [docs/setup.md](docs/setup.md)。
+5. `cloudfunctions/getMapData` 只读数据云函数：无第三方依赖（不依赖 `wx-server-sdk`），仅接受 `manifest.json`、`catalog/boxes.json`、`cities/shanghai.json`、`stores/store-sh-NNN.json` 白名单路径，固定向 `https://shendeguize.github.io/arkmap/map-data/` 发起 HTTPS 请求（拒绝重定向、非 200、超过 2 MB、超时与结构非法响应），不读取或记录用户数据；进程内缓存 60 秒、最多 64 条，失败不缓存。配置 `dataCloudFunction: 'getMapData'` 后小程序优先走云函数，失败依次回退 HTTPS、本地缓存与内置数据（`dataBaseUrl` 为空时仍只用内置数据，不发起云端或 HTTP 请求）。已部署到当前 dev 云环境：2026-12-27 回下载云端 `index.js`、`lib.js`、`package.json` 与本地一致且此后仓库未改动该函数，2026-12-28 官方 CLI 只读核验仍为 Active、timeout=7 秒，已知源码文件与 `cloud-v0.3.1` 一致（仅 dev 环境，正式环境尚未部署/核对）；在独立副本开启 `urlCheck=true` 的模拟器中真实 `callFunction` 成功（非法路径返回 `INVALID_PATH`）。云函数调用使用 `cloudEnv` 对应的独立云开发环境（当前为 dev 环境），不依赖 request 域名白名单，`urlCheck=true` 冷启动即可远程更新；直接 HTTPS 回退路径仍需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名（当前未配置）。2026-12-27 隔离副本 `urlCheck=true` 页面实测 `source=remote`、`stale=false`、未捕获异常 0。真机未验收，模拟器结果不替代真机验收。部署方式：开发者工具右键 `cloudfunctions/getMapData` → 上传并部署（云端安装依赖，实际无依赖）；缓存、限额/费用与手工检查见 [docs/runbook.md](docs/runbook.md) 与 [docs/testing.md](docs/testing.md)。
+6. 开发者工具模拟器冒烟通过、`cli preview` 已生成预览包（均不替代真机验收）；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`（详见第 5 条）；真机验收状态见 [docs/testing.md](docs/testing.md) 与 [docs/launch-checklist.md](docs/launch-checklist.md)。
 7. 低风险自动审核工作流（`.github/workflows/auto-review.yml`）与 CLI `auto-review` / `rollback-auto` 已本地接入，默认关闭（需仓库变量 `ARKMAP_AUTO_REVIEW=1`），尚未在远端启用。
 
 ### 数据修改
@@ -124,7 +121,7 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 - 社区投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。小程序投稿经 `submitStoreIssue` 进入公开 Issue；投稿失败或服务不可用时停留在页内、保留表单并提示稍后重试，不再降级到 GitHub。
 - 协作台：https://shendeguize.github.io/arkmap/（GitHub Pages 纯静态，不放任何 Token）
-- 公开地图数据：https://shendeguize.github.io/arkmap/map-data（2026-12-27 随 `02d8b71` 上线，公网版本 `2026.12.27-0e6393a3`）。
+- 公开地图数据：https://shendeguize.github.io/arkmap/map-data（由 `.github/workflows/pages.yml` 在 main 按白名单打包 `dist/` 并部署；当前版本以线上 `manifest.json` 为准）。
 - 隐私政策：https://shendeguize.github.io/arkmap/privacy.html
 - 用户协议：https://shendeguize.github.io/arkmap/terms.html
 - 标签与状态机：[docs/labels.md](docs/labels.md)、[docs/automation.md](docs/automation.md)。
@@ -141,7 +138,8 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 ## 相关文档
 
 - [docs/setup.md](docs/setup.md) — 账号、云开发、GitHub Pages、Secrets 配置
-- [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md) — v0.3.1 补丁发布说明（待发布，仅 GitHub 包，微信小程序尚未上架）
+- [docs/releases/v0.3.2.md](docs/releases/v0.3.2.md) — v0.3.2 发布说明（版本说明，仅 GitHub 发布包；微信小程序尚未上架）
+- [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md) — v0.3.1 补丁发布说明（GitHub Release 已发布，仅构建包；微信小程序尚未上架）
 - [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) — v0.3.0 发布说明（历史记录，微信小程序尚未上架）
 - [docs/data-schema.md](docs/data-schema.md) — 数据模型、状态、新鲜度与坐标规则
 - [docs/automation.md](docs/automation.md) — Issue Forms、标签、Actions 状态机与安全
@@ -149,5 +147,6 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 - [docs/runbook.md](docs/runbook.md) — 停止投稿、停止发布、回滚、撤店、轮换 Token
 - [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md) — 第一版数据研究记录
 - [docs/testing.md](docs/testing.md) — 测试、云函数/小程序模拟与 E2E 验证
+- [docs/tag-release.md](docs/tag-release.md) — 客户端标签 `vX.Y.Z` 自动发布与云函数标签 `cloud-vX.Y.Z` 只读源码包流程（两类标签独立）
 - [docs/launch-checklist.md](docs/launch-checklist.md) — 上线检查清单
 - [docs/wechat-registration.md](docs/wechat-registration.md) — 微信小程序注册、备案、云开发与审核指引

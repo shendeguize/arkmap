@@ -7,6 +7,11 @@ body:
     attributes:
       value: |
         闭店/搬迁属于高风险信息。请尽量提供公开来源；不确定时请不要提交。
+
+        **提交前请知悉**：提交此表单需要**登录 GitHub 账号**，填写内容与你的账号会**公开可见、不匿名**，并受 GitHub 规则约束。请保护隐私，不要填写手机号、微信号、邮箱、OpenID 或你的个人当前位置等隐私内容。
+
+        搬迁反馈只需填写新地址（新商场或楼层可一并写明），**无需填写坐标**，也不鼓励提供你个人的当前位置或轨迹。未填写坐标的搬迁会留在待核验流程；新坐标字段仅保留给管理员基于公开新店址核实后补充，不会自动发布。
+
         无人更新只代表无人更新，不代表门店已关闭。
   - type: input
     id: store-id
@@ -30,25 +35,29 @@ body:
     id: new-address
     attributes:
       label: 新地址
-      description: 仅搬迁时填写。
+      description: 仅搬迁时填写；填写新地址即可，无需填写坐标。
   - type: input
     id: new-latitude
     attributes:
-      label: 新纬度
-      description: 仅搬迁时填写，GCJ-02。
+      label: 新纬度（管理员可选公开新店址坐标）
+      description: 普通搬迁无需填写，请留空；仅管理员基于公开新店址核实后可选填写 GCJ-02 坐标，并与新经度成对填写。请勿填写个人当前位置。
+      placeholder: ""
   - type: input
     id: new-longitude
     attributes:
-      label: 新经度
-      description: 仅搬迁时填写，GCJ-02。
+      label: 新经度（管理员可选公开新店址坐标）
+      description: 普通搬迁无需填写，请留空；仅管理员基于公开新店址核实后可选填写 GCJ-02 坐标，并与新纬度成对填写。请勿填写个人当前位置。
+      placeholder: ""
   - type: input
     id: new-mall
     attributes:
       label: 新商场或建筑
+      description: 仅搬迁时填写，可与新地址一并说明。
   - type: input
     id: new-floor
     attributes:
       label: 新楼层
+      description: 仅搬迁时填写，不确定可写“待确认”。
   - type: input
     id: visited-at
     attributes:
@@ -84,5 +93,5 @@ body:
     attributes:
       label: 隐私确认
       options:
-        - label: 我确认不包含手机号、微信号、OpenID、精确当前位置等隐私信息，且来源为公开链接
+        - label: 我已知悉内容会公开显示在 GitHub Issue（需登录 GitHub 账号、不匿名），并确认不包含手机号、微信号、OpenID、邮箱、精确当前位置等隐私信息，且来源为公开链接
           required: true
