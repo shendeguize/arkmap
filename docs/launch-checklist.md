@@ -44,7 +44,7 @@
 - [ ] 数据库集合 `submission_limits`，配置 `expireAt` TTL 索引（事务预占使用 `daily_*` / `req_*` 文档；集合、TTL 策略与真实数据库事务均未验证）
 - [ ] 开通 `security.msgSecCheck` openapi 权限（未核对）
 - [x] 只读数据云函数 `getMapData`（dev 环境）：2026-12-27 部署并确认 Active，云端 `index.js`、`lib.js`、`package.json` 与本地一致；独立副本开启 `urlCheck=true` 模拟器真实 `callFunction` 成功（公网版本 `2026.12.27-0e6393a3`、30 门店、7 盒号、`store-sh-050` 详情两条目击，非法路径返回 `INVALID_PATH`）；`miniprogram/config.js` 已配置 `dataCloudFunction: 'getMapData'`
-- [ ] `getMapData` 正式环境部署、真机 `callFunction` 验收与费用/调用量告警核对（当前仅 dev 环境模拟器验证；真机未验收，不据此判定页面已通过）
+- [ ] getMapData 正式环境部署、真机 `callFunction` 验收与费用/调用量告警核对（当前仅 dev 环境模拟器验证；真机未验收，不据此判定页面已通过） <!-- device:cloud status:pending -->
 
 ### 远程数据（可选）
 
@@ -55,9 +55,11 @@
 
 ## 提交审核前自检
 
+> 真机验收项使用结构化标记 `<!-- device:<id> status:<pending|pass> -->`，仅识别 `device:cloud`、`device:preview`、`device:denied` 三项且每项必须唯一；仅当该项已勾选且 `status:pass` 才视为通过。实际真机验收通过后更新对应状态为 `pass`，并同步移除过时的“未验收/模拟器”备注；无标记的历史记录不参与判定。
+
 - [x] 微信开发者工具编译无报错、无 `touristappid`（模拟器冒烟 10 项通过，console/exception=0；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`、版本 `2026.12.27-0e6393a3`、30 家门店、未捕获异常 0，见 [testing.md](testing.md)）
-- [ ] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；`cli preview` 开发预览包已生成但未真机走查，模拟器仅覆盖只读浏览与表单本地交互）
-- [ ] 拒绝定位后仍可手动选城市和搜索（Node 模拟通过，真机未验收）
+- [ ] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；`cli preview` 开发预览包已生成但未真机走查，模拟器仅覆盖只读浏览与表单本地交互） <!-- device:preview status:pending -->
+- [ ] 拒绝定位后仍可手动选城市和搜索（Node 模拟通过，真机未验收） <!-- device:denied status:pending -->
 - [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（仅 Node mock 45 项通过；dev 云函数仅验证 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期且未建 Issue；成功/隐私拒绝/限流/幂等/内容安全/5xx pending 真实联调未执行，真实数据库事务与 TTL 未验证）
 - [ ] 自动审核工作流（`auto-review.yml`）与 `rollback-auto` 回退演练（已本地接入、单元测试通过；默认关闭未启用，未在远端演练）
 - [ ] 审核材料中说明：非官方玩家工具、无交易/无公开社区、数据来源与时效、纠错撤下入口

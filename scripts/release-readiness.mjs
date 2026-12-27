@@ -228,8 +228,15 @@ export function loadCloudFunctionInfo(root = ROOT) {
   };
 }
 
+// 真机验收项使用结构化标记：<!-- device:<id> status:<pending|pass> -->
+// 固定三项，必须各出现且仅出现一次、已勾选且 status:pass；无标记的历史记录不参与判定。
+export const DEVICE_ITEM_IDS = ['cloud', 'preview', 'denied'];
+const DEVICE_MARKER_RE = /<!--\s*device:([A-Za-z0-9_-]+)\s+status:([A-Za-z0-9_-]+)\s*-->/gi;
+
 /**
- * 解析上线检查清单：区分“提交审核前”的未勾选项与真机证据项。
+ * 解析上线检查清单：区分“提交审核前”的未勾选项与结构化真机验收项。
+ * 必须三项（cloud/preview/denied）唯一存在、已勾选且 status:pass 才算齐全；
+ * 缺项、重复、仅勾选或状态非 pass 均不通过。
  */
 export function parseLaunchChecklist(root = ROOT) {
   const text = readText(path.join(root, 'docs', 'launch-checklist.md'));
@@ -250,12 +257,42 @@ export function parseLaunchChecklist(root = ROOT) {
     const checked = item[1].toLowerCase() === 'x';
     const entry = { section, text: item[2].trim(), checked };
     if (!checked) unchecked.push(entry);
-    if (/真机/.test(entry.text)) deviceItems.push(entry);
+    const markers = [...entry.text.matchAll(DEVICE_MARKER_RE)];
+    for (const marker of markers) {
+      const deviceId = marker[1].toLowerCase();
+      const status = marker[2].toLowerCase();
+      const validId = DEVICE_ITEM_IDS.includes(deviceId);
+      const validStatus = status === 'pending' || status === 'pass';
+      deviceItems.push({
+        ...entry,
+        deviceId,
+        status,
+        validId,
+        validStatus,
+        verified: validId && validStatus && status === 'pass' && checked,
+      });
+    }
   }
+  const missing = DEVICE_ITEM_IDS.filter(
+    (id) => !deviceItems.some((item) => item.validId && item.deviceId === id)
+  );
+  const duplicates = DEVICE_ITEM_IDS.filter(
+    (id) => deviceItems.filter((item) => item.validId && item.deviceId === id).length > 1
+  );
+  const invalid = deviceItems.filter((item) => !item.validId || !item.validStatus);
+  const present =
+    missing.length === 0 &&
+    duplicates.length === 0 &&
+    invalid.length === 0 &&
+    deviceItems.length === DEVICE_ITEM_IDS.length &&
+    deviceItems.every((item) => item.verified);
   return {
     unchecked,
     deviceItems,
-    present: deviceItems.length > 0 && deviceItems.every((item) => item.checked),
+    missing,
+    duplicates,
+    invalid,
+    present,
   };
 }
 
@@ -566,7 +603,7 @@ export async function runReleaseReadiness({
 
   // 8) 上线检查清单与真机证据（无真机证据不得报告可上线）
   const checklist = parseLaunchChecklist(root);
-  let deviceEvidence = { present: false, checked: [], pending: [] };
+  let deviceEvidence = { present: false, checked: [], pending: [], missing: [], duplicates: [] };
   if (!checklist) {
     addUnknown('launch-checklist', 'CHECKLIST_MISSING', 'docs/launch-checklist.md 不存在');
     addManual(
@@ -577,8 +614,10 @@ export async function runReleaseReadiness({
   } else {
     deviceEvidence = {
       present: checklist.present,
-      checked: checklist.deviceItems.filter((item) => item.checked).map((item) => item.text),
-      pending: checklist.deviceItems.filter((item) => !item.checked).map((item) => item.text),
+      checked: checklist.deviceItems.filter((item) => item.verified).map((item) => item.text),
+      pending: checklist.deviceItems.filter((item) => !item.verified).map((item) => item.text),
+      missing: checklist.missing,
+      duplicates: checklist.duplicates,
     };
     for (const item of checklist.unchecked) {
       addManual(
@@ -588,13 +627,18 @@ export async function runReleaseReadiness({
       );
     }
     if (deviceEvidence.present) {
-      addPass('device-evidence', `真机验收项已勾选（${deviceEvidence.checked.length} 项）`);
+      addPass('device-evidence', `真机验收项已通过（${deviceEvidence.checked.length} 项）`);
     } else {
+      const problems = [];
+      if (checklist.missing.length > 0) problems.push(`缺少项：${checklist.missing.join(', ')}`);
+      if (checklist.duplicates.length > 0) problems.push(`重复项：${checklist.duplicates.join(', ')}`);
+      if (checklist.invalid.length > 0) problems.push(`非法标记：${checklist.invalid.map((item) => item.deviceId).join(', ')}`);
+      if (deviceEvidence.pending.length > 0) problems.push(`未通过：${deviceEvidence.pending.join('；')}`);
       addManual(
         'device-evidence',
         'REAL_DEVICE_EVIDENCE_MISSING',
-        deviceEvidence.pending.length > 0
-          ? `真机验收未勾选：${deviceEvidence.pending.join('；')}`
+        problems.length > 0
+          ? `真机验收未完成（${problems.join('；')}）`
           : '上线检查清单缺少真机验收项'
       );
     }

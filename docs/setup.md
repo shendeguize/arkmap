@@ -24,10 +24,14 @@
 
 1. 用微信开发者工具打开仓库根目录（CLI 已登录，可用 `cli open --project .`）。
 2. `project.config.json` 的 `appid` 已填入 AppID（非 `touristappid`）；仅在更换小程序账号时需要修改。
-3. 实测 `miniprogram/config.js` 的 `cloudEnv` 已填入当前 dev 环境 ID，`dataBaseUrl` 为空，使用 `miniprogram/data/bundled.js` 内置兜底数据（运行 `npm run build` 生成）。云端环境是否符合正式上线要求、是否已完成备案/权限申请需另行核对。
-4. 正式环境把 `dataBaseUrl` 设为静态数据根地址（云存储/CDN 域名，需在小程序后台配置合法域名）。
-5. 在 `app.json` 中已声明 `scope.userLocation` 说明与 `requiredPrivateInfos: ["getLocation", "chooseLocation"]`；请按微信后台要求申请定位接口权限，并保证隐私指引与实际一致。
-6. 首版不开放图片上传、登录、评论、交易；不要额外添加这些入口。
+3. 受控 `project.config.json` 的 `setting.urlCheck` 默认为 `true`，避免开发时掩盖直连请求失败。注意：本机私有配置 `project.private.config.json`（已 gitignore、不随仓库分发）会覆盖受控配置；若其中 `urlCheck` 为 `false`，实际仍会关闭校验（当前本机私有配置即为 `false`），需在本机改为 `true` 或移除该项后才生效。不要改动或提交他人的私有配置。
+4. 实测 `miniprogram/config.js` 的 `cloudEnv` 已填入当前 dev 环境 ID，`dataBaseUrl` 默认指向 `https://shendeguize.github.io/arkmap/map-data`（末尾不带 `/`），不再为空；远程拉取失败时依次回退本地缓存与 `miniprogram/data/bundled.js` 内置兜底数据（运行 `npm run build` 生成）。云端环境是否符合正式上线要求、是否已完成备案/权限申请需另行核对。
+5. 远程数据有两条通道，需分别核对：
+   - 云函数通道：`dataCloudFunction: 'getMapData'`（dev 环境已部署，官方模拟器隔离副本 `urlCheck=true` 下 `callFunction` 与页面冷启动均已实测远程命中 `source=remote`），走 `cloudEnv` 对应的云开发环境，不依赖 request 合法域名，但仍需核对云端函数版本、费用/调用量告警，并完成正式环境部署与真机验收。
+   - 直接 HTTPS 通道：需在微信后台把 `https://shendeguize.github.io` 加入 request 合法域名；当前尚未配置，仅影响直接 HTTPS 回退路径，配置后需在 `urlCheck=true` 下重新核对。
+6. 正式环境把 `dataBaseUrl` 设为静态数据根地址（云存储/CDN 域名，需在小程序后台配置合法域名）。
+7. 在 `app.json` 中已声明 `scope.userLocation` 说明与 `requiredPrivateInfos: ["getLocation", "chooseLocation"]`；请按微信后台要求申请定位接口权限，并保证隐私指引与实际一致。
+8. 首版不开放图片上传、登录、评论、交易；不要额外添加这些入口。
 
 ## 云开发配置（投稿链路）
 

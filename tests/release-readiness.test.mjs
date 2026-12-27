@@ -15,6 +15,7 @@ import {
   loadDeliveryConfig,
   parseDataVersion,
   classifyDataVersion,
+  parseLaunchChecklist,
   runReleaseReadiness,
 } from '../scripts/release-readiness.mjs';
 
@@ -43,16 +44,22 @@ function writeJson(file, value) {
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 }
 
-function makeDocs(deviceChecked = true, extraUnchecked = false) {
-  const mark = (ok) => (ok ? 'x' : ' ');
+function makeDeviceItem(id, { checked = false, status = 'pending', text = '真机验收' } = {}) {
+  return `- [${checked ? 'x' : ' '}] ${text} <!-- device:${id} status:${status} -->`;
+}
+
+function makeDocs(deviceChecked = true, extraUnchecked = false, extraLines = []) {
+  const state = deviceChecked ? { checked: true, status: 'pass' } : { checked: false, status: 'pending' };
   return [
     '# 上线检查清单',
     '',
     '## 提交审核前自检',
     '- [x] 配置与依赖已核对',
     extraUnchecked ? '- [ ] 额外待办项' : '- [x] 额外项已完成',
-    `- [${mark(deviceChecked)}] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接`,
-    `- [${mark(deviceChecked)}] 拒绝定位后仍可手动选城市和搜索`,
+    makeDeviceItem('preview', { ...state, text: '真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接' }),
+    makeDeviceItem('denied', { ...state, text: '拒绝定位后仍可手动选城市和搜索' }),
+    makeDeviceItem('cloud', { ...state, text: '真机 callFunction 验收' }),
+    ...extraLines,
     '',
     '## 上线后',
     '- [ ] 上线后定期检查',
@@ -71,6 +78,7 @@ function makeFixture(t, {
   cloudDeps = true,
   cloudVersionMismatch = false,
   checklist = true,
+  checklistText = null,
   autoReviewGuard = true,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-release-readiness-'));
@@ -172,7 +180,7 @@ function makeFixture(t, {
     fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
     fs.writeFileSync(
       path.join(root, 'docs/launch-checklist.md'),
-      makeDocs(deviceChecked, extraUnchecked)
+      checklistText !== null ? checklistText : makeDocs(deviceChecked, extraUnchecked)
     );
   }
   return root;
@@ -256,9 +264,15 @@ test('实际运行：读取当前仓库配置，dev 环境/无真机证据等如
   const unknownCodes = report.unknown.map((item) => item.code);
   assert.ok(unknownCodes.includes('AUTO_REVIEW_REMOTE_UNKNOWN'));
   assert.ok(unknownCodes.includes('MAP_DATA_ONLINE_UNCHECKED'));
-  // 无真机证据：必须进入 manual
-  assert.equal(report.deviceEvidence.present, false);
-  assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  // 真机证据：按实际清单解析结果断言，避免硬编码当前未验收状态。
+  const actualChecklist = parseLaunchChecklist();
+  assert.equal(report.deviceEvidence.present, actualChecklist.present);
+  assert.equal(report.deviceEvidence.pending.length, actualChecklist.deviceItems.filter((item) => !item.verified).length);
+  if (actualChecklist.present) {
+    assert.ok(!report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  } else {
+    assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  }
   // 自动审核本地护栏可正常识别
   assert.equal(report.autoReview.workflowPresent, true);
   assert.equal(report.autoReview.intakeWorkflowPresent, true);
@@ -366,6 +380,283 @@ test('真机证据缺失：即使其他检查全通过也不得报告可上线',
   assert.equal(report.verdict, 'not_ready');
   assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
   assert.equal(report.deviceEvidence.present, false);
+});
+
+test('结构化标记：仅勾选但 status:pending 或模拟器/无标记文本不得作为真机证据', async (t) => {
+  const { siteDir } = makeSite(t);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const docs = [
+    '# 上线检查清单',
+    '',
+    '## 提交审核前自检',
+    '- [x] 配置与依赖已核对',
+    '- [x] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；模拟器仅覆盖只读浏览）',
+    '- [x] 只读云函数通道核对（独立副本模拟器 callFunction 与页面冷启动实测成功；真机未验收）',
+    makeDeviceItem('preview', { checked: true, status: 'pending', text: '真机预览（模拟器通过）' }),
+    makeDeviceItem('denied', { checked: true, status: 'pending', text: '拒绝定位后手动选城市（模拟器结果不替代真机）' }),
+    makeDeviceItem('cloud', { checked: true, status: 'pending', text: '真机 callFunction（仅 Node mock 通过）' }),
+    '',
+    '## 上线后',
+    '- [ ] 上线后定期检查',
+    '',
+  ].join('\n');
+  const root = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, checklistText: docs });
+  const parsed = parseLaunchChecklist(root);
+  assert.equal(parsed.deviceItems.length, 3);
+  assert.ok(parsed.deviceItems.every((item) => item.checked && item.status === 'pending' && !item.verified));
+  assert.equal(parsed.present, false);
+  assert.ok(!parsed.deviceItems.some((item) => item.text.includes('只读云函数通道核对')));
+  const report = await runReleaseReadiness({
+    root,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(report.ok, true, JSON.stringify(report.blockers));
+  assert.equal(report.readyForRelease, false);
+  assert.equal(report.verdict, 'not_ready');
+  assert.equal(report.deviceEvidence.present, false);
+  assert.equal(report.deviceEvidence.checked.length, 0);
+  assert.equal(report.deviceEvidence.pending.length, 3);
+  assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  assert.ok(!report.checks.some((c) => c.name === 'device-evidence' && c.status === 'pass'));
+});
+
+test('结构化标记：三项完成（唯一、已勾选且 status:pass）才通过', async (t) => {
+  const { siteDir } = makeSite(t);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const cleanDocs = [
+    '# 上线检查清单',
+    '',
+    '## 提交审核前自检',
+    '- [x] 配置与依赖已核对',
+    makeDeviceItem('preview', { checked: true, status: 'pass', text: '真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（2026-12-27 iPhone 15 实测通过）' }),
+    makeDeviceItem('denied', { checked: true, status: 'pass', text: '拒绝定位后仍可手动选城市和搜索（真机验收通过）' }),
+    makeDeviceItem('cloud', { checked: true, status: 'pass', text: '真机 callFunction 验收（真机实测成功）' }),
+    '',
+    '## 上线后',
+    '- [ ] 上线后定期检查',
+    '',
+  ].join('\n');
+  const cleanRoot = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, checklistText: cleanDocs });
+  const cleanParsed = parseLaunchChecklist(cleanRoot);
+  assert.equal(cleanParsed.deviceItems.length, 3);
+  assert.ok(cleanParsed.deviceItems.every((item) => item.verified));
+  assert.equal(cleanParsed.present, true);
+  assert.deepEqual(cleanParsed.missing, []);
+  assert.deepEqual(cleanParsed.duplicates, []);
+  const cleanReport = await runReleaseReadiness({
+    root: cleanRoot,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(cleanReport.readyForRelease, true, JSON.stringify(cleanReport.manual));
+  assert.equal(cleanReport.deviceEvidence.checked.length, 3);
+  assert.equal(cleanReport.deviceEvidence.pending.length, 0);
+
+  // 仅部分真机项通过：其余仍进入 pending 且不得 ready。
+  const partialDocs = cleanDocs.replace(
+    makeDeviceItem('cloud', { checked: true, status: 'pass', text: '真机 callFunction 验收（真机实测成功）' }),
+    makeDeviceItem('cloud', { checked: false, status: 'pending', text: '真机 callFunction 验收（待真机执行）' })
+  );
+  const partialRoot = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, checklistText: partialDocs });
+  const partialParsed = parseLaunchChecklist(partialRoot);
+  assert.equal(partialParsed.present, false);
+  assert.equal(partialParsed.deviceItems.filter((item) => item.verified).length, 2);
+  const partialReport = await runReleaseReadiness({
+    root: partialRoot,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(partialReport.readyForRelease, false);
+  assert.equal(partialReport.deviceEvidence.present, false);
+  assert.equal(partialReport.deviceEvidence.checked.length, 2);
+  assert.equal(partialReport.deviceEvidence.pending.length, 1);
+});
+
+test('结构化标记：缺项、重复、仅勾选不通过', async (t) => {
+  const { siteDir } = makeSite(t);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+
+  const runDocs = async (docs) => {
+    const root = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, checklistText: docs });
+    const parsed = parseLaunchChecklist(root);
+    const report = await runReleaseReadiness({
+      root,
+      online: true,
+      checkGithub: true,
+      githubRunner: async () => '1',
+    });
+    return { parsed, report };
+  };
+  const header = ['# 上线检查清单', '', '## 提交审核前自检', '- [x] 配置与依赖已核对'];
+  const footer = ['', '## 上线后', '- [ ] 上线后定期检查', ''];
+
+  // 缺项：只有两项。
+  const missingDocs = [
+    ...header,
+    makeDeviceItem('preview', { checked: true, status: 'pass' }),
+    makeDeviceItem('denied', { checked: true, status: 'pass' }),
+    ...footer,
+  ].join('\n');
+  const missing = await runDocs(missingDocs);
+  assert.deepEqual(missing.parsed.missing, ['cloud']);
+  assert.equal(missing.parsed.present, false);
+  assert.equal(missing.report.readyForRelease, false);
+  assert.equal(missing.report.deviceEvidence.present, false);
+  assert.ok(missing.report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+
+  // 重复：同一 device 标记出现两次。
+  const duplicateDocs = [
+    ...header,
+    makeDeviceItem('preview', { checked: true, status: 'pass' }),
+    makeDeviceItem('preview', { checked: true, status: 'pass' }),
+    makeDeviceItem('denied', { checked: true, status: 'pass' }),
+    makeDeviceItem('cloud', { checked: true, status: 'pass' }),
+    ...footer,
+  ].join('\n');
+  const duplicate = await runDocs(duplicateDocs);
+  assert.deepEqual(duplicate.parsed.duplicates, ['preview']);
+  assert.equal(duplicate.parsed.present, false);
+  assert.equal(duplicate.report.readyForRelease, false);
+  assert.equal(duplicate.report.deviceEvidence.present, false);
+  assert.deepEqual(duplicate.report.deviceEvidence.duplicates, ['preview']);
+
+  // 仅勾选：status 仍为 pending。
+  const checkedOnlyDocs = [
+    ...header,
+    makeDeviceItem('preview', { checked: true, status: 'pass' }),
+    makeDeviceItem('denied', { checked: true, status: 'pass' }),
+    makeDeviceItem('cloud', { checked: true, status: 'pending' }),
+    ...footer,
+  ].join('\n');
+  const checkedOnly = await runDocs(checkedOnlyDocs);
+  assert.equal(checkedOnly.parsed.present, false);
+  assert.equal(checkedOnly.parsed.deviceItems.filter((item) => item.verified).length, 2);
+  assert.equal(checkedOnly.report.readyForRelease, false);
+  assert.equal(checkedOnly.report.deviceEvidence.checked.length, 2);
+  assert.equal(checkedOnly.report.deviceEvidence.pending.length, 1);
+
+  // status:pass 但未勾选：不通过。
+  const uncheckedPassDocs = [
+    ...header,
+    makeDeviceItem('preview', { checked: true, status: 'pass' }),
+    makeDeviceItem('denied', { checked: true, status: 'pass' }),
+    makeDeviceItem('cloud', { checked: false, status: 'pass' }),
+    ...footer,
+  ].join('\n');
+  const uncheckedPass = await runDocs(uncheckedPassDocs);
+  assert.equal(uncheckedPass.parsed.present, false);
+  assert.equal(uncheckedPass.report.readyForRelease, false);
+
+  // 清单空缺（无任何标记）：不得通过。
+  const emptyDocs = [...header, ...footer].join('\n');
+  const empty = await runDocs(emptyDocs);
+  assert.equal(empty.parsed.present, false);
+  assert.deepEqual(empty.parsed.missing, ['cloud', 'preview', 'denied']);
+  assert.equal(empty.report.readyForRelease, false);
+  assert.equal(empty.report.deviceEvidence.present, false);
+  assert.ok(empty.report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+});
+
+test('实际仓库清单：历史模拟器记录不参与，三项标记唯一且按实际标记状态推导', async (t) => {
+  const checklistPath = path.join(ROOT, 'docs/launch-checklist.md');
+  const actualText = fs.readFileSync(checklistPath, 'utf8');
+  const parsed = parseLaunchChecklist();
+  assert.ok(parsed);
+
+  // 历史模拟器记录（已勾选、只说明模拟器验证、无结构化标记）不应被当作真机待办或证据。
+  const historyLine = actualText
+    .split(/\r?\n/)
+    .find((line) => /^- \[x\]/.test(line) && line.includes('只读云函数通道核对'));
+  assert.ok(historyLine, '实际清单应保留历史只读云函数通道核对记录');
+  assert.ok(!/device:/.test(historyLine), '历史模拟器记录不应带结构化标记');
+  assert.ok(!parsed.deviceItems.some((item) => item.text.includes('只读云函数通道核对')));
+  assert.ok(!parsed.unchecked.some((item) => item.text.includes('只读云函数通道核对')));
+
+  // 真实清单：三项标记齐全且唯一；通过状态完全由实际标记推导，不硬编码当前未验收。
+  assert.equal(parsed.deviceItems.length, 3);
+  assert.deepEqual(parsed.deviceItems.map((item) => item.deviceId).sort(), ['cloud', 'denied', 'preview']);
+  assert.deepEqual(parsed.missing, []);
+  assert.deepEqual(parsed.duplicates, []);
+  assert.ok(parsed.deviceItems.every((item) => item.validId && item.validStatus));
+  for (const item of parsed.deviceItems) {
+    assert.equal(item.verified, item.checked && item.status === 'pass');
+  }
+  const verifiedCount = parsed.deviceItems.filter((item) => item.verified).length;
+  assert.equal(parsed.present, verifiedCount === 3);
+
+  // 严格 pending 场景放在固定夹具中验证（与真实清单当前状态解耦）。
+  const strictPendingDocs = makeDocs(false);
+  const strictPendingRoot = makeFixture(t, {
+    dataBaseUrl: 'https://cdn.example.test/map-data',
+    checklistText: strictPendingDocs,
+  });
+  const strictPendingParsed = parseLaunchChecklist(strictPendingRoot);
+  assert.equal(strictPendingParsed.deviceItems.length, 3);
+  assert.ok(
+    strictPendingParsed.deviceItems.every(
+      (item) => item.status === 'pending' && !item.checked && !item.verified
+    )
+  );
+  assert.equal(strictPendingParsed.present, false);
+  const strictPendingReport = await runReleaseReadiness({ root: strictPendingRoot });
+  assert.equal(strictPendingReport.deviceEvidence.present, false);
+  assert.equal(strictPendingReport.deviceEvidence.checked.length, 0);
+  assert.equal(strictPendingReport.deviceEvidence.pending.length, 3);
+  assert.ok(strictPendingReport.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+
+  // 在全新临时副本中把全部结构化标记更新为 pass 并勾选（不修改原仓清单）。
+  const simulatedText = actualText
+    .split(/\r?\n/)
+    .map((line) =>
+      /<!--\s*device:/.test(line)
+        ? line
+            .replace(/^- \[( |x|X)\]/, '- [x]')
+            .replace(/status:([A-Za-z0-9_-]+)/, 'status:pass')
+        : line
+    )
+    .join('\n');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-release-checklist-'));
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(tempRoot, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(tempRoot, 'docs/launch-checklist.md'), simulatedText);
+  const simulatedParsed = parseLaunchChecklist(tempRoot);
+  assert.equal(simulatedParsed.deviceItems.length, 3);
+  assert.ok(simulatedParsed.deviceItems.every((item) => item.verified));
+  assert.equal(simulatedParsed.present, true);
+  assert.ok(!simulatedParsed.deviceItems.some((item) => item.text.includes('只读云函数通道核对')));
+
+  const fixtureRoot = makeFixture(t, {
+    dataBaseUrl: 'https://cdn.example.test/map-data',
+    checklistText: simulatedText,
+  });
+  const report = await runReleaseReadiness({ root: fixtureRoot });
+  assert.equal(report.deviceEvidence.present, true);
+  assert.equal(report.deviceEvidence.pending.length, 0);
+  assert.equal(report.deviceEvidence.checked.length, 3);
+  assert.ok(!report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+
+  // 未模拟前的实际状态：仅由实际清单解析结果决定。
+  const actualFixture = makeFixture(t, {
+    dataBaseUrl: 'https://cdn.example.test/map-data',
+    checklistText: actualText,
+  });
+  const actualReport = await runReleaseReadiness({ root: actualFixture });
+  assert.equal(actualReport.deviceEvidence.present, parsed.present);
+  assert.equal(actualReport.deviceEvidence.checked.length, verifiedCount);
+  assert.equal(actualReport.deviceEvidence.pending.length, 3 - verifiedCount);
+  if (parsed.present) {
+    assert.ok(!actualReport.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  } else {
+    assert.ok(actualReport.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
+  }
+  assert.ok(!actualReport.deviceEvidence.pending.some((text) => text.includes('只读云函数通道核对')));
 });
 
 test('拒绝旧数据：线上 map-data 版本落后于本地交付版本 → MAP_DATA_VERSION_STALE', async (t) => {
