@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   clearMiniCache,
   createWxMock,
@@ -44,6 +47,20 @@ test('小程序模拟：附近页加载门店、定位排序、标记点击跳�
   assert.equal(calls.navigateTo[2].url, '/pages/cities/cities');
   page.goSearch();
   assert.equal(calls.switchTab[0].url, '/pages/search/search');
+});
+
+test('小程序模拟：附近页定位说明覆盖单次定位、用途、内存暂存和拒绝降级', () => {
+  const wxml = fs.readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../miniprogram/pages/nearby/nearby.wxml'),
+    'utf8'
+  );
+  assert.match(wxml, /每次点击“使用我的位置”仅定位一次/);
+  assert.match(wxml, /地图展示、距离排序和 3\/10 公里筛选/);
+  assert.match(wxml, /坐标仅暂存于本次运行内存，不上传/);
+  assert.match(wxml, /拒绝定位仍可手动选城市/);
+  assert.doesNotMatch(wxml, /位置只在本地用于距离计算/);
+  assert.doesNotMatch(wxml, /关闭/);
+  assert.doesNotMatch(wxml, /；/);
 });
 
 test('小程序模拟：未授权定位时降级为手动城市列表', async () => {

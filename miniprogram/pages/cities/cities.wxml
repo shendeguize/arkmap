@@ -1,7 +1,7 @@
 <view class="page safe-bottom">
   <view class="hero">
     <view class="hero-title">选择城市</view>
-    <view class="hero-sub">首版只准备了上海；其他城市会随着社区自发维护逐步增加。地图可能不完整，部分城市可能长期不更新，这不等于项目失败。</view>
+    <view class="hero-sub">首版只准备了上海；其他城市会随着社区自发维护逐步增加。地图可能不完整，部分城市可能长期不更新。</view>
   </view>
 
   <block wx:if="{{loading}}">
@@ -37,7 +37,7 @@
     </view>
     <view class="card">
       <view class="card-title">没有你的城市？</view>
-      <view class="card-sub">不需要先建城市负责人或排班。任何玩家都可以在 GitHub Issue 里提交门店线索；有足够多可靠来源后，维护者再增加城市包。</view>
+      <view class="card-sub">任何玩家都可以在 GitHub Issue 里提交门店线索；有足够多可靠来源后，维护者再增加城市包。</view>
     </view>
     <button class="btn btn-ghost btn-small" bindtap="clearCache">清除本地缓存并刷新</button>
   </block>

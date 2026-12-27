@@ -11,7 +11,7 @@
       <button wx:if="{{hasLocation}}" class="btn btn-ghost btn-small" bindtap="clearLocation">取消定位</button>
     </view>
     <view class="small" style="margin-top: 12rpx;">
-      位置只在本地用于距离计算，不会上传或保存。定位不可用或拒绝定位后仍可手动选择城市。
+      每次点击“使用我的位置”仅定位一次，用于地图展示、距离排序和 3/10 公里筛选。坐标仅暂存于本次运行内存，不上传。拒绝定位仍可手动选城市。
     </view>
   </view>
 

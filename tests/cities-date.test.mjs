@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createWxMock,
+  flush,
+  loadBundled,
+  loadMiniModule,
+  loadPage,
+} from './helpers/miniprogram-harness.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
+const CITIES_WXML = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/cities/cities.wxml'), 'utf8');
+const BASE = 'https://cdn.example.test/arkmap';
+
+test('城市页：实际日期按 YYYY-MM-DD 展示，不显示原始 ISO 时间', async () => {
+  const { page } = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
+  page.onLoad();
+  await flush(3);
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.cities.length, 1);
+  assert.equal(page.data.cities[0].updatedAt, '2026-12-26');
+  assert.doesNotMatch(page.data.cities[0].updatedAt, /T\d{2}:\d{2}/);
+});
+
+test('城市页：缺省日期回退 manifest.generated_at，全部缺失标未知', async () => {
+  const first = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
+  loadMiniModule('data/bundled.js').manifest.cities.shanghai.updated_at = '';
+  first.page.onLoad();
+  await flush(3);
+  assert.equal(first.page.data.cities[0].updatedAt, '2026-12-26');
+
+  const second = loadPage('pages/cities/cities.js', { config: { dataBaseUrl: '' } });
+  const bundled = loadMiniModule('data/bundled.js');
+  bundled.manifest.cities.shanghai.updated_at = '';
+  bundled.manifest.generated_at = '';
+  second.page.onLoad();
+  await flush(3);
+  assert.equal(second.page.data.cities[0].updatedAt, '未知');
+});
+
+test('城市页：远程 manifest 的新日期同样按日期展示', async () => {
+  const manifest = structuredClone(loadBundled().manifest);
+  manifest.cities.shanghai.updated_at = '2027-01-05T08:09:10Z';
+  const mock = createWxMock({
+    request(opts) {
+      const data = opts.url.endsWith('/manifest.json') ? manifest : undefined;
+      Promise.resolve().then(() => {
+        if (data === undefined) {
+          if (opts.fail) opts.fail({ errMsg: 'request:fail 404' });
+          return;
+        }
+        if (opts.success) opts.success({ statusCode: 200, data });
+      });
+    },
+  });
+  const { page } = loadPage('pages/cities/cities.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: BASE, cloudEnv: '' },
+  });
+  page.onLoad();
+  await flush(5);
+  assert.equal(page.data.source, 'remote');
+  assert.equal(page.data.cities[0].updatedAt, '2027-01-05');
+});
+
+test('城市页：选择城市写入存储并清除内存定位，清缓存刷新功能保留', async () => {
+  const mock = createWxMock({});
+  const { page, app, storage, calls } = loadPage('pages/cities/cities.js', {
+    wxMock: mock,
+    config: { dataBaseUrl: '' },
+    appData: { city: 'shanghai', lastLocation: { latitude: 31.2, longitude: 121.4 } },
+  });
+  page.onLoad();
+  await flush(3);
+  page.chooseCity({ currentTarget: { dataset: { city: 'shanghai' } } });
+  assert.equal(storage.get('arkmap:currentCity'), 'shanghai');
+  assert.equal(app.globalData.city, 'shanghai');
+  assert.equal(app.globalData.lastLocation, null);
+  assert.equal(calls.switchTab[0].url, '/pages/nearby/nearby');
+
+  page.clearCache();
+  assert.equal(calls.showToast[0].title, '已清除数据缓存');
+  await flush(3);
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.cities.length, 1);
+});
+
+test('城市页：文案精简内部表述，保留覆盖范围与数据局限', () => {
+  assert.doesNotMatch(CITIES_WXML, /这不等于项目失败/);
+  assert.doesNotMatch(CITIES_WXML, /不需要先建城市负责人或排班/);
+  assert.match(CITIES_WXML, /首版只准备了上海/);
+  assert.match(CITIES_WXML, /地图可能不完整/);
+  assert.match(CITIES_WXML, /部分城市可能长期不更新/);
+  assert.match(CITIES_WXML, /任何玩家都可以在 GitHub Issue 里提交门店线索/);
+  assert.match(CITIES_WXML, /维护者再增加城市包/);
+});

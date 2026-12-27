@@ -1,6 +1,12 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
 
+function dateText(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
 Page({
   data: {
     loading: true,
@@ -25,7 +31,7 @@ Page({
         key,
         name: info.name,
         storeCount: info.store_count,
-        updatedAt: info.updated_at,
+        updatedAt: dateText(info.updated_at) || dateText(manifest.generated_at) || '未知',
         version: info.version,
         isCurrent: key === current,
       }));
