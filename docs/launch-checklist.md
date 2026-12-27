@@ -2,7 +2,7 @@
 
 最后更新：2026-12-27
 
-> 实测状态（2026-12-27）：AppID 与 `cloudEnv` 已填；dev 环境已通过官方 CLI 增量部署 `submitStoreIssue` 并验证（Active；回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue；仅开发环境输入校验已验证，真实数据库事务、TTL、环境变量、有效投稿与真机未验收）；未配置 `dataBaseUrl`（使用内置兜底数据，线上 Pages `map-data/` 尚未发布，就绪检查 `ready=false`）；自动审核工作流 `auto-review.yml` 与 CLI 已本地接入、默认关闭未启用；微信开发者工具 CLI 已登录，模拟器冒烟 10 项通过，`cli preview` 已生成预览包但未做真机验收；`release-readiness` 本地检查 `verdict=blocked`。
+> 实测状态（2026-12-27）：AppID 与 `cloudEnv` 已填；dev 环境已通过官方 CLI 增量部署 `submitStoreIssue` 并验证（Active；回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变；微信模拟器 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期，未建 Issue；仅开发环境输入校验已验证，真实数据库事务、TTL、环境变量、有效投稿与真机未验收）；Pages `map-data/` 已随 `02d8b71` 上线（公网版本 `2026.12.27-0e6393a3`，只读检查 `ready=true`：30/30 详情、33 次请求、`source=remote` 非回退），`dataBaseUrl` 默认指向 `https://shendeguize.github.io/arkmap/map-data`，模拟器 `urlCheck=false` 远程 30/30 详情，隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`，需在微信后台添加 `https://shendeguize.github.io` 为 request 合法域名；自动审核工作流 `auto-review.yml` 与 CLI 已本地接入、默认关闭未启用；微信开发者工具 CLI 已登录，模拟器冒烟 10 项通过，`cli preview` 已生成预览包但未做真机验收（真机仍未验）；`release-readiness` 本地检查 `verdict=not_ready`（`blockers=0`，`CLOUD_ENV_DEV_MANUAL_REVIEW` 为人工确认项，dev 环境名称需管理员人工确认是否可用于正式发布），`--online` 线上版本 `2026.12.27-0e6393a3` 新于本地内置 `2026.12.26-0e6393a3`，按新版本合法放行（`stale=false`、`remoteNewer=true`、30/30 详情）。
 
 ## GitHub / Pages（已完成）
 
@@ -12,7 +12,7 @@
 - [x] GitHub Actions：CI、Issue intake、Publish approved、Build and deploy data、Scheduled maintenance、Deploy community hub
 - [x] 32 个自定义标签（另含 GitHub 默认标签）
 - [x] GitHub Pages 协作台：https://shendeguize.github.io/arkmap/
-- [ ] Pages 公开地图数据 `map-data/`（`pages.yml` 白名单打包已在本地改造并通过 `tests/pages-data.test.mjs`；尚未提交上线，就绪检查 `ready=false`）
+- [x] Pages 公开地图数据 `map-data/`（2026-12-27 随 `02d8b71` 上线，公网版本 `2026.12.27-0e6393a3`；只读检查 `ready=true`：30/30 详情、33 次请求、`source=remote` 非回退）
 - [x] 公开隐私政策：https://shendeguize.github.io/arkmap/privacy.html
 - [x] 公开用户协议：https://shendeguize.github.io/arkmap/terms.html
 - [x] 小程序内“关于/来源”页的隐私政策、用户协议链接指向 Pages 公开页面
@@ -46,13 +46,13 @@
 
 ### 远程数据（可选）
 
-- [ ] 若配置 `dataBaseUrl`：提供 HTTPS 静态数据域名，并加入 request 合法域名
+- [ ] 若配置 `dataBaseUrl`：提供 HTTPS 静态数据域名，并加入 request 合法域名（已配置 `https://shendeguize.github.io/arkmap/map-data`；需在微信后台添加 `https://shendeguize.github.io` 为 request 合法域名；2026-12-27 模拟器 `urlCheck=false` 远程 30/30，隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`）
 - [ ] 在 GitHub Secrets 配置 `ARKMAP_CLOUD_STORAGE_BASE_URL` / `ARKMAP_CLOUD_STORAGE_TOKEN`（或手动上传 `dist/`）
-- [ ] 确认 `dataBaseUrl` 末尾不带 `/`，且根目录包含 `manifest.json`（实测当前 `dataBaseUrl` 为空，使用内置兜底数据）
+- [x] 确认 `dataBaseUrl` 末尾不带 `/`，且根目录包含 `manifest.json`（2026-12-27 实测 `dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`，末尾无 `/`，`map-data/manifest.json` HTTP 200，公网版本 `2026.12.27-0e6393a3`）
 
 ## 提交审核前自检
 
-- [x] 微信开发者工具编译无报错、无 `touristappid`（模拟器冒烟 10 项通过，console/exception=0，见 [testing.md](testing.md)）
+- [x] 微信开发者工具编译无报错、无 `touristappid`（模拟器冒烟 10 项通过，console/exception=0；`urlCheck=false` 远程 30/30，隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`，见 [testing.md](testing.md)）
 - [ ] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；`cli preview` 开发预览包已生成但未真机走查，模拟器仅覆盖只读浏览与表单本地交互）
 - [ ] 拒绝定位后仍可手动选城市和搜索（Node 模拟通过，真机未验收）
 - [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（仅 Node mock 45 项通过；dev 云函数仅验证 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期且未建 Issue；成功/隐私拒绝/限流/幂等/内容安全/5xx pending 真实联调未执行，真实数据库事务与 TTL 未验证）

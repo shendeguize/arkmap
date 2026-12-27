@@ -13,6 +13,8 @@ import {
   isDevEnv,
   sanitizeReport,
   loadDeliveryConfig,
+  parseDataVersion,
+  classifyDataVersion,
   runReleaseReadiness,
 } from '../scripts/release-readiness.mjs';
 
@@ -24,6 +26,9 @@ const LOCAL_VERSION = JSON.parse(
   fs.readFileSync(path.join(SNAPSHOT, 'manifest.json'), 'utf8')
 ).version;
 const OLD_VERSION = '2026.12.25-aaaaaaaa';
+const NEWER_VERSION = `${LOCAL_VERSION.split('-')[0] === '2026.12.26' ? '2026.12.27' : '2099.01.01'}-bbbbbbbb`;
+const SAME_DATE_OTHER_HASH = `${LOCAL_VERSION.split('-')[0]}-cccccccc`;
+const BAD_VERSION = '2026.12.27-nothex';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -192,15 +197,19 @@ function rewriteVersion(dataRoot, version) {
   fs.writeFileSync(manifestPath, Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
 }
 
-test('实际运行：读取当前仓库配置，dev 环境/无真机证据等阻塞项如实报告且不依赖 dataBaseUrl 默认值', async (t) => {
+test('实际运行：读取当前仓库配置，dev 环境/无真机证据等如实报告且不依赖 dataBaseUrl 默认值', async (t) => {
   const report = await runReleaseReadiness();
   const codes = report.blockers.map((item) => item.code);
-  assert.equal(report.ok, false);
-  assert.equal(report.readyForRelease, false);
-  assert.equal(report.verdict, 'blocked');
-  assert.ok(codes.includes('CLOUD_ENV_DEV'));
   const actual = loadDeliveryConfig();
+  assert.equal(report.ok, report.blockers.length === 0);
+  assert.equal(report.readyForRelease, false);
+  // 开发环境名称仅作为需管理员核实的人工项，不再作为阻塞项
+  assert.ok(!codes.includes('CLOUD_ENV_DEV'));
+  assert.ok(!codes.includes('CLOUD_ENV_DEV_MANUAL_REVIEW'));
+  assert.ok(report.manual.some((item) => item.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'));
   assert.equal(report.config.dataBaseUrl, actual.dataBaseUrl);
+  assert.equal(codes.includes('DATA_BASE_URL_EMPTY'), !actual.dataBaseUrl);
+  assert.equal(report.verdict, report.blockers.length > 0 ? 'blocked' : 'not_ready');
   assert.equal(report.config.cloudEnvIsDev, true);
   // 脱敏：不出现完整 cloudEnv/AppID
   const raw = JSON.stringify(report);
@@ -226,20 +235,23 @@ test('实际运行：读取当前仓库配置，dev 环境/无真机证据等阻
   assert.equal(fixtureReport.cloudFunction.installed, '2.7.2');
 });
 
-test('CLI 输出机器可读脱敏 JSON，失败退出码非零', async () => {
-  await assert.rejects(
-    execFileAsync(process.execPath, [SCRIPT]),
-    (err) => {
-      assert.equal(err.code, 1);
-      const parsed = JSON.parse(err.stdout);
-      assert.equal(parsed.tool, 'release-readiness');
-      assert.equal(parsed.ok, false);
-      assert.equal(parsed.readyForRelease, false);
-      assert.ok(parsed.blockers.length > 0, '当前实际配置下应存在阻塞项');
-      assert.ok(parsed.blockers.every((b) => typeof b.code === 'string' && b.code.length > 0));
-      return true;
-    }
-  );
+test('CLI 输出机器可读脱敏 JSON，退出码与 ok 一致且当前不得报告 ready', async () => {
+  let parsed = null;
+  let exitCode = 0;
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [SCRIPT]);
+    parsed = JSON.parse(stdout);
+  } catch (err) {
+    exitCode = err.code;
+    parsed = JSON.parse(err.stdout);
+  }
+  assert.equal(parsed.tool, 'release-readiness');
+  assert.equal(parsed.readyForRelease, false);
+  assert.notEqual(parsed.verdict, 'ready');
+  assert.equal(exitCode, parsed.ok ? 0 : 1);
+  assert.ok(Array.isArray(parsed.blockers));
+  assert.ok(parsed.blockers.every((b) => typeof b.code === 'string' && b.code.length > 0));
+  assert.ok(parsed.manual.some((m) => m.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'));
 });
 
 test('独立夹具：明确传入空 dataBaseUrl 时阻塞并验证内置兜底', async (t) => {
@@ -330,6 +342,97 @@ test('拒绝旧数据：线上 map-data 版本落后于本地交付版本 → MA
   assert.equal(report.mapData.version, OLD_VERSION);
   assert.equal(report.mapData.expectedVersion, LOCAL_VERSION);
   assert.equal(report.mapData.stale, true);
+});
+
+test('放行更新数据：线上 map-data 版本新于本地且契约通过 → 不阻塞且可 ready', async (t) => {
+  const { siteDir } = makeSite(t, NEWER_VERSION);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const root = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data` });
+  const report = await runReleaseReadiness({
+    root,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(report.ok, true, JSON.stringify(report.blockers));
+  assert.equal(report.readyForRelease, true);
+  assert.equal(report.verdict, 'ready');
+  assert.equal(report.mapData.version, NEWER_VERSION);
+  assert.equal(report.mapData.expectedVersion, LOCAL_VERSION);
+  assert.equal(report.mapData.stale, false);
+  assert.equal(report.mapData.remoteNewer, true);
+  assert.ok(!report.blockers.some((b) => /MAP_DATA_VERSION/.test(b.code)));
+  assert.ok(
+    report.checks.some(
+      (c) => c.name === 'map-data-online' && c.status === 'pass' && c.detail.includes('新于本地交付')
+    )
+  );
+});
+
+test('拒绝同日期不明差异：线上与本地同日期但哈希不同 → MAP_DATA_VERSION_AMBIGUOUS', async (t) => {
+  const { siteDir } = makeSite(t, SAME_DATE_OTHER_HASH);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const root = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data` });
+  const report = await runReleaseReadiness({ root, online: true });
+  assert.equal(report.ok, false);
+  assert.equal(report.readyForRelease, false);
+  assert.ok(report.blockers.some((b) => b.code === 'MAP_DATA_VERSION_AMBIGUOUS'));
+  assert.equal(report.mapData.stale, null);
+  assert.equal(report.mapData.remoteNewer, false);
+});
+
+test('拒绝坏格式：线上 map-data 版本不符合 YYYY.MM.DD-<8位hex> → MAP_DATA_VERSION_INVALID', async (t) => {
+  const { siteDir } = makeSite(t, BAD_VERSION);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const root = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data` });
+  const report = await runReleaseReadiness({ root, online: true });
+  assert.equal(report.ok, false);
+  assert.equal(report.readyForRelease, false);
+  assert.ok(report.blockers.some((b) => b.code === 'MAP_DATA_VERSION_INVALID'));
+  assert.equal(report.mapData.version, BAD_VERSION);
+  assert.equal(report.mapData.stale, null);
+  assert.equal(parseDataVersion(BAD_VERSION), null);
+  assert.equal(parseDataVersion('2026.02.30-aaaaaaaa'), null);
+  assert.equal(parseDataVersion(LOCAL_VERSION)?.hash.length, 8);
+  assert.equal(classifyDataVersion(NEWER_VERSION, LOCAL_VERSION).status, 'newer');
+  assert.equal(classifyDataVersion(OLD_VERSION, LOCAL_VERSION).status, 'older');
+  assert.equal(classifyDataVersion(SAME_DATE_OTHER_HASH, LOCAL_VERSION).status, 'ambiguous');
+  assert.equal(classifyDataVersion(LOCAL_VERSION, LOCAL_VERSION).status, 'equal');
+  assert.equal(classifyDataVersion(BAD_VERSION, LOCAL_VERSION).status, 'invalid');
+});
+
+test('开发环境仅作人工核实项：其余全通过也不得报告 ready；缺配置仍阻塞', async (t) => {
+  const { siteDir } = makeSite(t);
+  const { server, baseUrl } = await startStaticServer(siteDir);
+  t.after(() => server.close());
+  const devRoot = makeFixture(t, {
+    dataBaseUrl: `${baseUrl}/map-data`,
+    cloudEnv: 'arkmap-dev-d1giz80ck7d946161',
+  });
+  const devReport = await runReleaseReadiness({
+    root: devRoot,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(devReport.ok, true, JSON.stringify(devReport.blockers));
+  assert.equal(devReport.readyForRelease, false);
+  assert.equal(devReport.verdict, 'not_ready');
+  assert.ok(!devReport.blockers.some((b) => /CLOUD_ENV/.test(b.code)));
+  const devManual = devReport.manual.find((m) => m.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW');
+  assert.ok(devManual, '开发环境名称必须进入人工核实项');
+  assert.ok(devManual.detail.includes('管理员人工核实'));
+  assert.ok(!devManual.detail.includes('必须新建生产环境'));
+  assert.equal(devReport.config.cloudEnvIsDev, true);
+  assert.ok(!JSON.stringify(devReport).includes('arkmap-dev-d1giz80ck7d946161'));
+
+  const emptyRoot = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, cloudEnv: '' });
+  const emptyReport = await runReleaseReadiness({ root: emptyRoot, online: true });
+  assert.equal(emptyReport.ok, false);
+  assert.ok(emptyReport.blockers.some((b) => b.code === 'CLOUD_ENV_EMPTY'));
 });
 
 test('拒绝契约失败/回退：线上缺少 manifest 回退内置 → MAP_DATA_FALLBACK', async (t) => {

@@ -89,6 +89,7 @@ ARKMAP_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 
 实测记录（2026-12-27）：
 - CLI 已登录；模拟器冒烟 `PASS 10 checks`（`console=0 exception=0`，数据 `source=bundled`，版本 `2026.12.26-0e6393a3`；`cloudConfigured=true`）。
+- 远程数据联调（2026-12-27，`dataBaseUrl=https://shendeguize.github.io/arkmap/map-data`）：模拟器 `urlCheck=false` 拉取远程成功（30/30 详情、`source=remote`）；在隔离副本开启 `urlCheck=true` 后报 `request:fail url not in domain list` 并回退内置（`source=bundled stale=true`）。需在微信后台把 `https://shendeguize.github.io` 添加为 request 合法域名；真机仍未验收。
 - `cli preview` 已生成开发预览包/预览图（日志显示 `preview` 成功，包体约 176.7 KB），但尚未用真机扫码走查；**开发预览与模拟器均不算真机验收**。
 
 真机验收流程（尚未执行，不勾选 `launch-checklist.md` 真机项）：
@@ -127,7 +128,7 @@ ARKMAP_AUTOMATOR_DIR=/tmp/arkmap-automator node tests/wechat-smoke.mjs
 
 #### Pages 地图数据打包与就绪检查
 
-`pages.yml` 本地改造为白名单打包（`scripts/pages-data.mjs` 生成 `.pages-site`，含协作台与 `map-data/`，并运行 `tests/pages-data.test.mjs`）；该改动尚未提交/上线。`check-map-endpoint.mjs` 只读检查远程 `map-data/`，要求 manifest、盒号目录、城市包与可见门店详情全部走远程（`source=remote`、`stale=false`），回退到缓存或内置均算未就绪；脚本不内置默认域名，需显式传 `--base-url` / `--data-url` 或环境变量。
+`pages.yml` 已改为白名单打包（`scripts/pages-data.mjs` 生成 `.pages-site`，含协作台与 `map-data/`，并运行 `tests/pages-data.test.mjs`），随 `7c97276` 提交、`02d8b71` 上线。`check-map-endpoint.mjs` 只读检查远程 `map-data/`，要求 manifest、盒号目录、城市包与可见门店详情全部走远程（`source=remote`、`stale=false`），回退到缓存或内置均算未就绪；脚本不内置默认域名，需显式传 `--base-url` / `--data-url` 或环境变量。
 
 ```bash
 go run ./cmd/arkmap build
@@ -137,7 +138,9 @@ node --test tests/pages-data.test.mjs tests/map-endpoint.test.mjs
 node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap
 ```
 
-实测（2026-12-27）：`tests/pages-data.test.mjs` 与 `tests/map-endpoint.test.mjs` 共 14 项通过（本地临时 HTTP 验证 `source=remote`、`stale=false`）；线上就绪检查输出 `ready=false dataBaseUrl=https://shendeguize.github.io/arkmap/map-data ... FAIL manifest 未就绪：source=bundled stale=true HTTP 404`，即当前线上 Pages 尚未部署 `map-data/`，小程序 `dataBaseUrl` 仍为空并走内置兜底。
+实测（2026-12-27）：`tests/pages-data.test.mjs` 与 `tests/map-endpoint.test.mjs` 共 14 项通过（本地临时 HTTP 验证 `source=remote`、`stale=false`）。
+- 上线前历史记录（2026-12-27）：线上就绪检查输出 `ready=false dataBaseUrl=https://shendeguize.github.io/arkmap/map-data ... FAIL manifest 未就绪：source=bundled stale=true HTTP 404`，当时线上 Pages 尚未部署 `map-data/`，小程序 `dataBaseUrl` 为空并走内置兜底。
+- 上线后（2026-12-27，`02d8b71`）：`node scripts/check-map-endpoint.mjs --base-url https://shendeguize.github.io/arkmap` 输出 `ready=true dataBaseUrl=https://shendeguize.github.io/arkmap/map-data version=2026.12.27-0e6393a3 cities=shanghai(source=remote,stores=30,observations=14,version=2026.12.27-0e6393a3) catalog=remote/7 details=30/30 requests=33`，公网数据走远程非回退（`source=remote`、`stale=false`）。`miniprogram/config.js` 的 `dataBaseUrl` 默认指向该地址；模拟器 `urlCheck=false` 远程 30/30 详情，隔离开启 `urlCheck=true` 报 `request:fail url not in domain list` 并回退 `source=bundled stale=true`，需在微信后台添加 `https://shendeguize.github.io` 为 request 合法域名；真机未验收。
 
 #### 本地发布就绪检查（release-readiness）
 
@@ -149,9 +152,9 @@ node --test tests/release-readiness.test.mjs
 ```
 
 实测（2026-12-27）：
-- `node scripts/release-readiness.mjs`：`ok=false`、`readyForRelease=false`、`verdict=blocked`，`summary` 为 `blockers=3`（`DATA_BASE_URL_EMPTY`、`BUILTIN_FALLBACK_USED`、`CLOUD_ENV_DEV`）、`manual=24`、`unknown=2`、`passed=9`、`failed=3`；`autoReview` 本地护栏通过、远端未检查；`deviceEvidence.present=false`。
-- 加 `--online --base-url https://shendeguize.github.io/arkmap`：`blockers=4`（新增 `MAP_DATA_FALLBACK`：`manifest 未就绪：source=bundled stale=true HTTP 404`）、`manual=24`、`unknown=1`、`passed=9`、`failed=4`。
-- 输出为脱敏 JSON（不输出完整 `cloudEnv` / AppID / 密钥）；`tests/release-readiness.test.mjs` 9 项通过（含少真机证据不得报告可上线、旧数据/回退/依赖包缺失均阻塞）。
+- 上线前历史记录（`dataBaseUrl` 为空时）：本地 `ok=false`、`readyForRelease=false`、`verdict=blocked`，`summary` 为 `blockers=3`（`DATA_BASE_URL_EMPTY`、`BUILTIN_FALLBACK_USED`、`CLOUD_ENV_DEV`）、`manual=24`、`unknown=2`、`passed=9`、`failed=3`；加 `--online --base-url https://shendeguize.github.io/arkmap`：`blockers=4`（新增 `MAP_DATA_FALLBACK`：`manifest 未就绪：source=bundled stale=true HTTP 404`）、`manual=24`、`unknown=1`、`passed=9`、`failed=4`。
+- 上线后（2026-12-27，`02d8b71` + 本次提交的 `dataBaseUrl`）：本地 `ok=true`、`readyForRelease=false`、`verdict=not_ready`，`blockers=0`、`manual=23`、`unknown=2`、`passed=10`、`failed=0`（`CLOUD_ENV_DEV_MANUAL_REVIEW` 为人工确认项：dev 环境名称需管理员人工确认是否可用于正式发布；真机项未勾选）；`--online --base-url https://shendeguize.github.io/arkmap`：`ok=true`、`verdict=not_ready`、`blockers=0`、`manual=23`、`unknown=1`、`passed=11`、`failed=0`，线上版本 `2026.12.27-0e6393a3` 新于本地内置 `2026.12.26-0e6393a3`，按新版本合法放行（`mapData.remoteNewer=true`、`stale=false`、`cities[0].source=remote`、`details.checked=30`/`failed=0`、`errors=[]`）；`autoReview` 本地护栏通过、远端未检查；`deviceEvidence.present=false`。
+- 说明：在未安装云函数 `node_modules` 的干净副本中，`release-readiness` 会另报 `CLOUD_DEPS_MISSING`（需在副本内安装云函数依赖）；原工作区实测为上述 `blockers=0`。输出为脱敏 JSON（不输出完整 `cloudEnv` / AppID / 密钥）；`tests/release-readiness.test.mjs` 15 项通过（含少真机证据不得报告可上线、线上新版本合法放行、旧数据/回退/依赖包缺失均阻塞、dev 环境仅人工确认项）。
 
 ## 说明
 

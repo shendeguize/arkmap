@@ -115,12 +115,49 @@ export function loadDeliveryConfig(root = ROOT) {
   };
 }
 
-function compareVersion(a, b) {
-  const dateA = String(a).split('-')[0];
-  const dateB = String(b).split('-')[0];
-  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
-  if (String(a) === String(b)) return 0;
-  return String(a) < String(b) ? -1 : 1;
+const DATA_VERSION_RE = /^(\d{4})\.(\d{2})\.(\d{2})-([a-f0-9]{8})$/;
+
+/**
+ * 解析数据版本（YYYY.MM.DD-<8位hex>，与 Go 构建产物一致）；格式不合法返回 null。
+ */
+export function parseDataVersion(value) {
+  const text = String(value ?? '').trim();
+  const match = text.match(DATA_VERSION_RE);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { raw: text, date: `${match[1]}.${match[2]}.${match[3]}`, hash: match[4] };
+}
+
+/**
+ * 比较线上与本地交付版本：
+ * - equal：完全一致；newer：线上日期更新（合法放行）；
+ * - older：线上日期更旧（拦截）；ambiguous：同日期但哈希不同（差异不明，拦截）；
+ * - invalid：任一版本格式不合法（拦截）。
+ */
+export function classifyDataVersion(remote, expected) {
+  const remoteParsed = parseDataVersion(remote);
+  const expectedParsed = parseDataVersion(expected);
+  if (!remoteParsed || !expectedParsed) {
+    return {
+      status: 'invalid',
+      remoteValid: Boolean(remoteParsed),
+      expectedValid: Boolean(expectedParsed),
+    };
+  }
+  if (remoteParsed.raw === expectedParsed.raw) return { status: 'equal' };
+  if (remoteParsed.date > expectedParsed.date) return { status: 'newer' };
+  if (remoteParsed.date < expectedParsed.date) return { status: 'older' };
+  return { status: 'ambiguous' };
 }
 
 /**
@@ -337,15 +374,15 @@ export async function runReleaseReadiness({
     }
   }
 
-  // 3) cloudEnv 是否仍为开发环境
+  // 3) cloudEnv：缺失阻塞；开发环境名称仅作为人工核实项，不自动要求新建生产环境
   if (!configError) {
     if (!config.cloudEnv) {
       addFail('cloud-env', 'CLOUD_ENV_EMPTY', 'miniprogram/config.js cloudEnv 未配置');
     } else if (isDevEnv(config.cloudEnv)) {
-      addFail(
+      addManual(
         'cloud-env',
-        'CLOUD_ENV_DEV',
-        `cloudEnv 仍为开发/测试环境（${maskMiddle(config.cloudEnv)}）`
+        'CLOUD_ENV_DEV_MANUAL_REVIEW',
+        `cloudEnv 名称包含开发环境标识（${maskMiddle(config.cloudEnv)}），需管理员人工核实该环境是否可用于正式发布`
       );
     } else {
       addPass('cloud-env', `cloudEnv 非开发环境（${maskMiddle(config.cloudEnv)}）`);
@@ -535,6 +572,7 @@ export async function runReleaseReadiness({
     version: null,
     expectedVersion,
     stale: null,
+    remoteNewer: false,
     cities: [],
     details: null,
     errors: [],
@@ -580,14 +618,39 @@ export async function runReleaseReadiness({
         fellBack ? 'MAP_DATA_FALLBACK' : 'MAP_DATA_CONTRACT_FAILED',
         `线上 map-data 未就绪：${mapData.errors.join('；') || '未知错误'}`
       );
-    } else if (expectedVersion && endpointReport.version !== expectedVersion) {
-      const older = compareVersion(endpointReport.version, expectedVersion) < 0;
-      mapData.stale = older;
-      addFail(
-        'map-data-online',
-        older ? 'MAP_DATA_VERSION_STALE' : 'MAP_DATA_VERSION_MISMATCH',
-        `线上 map-data 版本 ${endpointReport.version} 与本地交付版本 ${expectedVersion} 不一致（旧数据/版本漂移）`
-      );
+    } else if (expectedVersion) {
+      const relation = classifyDataVersion(endpointReport.version, expectedVersion);
+      if (relation.status === 'invalid') {
+        mapData.stale = null;
+        addFail(
+          'map-data-online',
+          'MAP_DATA_VERSION_INVALID',
+          `map-data 版本格式不合法（线上=${endpointReport.version}，本地=${expectedVersion}），需为 YYYY.MM.DD-<8位hex>`
+        );
+      } else if (relation.status === 'older') {
+        mapData.stale = true;
+        addFail(
+          'map-data-online',
+          'MAP_DATA_VERSION_STALE',
+          `线上 map-data 版本 ${endpointReport.version} 落后于本地交付版本 ${expectedVersion}（旧数据）`
+        );
+      } else if (relation.status === 'ambiguous') {
+        mapData.stale = null;
+        addFail(
+          'map-data-online',
+          'MAP_DATA_VERSION_AMBIGUOUS',
+          `线上 map-data 版本 ${endpointReport.version} 与本地交付版本 ${expectedVersion} 同日期但哈希不同，差异不明`
+        );
+      } else {
+        mapData.stale = false;
+        mapData.remoteNewer = relation.status === 'newer';
+        addPass(
+          'map-data-online',
+          `${relation.status === 'newer' ? `线上 map-data 版本新于本地交付，合法放行（线上=${endpointReport.version}，本地=${expectedVersion}）` : ''}` +
+            `version=${endpointReport.version} cities=${mapData.cities.length} ` +
+            `details=${endpointReport.details.checked - endpointReport.details.failed}/${endpointReport.details.checked}`
+        );
+      }
     } else {
       mapData.stale = false;
       addPass(
