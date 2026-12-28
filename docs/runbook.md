@@ -23,6 +23,14 @@
 - `openidHash = sha256(OPENID_HASH_SALT:openid)`，同时用于 `submission_limits` 的 `daily_*` / `req_*` 文档 ID、每日限流与 `requestId` 幂等键。**修改盐值前必须先核查历史 pending/幂等记录与已生成的公开 Issue**：在云开发控制台核对 `submission_limits` 中对应 `req_*` / `daily_*` 记录，并在公开仓库按 `[小程序投稿]` 与 `source/miniprogram` 核查是否已生成对应 Issue；确认无未处理 pending 或已生成 Issue 后再改盐，避免旧哈希键不可达导致重复发送/重复创建公开 Issue。
 - `OPENID_HASH_SALT` 缺失、纯空格或旧公开默认值、`GITHUB_ISSUE_TOKEN` 缺失/纯空格、`GITHUB_REPO` 非法/纯空格时，云函数在内容安全上送、数据库预占与 GitHub 请求之前返回通用失败（不内容检测、不预占、不建 Issue；缺凭据期间重放同样仅提示失败，不产生 pending）。管理员恢复正确配置后，应使用原表单保留的 `requestId` 重试（无需新 `requestId`），幂等与限流保持原行为。
 
+### 过期投稿限流记录定时清理（`cleanupExpiredSubmissionLimits`）
+
+- **用途与范围**：独立维护云函数 `cloudfunctions/cleanupExpiredSubmissionLimits` 仅清理 `submission_limits` 中 `expireAt` 为有效 `Date` 且严格早于当前时间的记录；未到期、缺失或非法 `expireAt` 的记录保留。每批最多 50 条、单次最多 4 批且最多删除 200 条；删除前在事务内重新读取并校验 `expireAt`，并发刷新后的记录与冲突记录不删除。不修改客户端、不修改 `submitStoreIssue`、不依赖 `GITHUB_ISSUE_TOKEN` / `OPENID_HASH_SALT`，不调用外部接口，除聚合计数外不打印文档 ID、哈希身份、OpenID 或请求 ID。
+- **固定触发与来源限制**：`cloudfunctions/cleanupExpiredSubmissionLimits/config.json` 声明唯一的定时触发器 `cleanupExpiredSubmissionLimits`（`type: "timer"`，`config: "0 0 3 * * * *"`，每日 03:00 执行），`permissions.openapi` 为空；不配置 HTTP 访问服务/网关或公网入口，不从小程序调用。函数仅接受平台定时事件（`Type=Timer`、固定 `TriggerName`、`TRIGGER_SRC=timer` 且无 `OPENID`/`UNIONID` 身份），客户端伪造、开发者工具/控制台手动调用和普通云函数调用均返回 `INVOCATION_NOT_ALLOWED` 且不查询数据库。依赖 `submission_limits` 集合已有的 `ADMINONLY` 权限。
+- **部署**：由管理员在微信开发者工具中右键 `cloudfunctions/cleanupExpiredSubmissionLimits` → 上传并部署（云端安装依赖，无需额外环境变量）；部署后确认函数为 Active、固定定时触发器 `cleanupExpiredSubmissionLimits` 已创建且无其他触发器/HTTP 入口。部署前先审阅代码并在本地临时干净副本执行 `node --test tests/cleanup-expired-limits.test.mjs`。本仓库 `scripts/release/package-cloud.mjs` 当前仅打包 `getMapData` / `submitStoreIssue`，新增维护函数如需纳入 `cloud-v*` 打包需另行审批更新白名单；不因此改动原有两函数。未部署、未在真实线上执行前不得视为已清理或已验收；勿在线上实际删除数据做验证。
+- **触发来源核验**：云开发控制台 → 云函数 `cleanupExpiredSubmissionLimits` → 触发器，确认仅有 `cleanupExpiredSubmissionLimits` 的 timer 触发器且周期为 `0 0 3 * * * *`；调用日志应为定时触发且输出 `cleanupExpiredSubmissionLimits: scanned=... deleted=... skipped=... failed=... capped=...`，不含用户/记录标识；如出现客户端调用记录应返回 `INVOCATION_NOT_ALLOWED` 并排查调用方。
+- **停用与回滚**：先在云开发控制台停用或删除定时触发器 `cleanupExpiredSubmissionLimits`（避免继续执行），再删除/停用该云函数；不会影响 `submitStoreIssue`、`getMapData` 或小程序客户端。已删除的过期记录不可恢复；如怀疑误删，立即停用触发器，通过数据库备份或控制台恢复 `submission_limits` 中受影响记录，并按 `submitStoreIssue` 的 pending/`requestId` 核查流程处理（不要改动 `OPENID_HASH_SALT`）。
+
 ## 2. 停止自动发布
 
 ```bash
