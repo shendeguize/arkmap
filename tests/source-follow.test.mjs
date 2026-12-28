@@ -397,6 +397,25 @@ test('官方端点硬编码且只允许可信域名，解析内嵌 LATEST.list �
   assert.deepEqual(matchKeywords('无关内容', ['周边']), []);
 });
 
+test('官方关键词别名带上下文：通行证盒号/再贩再版命中，交通通行证与无关图书再版不命中', () => {
+  const endpoint = OFFICIAL_ENDPOINTS[0];
+  const match = (text) => matchKeywords(text, endpoint.keywords, endpoint.contextualKeywords);
+  // 正例：与小程序搜索别名一致，覆盖仓库内真实来源措辞
+  assert.ok(match('百联ZX创趣场公告：AKIBA GO B1 通行证54.0等当日现货').includes('通行证'));
+  assert.ok(match('通行认证 44.0 再贩').includes('再贩'));
+  assert.ok(match('通行证 52.0 怪奇梦魇周边').includes('通行证'));
+  assert.ok(match('通行证44.0再贩').includes('通行证'));
+  assert.ok(match('明日方舟 盲盒亚克力挂件 再版').includes('再版'));
+  // 反例：缺少盒号/相关商品上下文不得泛匹配
+  assert.deepEqual(match('交通通行证办理指南'), []);
+  assert.deepEqual(match('电子通行证 123 使用说明'), []);
+  assert.deepEqual(match('《普通图书》再版说明'), []);
+  assert.deepEqual(match('再贩活动通知'), []);
+  // 旧关键词行为保持不变
+  assert.ok(match('通行认证 线下快闪').includes('通行认证'));
+  assert.deepEqual(match('普通公告'), []);
+});
+
 test('fetchPublicPage：禁止重定向、拒绝非 200/超时/超限，正常响应返回哈希', async () => {
   const redirect = await fetchPublicPage('https://ak.hypergryph.com/news', {
     fetchImpl: async () => mockResponse({ status: 302, body: '' }),

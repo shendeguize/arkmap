@@ -48,6 +48,12 @@ export const OFFICIAL_ENDPOINTS = [
       '盲盒',
       '亚克力',
     ],
+    // 需要上下文约束的别名：通行证(避免交通证件)、再贩/再版(避免无关图书再版)。
+    contextualKeywords: [
+      { keyword: '通行证', pattern: /(?:明日方舟|通行认证|周边|盲盒|亚克力|谷子)[^。；;\n]{0,20}通行证\s*\d{1,3}(?:\.0)?(?!\d)|通行证\s*\d{1,3}\.0(?!\d)|通行证\s*\d{1,3}(?:\.0)?(?!\d)[^。；;\n]{0,20}(?:明日方舟|通行认证|周边|盲盒|亚克力|谷子)/ },
+      { keyword: '再贩', pattern: /(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|figur|模型|手办)[^。；;\n]{0,20}再贩|再贩[^。；;\n]{0,20}(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|手办)/ },
+      { keyword: '再版', pattern: /(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|figur|模型|手办)[^。；;\n]{0,20}再版|再版[^。；;\n]{0,20}(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|手办)/ },
+    ],
   },
 ];
 
@@ -60,10 +66,15 @@ export const DEFAULTS = {
   minIntervalToleranceMinutes: 60,
 };
 
-export function matchKeywords(text, keywords) {
+export function matchKeywords(text, keywords, contextualKeywords = []) {
   const haystack = String(text || '').toLowerCase();
   if (!haystack) return [];
-  return keywords.filter((kw) => haystack.includes(String(kw).toLowerCase()));
+  const matched = keywords.filter((kw) => haystack.includes(String(kw).toLowerCase()));
+  for (const entry of contextualKeywords || []) {
+    if (!entry || !entry.keyword || !(entry.pattern instanceof RegExp)) continue;
+    if (entry.pattern.test(haystack)) matched.push(entry.keyword);
+  }
+  return matched;
 }
 
 function decodeHtmlEntities(value) {
@@ -477,7 +488,11 @@ export async function runDiscovery(options = {}) {
       const seenItems = { ...(prev.items || {}) };
       const changedContent = Boolean(prev.content_hash && prev.content_hash !== result.hash);
       for (const item of items) {
-        const matched = matchKeywords(`${item.title} ${item.brief}`, endpoint.keywords || []);
+        const matched = matchKeywords(
+          `${item.title} ${item.brief}`,
+          endpoint.keywords || [],
+          endpoint.contextualKeywords || []
+        );
         if (matched.length === 0) continue;
         const canonical = canonicalizeUrl(item.url);
         if (!canonical) continue;
