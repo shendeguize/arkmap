@@ -7,13 +7,81 @@
  * - GITHUB_REPO: 默认 shendeguize/arkmap
  * - OPENID_HASH_SALT: OpenID 哈希盐（必须配置，不可为空白或旧公开默认值）
  * - 内容安全检测始终启用，不提供环境变量跳过开关
+ *
+ * 投稿 V2（双实例）：
+ * - 未配置任何 V2 变量时保持 V1：数据库与内容安全检测均使用 wx-server-sdk 现有实例；
+ * - 配置 CLOUDBASE_APIKEY 等 V2 变量时：
+ *   - 事务/限流数据库使用 @cloudbase/node-sdk 的 init({env, apiKey}).database()；
+ *   - 内容安全检测使用 wx.createNewInstance({env, secretId, secretKey}).openapi；
+ *   - 微信身份仍由 wx-server-sdk 的 wx.getWXContext() 获取；
+ * - 任一 V2 配置缺失时 fail-closed，不创建事务/检测实例、不记录任何配置值。
  */
-const cloud = require('wx-server-sdk');
+const wx = require('wx-server-sdk');
 const https = require('https');
 const { createHandler } = require('./handler.js');
 
-cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
+wx.init({ env: wx.DYNAMIC_CURRENT_ENV });
+
+const V2_ENV_KEYS = Object.freeze([
+  'CLOUDBASE_APIKEY',
+  'TCB_ENV',
+  'ARKMAP_WX_SECRET_ID',
+  'ARKMAP_WX_SECRET_KEY',
+]);
+// TCB_ENV 可能由平台默认注入；只有显式出现任一新增 V2 配置才进入 V2 判定。
+const V2_TRIGGER_KEYS = Object.freeze([
+  'CLOUDBASE_APIKEY',
+  'ARKMAP_WX_SECRET_ID',
+  'ARKMAP_WX_SECRET_KEY',
+]);
+
+function hasEnvValue(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function resolveV2Config(env) {
+  const triggers = V2_TRIGGER_KEYS.filter((key) => hasEnvValue(env[key]));
+  if (triggers.length === 0) return { mode: 'v1' };
+  const complete = V2_ENV_KEYS.every((key) => hasEnvValue(env[key]));
+  if (!complete) return { mode: 'invalid' };
+  return {
+    mode: 'v2',
+    env: env.TCB_ENV,
+    apiKey: env.CLOUDBASE_APIKEY,
+    secretId: env.ARKMAP_WX_SECRET_ID,
+    secretKey: env.ARKMAP_WX_SECRET_KEY,
+  };
+}
+
+function createRuntime({ env = process.env, wxInstance = wx, loadNodeSdk } = {}) {
+  const config = resolveV2Config(env);
+  if (config.mode === 'v1') {
+    return { cloud: wxInstance, db: wxInstance.database() };
+  }
+  if (config.mode === 'invalid') {
+    return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
+  }
+  try {
+    const nodeSdk = loadNodeSdk ? loadNodeSdk() : require('@cloudbase/node-sdk');
+    const cloudbase = nodeSdk.init({ env: config.env, apiKey: config.apiKey });
+    if (!cloudbase || typeof cloudbase.database !== 'function') {
+      return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
+    }
+    const db = cloudbase.database();
+    const wechat = wxInstance.createNewInstance({
+      env: wxInstance.DYNAMIC_CURRENT_ENV,
+      secretId: config.secretId,
+      secretKey: config.secretKey,
+    });
+    if (!wechat || !wechat.openapi) {
+      return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
+    }
+    return { cloud: wxInstance, db, openapi: wechat.openapi };
+  } catch (err) {
+    // 初始化失败时仅返回通用失败标记，禁止记录错误消息或任何配置值。
+    return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
+  }
+}
 
 function httpsRequest(method, url, headers, body) {
   return new Promise((resolve, reject) => {
@@ -39,6 +107,32 @@ function httpsRequest(method, url, headers, body) {
   });
 }
 
-const handler = createHandler({ cloud, db, httpsRequest });
+function createMain({
+  env = process.env,
+  wxInstance = wx,
+  nodeSdk,
+  request = httpsRequest,
+  logger,
+} = {}) {
+  const runtime = createRuntime({
+    env,
+    wxInstance,
+    ...(nodeSdk ? { loadNodeSdk: () => nodeSdk } : {}),
+  });
+  const deps = {
+    cloud: runtime.cloud,
+    db: runtime.db,
+    httpsRequest: request,
+    env,
+  };
+  if (logger !== undefined) deps.logger = logger;
+  if (runtime.openapi !== undefined) deps.openapi = runtime.openapi;
+  if (runtime.runtimeError) deps.runtimeError = true;
+  return createHandler(deps);
+}
+
+const handler = createMain();
 
 exports.main = handler.main;
+exports.createMain = createMain;
+exports.resolveV2Config = resolveV2Config;

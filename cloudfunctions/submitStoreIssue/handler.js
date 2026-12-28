@@ -67,11 +67,15 @@ function createHandler(deps) {
     cloud,
     db,
     httpsRequest,
+    openapi,
+    runtimeError = false,
     logger = console,
     env = process.env,
     now = () => new Date(),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = deps;
+  // V2 模式下内容安全检测使用独立微信实例的 openapi；V1 保持 cloud.openapi。
+  const securityOpenapi = openapi || (cloud && cloud.openapi);
 
   // 同一云函数实例内按用户串行执行，避免并发请求绕过限流/幂等检查。
   // 跨实例并发依赖 reservation 的数据库事务原子预占。
@@ -140,7 +144,7 @@ function createHandler(deps) {
     if (openid) payload.openid = openid;
     let res;
     try {
-      res = await cloud.openapi.security.msgSecCheck(payload);
+      res = await securityOpenapi.security.msgSecCheck(payload);
     } catch (err) {
       const rawCode = readErrorCode(err);
       const code = normalizeErrorCode(rawCode);
@@ -293,6 +297,8 @@ function createHandler(deps) {
 
   async function main(event) {
     try {
+      // V2 配置不完整或初始化失败时 fail-closed，不访问数据库/内容安全/GitHub。
+      if (runtimeError) throw new DefinitelyUnsentError('云函数运行配置不可用');
       const errors = lib.validateInput(event, now());
       if (errors.length > 0) {
         return { ok: false, code: 'VALIDATION_FAILED', message: errors.join('；') };
