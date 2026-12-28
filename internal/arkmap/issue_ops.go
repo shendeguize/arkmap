@@ -152,8 +152,15 @@ func shanghaiDayOf(value *string) string {
 }
 
 func gitRun(root string, args ...string) (string, error) {
+	return gitRunEnv(root, nil, args...)
+}
+
+func gitRunEnv(root string, env []string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = root
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }

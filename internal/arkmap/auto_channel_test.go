@@ -850,6 +850,16 @@ func TestAutoChannelDailyQuotaUsesShanghaiNaturalDay(t *testing.T) {
 	if limited.Published || !strings.Contains(limited.Skipped, "额度") {
 		t.Fatalf("expected daily limit skip on same Shanghai day, got %+v", limited)
 	}
+	// The next Shanghai natural day starts with a fresh quota even though the
+	// previous auto-publish commit was created with the controlled clock.
+	nextDay := now.Add(24 * time.Hour)
+	recovered, err := AutoReviewIssue(repo, autoChannelEventFile(t, repo, issue2, "opened"), true, true, nextDay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recovered.Published || recovered.DailyCount != 1 {
+		t.Fatalf("next Shanghai day should recover quota and publish with count 1, got %+v", recovered)
+	}
 }
 
 func TestApplyIssueDailyLimitUsesShanghaiNaturalDay(t *testing.T) {

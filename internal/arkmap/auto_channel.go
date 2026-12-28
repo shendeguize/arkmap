@@ -423,7 +423,11 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 		return outcome, err
 	}
 	commitMessage := fmt.Sprintf("%s%d (%s)", autoCommitPrefix, issue.Number, resolvedType)
-	if out, err := gitRun(root, "commit", "-m", commitMessage); err != nil {
+	commitAt := now.UTC().Format(time.RFC3339)
+	if out, err := gitRunEnv(root, []string{
+		"GIT_AUTHOR_DATE=" + commitAt,
+		"GIT_COMMITTER_DATE=" + commitAt,
+	}, "commit", "-m", commitMessage); err != nil {
 		if !strings.Contains(strings.ToLower(out), "nothing to commit") && !strings.Contains(strings.ToLower(out), "no changes added") {
 			return outcome, fmt.Errorf("git commit failed: %v %s", err, out)
 		}
