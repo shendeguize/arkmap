@@ -1,6 +1,6 @@
 # 标签自动发布（`.github/workflows/arkmap-release.yml`）
 
-由正式语义版本标签 `vX.Y.Z` 触发；只构建与归档 GitHub Release，可选上传微信“开发版本”，**不向微信提审、不正式发布**。**微信小程序尚未上架**。微信审核与正式发布由维护者后续在微信公众平台独立操作，与本工作流边界分离。
+由正式语义版本标签 `vX.Y.Z` 触发；只构建与归档 GitHub Release，可选上传微信“开发版本”，**不向微信提审、不正式发布**。**微信小程序尚未上架**。当前 `v0.3.3` 已构建 GitHub Release 包；另有本地归档的官方 CLI 开发版上传记录（上传成功、未提审；回执仅含包体积，不含版本号/审核状态），Actions 的 `upload-wechat-dev` 因 `gate` 未通过未运行，不能把本地上传记录视为 Actions 上传或已提审/已发布。微信审核与正式发布由维护者后续在微信公众平台独立操作，与本工作流边界分离。
 
 ## 前置配置
 
@@ -31,7 +31,7 @@ node scripts/check-cloud-runtime.mjs --env <生产环境ID>
 
 - 必须显式传入 `--env`；脚本只读取 `project.config.json` 的 `appid` 并传给官方 CLI 的只读命令 `cloud env list` / `cloud functions info`，不接受外部覆盖 appid。
 - 目标环境不得含 `dev` 标识；`getMapData`、`submitStoreIssue` 必须存在且为 `Active`，缺失、非 `Active`、超时无法解析或低于建议下限均输出 `ALARM` 并以非 0 退出。
-- 超时建议下限（**项目建议，非微信官方规则**）：`getMapData >= 7` 秒、`submitStoreIssue >= 14` 秒。2026-12-28 只读实测当前可见环境为 dev（`arkmap-dev-d1giz80ck7d946161`），两个函数均为 `Active`，实际超时分别为 `getMapData=7` 秒、`submitStoreIssue=14` 秒；因环境名含 `dev` 仍会触发 `NON_PRODUCTION_ENV` 警报（非生产环境），正式环境尚未部署/核对。
+- 超时建议下限（**项目建议，非微信官方规则**）：`getMapData >= 7` 秒、`submitStoreIssue >= 14` 秒。2026-12-28 只读实测 dev 环境两个函数均为 `Active`，实际超时分别为 `getMapData=7` 秒、`submitStoreIssue=14` 秒；因环境名含 `dev` 仍会触发 `NON_PRODUCTION_ENV` 警报。生产环境两函数已于 2026-12-28 由官方 CLI 部署 `cloud-v0.3.1` 产物并回读 Active、超时分别为 7 秒 / 14 秒、下载已知源码与包一致，`check-cloud-runtime` 通过；该部署不等同验收通过，真机 `callFunction`、调用量/费用告警、真实数据库事务/TTL、环境变量与内容安全权限仍未验收。
 - 小程序客户端请求超时分别为 `getMapData` 8 秒、投稿页 `submitStoreIssue` 15 秒；极端慢请求（冷启动、上游数据源、内容安全检测或 GitHub 响应缓慢）即使云函数达到建议阈值仍可能在客户端超时。
 - `submitStoreIssue` 超时或网络中断可能留下 `pending` 预占；客户端会保留表单与 `requestId`，同一 `requestId` 再次提交返回 `PENDING`（“请勿重复提交”）。不要自动重发或重复投稿，按 `docs/runbook.md` 人工核查 GitHub Issue 后再处理。
 - 脚本不修改已部署云函数或微信云端设置，仅本地只读核验。
@@ -58,10 +58,10 @@ node scripts/check-cloud-runtime.mjs --env <生产环境ID>
 
 ## 云函数源码包标签（`.github/workflows/cloud-package.yml`）
 
-- 仅由 `push` 标签 `cloud-vX.Y.Z` 触发（例如 `cloud-v0.3.2`），不响应分支、PR 或客户端 `vX.Y.Z` 标签；严格校验正式语义版本、根 `package.json` 版本一致、当前标签提交等于 HEAD 且位于 `origin/main` 历史。标签版本只读取提交中的 `package.json`，工作区未提交改动不能绕过。
+- 仅由 `push` 标签 `cloud-vX.Y.Z` 触发（例如 `cloud-v0.3.1`），不响应分支、PR 或客户端 `vX.Y.Z` 标签；严格校验正式语义版本、根 `package.json` 版本一致、当前标签提交等于 HEAD 且位于 `origin/main` 历史。标签版本只读取提交中的 `package.json`，工作区未提交改动不能绕过。
 - 只读工作流：`permissions: contents: read`，`fetch-depth: 0` 且 `persist-credentials: false`；不使用仓库 Secret，不创建 GitHub Release、不调用 `miniprogram-ci`、不上传微信、不部署云函数。
 - 运行完整现有检查：`go-version-file: go.mod`、`npm ci`、`npm ci --prefix cloudfunctions/submitStoreIssue`、`npm run validate`、`npm test`、`npm run e2e`、`npm run build`。
-- `scripts/release/package-cloud.mjs` 按固定白名单分别打包 `getMapData` 与 `submitStoreIssue` 源码 zip（zip 内文件位于包根目录，入口为根目录 `index.js`；`package-lock.json` 仅存在时打包；不包含 `node_modules`，由官方 CLI 部署时云端安装依赖）。打包前扫描禁止文件/敏感内容并拒绝软链、`.env*`、私钥/证书、日志、非白名单文件、路径穿越及与标签提交不一致的工作区改动。
+- `scripts/release/package-cloud.mjs` 按固定白名单分别打包 `getMapData` 与 `submitStoreIssue` 源码 zip（zip 内文件位于包根目录，入口为根目录 `index.js`；`package-lock.json` 仅存在时打包；不包含 `node_modules`，由官方 CLI 部署时云端安装依赖）。打包前扫描禁止文件/敏感内容并拒绝软链、`.env*`、私钥/证书、日志、非白名单文件、路径穿越及与标签提交不一致的工作区改动。`cleanupExpiredSubmissionLimits` 不在当前白名单内，如需纳入 `cloud-v*` 打包须另行审批更新白名单并补充测试；生产 cbf V2 目前不支持该函数现有依赖 `TRIGGER_SRC` 的定时清理，不能据此宣称已自动清理，管理员人工处理见 [runbook.md](runbook.md)。
 - 产物上传为 Actions artifact `arkmap-cloudfunctions-<tag>`，包含两个 zip、`cloud-package-manifest.json`（标签/提交/逐文件 SHA256）和 `SHA256SUMS.txt`；下载后可在空目录核对 `SHA256SUMS.txt` 并解压到独立目录再校验逐文件哈希。
 - 失败与重跑：标签格式/版本/main 历史校验失败时修正后重新打标签；源码或测试失败、禁止文件/软链扫描失败时无产物上传；输出目录已存在拒绝覆盖。本工作流不会自动部署或发布，需由维护者下载 artifact 后按官方微信开发者工具/CLI 流程人工处理。
 
