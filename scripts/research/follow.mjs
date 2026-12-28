@@ -26,6 +26,171 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(HERE, '../..');
 
+// 需要上下文约束的关键词：避免交通通行证、其他 IP 周边/盲盒等泛匹配。
+const CONTEXT_ARKNIGHTS_TERMS = [
+  '明日方舟',
+  '舟游',
+  'arknights',
+  'mrfz',
+  '通行认证',
+  '干员',
+  '罗德岛',
+  '朝陇山',
+  '怪奇梦魇',
+  '鹰角',
+  'hypergryph',
+];
+const CONTEXT_OTHER_IP_TERMS = [
+  '原神',
+  '崩坏',
+  '星穹铁道',
+  '星铁',
+  '绝区零',
+  '鸣潮',
+  '王者荣耀',
+  '和平精英',
+  '第五人格',
+  '英雄联盟',
+  '初音未来',
+  '初音',
+  '宝可梦',
+  '名侦探柯南',
+  '柯南',
+  '排球少年',
+  'chiikawa',
+  '吉伊卡哇',
+  '三丽鸥',
+  '迪士尼',
+  '奥特曼',
+  '龙珠',
+  '火影忍者',
+  '海贼王',
+  '航海王',
+  '咒术回战',
+  '鬼灭之刃',
+  '蛋仔派对',
+  '光与夜之恋',
+  '恋与深空',
+  '未定事件簿',
+  '无限暖暖',
+  '赛马娘',
+  'fate',
+  'fgo',
+  'hololive',
+  '线条小狗',
+  '蜡笔小新',
+  '哆啦a梦',
+  'jojo',
+  '世界计划',
+  'pjsk',
+  '偶像梦幻祭',
+  '间谍过家家',
+  '孤独摇滚',
+  '迷宫饭',
+  '蓝色监狱',
+  '药屋少女',
+  '米哈游',
+  'mihoyo',
+  '叠纸',
+  '库洛',
+  '终末地',
+  '泡姆',
+  '来自星尘',
+  '其他ip',
+  'other ip',
+  '某ip',
+  '别的ip',
+];
+const CONTEXT_NON_MERCH_TERMS = [
+  '交通',
+  '电子',
+  '出入境',
+  '驾驶',
+  '护照',
+  '签证',
+  '边境',
+  '海关',
+  '高速',
+  'etc',
+  '通行费',
+  '办理',
+  '申请',
+  '换发',
+  '补办',
+  '年检',
+  '违章',
+  '考试',
+  '题库',
+  '科目',
+];
+const CONTEXT_MERCH_TERMS = [
+  '再贩',
+  '再版',
+  '现货',
+  '上架',
+  '开售',
+  '发售',
+  '到货',
+  '到店',
+  '上市',
+  '上线',
+  '预告',
+  '周边',
+  '盲盒',
+  '亚克力',
+  '挂件',
+  '谷子',
+  '新品',
+  '补货',
+  '复刻',
+];
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function alternation(terms) {
+  return terms.map(escapeRegExp).join('|');
+}
+
+const ARKNIGHTS_CONTEXT = alternation(CONTEXT_ARKNIGHTS_TERMS);
+const OTHER_IP_CONTEXT = alternation(CONTEXT_OTHER_IP_TERMS);
+const NON_MERCH_CONTEXT = alternation(CONTEXT_NON_MERCH_TERMS);
+const MERCH_CONTEXT = alternation(CONTEXT_MERCH_TERMS);
+// 盒号如 44.0 / 54.0（也兼容不带 .0 的写法），拒绝 44.5 这类小数误命中。
+const PASS_BOX = '(?:\\d{1,3}\\.0(?!\\d)|\\d{1,3}(?![\\d.]))';
+const PASS_WITH_BOX = `通行证\\s*${PASS_BOX}`;
+const NO_OTHER_IP = `(?![\\s\\S]*(?:${OTHER_IP_CONTEXT}))`;
+const NO_OTHER_IP_OR_NON_MERCH = `(?![\\s\\S]*(?:${OTHER_IP_CONTEXT}|${NON_MERCH_CONTEXT}))`;
+const GENERIC_RESELL_CONTEXT = `${PASS_WITH_BOX}|通行认证|周边|盲盒|亚克力|谷子|模型|手办|figur|挂件|新品|补货`;
+
+function buildPassPattern() {
+  return new RegExp(
+    `(?:${ARKNIGHTS_CONTEXT})[^。；;\\n]{0,20}${PASS_WITH_BOX}` +
+      `|${PASS_WITH_BOX}[^。；;\\n]{0,20}(?:${ARKNIGHTS_CONTEXT})` +
+      `|^${NO_OTHER_IP_OR_NON_MERCH}[^。；;\\n]*${PASS_WITH_BOX}[^。；;\\n]{0,20}(?:${MERCH_CONTEXT})` +
+      `|^${NO_OTHER_IP_OR_NON_MERCH}[^。；;\\n]{0,20}(?:${MERCH_CONTEXT})[^。；;\\n]{0,20}${PASS_WITH_BOX}` +
+      `|^${NO_OTHER_IP_OR_NON_MERCH}[\\s\\S]*${PASS_WITH_BOX}`
+  );
+}
+
+function buildResellPattern(term) {
+  return new RegExp(
+    `(?:${ARKNIGHTS_CONTEXT})[^。；;\\n]{0,20}${term}` +
+      `|${term}[^。；;\\n]{0,20}(?:${ARKNIGHTS_CONTEXT})` +
+      `|^${NO_OTHER_IP}[^。；;\\n]{0,20}(?:${GENERIC_RESELL_CONTEXT})[^。；;\\n]{0,20}${term}` +
+      `|^${NO_OTHER_IP}${term}[^。；;\\n]{0,20}(?:${GENERIC_RESELL_CONTEXT})`
+  );
+}
+
+function buildGenericMerchPattern(term) {
+  return new RegExp(
+    `(?:${ARKNIGHTS_CONTEXT})[^。；;\\n]{0,20}${term}` +
+      `|${term}[^。；;\\n]{0,20}(?:${ARKNIGHTS_CONTEXT})` +
+      `|^${NO_OTHER_IP}[\\s\\S]*${term}`
+  );
+}
+
 // 仅硬编码可信端点；CLI 不接受任意 URL。
 export const OFFICIAL_ENDPOINTS = [
   {
@@ -34,25 +199,24 @@ export const OFFICIAL_ENDPOINTS = [
     host: 'ak.hypergryph.com',
     maxBytes: 1024 * 1024,
     timeoutMs: 8000,
-    keywords: [
-      '通行认证',
-      '线下',
-      '周边',
-      '快闪',
-      '联动',
-      '门店',
-      '预售',
-      '复刻',
-      '谷子',
-      '谷店',
-      '盲盒',
-      '亚克力',
-    ],
-    // 需要上下文约束的别名：通行证(避免交通证件)、再贩/再版(避免无关图书再版)。
+    keywords: ['通行认证'],
+    // 需要上下文约束的关键词：通行证(避免交通证件)、再贩/再版(避免无关图书再版)、
+    // 周边/盲盒等商品与活动词仅在无其他 IP 或带明日方舟上下文时命中。
     contextualKeywords: [
-      { keyword: '通行证', pattern: /(?:明日方舟|通行认证|周边|盲盒|亚克力|谷子)[^。；;\n]{0,20}通行证\s*\d{1,3}(?:\.0)?(?!\d)|通行证\s*\d{1,3}\.0(?!\d)|通行证\s*\d{1,3}(?:\.0)?(?!\d)[^。；;\n]{0,20}(?:明日方舟|通行认证|周边|盲盒|亚克力|谷子)/ },
-      { keyword: '再贩', pattern: /(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|figur|模型|手办)[^。；;\n]{0,20}再贩|再贩[^。；;\n]{0,20}(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|手办)/ },
-      { keyword: '再版', pattern: /(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|figur|模型|手办)[^。；;\n]{0,20}再版|再版[^。；;\n]{0,20}(?:明日方舟|通行认证|通行证|盲盒|亚克力|周边|谷子|手办)/ },
+      { keyword: '线下', pattern: buildGenericMerchPattern('线下') },
+      { keyword: '周边', pattern: buildGenericMerchPattern('周边') },
+      { keyword: '快闪', pattern: buildGenericMerchPattern('快闪') },
+      { keyword: '联动', pattern: buildGenericMerchPattern('联动') },
+      { keyword: '门店', pattern: buildGenericMerchPattern('门店') },
+      { keyword: '预售', pattern: buildGenericMerchPattern('预售') },
+      { keyword: '复刻', pattern: buildGenericMerchPattern('复刻') },
+      { keyword: '谷子', pattern: buildGenericMerchPattern('谷子') },
+      { keyword: '谷店', pattern: buildGenericMerchPattern('谷店') },
+      { keyword: '盲盒', pattern: buildGenericMerchPattern('盲盒') },
+      { keyword: '亚克力', pattern: buildGenericMerchPattern('亚克力') },
+      { keyword: '通行证', pattern: buildPassPattern() },
+      { keyword: '再贩', pattern: buildResellPattern('再贩') },
+      { keyword: '再版', pattern: buildResellPattern('再版') },
     ],
   },
 ];
@@ -72,7 +236,7 @@ export function matchKeywords(text, keywords, contextualKeywords = []) {
   const matched = keywords.filter((kw) => haystack.includes(String(kw).toLowerCase()));
   for (const entry of contextualKeywords || []) {
     if (!entry || !entry.keyword || !(entry.pattern instanceof RegExp)) continue;
-    if (entry.pattern.test(haystack)) matched.push(entry.keyword);
+    if (entry.pattern.test(haystack) && !matched.includes(entry.keyword)) matched.push(entry.keyword);
   }
   return matched;
 }
@@ -445,6 +609,7 @@ export async function runDiscovery(options = {}) {
         Array.isArray(entry.keywords) && entry.keywords.length > 0
           ? entry.keywords
           : OFFICIAL_ENDPOINTS[0].keywords,
+      contextualKeywords: OFFICIAL_ENDPOINTS[0].contextualKeywords,
     });
     seenEndpointIds.add(entry.id);
   }

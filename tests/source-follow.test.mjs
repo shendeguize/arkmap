@@ -397,7 +397,7 @@ test('官方端点硬编码且只允许可信域名，解析内嵌 LATEST.list �
   assert.deepEqual(matchKeywords('无关内容', ['周边']), []);
 });
 
-test('官方关键词别名带上下文：通行证盒号/再贩再版命中，交通通行证与无关图书再版不命中', () => {
+test('官方关键词别名带上下文：通行证盒号/再贩再版命中，交通通行证、其他 IP 与无关图书再版不命中', () => {
   const endpoint = OFFICIAL_ENDPOINTS[0];
   const match = (text) => matchKeywords(text, endpoint.keywords, endpoint.contextualKeywords);
   // 正例：与小程序搜索别名一致，覆盖仓库内真实来源措辞
@@ -405,12 +405,22 @@ test('官方关键词别名带上下文：通行证盒号/再贩再版命中，�
   assert.ok(match('通行认证 44.0 再贩').includes('再贩'));
   assert.ok(match('通行证 52.0 怪奇梦魇周边').includes('通行证'));
   assert.ok(match('通行证44.0再贩').includes('通行证'));
+  assert.ok(match('通行证44.0再贩').includes('再贩'));
+  assert.ok(match('通行证 44.0').includes('通行证'));
   assert.ok(match('明日方舟 盲盒亚克力挂件 再版').includes('再版'));
   // 反例：缺少盒号/相关商品上下文不得泛匹配
   assert.deepEqual(match('交通通行证办理指南'), []);
   assert.deepEqual(match('电子通行证 123 使用说明'), []);
+  assert.deepEqual(match('交通通行证 44.0 办理指南'), []);
   assert.deepEqual(match('《普通图书》再版说明'), []);
   assert.deepEqual(match('再贩活动通知'), []);
+  // 反例：其他 IP 周边/通行证不得仅凭泛词命中
+  assert.deepEqual(match('原神周边 新品上市'), []);
+  assert.deepEqual(match('原神 通行证 44.0 上线'), []);
+  assert.deepEqual(match('王者荣耀通行证 54.0 当日现货'), []);
+  assert.deepEqual(match('初音未来 盲盒 亚克力挂件 再贩'), []);
+  // 其他 IP 同时有明日方舟明确上下文时仍命中
+  assert.ok(match('明日方舟 × 原神 周边 再贩').includes('周边'));
   // 旧关键词行为保持不变
   assert.ok(match('通行认证 线下快闪').includes('通行认证'));
   assert.deepEqual(match('普通公告'), []);
