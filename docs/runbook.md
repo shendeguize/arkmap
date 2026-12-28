@@ -23,6 +23,13 @@
 - `openidHash = sha256(OPENID_HASH_SALT:openid)`，同时用于 `submission_limits` 的 `daily_*` / `req_*` 文档 ID、每日限流与 `requestId` 幂等键。**修改盐值前必须先核查历史 pending/幂等记录与已生成的公开 Issue**：在云开发控制台核对 `submission_limits` 中对应 `req_*` / `daily_*` 记录，并在公开仓库按 `[小程序投稿]` 与 `source/miniprogram` 核查是否已生成对应 Issue；确认无未处理 pending 或已生成 Issue 后再改盐，避免旧哈希键不可达导致重复发送/重复创建公开 Issue。
 - `OPENID_HASH_SALT` 缺失、纯空格或旧公开默认值、`GITHUB_ISSUE_TOKEN` 缺失/纯空格、`GITHUB_REPO` 非法/纯空格时，云函数在内容安全上送、数据库预占与 GitHub 请求之前返回通用失败（不内容检测、不预占、不建 Issue；缺凭据期间重放同样仅提示失败，不产生 pending）。管理员恢复正确配置后，应使用原表单保留的 `requestId` 重试（无需新 `requestId`），幂等与限流保持原行为。
 
+### 投稿 V2（双实例）凭据分离与未验收状态
+
+- **V1 兼容**：未配置任何 V2 变量（`CLOUDBASE_APIKEY`、`ARKMAP_WX_SECRET_ID`、`ARKMAP_WX_SECRET_KEY` 均缺失或纯空白；平台默认注入的 `TCB_ENV` 不触发 V2）时保持 V1，数据库与内容安全检测均使用 `wx-server-sdk` 现有实例，行为不变。
+- **V2 凭据分离**：启用 V2 须同时配置非空 `CLOUDBASE_APIKEY`、`TCB_ENV`、`ARKMAP_WX_SECRET_ID`、`ARKMAP_WX_SECRET_KEY`。其中事务/限流数据库使用 `@cloudbase/node-sdk` V4 的 `init({ env: TCB_ENV, accessKey: CLOUDBASE_APIKEY }).database()`；V4 实际读取 `accessKey`，不得改回 `apiKey`。`CLOUDBASE_APIKEY` 应为独立的云开发（CloudBase）Server API Key，不复用 `GITHUB_ISSUE_TOKEN`、微信密钥或其他环境凭证。内容安全检测使用 `wx-server-sdk` 独立实例 `createNewInstance({ env, secretId: ARKMAP_WX_SECRET_ID, secretKey: ARKMAP_WX_SECRET_KEY }).openapi`，不与数据库实例混用；微信身份仍由 `wx-server-sdk` 的 `getWXContext()` 获取。`ARKMAP_WX_SECRET_ID` / `ARKMAP_WX_SECRET_KEY` 仅用于该微信独立实例，不与 CloudBase API Key 混用。真实值仅由管理员在云开发控制台设置，不写入仓库、日志或 Issue。
+- **缺项拒绝**：任一 V2 变量缺失或纯空白时 fail-closed，不创建 node-sdk 数据库实例或微信独立实例，不访问数据库、内容安全或 GitHub，返回通用失败且不记录任何配置值；node-sdk 或 `createNewInstance` 初始化异常同样 fail-closed，不记录错误细节。
+- **未验收状态**：截至 2026-12-28，V2 代码与测试仅在本地完成（Node 模拟与本地真实 SDK 初始化核验）；未配置真实 V2 环境变量、未部署 dev/生产、未在真实云环境验证 node-sdk 事务与 `createNewInstance` 内容安全；生产仍为既有 `cloud-v0.3.1` 产物，不得视为 V2 已部署、已上线或已验收。启用 V2 前须在非生产环境按成功/限流/幂等/内容安全/5xx pending 联调，并核对凭据隔离与日志不含敏感值。
+
 ### 过期投稿限流记录定时清理（`cleanupExpiredSubmissionLimits`）
 
 - **用途与范围**：独立维护云函数 `maintenance/cleanupExpiredSubmissionLimits` 仅清理 `submission_limits` 中 `expireAt` 为有效 `Date` 且严格早于当前时间的记录；未到期、缺失或非法 `expireAt` 的记录保留。每批最多 50 条、单次最多 4 批且最多删除 200 条；删除前在事务内重新读取并校验 `expireAt`，并发刷新后的记录与冲突记录不删除。不修改客户端、不修改 `submitStoreIssue`、不依赖 `GITHUB_ISSUE_TOKEN` / `OPENID_HASH_SALT`，不调用外部接口，除聚合计数外不打印文档 ID、哈希身份、OpenID 或请求 ID。

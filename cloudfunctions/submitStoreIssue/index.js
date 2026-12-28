@@ -11,7 +11,7 @@
  * 投稿 V2（双实例）：
  * - 未配置任何 V2 变量时保持 V1：数据库与内容安全检测均使用 wx-server-sdk 现有实例；
  * - 配置 CLOUDBASE_APIKEY 等 V2 变量时：
- *   - 事务/限流数据库使用 @cloudbase/node-sdk 的 init({env, apiKey}).database()；
+ *   - 事务/限流数据库使用 @cloudbase/node-sdk 的 init({env, accessKey}).database()（V4 读取 accessKey）；
  *   - 内容安全检测使用 wx.createNewInstance({env, secretId, secretKey}).openapi；
  *   - 微信身份仍由 wx-server-sdk 的 wx.getWXContext() 获取；
  * - 任一 V2 配置缺失时 fail-closed，不创建事务/检测实例、不记录任何配置值。
@@ -47,7 +47,7 @@ function resolveV2Config(env) {
   return {
     mode: 'v2',
     env: env.TCB_ENV,
-    apiKey: env.CLOUDBASE_APIKEY,
+    accessKey: env.CLOUDBASE_APIKEY,
     secretId: env.ARKMAP_WX_SECRET_ID,
     secretKey: env.ARKMAP_WX_SECRET_KEY,
   };
@@ -63,7 +63,8 @@ function createRuntime({ env = process.env, wxInstance = wx, loadNodeSdk } = {})
   }
   try {
     const nodeSdk = loadNodeSdk ? loadNodeSdk() : require('@cloudbase/node-sdk');
-    const cloudbase = nodeSdk.init({ env: config.env, apiKey: config.apiKey });
+    // @cloudbase/node-sdk V4 实际读取 accessKey；传入 apiKey 不会被识别。
+    const cloudbase = nodeSdk.init({ env: config.env, accessKey: config.accessKey });
     if (!cloudbase || typeof cloudbase.database !== 'function') {
       return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
     }

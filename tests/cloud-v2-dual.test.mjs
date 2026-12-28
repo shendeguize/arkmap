@@ -64,11 +64,14 @@ function makeWxMock(options = {}) {
     createNewInstance: [],
     getWXContext: 0,
     msgSecCheck: [],
+    defaultMsgSecCheck: [],
+    instanceMsgSecCheck: [],
   };
   const openapi = {
     security: {
       msgSecCheck: async (payload) => {
         calls.msgSecCheck.push(payload);
+        calls.defaultMsgSecCheck.push(payload);
         if (options.securityHandler) return options.securityHandler(payload);
         return { errCode: 0, result: { suggest: 'pass' } };
       },
@@ -93,6 +96,7 @@ function makeWxMock(options = {}) {
           security: {
             msgSecCheck: async (payload) => {
               calls.msgSecCheck.push(payload);
+              calls.instanceMsgSecCheck.push(payload);
               if (options.securityHandler) return options.securityHandler(payload);
               return { errCode: 0, result: { suggest: 'pass' } };
             },
@@ -244,7 +248,10 @@ test('投稿 V2：未配置任何 V2 变量时保持 V1，使用 wx-server-sdk �
   assert.equal(res.issue_number, 42);
   assert.equal(httpsCalls.length, 1);
   assert.equal(db._transactions() > 0, true);
+  assert.equal(node.db._transactions(), 0);
   assert.equal(calls.msgSecCheck.length, 1);
+  assert.equal(calls.defaultMsgSecCheck.length, 1);
+  assert.equal(calls.instanceMsgSecCheck.length, 0);
   assert.equal(calls.createNewInstance.length, 0);
   assert.equal(node.calls.init.length, 0);
   assert.deepEqual(logs, []);
@@ -262,7 +269,7 @@ test('投稿 V2：配置完整时事务用 node-sdk database，内容安全用 c
   assert.equal(node.calls.init.length, 1);
   assert.deepEqual(node.calls.init[0], {
     env: V2_ENV.TCB_ENV,
-    apiKey: V2_ENV.CLOUDBASE_APIKEY,
+    accessKey: V2_ENV.CLOUDBASE_APIKEY,
   });
   assert.equal(node.calls.database, 1);
   assert.equal(wxMock.calls.createNewInstance.length, 1);
@@ -294,7 +301,11 @@ test('投稿 V2：配置完整时事务用 node-sdk database，内容安全用 c
   assert.equal(res.issue_number, 42);
   assert.equal(httpsCalls.length, 1);
   assert.equal(node.db._transactions() > 0, true);
+  assert.equal(wxMock.db._transactions(), 0);
   assert.equal(wxMock.calls.msgSecCheck.length, 1);
+  // V2 内容安全必须走独立微信实例的 openapi，不能串用 wx-server-sdk 默认 openapi。
+  assert.equal(wxMock.calls.defaultMsgSecCheck.length, 0);
+  assert.equal(wxMock.calls.instanceMsgSecCheck.length, 1);
   assert.equal(wxMock.calls.msgSecCheck[0].openid, 'v2-openid');
   assert.equal(wxMock.calls.msgSecCheck[0].version, 2);
   assert.equal(wxMock.calls.msgSecCheck[0].scene, 3);
@@ -358,7 +369,7 @@ test('投稿 V2：缺任一 V2 配置、空白配置或部分配置均 fail-clos
 });
 
 test('投稿 V2：node-sdk 或 createNewInstance 初始化异常时 fail-closed 且不泄露错误细节', async () => {
-  const sensitiveError = 'init failed secretId=secret-id apiKey=secret-api-key';
+  const sensitiveError = 'init failed secretId=secret-id accessKey=secret-access-key';
   for (const options of [
     { nodeInitError: true },
     { nodeDatabaseError: true },
@@ -399,7 +410,7 @@ test('投稿 V2：node-sdk 或 createNewInstance 初始化异常时 fail-closed 
     assert.equal(wxMock.calls.msgSecCheck.length, 0);
     const output = JSON.stringify(res) + logs.join('\n');
     assert.ok(!output.includes('secret-id'));
-    assert.ok(!output.includes('secret-api-key'));
+    assert.ok(!output.includes('secret-access-key'));
     assert.ok(!output.includes(sensitiveError));
   }
 });
