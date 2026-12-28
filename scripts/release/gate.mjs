@@ -3,10 +3,14 @@
  * 发布上传门槛：复用 scripts/release-readiness.mjs，要求：
  * - 无阻塞项（配置/数据/云函数依赖/无定位版/工作流护栏等）；
  * - 真机验收证据齐全（deviceEvidence.present === true，不得用模拟器替代）；
- * - 传入 --online 时线上 map-data 契约检查必须已执行并通过。
+ * - 线上 map-data 契约检查必须已实际执行并通过（即使未传 --online，未检查也拒绝；
+ *   版本过旧、格式非法、同日期哈希不同等数据歧义均作为阻塞项）。
+ * - 除 AUTO_REVIEW_* 外的全部 manual/unknown 项均为阻塞，包括上线检查清单
+ *   未勾选项、dev 环境未决的人工确认等，不得跳过或伪造。
  *
- * 人工项（例如上线检查清单未勾选项、dev 环境人工确认）由受保护的 production
- * 环境审批确认，不在此处伪造通过。输出脱敏 JSON，不包含密钥。
+ * 受保护的 production 环境审批是 gate 通过后上传微信开发版的独立后续步骤，
+ * 不能替代清单、环境与真机证据，也不能为旧标签补证。输出脱敏 JSON，不包含
+ * 密钥/手机号；新证据提交入库前仍需人工脱敏。
  */
 import fs from 'node:fs';
 import path from 'node:path';

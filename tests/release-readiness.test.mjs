@@ -30,6 +30,8 @@ const OLD_VERSION = '2026.12.25-aaaaaaaa';
 const NEWER_VERSION = `${LOCAL_VERSION.split('-')[0] === '2026.12.26' ? '2026.12.27' : '2099.01.01'}-bbbbbbbb`;
 const SAME_DATE_OTHER_HASH = `${LOCAL_VERSION.split('-')[0]}-cccccccc`;
 const BAD_VERSION = '2026.12.27-nothex';
+const FIXED_DEV_CLOUD_ENV = 'arkmap-dev-d1giz80ck7d946161';
+const FIXED_NON_DEV_CLOUD_ENV = 'arkmap-prod-20261227';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -46,6 +48,50 @@ function writeJson(file, value) {
 
 function makeDeviceItem(id, { checked = false, status = 'pending', text = '真机验收' } = {}) {
   return `- [${checked ? 'x' : ' '}] ${text} <!-- device:${id} status:${status} -->`;
+}
+
+/**
+ * 独立于被测 parseLaunchChecklist 读取真实清单中的结构化真机标记，避免自证。
+ */
+function readDeviceMarkersIndependently(text) {
+  const markers = [];
+  let postLaunch = false;
+  for (const line of String(text).split(/\r?\n/)) {
+    const heading = line.match(/^##\s+(.+?)\s*$/);
+    if (heading) {
+      postLaunch = /上线后/.test(heading[1]);
+      continue;
+    }
+    if (postLaunch) continue;
+    const item = line.match(/^- \[( |x|X)\]\s+(.*)$/);
+    if (!item) continue;
+    const checked = item[1].toLowerCase() === 'x';
+    for (const match of item[2].matchAll(/<!--\s*device:([A-Za-z0-9_-]+)\s+status:([A-Za-z0-9_-]+)\s*-->/gi)) {
+      markers.push({ id: match[1].toLowerCase(), status: match[2].toLowerCase(), checked });
+    }
+  }
+  return markers;
+}
+
+function summarizeIndependentMarkers(markers) {
+  const validIds = ['cloud', 'preview', 'denied'];
+  const uniqueIds = new Set(markers.map((marker) => marker.id));
+  const invalid = markers.filter(
+    (marker) => !validIds.includes(marker.id) || !['pending', 'pass'].includes(marker.status)
+  );
+  const verified = markers.filter(
+    (marker) => validIds.includes(marker.id) && marker.checked && marker.status === 'pass'
+  );
+  return {
+    count: markers.length,
+    verifiedCount: verified.length,
+    pendingCount: markers.length - verified.length,
+    present:
+      markers.length === validIds.length &&
+      uniqueIds.size === validIds.length &&
+      invalid.length === 0 &&
+      verified.length === validIds.length,
+  };
 }
 
 function makeDocs(deviceChecked = true, extraUnchecked = false, extraLines = []) {
@@ -270,20 +316,42 @@ function rewriteVersion(dataRoot, version) {
   fs.writeFileSync(manifestPath, Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
 }
 
-test('实际运行：读取当前仓库配置，dev 环境/无真机证据等如实报告且不依赖 dataBaseUrl 默认值', async (t) => {
+test('实际运行：读取当前仓库配置，按实际环境/无真机证据等如实报告且不依赖 dataBaseUrl 默认值', async (t) => {
   const report = await runReleaseReadiness();
   const codes = report.blockers.map((item) => item.code);
   const actual = loadDeliveryConfig();
+  const actualIsDev = isDevEnv(actual.cloudEnv);
+  const expectedCloudEnvStatus = !actual.cloudEnv ? 'fail' : actualIsDev ? 'manual' : 'pass';
+  const expectedCloudEnvCode =
+    expectedCloudEnvStatus === 'fail'
+      ? 'CLOUD_ENV_EMPTY'
+      : expectedCloudEnvStatus === 'manual'
+        ? 'CLOUD_ENV_DEV_MANUAL_REVIEW'
+        : undefined;
   assert.equal(report.ok, report.blockers.length === 0);
-  assert.equal(report.readyForRelease, false);
-  // 开发环境名称仅作为需管理员核实的人工项，不再作为阻塞项
+  // ready 与否由本次报告的 ok/manual/unknown/真机证据共同决定，不绑定真实仓库当前状态。
+  assert.equal(
+    report.readyForRelease,
+    report.ok && report.manual.length === 0 && report.unknown.length === 0 && report.deviceEvidence.present
+  );
+  // 开发环境名称仅作为需管理员核实的人工项，不再作为阻塞项；断言随实际配置推导，不绑定 dev。
   assert.ok(!codes.includes('CLOUD_ENV_DEV'));
   assert.ok(!codes.includes('CLOUD_ENV_DEV_MANUAL_REVIEW'));
-  assert.ok(report.manual.some((item) => item.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'));
+  assert.equal(
+    report.manual.some((item) => item.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'),
+    expectedCloudEnvStatus === 'manual'
+  );
+  const cloudEnvCheck = report.checks.find((check) => check.name === 'cloud-env');
+  assert.ok(cloudEnvCheck);
+  assert.equal(cloudEnvCheck.status, expectedCloudEnvStatus);
+  assert.equal(cloudEnvCheck.code, expectedCloudEnvCode);
   assert.equal(report.config.dataBaseUrl, actual.dataBaseUrl);
   assert.equal(codes.includes('DATA_BASE_URL_EMPTY'), !actual.dataBaseUrl);
-  assert.equal(report.verdict, report.blockers.length > 0 ? 'blocked' : 'not_ready');
-  assert.equal(report.config.cloudEnvIsDev, true);
+  assert.equal(
+    report.verdict,
+    report.blockers.length > 0 ? 'blocked' : report.readyForRelease ? 'ready' : 'not_ready'
+  );
+  assert.equal(report.config.cloudEnvIsDev, actualIsDev);
   // 脱敏：不出现完整 cloudEnv/AppID
   const raw = JSON.stringify(report);
   assert.ok(actual.cloudEnv.length > 0);
@@ -293,11 +361,12 @@ test('实际运行：读取当前仓库配置，dev 环境/无真机证据等如
   const unknownCodes = report.unknown.map((item) => item.code);
   assert.ok(unknownCodes.includes('AUTO_REVIEW_REMOTE_UNKNOWN'));
   assert.ok(unknownCodes.includes('MAP_DATA_ONLINE_UNCHECKED'));
-  // 真机证据：按实际清单解析结果断言，避免硬编码当前未验收状态。
-  const actualChecklist = parseLaunchChecklist();
-  assert.equal(report.deviceEvidence.present, actualChecklist.present);
-  assert.equal(report.deviceEvidence.pending.length, actualChecklist.deviceItems.filter((item) => !item.verified).length);
-  if (actualChecklist.present) {
+  // 真机证据：用独立标记解析推导预期，不依赖被测函数自证，也不硬编码当前未验收状态。
+  const actualChecklistText = fs.readFileSync(path.join(ROOT, 'docs/launch-checklist.md'), 'utf8');
+  const expectedDevice = summarizeIndependentMarkers(readDeviceMarkersIndependently(actualChecklistText));
+  assert.equal(report.deviceEvidence.present, expectedDevice.present);
+  assert.equal(report.deviceEvidence.pending.length, expectedDevice.pendingCount);
+  if (expectedDevice.present) {
     assert.ok(!report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
   } else {
     assert.ok(report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
@@ -327,12 +396,18 @@ test('CLI 输出机器可读脱敏 JSON，退出码与 ok 一致且当前不得�
     parsed = JSON.parse(err.stdout);
   }
   assert.equal(parsed.tool, 'release-readiness');
-  assert.equal(parsed.readyForRelease, false);
-  assert.notEqual(parsed.verdict, 'ready');
+  assert.equal(
+    parsed.readyForRelease,
+    parsed.ok && parsed.manual.length === 0 && parsed.unknown.length === 0 && parsed.deviceEvidence.present
+  );
+  assert.equal(parsed.verdict, parsed.readyForRelease ? 'ready' : parsed.ok ? 'not_ready' : 'blocked');
+  assert.ok(parsed.unknown.some((u) => u.code === 'MAP_DATA_ONLINE_UNCHECKED'));
   assert.equal(exitCode, parsed.ok ? 0 : 1);
   assert.ok(Array.isArray(parsed.blockers));
   assert.ok(parsed.blockers.every((b) => typeof b.code === 'string' && b.code.length > 0));
-  assert.ok(parsed.manual.some((m) => m.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'));
+  const actualIsDev = isDevEnv(loadDeliveryConfig().cloudEnv);
+  assert.equal(parsed.manual.some((m) => m.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'), actualIsDev);
+  assert.equal(parsed.config.cloudEnvIsDev, actualIsDev);
 });
 
 test('独立夹具：明确传入空 dataBaseUrl 时阻塞并验证内置兜底', async (t) => {
@@ -608,7 +683,10 @@ test('实际仓库清单：历史模拟器记录不参与，三项标记唯一�
   assert.ok(!parsed.deviceItems.some((item) => item.text.includes('只读云函数通道核对')));
   assert.ok(!parsed.unchecked.some((item) => item.text.includes('只读云函数通道核对')));
 
-  // 真实清单：三项标记齐全且唯一；通过状态完全由实际标记推导，不硬编码当前未验收。
+  // 真实清单：三项标记齐全且唯一；通过状态由独立标记解析推导，不硬编码当前未验收，也不以被测函数自证。
+  const independentMarkers = readDeviceMarkersIndependently(actualText);
+  const independentSummary = summarizeIndependentMarkers(independentMarkers);
+  assert.equal(parsed.deviceItems.length, independentSummary.count);
   assert.equal(parsed.deviceItems.length, 3);
   assert.deepEqual(parsed.deviceItems.map((item) => item.deviceId).sort(), ['cloud', 'denied', 'preview']);
   assert.deepEqual(parsed.missing, []);
@@ -618,6 +696,8 @@ test('实际仓库清单：历史模拟器记录不参与，三项标记唯一�
     assert.equal(item.verified, item.checked && item.status === 'pass');
   }
   const verifiedCount = parsed.deviceItems.filter((item) => item.verified).length;
+  assert.equal(verifiedCount, independentSummary.verifiedCount);
+  assert.equal(parsed.present, independentSummary.present);
   assert.equal(parsed.present, verifiedCount === 3);
 
   // 严格 pending 场景放在固定夹具中验证（与真实清单当前状态解耦）。
@@ -671,16 +751,16 @@ test('实际仓库清单：历史模拟器记录不参与，三项标记唯一�
   assert.equal(report.deviceEvidence.checked.length, 3);
   assert.ok(!report.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
 
-  // 未模拟前的实际状态：仅由实际清单解析结果决定。
+  // 未模拟前的实际状态：仅由实际清单标记推导（独立解析），不硬编码当前未验收状态。
   const actualFixture = makeFixture(t, {
     dataBaseUrl: 'https://cdn.example.test/map-data',
     checklistText: actualText,
   });
   const actualReport = await runReleaseReadiness({ root: actualFixture });
-  assert.equal(actualReport.deviceEvidence.present, parsed.present);
-  assert.equal(actualReport.deviceEvidence.checked.length, verifiedCount);
-  assert.equal(actualReport.deviceEvidence.pending.length, 3 - verifiedCount);
-  if (parsed.present) {
+  assert.equal(actualReport.deviceEvidence.present, independentSummary.present);
+  assert.equal(actualReport.deviceEvidence.checked.length, independentSummary.verifiedCount);
+  assert.equal(actualReport.deviceEvidence.pending.length, independentSummary.pendingCount);
+  if (independentSummary.present) {
     assert.ok(!actualReport.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
   } else {
     assert.ok(actualReport.manual.some((item) => item.code === 'REAL_DEVICE_EVIDENCE_MISSING'));
@@ -762,13 +842,13 @@ test('拒绝坏格式：线上 map-data 版本不符合 YYYY.MM.DD-<8位hex> →
   assert.equal(classifyDataVersion(BAD_VERSION, LOCAL_VERSION).status, 'invalid');
 });
 
-test('开发环境仅作人工核实项：其余全通过也不得报告 ready；缺配置仍阻塞', async (t) => {
+test('开发环境仅作人工核实项：其余全通过也不得报告 ready；缺配置仍阻塞；非 dev 对照可通过', async (t) => {
   const { siteDir } = makeSite(t);
   const { server, baseUrl } = await startStaticServer(siteDir);
   t.after(() => server.close());
   const devRoot = makeFixture(t, {
     dataBaseUrl: `${baseUrl}/map-data`,
-    cloudEnv: 'arkmap-dev-d1giz80ck7d946161',
+    cloudEnv: FIXED_DEV_CLOUD_ENV,
   });
   const devReport = await runReleaseReadiness({
     root: devRoot,
@@ -785,7 +865,38 @@ test('开发环境仅作人工核实项：其余全通过也不得报告 ready�
   assert.ok(devManual.detail.includes('管理员人工核实'));
   assert.ok(!devManual.detail.includes('必须新建生产环境'));
   assert.equal(devReport.config.cloudEnvIsDev, true);
-  assert.ok(!JSON.stringify(devReport).includes('arkmap-dev-d1giz80ck7d946161'));
+  assert.ok(
+    devReport.checks.some(
+      (c) => c.name === 'cloud-env' && c.status === 'manual' && c.code === 'CLOUD_ENV_DEV_MANUAL_REVIEW'
+    )
+  );
+  assert.ok(!JSON.stringify(devReport).includes(FIXED_DEV_CLOUD_ENV));
+
+  // 非 dev 对照：同样完整配置下 cloud-env 通过且无 dev 人工项，可报告 ready。
+  const nonDevRoot = makeFixture(t, {
+    dataBaseUrl: `${baseUrl}/map-data`,
+    cloudEnv: FIXED_NON_DEV_CLOUD_ENV,
+  });
+  const nonDevReport = await runReleaseReadiness({
+    root: nonDevRoot,
+    online: true,
+    checkGithub: true,
+    githubRunner: async () => '1',
+  });
+  assert.equal(nonDevReport.ok, true, JSON.stringify(nonDevReport.blockers));
+  assert.equal(nonDevReport.readyForRelease, true, JSON.stringify(nonDevReport.manual));
+  assert.equal(nonDevReport.verdict, 'ready');
+  assert.equal(nonDevReport.blockers.length, 0);
+  assert.equal(nonDevReport.manual.length, 0);
+  assert.equal(nonDevReport.unknown.length, 0);
+  assert.equal(nonDevReport.config.cloudEnvIsDev, false);
+  assert.ok(!nonDevReport.manual.some((m) => /CLOUD_ENV/.test(m.code)));
+  assert.ok(
+    nonDevReport.checks.some(
+      (c) => c.name === 'cloud-env' && c.status === 'pass' && c.code === undefined
+    )
+  );
+  assert.ok(!JSON.stringify(nonDevReport).includes(FIXED_NON_DEV_CLOUD_ENV));
 
   const emptyRoot = makeFixture(t, { dataBaseUrl: `${baseUrl}/map-data`, cloudEnv: '' });
   const emptyReport = await runReleaseReadiness({ root: emptyRoot, online: true });
