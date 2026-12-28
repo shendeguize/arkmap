@@ -63,7 +63,7 @@
 - [ ] 禁用位置后仍可浏览谷店列表、搜索、手动选城市和门店详情（Node 模拟通过，真机未验收） <!-- device:denied status:pending -->
 - [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（Node 模拟测试通过，见 [testing.md](testing.md)；dev 云函数仅验证 3 次非法输入均返回 `VALIDATION_FAILED`，含不存在日期且未建 Issue；成功/隐私拒绝/限流/幂等/内容安全/5xx pending 真实联调未执行，真实数据库事务与 TTL 未验证）
 - [ ] 自动审核工作流（`auto-review.yml`）与 `rollback-auto` 回退演练（已本地接入、单元测试通过；默认关闭未启用，未在远端演练）
-- [ ] 审核材料中说明：非官方玩家工具、无交易/无公开社区、数据来源与时效、纠错撤下入口
+- [x] 审核材料中说明：非官方玩家工具、无交易/无公开社区、数据来源与时效、纠错撤下入口（2026-12-28 核对实际审核包 `../arkmap-wechat-review-v0.3.2/审核素材.zip` 内 `审核备注.txt`：与本地同名文件 SHA-256 一致，载明非官方且与鹰角网络/明日方舟官方无关、不提供登录/账号体系/交易/支付/评论/私信/图片上传/用户主页、公开网页只读、数据来自公开来源与社区投稿且可能过期、目击不代表实时库存；纠错反馈与撤下入口在小程序“关于”页及 GitHub Issues，`miniprogram/pages/about/about.wxml`、`miniprogram/pages/sources/sources.wxml`、`review/index.html` 均有入口，线上 `https://github.com/shendeguize/arkmap/issues`、`/issues/new/choose` 及 Pages 页面只读核验 HTTP 200；仅确认审核材料文字准备，不代表微信已上传/提审/上架）
 - [x] 不使用官方 Logo、角色立绘、官方商品图作为图标或宣传素材（已核对：仓库唯一图片 `miniprogram/assets/marker.png` 与审核头像均由 `scripts/generate-map-icon.mjs` 纯几何生成；6 张实际审核截图及头像无官方素材，头像/截图尚未上传微信后台）
 - [ ] 隐私政策、用户协议、隐私保护指引与实际行为一致
 
