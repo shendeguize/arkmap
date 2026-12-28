@@ -18,13 +18,13 @@
 
 ## 当前数据（本次构建快照）
 
-以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本、生成时间与门店/目击/盒号统计请查看 `miniprogram/data/manifest.json` 及构建产物（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。当前客户端版本说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)（生产配置候选，待验证；当前数据以构建产物为准）；[docs/releases/v0.3.4.md](docs/releases/v0.3.4.md) 仅记录云函数打包修复（维护函数移至独立 `maintenance/` 目录，不改变已发客户端）。
+以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本、生成时间与门店/目击/盒号统计请查看 `miniprogram/data/manifest.json` 及构建产物（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。当前客户端版本说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)（生产配置候选，待验证；当前数据以构建产物为准）；[docs/releases/v0.3.4.md](docs/releases/v0.3.4.md) 仅记录云函数打包修复（维护函数移至独立 `maintenance/` 目录，不改变已发客户端）；[docs/releases/v0.3.5.md](docs/releases/v0.3.5.md) 记录 `submitStoreIssue` V2 双实例运行时与依赖更新的 `cloud-v0.3.5` 云函数只读源码包（生产尚未验收，不改变已发客户端）。
 
 - 上海门店记录：多来源印证门店进入正式地图（标记为“社区反馈（多来源）”或“已核实”）；单来源待核只进入社区协作台，等待补充第二独立来源；
 - 商品/盒号目击与通行认证盒号目录以 `data/`、`dist/`、`miniprogram/data/` 实际内容为准；城市包只包含可见门店及其目击；
 - 上海手工核实的公开证据 URL（不含查询参数；`check-links` 全部标记 `manual_review`，不自动抓取）清单见 [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md)；
 - 商场公告仅记录发布当日信息，不是实时库存，也不代表当前仍有货；微信公众号链接与微信小程序内容需手动复核；
-- **发布标签**：客户端 `v0.3.3` 已构建并创建 GitHub Release（仅含构建包；发布说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)）；另有本地归档的开发版上传记录（官方 CLI 上传成功、未提审；回执仅含包体积，不含版本号或审核状态），Actions 的 `upload-wechat-dev` 因 gate 未通过未运行。微信小程序尚未提审、尚未上架/正式发布；`v0.3.2` 等旧版本发布说明仅作历史记录。云函数 `cloud-vX.Y.Z`（如 `cloud-v0.3.4`）仅由只读工作流生成 Actions artifact，不创建 GitHub Release、不上传微信、不部署云函数；生产环境两函数 `getMapData`、`submitStoreIssue` 已部署 `cloud-v0.3.1` 产物，但验收（真实事务/TTL、环境变量、内容安全权限、投稿联调、真机）未完成，不等同可上线。`cloudfunctions/` 打包白名单仍严格仅含 `getMapData`、`submitStoreIssue` 两项，`cleanupExpiredSubmissionLimits` 维护函数位于独立 `maintenance/` 目录、不纳入云函数打包。生产 cbf V2 目前不支持 `cleanupExpiredSubmissionLimits` 依赖 `TRIGGER_SRC` 的定时清理，不能视为已自动清理；管理员人工处理见 [docs/runbook.md](docs/runbook.md)。
+- **发布标签**：客户端 `v0.3.3` 已构建并创建 GitHub Release（仅含构建包；发布说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)）；另有本地归档的开发版上传记录（官方 CLI 上传成功、未提审；回执仅含包体积，不含版本号或审核状态），Actions 的 `upload-wechat-dev` 因 gate 未通过未运行。微信小程序尚未提审、尚未上架/正式发布；`v0.3.2` 等旧版本发布说明仅作历史记录。云函数 `cloud-vX.Y.Z`（如 `cloud-v0.3.5`）仅由只读工作流生成 Actions artifact，不创建 GitHub Release、不上传微信、不部署云函数；生产环境两函数 `getMapData`、`submitStoreIssue` 已部署 `cloud-v0.3.1` 产物，但验收（真实事务/TTL、环境变量、内容安全权限、投稿联调、真机）未完成，不等同可上线。`cloudfunctions/` 打包白名单仍严格仅含 `getMapData`、`submitStoreIssue` 两项，`cleanupExpiredSubmissionLimits` 维护函数位于独立 `maintenance/` 目录、不纳入云函数打包。生产 cbf V2 目前不支持 `cleanupExpiredSubmissionLimits` 依赖 `TRIGGER_SRC` 的定时清理，不能视为已自动清理；管理员人工处理见 [docs/runbook.md](docs/runbook.md)。
 
 > 区分历史测试与当前构建：`docs/testing.md` 及本仓库历史记录中标注为 2026-12-27 等日期的门店/目击/盒号与详情检查数量（包括首版快照）均为当时的历史测试记录，不代表当前构建；当前口径以上述 `manifest.json` 与构建产物为准。本段不改动任何发布门禁或上线检查标记。
 
@@ -139,6 +139,7 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 ## 相关文档
 
 - [docs/setup.md](docs/setup.md) — 账号、云开发、GitHub Pages、Secrets 配置
+- [docs/releases/v0.3.5.md](docs/releases/v0.3.5.md) — v0.3.5 发布说明（submitStoreIssue V2 双实例运行时与依赖更新；仅 GitHub 云函数只读源码包，生产尚未验收、未部署、未上架）
 - [docs/releases/v0.3.4.md](docs/releases/v0.3.4.md) — v0.3.4 发布说明（维护函数移出 cloudfunctions/ 后的云函数打包修复；仅 GitHub 云函数只读源码包，未部署、未上架）
 - [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md) — v0.3.3 发布说明（生产配置候选，待验证；已构建 GitHub Release 包，开发版有本地上传记录，未提审、未上架/未正式发布）
 - [docs/releases/v0.3.2.md](docs/releases/v0.3.2.md) — v0.3.2 历史版本说明（仅 GitHub 发布包；微信小程序尚未上架）
