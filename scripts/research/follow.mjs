@@ -191,6 +191,79 @@ function buildGenericMerchPattern(term) {
   );
 }
 
+// 官网情报中心同时发布游戏内活动/卡池复刻（含虚拟商店补货）与线下商品复刻。
+// 仅凭“复刻”会误收纯游戏活动，因此结合标题/brief 上下文：出现游戏内活动语境
+// 且没有明确实体商品/线下语境时不命中；混合公告若含线下/周边等实体线索则保留。
+const OFFICIAL_GAME_ACTIVITY_CONTEXT = alternation([
+  '制作组通讯',
+  '活动预告',
+  '活动即将开启',
+  '活动开启',
+  '复刻活动',
+  '活动复刻',
+  '限时活动',
+  '限时寻访',
+  '寻访',
+  '卡池',
+  '抽卡',
+  '主线',
+  '剧情',
+  '关卡',
+  '作战',
+  '登录活动',
+  '签到',
+  '危机合约',
+  '集成战略',
+  '肉鸽',
+  '矢量突破',
+  '游戏内',
+  '游戏商店',
+  '虚拟商店',
+  '礼包',
+  '时装',
+  '皮肤',
+  '家具',
+  '模组',
+  'sidestory',
+  'side story',
+]);
+const OFFICIAL_PHYSICAL_MERCH_CONTEXT = alternation([
+  '周边',
+  '实体',
+  '线下',
+  '门店',
+  '快闪',
+  '到店',
+  '开售',
+  '发售',
+  '预售',
+  '再贩',
+  '再版',
+  '现货',
+  '到货',
+  '亚克力',
+  '挂件',
+  '盲盒',
+  '谷子',
+  '手办',
+  '模型',
+  '立牌',
+  '徽章',
+  '吧唧',
+  '毛绒',
+  '朝陇山',
+  '旗舰店',
+  '官方商城',
+  '通行认证',
+  '通行证',
+]);
+
+function buildRerunPattern() {
+  // 游戏内活动语境且没有实体商品/线下语境时拒绝；实体复刻与混合公告保留。
+  const notPureGameActivity = `^${NO_OTHER_IP}(?!(?=[\\s\\S]*(?:${OFFICIAL_GAME_ACTIVITY_CONTEXT}))(?![\\s\\S]*(?:${OFFICIAL_PHYSICAL_MERCH_CONTEXT})))`;
+  return new RegExp(`${notPureGameActivity}[\\s\\S]*复刻`);
+}
+
 // 仅硬编码可信端点；CLI 不接受任意 URL。
 export const OFFICIAL_ENDPOINTS = [
   {
@@ -201,7 +274,8 @@ export const OFFICIAL_ENDPOINTS = [
     timeoutMs: 8000,
     keywords: ['通行认证'],
     // 需要上下文约束的关键词：通行证(避免交通证件)、再贩/再版(避免无关图书再版)、
-    // 周边/盲盒等商品与活动词仅在无其他 IP 或带明日方舟上下文时命中。
+    // 复刻(区分游戏内活动复刻与线下商品复刻)、周边/盲盒等商品与活动词仅在无其他 IP
+    // 或带明日方舟上下文时命中。
     contextualKeywords: [
       { keyword: '线下', pattern: buildGenericMerchPattern('线下') },
       { keyword: '周边', pattern: buildGenericMerchPattern('周边') },
@@ -209,7 +283,7 @@ export const OFFICIAL_ENDPOINTS = [
       { keyword: '联动', pattern: buildGenericMerchPattern('联动') },
       { keyword: '门店', pattern: buildGenericMerchPattern('门店') },
       { keyword: '预售', pattern: buildGenericMerchPattern('预售') },
-      { keyword: '复刻', pattern: buildGenericMerchPattern('复刻') },
+      { keyword: '复刻', pattern: buildRerunPattern() },
       { keyword: '谷子', pattern: buildGenericMerchPattern('谷子') },
       { keyword: '谷店', pattern: buildGenericMerchPattern('谷店') },
       { keyword: '盲盒', pattern: buildGenericMerchPattern('盲盒') },

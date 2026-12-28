@@ -97,7 +97,11 @@ cp -R . "$tmp/arkmap"
   联动/门店/预售/复刻）筛选；另以带上下文别名补充“通行证+盒号”（如 44.0/54.0）
   及“再贩/再版”与明日方舟/通行认证/周边/盲盒/亚克力等上下文，周边/盲盒/亚克力/谷子/谷店
   仅在带明日方舟上下文或未出现其他 IP（原神、王者荣耀等）时命中，避免交通通行证、
-  其他 IP 周边或通行证、无关图书再版等泛匹配；已存在于 `data/` 的来源链接不重复产出；
+  其他 IP 周边或通行证、无关图书再版等泛匹配；“复刻”结合标题/brief 的抓取字段区分
+  纯游戏内活动复刻（如制作组通讯、活动预告、寻访/卡池、游戏内虚拟商店补货等）与
+  实体周边复刻：仅命中游戏内活动语境且缺少线下/周边/实体商品线索时不产出，
+  实体商品复刻及同时含线下线索的混合公告仍命中（不按文章 ID 或标题硬编码）；
+  已存在于 `data/` 的来源链接不重复产出；
   游标记录已见链接与标题哈希，标题变化标记 `title_changed`，新条目标记 `new`。
 - **6h 增量与 Actions cache 游标**：工作流每 6 小时运行一次（cron `30 */6 * * *`），
   `--min-interval-hours 6` 跳过 6 小时内已检查的来源；游标 `.follow-cursor/state.json`
@@ -138,8 +142,9 @@ node scripts/research/follow.mjs \
 ### 实测（2026-12-27，只读联网一次）
 
 - 官方端点 `https://ak.hypergryph.com/news`：HTTP 200（无重定向），页面标题“情报中心 - 明日方舟”，
-  内嵌 `LATEST.list` 可解析；`follow.mjs` 实测 `requests=1 candidates=2 changes=0 errors=0`，
-  候选示例 `https://ak.hypergryph.com/news/2804`（《明日方舟》制作组通讯#72期，2026-12-22，命中“复刻”）。
+  内嵌 `LATEST.list` 可解析；`follow.mjs` 实测 `requests=1 candidates=2 changes=0 errors=0`。
+  其中制作组通讯类公告（如 `https://ak.hypergryph.com/news/2804`《明日方舟》制作组通讯#72期）
+  与 SideStory 活动复刻预告因仅含游戏内活动/虚拟商店补货语境，已不再因“复刻”进入候选。
 - 常见 RSS 路径核验：`/rss.xml`、`/feed`、`/feed.xml` 均 404；`/news/rss` 为 307 重定向（已按策略拒绝）；
   `https://ak.hypergryph.com/robots.txt` 404。
 - 现有门店来源变化跟踪：`--no-official --max-store-urls 1` 实测 `requests=1 changes=1 errors=0`，

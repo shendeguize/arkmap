@@ -426,6 +426,74 @@ test('官方关键词别名带上下文：通行证盒号/再贩再版命中，�
   assert.deepEqual(match('普通公告'), []);
 });
 
+test('官方关键词：复刻区分纯游戏内活动与实体周边/混合公告，按真实 discovery 标题+brief 判定', async (t) => {
+  const endpoint = OFFICIAL_ENDPOINTS[0];
+  const match = (text) => matchKeywords(text, endpoint.keywords, endpoint.contextualKeywords);
+  // 反例：纯游戏内活动复刻（含虚拟商店补货）不得仅凭“复刻”命中
+  assert.deepEqual(
+    match('《明日方舟》制作组通讯#72期 本期通讯包含后续版本活动安排，复刻活动即将开启，游戏内商店补货'),
+    []
+  );
+  assert.deepEqual(
+    match('[活动预告]SideStory「未许之地」复刻即将开启 活动期间游戏内虚拟商店将开放限时补货与礼包'),
+    []
+  );
+  // 正例：实体周边复刻、混合公告、通行认证仍命中
+  assert.ok(match('朝陇山 线下门店 周边复刻 开售').includes('复刻'));
+  assert.ok(match('明日方舟 实体周边 复刻 现货到店').includes('复刻'));
+  assert.ok(match('《明日方舟》制作组通讯#72期 游戏内活动复刻，同步线下快闪店周边复刻').includes('复刻'));
+  assert.ok(match('通行认证 44.0 复刻 门店开售').includes('通行认证'));
+
+  // 按真实 discovery 内嵌 LATEST.list 格式跑完整发现流程
+  const root = makeDiscoverRoot(t);
+  const html = officialHtml([
+    {
+      cid: '2804',
+      title: '《明日方舟》制作组通讯#72期',
+      displayTime: 1796184000,
+      brief: '本期制作组通讯包含后续版本活动安排，复刻活动即将开启，游戏内商店补货。',
+    },
+    {
+      cid: '4912',
+      title: '[活动预告]SideStory「未许之地」复刻即将开启',
+      displayTime: 1796185000,
+      brief: '活动期间游戏内虚拟商店将开放限时补货，完成关卡可获得奖励。',
+    },
+    {
+      cid: '5001',
+      title: '朝陇山 线下门店 周边复刻 即将开售',
+      displayTime: 1796186000,
+      brief: '实体周边复刻，到店现货。',
+    },
+    {
+      cid: '5002',
+      title: '《明日方舟》制作组通讯#73期',
+      displayTime: 1796187000,
+      brief: '游戏内活动复刻，同步线下快闪店周边复刻。',
+    },
+    {
+      cid: '5003',
+      title: '通行认证 56.0 线下门店开售',
+      displayTime: 1796188000,
+      brief: '快闪活动',
+    },
+  ]);
+  const report = await runDiscovery({
+    root,
+    cursorPath: path.join(root, '.follow-cursor/state.json'),
+    fetchImpl: async () => mockResponse({ status: 200, body: html }),
+    minIntervalMs: 0,
+    maxStoreUrls: 0,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  const urls = report.candidates.map((c) => c.url).sort();
+  assert.deepEqual(urls, [
+    'https://ak.hypergryph.com/news/5001',
+    'https://ak.hypergryph.com/news/5002',
+    'https://ak.hypergryph.com/news/5003',
+  ]);
+});
+
 test('fetchPublicPage：禁止重定向、拒绝非 200/超时/超限，正常响应返回哈希', async () => {
   const redirect = await fetchPublicPage('https://ak.hypergryph.com/news', {
     fetchImpl: async () => mockResponse({ status: 302, body: '' }),
