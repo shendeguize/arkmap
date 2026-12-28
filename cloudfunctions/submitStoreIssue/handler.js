@@ -10,10 +10,48 @@ const RECORD_TTL_MS = 7 * 86400000;
 const MAX_TX_ATTEMPTS = 10;
 const LEGACY_OPENID_SALT = 'arkmap-local-salt';
 const DEFAULT_GITHUB_REPO = 'shendeguize/arkmap';
+const MSG_SEC_CHECK_VERSION = 2;
+// 3：论坛类公开投稿场景。
+const MSG_SEC_CHECK_SCENE = 3;
+const MSG_SEC_CHECK_MAX_CONTENT_LENGTH = 2500;
+const MSG_SEC_CHECK_RISK_CODE = 87014;
+// 日志只允许输出固定白名单内的数字错误码，禁止记录原始错误消息、响应或投稿内容。
+const LOGGABLE_SECURITY_ERROR_CODES = new Set([
+  -1, 40001, 40003, 40013, 40014, 40164, 41001, 41002, 42001, 45009, 45011, 47001, 48001,
+  61007, 87014,
+]);
 
 class UserFacingError extends Error {}
 // 明确确定请求未发送到 GitHub（如配置缺失、429 重试耗尽），可安全释放预占。
 class DefinitelyUnsentError extends Error {}
+
+function readErrorCode(value) {
+  if (!value || typeof value !== 'object') return undefined;
+  if (value.errCode !== undefined && value.errCode !== null) return value.errCode;
+  if (value.errcode !== undefined && value.errcode !== null) return value.errcode;
+  return undefined;
+}
+
+function normalizeErrorCode(value) {
+  if (typeof value === 'number' && Number.isInteger(value)) return value;
+  if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) {
+    const code = Number(value.trim());
+    if (Number.isSafeInteger(code)) return code;
+  }
+  return null;
+}
+
+function safeLogErrorCode(value) {
+  const code = normalizeErrorCode(value);
+  return code !== null && LOGGABLE_SECURITY_ERROR_CODES.has(code) ? code : null;
+}
+
+function createSecurityError(message, rawCode) {
+  const err = new UserFacingError(message);
+  const logCode = safeLogErrorCode(rawCode);
+  if (logCode !== null) err.logCode = logCode;
+  return err;
+}
 
 function isTransactionConflict(err) {
   const code = String((err && (err.errCode !== undefined ? err.errCode : err.code)) || '');
@@ -94,20 +132,39 @@ function createHandler(deps) {
   }
 
   async function checkContentSecurity(text, openid) {
+    const payload = {
+      content: String(text || '').slice(0, MSG_SEC_CHECK_MAX_CONTENT_LENGTH),
+      version: MSG_SEC_CHECK_VERSION,
+      scene: MSG_SEC_CHECK_SCENE,
+    };
+    if (openid) payload.openid = openid;
     let res;
     try {
-      const payload = { content: String(text || '').slice(0, 2500) };
-      if (openid) payload.openid = openid;
       res = await cloud.openapi.security.msgSecCheck(payload);
     } catch (err) {
-      throw new UserFacingError('内容安全检测暂不可用，请稍后重试');
+      const rawCode = readErrorCode(err);
+      const code = normalizeErrorCode(rawCode);
+      if (code === MSG_SEC_CHECK_RISK_CODE) {
+        throw createSecurityError('内容安全检测未通过', rawCode);
+      }
+      throw createSecurityError('内容安全检测暂不可用，请稍后重试', rawCode);
     }
-    const suggest = res && res.result && res.result.suggest;
-    if ((res && res.errCode === 87014) || suggest === 'risky' || suggest === 'review') {
-      throw new UserFacingError('内容安全检测未通过');
+    const rawCode = readErrorCode(res);
+    const code = normalizeErrorCode(rawCode);
+    const result =
+      res && typeof res === 'object' && res.result && typeof res.result === 'object'
+        ? res.result
+        : null;
+    const suggest = result ? result.suggest : undefined;
+    if (code === MSG_SEC_CHECK_RISK_CODE || suggest === 'risky' || suggest === 'review') {
+      throw createSecurityError('内容安全检测未通过', rawCode);
     }
-    if (!res || res.errCode !== 0 || !res.result) {
-      throw new UserFacingError('内容安全检测暂不可用，请稍后重试');
+    if (!res || code !== 0 || !result) {
+      throw createSecurityError('内容安全检测暂不可用，请稍后重试', rawCode);
+    }
+    // v2 严格要求 pass；其他或缺失的 suggest 一律 fail-closed。
+    if (suggest !== 'pass') {
+      throw createSecurityError('内容安全检测暂不可用，请稍后重试', rawCode);
     }
   }
 
@@ -246,7 +303,10 @@ function createHandler(deps) {
         let category = 'internal';
         if (err instanceof UserFacingError) category = 'user_facing';
         else if (err instanceof DefinitelyUnsentError) category = 'unsent';
-        logger.error(`submitStoreIssue failure: ${category}`);
+        const logCode = safeLogErrorCode(err && err.logCode);
+        logger.error(
+          `submitStoreIssue failure: ${category}${logCode === null ? '' : ` code=${logCode}`}`
+        );
       }
       const isUserFacing = err instanceof UserFacingError;
       return {

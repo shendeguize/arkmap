@@ -389,7 +389,7 @@ test('云函数：内容安全接口返回 review 时拒绝创建 Issue', async 
   assert.equal(calls.length, 0);
 });
 
-test('云函数：内容安全检查携带 OpenID 且截断过长文本', async () => {
+test('云函数：内容安全检查携带 OpenID、v2 版本与论坛场景且截断过长文本', async () => {
   let passed = null;
   const { handler } = makeHarness({
     securityHandler: async (payload) => {
@@ -399,8 +399,172 @@ test('云函数：内容安全检查携带 OpenID 且截断过长文本', async 
   });
   await handler.main(baseEvent({ notes: 'x'.repeat(900) }));
   assert.equal(passed.openid, 'test-openid');
+  assert.equal(passed.version, 2);
+  assert.equal(passed.scene, 3);
   assert.ok(passed.content.length <= 2500);
   assert.ok(passed.content.includes('x'.repeat(900)));
+});
+
+test('云函数：msgSecCheck v2 返回 pass 时正常创建 Issue', async () => {
+  let passed = null;
+  const { handler, calls } = makeHarness({
+    securityHandler: async (payload) => {
+      passed = payload;
+      return { errCode: 0, result: { suggest: 'pass' } };
+    },
+  });
+  const res = await handler.main(baseEvent());
+  assert.equal(res.ok, true);
+  assert.equal(res.issue_number, 42);
+  assert.equal(passed.version, 2);
+  assert.equal(passed.scene, 3);
+  assert.equal(passed.openid, 'test-openid');
+  assert.equal(calls.length, 1);
+});
+
+test('云函数：msgSecCheck v2 返回 risky 时拒绝创建 Issue', async () => {
+  const { handler, calls } = makeHarness({
+    securityResponse: { errCode: 0, result: { suggest: 'risky' } },
+  });
+  const res = await handler.main(baseEvent());
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'INTERNAL_ERROR');
+  assert.match(res.message, /内容安全检测未通过/);
+  assert.equal(calls.length, 0);
+});
+
+test('云函数：msgSecCheck v2 结果缺失或非 pass 时 fail-closed，不创建 Issue/不预占', async () => {
+  for (const securityResponse of [
+    undefined,
+    null,
+    {},
+    { errCode: 0 },
+    { errCode: 0, result: null },
+    { errCode: 0, result: {} },
+    { errCode: 0, result: { suggest: '' } },
+    { errCode: 0, result: { suggest: 'unknown' } },
+    { errCode: 0, result: 'pass' },
+  ]) {
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      securityHandler: async () => securityResponse,
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false, JSON.stringify(securityResponse));
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.match(res.message, /内容安全检测暂不可用/);
+    assert.equal(harness.calls.length, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.equal(db._snapshot('submission_limits').size, 0);
+  }
+});
+
+test('云函数：msgSecCheck 兼容 SDK snake_case 成功响应结构', async () => {
+  let passed = null;
+  const { handler, calls } = makeHarness({
+    securityHandler: async (payload) => {
+      passed = payload;
+      return { errcode: 0, result: { suggest: 'pass' } };
+    },
+  });
+  const res = await handler.main(baseEvent());
+  assert.equal(res.ok, true);
+  assert.equal(passed.version, 2);
+  assert.equal(passed.scene, 3);
+  assert.equal(calls.length, 1);
+});
+
+test('云函数：msgSecCheck 参数异常（抛错携带 40003/47001）时 fail-closed 且日志仅输出白名单数字错误码', async () => {
+  for (const errCode of [40003, 47001]) {
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      env: { ARKMAP_SILENT_ERRORS: '0' },
+      securityHandler: async () => {
+        const err = new Error('sensitive-param-error raw response body');
+        err.errCode = errCode;
+        err.errMsg = err.message;
+        throw err;
+      },
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.match(res.message, /内容安全检测暂不可用/);
+    assert.equal(harness.calls.length, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.deepEqual(harness.logs, [`submitStoreIssue failure: user_facing code=${errCode}`]);
+    const logged = harness.logs.join('\n');
+    assert.ok(!logged.includes('sensitive-param-error'));
+    assert.ok(!logged.includes('raw response body'));
+  }
+});
+
+test('云函数：msgSecCheck 权限异常（48001/40164）时 fail-closed 且仅输出白名单数字错误码', async () => {
+  for (const errCode of [48001, 40164]) {
+    const db = makeDb();
+    const harness = makeHarness({
+      db,
+      env: { ARKMAP_SILENT_ERRORS: '0' },
+      securityHandler: async () => {
+        const err = new Error('api unauthorized secret-detail');
+        err.errCode = errCode;
+        err.errMsg = err.message;
+        throw err;
+      },
+    });
+    const res = await harness.handler.main(baseEvent());
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'INTERNAL_ERROR');
+    assert.match(res.message, /内容安全检测暂不可用/);
+    assert.equal(harness.calls.length, 0);
+    assert.equal(db._stats.transactions, 0);
+    assert.deepEqual(harness.logs, [`submitStoreIssue failure: user_facing code=${errCode}`]);
+    assert.ok(!harness.logs.join('\n').includes('secret-detail'));
+  }
+});
+
+test('云函数：msgSecCheck 未知错误码或敏感错误消息不被写入日志', async () => {
+  const harness = makeHarness({
+    env: { ARKMAP_SILENT_ERRORS: '0' },
+    securityHandler: async () => {
+      const err = new Error('openid=oSensitiveOpenIdValue123 content=敏感投稿');
+      err.errCode = 999999;
+      err.errMsg = err.message;
+      throw err;
+    },
+  });
+  const res = await harness.handler.main(baseEvent());
+  assert.equal(res.ok, false);
+  assert.match(res.message, /内容安全检测暂不可用/);
+  assert.deepEqual(harness.logs, ['submitStoreIssue failure: user_facing']);
+  const logged = harness.logs.join('\n');
+  assert.ok(!logged.includes('oSensitiveOpenIdValue123'));
+  assert.ok(!logged.includes('敏感投稿'));
+  assert.ok(!logged.includes('999999'));
+});
+
+test('云函数：内容安全返回 87014 时仍判定未通过且不创建 Issue', async () => {
+  const risktResponse = makeHarness({
+    securityResponse: { errCode: 87014, result: { suggest: 'risky' } },
+  });
+  const resA = await risktResponse.handler.main(baseEvent());
+  assert.equal(resA.ok, false);
+  assert.match(resA.message, /内容安全检测未通过/);
+  assert.equal(risktResponse.calls.length, 0);
+
+  const thrownRisk = makeHarness({
+    securityHandler: async () => {
+      const err = new Error('risky');
+      err.errCode = 87014;
+      throw err;
+    },
+  });
+  const resB = await thrownRisk.handler.main(baseEvent());
+  assert.equal(resB.ok, false);
+  assert.match(resB.message, /内容安全检测未通过/);
+  assert.equal(thrownRisk.calls.length, 0);
 });
 
 test('云函数：限流数据库异常时拒绝提交，不创建 Issue', async () => {
