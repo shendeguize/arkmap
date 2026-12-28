@@ -383,6 +383,28 @@ test('cloud-package：拒绝禁止文件、私钥内容、软链、非白名单�
     /未配置打包项/
   );
 
+  // 独立 maintenance 目录不纳入 cloud-v* 打包，也不得被误当作 cloudfunctions 未配置项。
+  const maintenanceRepo = makeRepo(t);
+  writeFile(path.join(maintenanceRepo, 'maintenance/cleanupExpiredSubmissionLimits/index.js'), 'exports.main = () => {};\n');
+  git(maintenanceRepo, ['add', '-A']);
+  git(maintenanceRepo, ['commit', '-q', '-m', 'maintenance-div']);
+  git(maintenanceRepo, ['tag', '-f', 'cloud-v0.3.2']);
+  git(maintenanceRepo, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+  const maintenanceOut = packageCloudFunctions({
+    root: maintenanceRepo,
+    tag: 'cloud-v0.3.2',
+    outDir: path.join(maintenanceRepo, 'out-maintenance'),
+  });
+  assert.deepEqual(
+    maintenanceOut.manifest.functions.map((fn) => fn.name).sort(),
+    ['getMapData', 'submitStoreIssue']
+  );
+  assert.ok(
+    !maintenanceOut.manifest.functions.some((fn) =>
+      fn.files.some((file) => file.path.includes('cleanupExpiredSubmissionLimits'))
+    )
+  );
+
   const badMainRepo = makeRepo(t);
   writeJson(path.join(badMainRepo, 'cloudfunctions/getMapData/package.json'), {
     name: 'get-map-data',
@@ -454,4 +476,5 @@ test('cloud-package：工作流仅标签触发、最小只读权限、无上传/
 
   const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
   assert.match(ci, /paths:\n(?:.*\n)*?\s+- "cloudfunctions\/\*\*"/);
+  assert.match(ci, /paths:\n(?:.*\n)*?\s+- "maintenance\/\*\*"/);
 });

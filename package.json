@@ -1,6 +1,6 @@
 {
   "name": "arkmap",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "description": "明日方舟非官方玩家共建谷店地图：数据、自动化与微信小程序",

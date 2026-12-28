@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CF_ROOT = path.join(ROOT, 'cloudfunctions', 'cleanupExpiredSubmissionLimits');
+const CF_ROOT = path.join(ROOT, 'maintenance', 'cleanupExpiredSubmissionLimits');
 const cleanup = require(path.join(CF_ROOT, 'cleanup.js'));
 
 const NOW = new Date('2026-12-28T12:00:00Z');

@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/**"
       - "cloudfunctions/**"
+      - "maintenance/**"
       - "cmd/**"
       - "internal/**"
       - "go.mod"
