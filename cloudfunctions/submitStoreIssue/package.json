@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "^2.6.3"
+    "@cloudbase/node-sdk": "4.2.4",
+    "wx-server-sdk": "5.0.1-beta.2"
   }
 }
