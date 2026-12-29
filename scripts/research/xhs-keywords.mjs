@@ -96,6 +96,69 @@ function findPublishedMatch(lead, published) {
   return matched.length > 0 ? matched : null;
 }
 
+// 标准无参小红书笔记链接 → 统一 source_key（xhs:<24位小写十六进制>）；带参/短链/非标准链接返回 null。
+// 与 source-follow 的人工核验链接口径一致，但本脚本保持隔离、不导入该模块。
+function canonicalXhsSourceKey(value) {
+  const raw = String(value || '').trim();
+  if (!raw || raw.includes('?') || raw.includes('#')) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:') return null;
+    if (u.username || u.password) return null;
+    if (u.hostname.toLowerCase() !== 'www.xiaohongshu.com') return null;
+    const m = u.pathname.replace(/\/+$/, '').match(/^\/explore\/([0-9a-fA-F]{24})$/);
+    return m ? `xhs:${m[1].toLowerCase()}` : null;
+  } catch {
+    return null;
+  }
+}
+
+// 无参标准化 source_key：`xhs:<24位十六进制>`（大写/空白归一）；其他自定义来源键原样返回，不吞并未知格式。
+export function normalizeSourceKey(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const m = raw.match(/^xhs:([0-9a-fA-F]{24})$/i);
+  if (m) return `xhs:${m[1].toLowerCase()}`;
+  return raw;
+}
+
+// 线索的统一来源键：若给出 note_url/url，必须以无参标准小红书链接为准（其他域名/带参/短链不匹配）；
+// 未给链接时才回退到显式 source_key，并统一做无参标准化。
+function leadSourceKey(lead) {
+  const rawUrl = lead?.note_url || lead?.url;
+  if (rawUrl) return canonicalXhsSourceKey(rawUrl);
+  return normalizeSourceKey(lead?.source_key);
+}
+
+// 门店资料中已引用的小红书笔记：读取 data/stores 的 sources[].url（受控结构）与 notes 中的标准无参链接。
+// 仅用于提示「同店已引用」，不视为已收观测，也不涉及网页/正文内容。
+export function loadStoreReferencedSources(root = DEFAULT_ROOT) {
+  const stores = loadStores(root);
+  const out = [];
+  const urlsInNotes = (text) =>
+    (String(text || '').match(/https?:\/\/[^\s<>"'）)】]+/gi) || []).map((u) => u.replace(/[。，；;,.!?！？、]+$/, ''));
+  for (const store of stores) {
+    const seen = new Set();
+    const add = (raw) => {
+      const key = canonicalXhsSourceKey(raw);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push({ store_id: store.id || null, source_key: key });
+    };
+    for (const src of store.sources || []) {
+      if (typeof src?.url === 'string') add(src.url);
+    }
+    for (const raw of urlsInNotes(store.notes)) add(raw);
+  }
+  return out;
+}
+
+function findStoreReferencedMatch(lead, storeReferenced) {
+  const key = leadSourceKey(lead);
+  if (!key) return [];
+  return (storeReferenced || []).filter((s) => normalizeSourceKey(s.source_key) === key);
+}
+
 // ---- 归一与脱敏 ----
 export function normalizeQuery(value) {
   return String(value || '')
@@ -550,7 +613,9 @@ export function analyzeLead(lead, options = {}) {
   const config = options.config || loadKeywordConfig();
   const stores = options.stores || [];
   const published = options.publishedObservations || [];
+  const storeReferenced = options.storeReferencedSources || [];
   const publishedMatch = findPublishedMatch(lead, published);
+  const storeReferencedMatch = findStoreReferencedMatch(lead, storeReferenced);
   const { text: cleaned, risks } = sanitizeText(lead?.text || '');
   const kind = lead?.kind || 'player';
   const reasons = [];
@@ -682,8 +747,28 @@ export function analyzeLead(lead, options = {}) {
   if (nonMerch.length > 0 && !arkContext) verifyReasons.push('non_merch_context');
   if (!hasAnchor && verifyReasons.length === 0) verifyReasons.push('no_arknights_anchor');
 
-  // 去重原因编码。
+  // 去重原因编码：已收观测（精确历史目击）优先，其次区分「同店已引用但尚未成观测」。
+  // 跨分店引用、多店同帖均不归并吞掉，仍保留原核查理由与人工复核入口。
   if (publishedMatch) verifyReasons.push('already_recorded');
+  let storeSourceReferenced = false;
+  let storeReferenceOtherBranch = false;
+  let storeReferenceMultiStore = false;
+  let storeReferencedStoreIds = [];
+  if (!publishedMatch && storeReferencedMatch.length > 0) {
+    storeReferencedStoreIds = [...new Set(storeReferencedMatch.map((s) => s.store_id).filter(Boolean))];
+    const resolvedIds = uniqueBy(storeMatches.map((s) => s.id), (x) => x);
+    const referencedHere = storeReferencedStoreIds.some((id) => resolvedIds.includes(id));
+    if (resolvedIds.length === 1 && referencedHere) {
+      storeSourceReferenced = true;
+      verifyReasons.push('store_source_referenced');
+    } else if (resolvedIds.length > 1 && referencedHere) {
+      storeReferenceMultiStore = true;
+      verifyReasons.push('store_reference_multiple_stores');
+    } else {
+      storeReferenceOtherBranch = true;
+      verifyReasons.push('store_reference_other_store');
+    }
+  }
   const allReasons = [...new Set([...excludeReasons, ...verifyReasons])];
   let decision = 'candidate';
   if (excludeReasons.length > 0) decision = 'exclude';
@@ -706,7 +791,11 @@ export function analyzeLead(lead, options = {}) {
   const summaryParts = [
     alreadyRecorded
       ? '已收录（待复核，不重复投稿）'
-      : decision === 'candidate'
+      : storeSourceReferenced
+        ? '门店资料已引用（待复核，未成观测，不按全新线索）'
+        : storeReferenceMultiStore
+          ? '门店资料已引用且多店提及（待复核，不按全新线索）'
+          : decision === 'candidate'
         ? '候选（待人工核查）'
         : decision === 'verify'
           ? '需核查'
@@ -721,7 +810,13 @@ export function analyzeLead(lead, options = {}) {
 
   const nextStep = alreadyRecorded
     ? '已发布于公开数据来源：不重复投稿，仅在新日期/新盒号时人工复核并另立线索。'
-    : nextStepByDecision[decision];
+    : storeSourceReferenced
+      ? '同一门店资料已引用该笔记，但未收为公开观测：不作为全新线索，不重复投稿；仅在新观测事实时人工复核。'
+      : storeReferenceMultiStore
+        ? '该笔记已见于其中一家门店资料，但同帖涉及多店：不归并为单店已用，需人工核对归属与独立性。'
+        : storeReferenceOtherBranch
+          ? '该笔记已见于其他门店资料：不与当前分店混同，需人工核对是否另店引用或跨店误写。'
+          : nextStepByDecision[decision];
   return {
     decision,
     inventory_claim: 'none',
@@ -731,9 +826,12 @@ export function analyzeLead(lead, options = {}) {
     next_step: nextStep,
     reasons: allReasons,
     already_recorded: alreadyRecorded,
+    store_source_referenced: storeSourceReferenced,
     evidence: {
       published_observation_ids: alreadyRecorded ? publishedMatch.map((p) => p.id).filter(Boolean) : [],
       published_store_ids: alreadyRecorded ? [...new Set(publishedMatch.map((p) => p.store_id).filter(Boolean))] : [],
+      store_referenced_store_ids:
+        storeSourceReferenced || storeReferenceOtherBranch || storeReferenceMultiStore ? storeReferencedStoreIds : [],
       matched_terms: matchedTerms,
       box_nos: boxes.map((b) => b.box_no),
       boxes_in_catalog: boxes.filter((b) => b.in_catalog).map((b) => b.box_no),
@@ -752,12 +850,13 @@ export function analyzeBatch(leads, options = {}) {
   const config = options.config || loadKeywordConfig();
   const stores = options.stores || [];
   const publishedObservations = options.publishedObservations || [];
+  const storeReferencedSources = options.storeReferencedSources || [];
   const results = [];
   const seenSourceFacts = new Map();
   for (const lead of leads || []) {
-    const result = analyzeLead(lead, { config, stores, publishedObservations });
-    // 同来源（source_key）+ 同门店/盒号/日期事实的后续条目降级为核查。
-    const sourceKey = lead?.source_key ? String(lead.source_key) : null;
+    const result = analyzeLead(lead, { config, stores, publishedObservations, storeReferencedSources });
+    // 同来源（统一无参标准化 source_key）+ 同门店/盒号/日期事实的后续条目降级为核查。
+    const sourceKey = normalizeSourceKey(lead?.source_key);
     if (sourceKey) {
       const factKey = `${sourceKey}|${result.evidence.stores.map((s) => s.id).join(',')}|${result.evidence.box_nos.join(',')}|${lead?.observed_at || ''}`;
       if (seenSourceFacts.has(factKey)) {
@@ -776,16 +875,18 @@ export function analyzeBatch(leads, options = {}) {
       next_step: result.next_step,
       inventory_claim: result.inventory_claim,
       already_recorded: result.already_recorded,
+      store_source_referenced: result.store_source_referenced,
       evidence: result.evidence,
     });
   }
   const counts = {
     total: results.length,
     candidate: results.filter((r) => r.decision === 'candidate').length,
-    new_candidate: results.filter((r) => r.decision === 'candidate' && !r.already_recorded).length,
+    new_candidate: results.filter((r) => r.decision === 'candidate' && !r.already_recorded && !r.store_source_referenced).length,
     verify: results.filter((r) => r.decision === 'verify').length,
     exclude: results.filter((r) => r.decision === 'exclude').length,
     already_recorded: results.filter((r) => r.already_recorded).length,
+    store_source_referenced: results.filter((r) => r.store_source_referenced).length,
   };
   return { mode: 'offline', synthetic: (leads || []).every((l) => l?.synthetic === true), counts, results };
 }
@@ -910,7 +1011,12 @@ function main() {
     const leads = args.samples
       ? (config.samples || []).map((l) => ({ ...l, synthetic: true }))
       : readLeads(args.input, args.kind);
-    report = analyzeBatch(leads, { config, stores, publishedObservations: loadPublishedSources(DEFAULT_ROOT) });
+    report = analyzeBatch(leads, {
+      config,
+      stores,
+      publishedObservations: loadPublishedSources(DEFAULT_ROOT),
+      storeReferencedSources: loadStoreReferencedSources(DEFAULT_ROOT),
+    });
     console.error(
       `xhs-keywords analyze: total=${report.counts.total} candidate=${report.counts.candidate} verify=${report.counts.verify} exclude=${report.counts.exclude}`
     );

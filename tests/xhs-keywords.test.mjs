@@ -12,8 +12,12 @@ import {
   buildRecheckQueue,
   dedupeQueries,
   loadKeywordConfig,
+  loadPublishedSources,
+  loadStoreReferencedSources,
   loadStores,
   normalizeQuery,
+  normalizeSourceKey,
+  normalizeSourceUrl,
   resolvePlace,
 } from '../scripts/research/xhs-keywords.mjs';
 
@@ -943,4 +947,147 @@ test('受控合成 fixture：已发布门店不等于历史目击已入库，仅
   assert.deepEqual(recorded.evidence.published_observation_ids, ['obs-fixture-001']);
   assert.deepEqual(recorded.evidence.published_store_ids, ['store-sh-056']);
   assert.equal(JSON.stringify(recorded).includes(fixtureUrl), false);
+});
+
+test('门店资料已引用与已收观测区分：统一无参 source_key，同店引用提示但不吞掉边界', () => {
+  const storeStores = [
+    { id: 'fx-store-a', name: '示例店（百联ZX创趣场店）', mall: '百联ZX创趣场' },
+    { id: 'fx-store-b', name: '示例店（百联ZX造趣场店）', mall: '百联ZX造趣场' },
+  ];
+  const cfg = {
+    places: [
+      { id: 'bailian-zx', type: 'mall', canonical: '百联ZX创趣场', aliases: ['百联ZX创趣场'], district: 'd1', stores: ['fx-store-a'] },
+      { id: 'wujiaochang-zaoqu', type: 'mall', canonical: '五角场造趣场', aliases: ['百联ZX造趣场', '造趣场'], district: 'd2', stores: ['fx-store-b'] },
+    ],
+    context: { arknights: ['明日方舟', '方舟'], otherIp: [], nonMerch: [], weakTerms: ['通行证'] },
+    terms: [{ id: 'product', terms: ['到货'] }],
+    boxes: { nos: ['54.0'], extra: [] },
+    intents: { negative: [], ask: [], crossCity: [] },
+  };
+  const noteUrl = 'https://www.xiaohongshu.com/explore/abcdefabcdefabcdefabcdef';
+  const otherUrl = 'https://www.xiaohongshu.com/explore/abcdefabcdefabcdefabcde0';
+  const referenced = [{ store_id: 'fx-store-a', source_key: 'xhs:abcdefabcdefabcdefabcdef' }];
+  const mk = (text, over = {}) => ({ kind: 'announcement', observed_at: '2026-12-20', note_url: noteUrl, text, ...over });
+  const sameStoreText = '上海 百联ZX创趣场 示例店 明日方舟 通行证 54.0 到货';
+
+  // 同店已引用、未收观测：降为待核，标 store_source_referenced，不标 already_recorded。
+  const same = analyzeLead(mk(sameStoreText), { config: cfg, stores: storeStores, storeReferencedSources: referenced });
+  assert.equal(same.decision, 'verify');
+  assert.equal(same.already_recorded, false);
+  assert.equal(same.store_source_referenced, true);
+  assert.ok(same.reasons.includes('store_source_referenced'));
+  assert.ok(!same.reasons.includes('already_recorded'));
+  assert.deepEqual(same.evidence.store_referenced_store_ids, ['fx-store-a']);
+  assert.equal(same.summary.includes('门店资料已引用'), true);
+
+  // 同一门店精确已收观测：仍优先 already_recorded，不重复提示门店引用。
+  const recorded = analyzeLead(mk(sameStoreText), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+    publishedObservations: [{ id: 'obs-fx-1', store_id: 'fx-store-a', observed_at: '2026-12-20', source_url: noteUrl }],
+  });
+  assert.equal(recorded.already_recorded, true);
+  assert.equal(recorded.store_source_referenced, false);
+  assert.ok(recorded.reasons.includes('already_recorded'));
+  assert.ok(!recorded.reasons.includes('store_source_referenced'));
+
+  // 另一分店、不同 note id、带参链接、未知域名：均不吞掉，保留人工复核。
+  const otherBranch = analyzeLead(mk('上海 五角场 百联ZX造趣场 示例店 明日方舟 通行证 54.0 到货'), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(otherBranch.decision, 'verify');
+  assert.equal(otherBranch.store_source_referenced, false);
+  assert.ok(otherBranch.reasons.includes('store_reference_other_store'));
+  assert.deepEqual(otherBranch.evidence.store_referenced_store_ids, ['fx-store-a']);
+
+  const differentNote = analyzeLead(mk(sameStoreText, { note_url: otherUrl }), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(differentNote.decision, 'candidate');
+  assert.equal(differentNote.store_source_referenced, false);
+  assert.ok(!differentNote.reasons.includes('store_source_referenced'));
+
+  const withParams = analyzeLead(mk(sameStoreText, { note_url: `${noteUrl}?xsec_token=fixture` }), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(withParams.decision, 'candidate');
+  assert.equal(withParams.store_source_referenced, false);
+
+  const unknownHost = analyzeLead(mk(sameStoreText, { note_url: 'https://example.invalid/note/abc' }), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(unknownHost.decision, 'candidate');
+  assert.equal(unknownHost.store_source_referenced, false);
+
+  // 多店同帖：不归并为单店已用，仍保留多店核查理由。
+  const multiStore = analyzeLead(mk('上海 百联ZX创趣场 示例店 百联ZX造趣场 示例店 明日方舟 通行证 54.0 到货'), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(multiStore.decision, 'verify');
+  assert.equal(multiStore.store_source_referenced, false);
+  assert.ok(multiStore.reasons.includes('store_reference_multiple_stores'));
+
+  // 无 note_url 时以显式 source_key 归一（大小写/空白）匹配。
+  const byKey = analyzeLead(mk(sameStoreText, { note_url: undefined, source_key: ' XHS:ABCDEFABCDEFABCDEFABCDEF ' }), {
+    config: cfg,
+    stores: storeStores,
+    storeReferencedSources: referenced,
+  });
+  assert.equal(byKey.store_source_referenced, true);
+
+  // 统一无参标准化函数：仅标准化 xhs 键，其他自定义键原样保留。
+  assert.equal(normalizeSourceKey(' XHS:ABCDEFABCDEFABCDEFABCDEF '), 'xhs:abcdefabcdefabcdefabcdef');
+  assert.equal(normalizeSourceKey('store-announcement-2026-12-20'), 'store-announcement-2026-12-20');
+  assert.equal(normalizeSourceKey(''), null);
+  assert.equal(normalizeSourceUrl(noteUrl), 'https://www.xiaohongshu.com/explore/abcdefabcdefabcdefabcdef');
+
+  // 批内计数保留历史语义：store_source_referenced 不计入 new_candidate；同来源仍按标准化 source_key 去重。
+  const batch = analyzeBatch(
+    [
+      mk(sameStoreText, { source_key: 'XHS:ABCDEFABCDEFABCDEFABCDEF' }),
+      mk(sameStoreText, { source_key: 'xhs:abcdefabcdefabcdefabcdef' }),
+    ],
+    { config: cfg, stores: storeStores, storeReferencedSources: referenced }
+  );
+  assert.equal(batch.results[0].decision, 'verify');
+  assert.equal(batch.counts.candidate, 0);
+  assert.equal(batch.counts.new_candidate, 0);
+  assert.equal(batch.counts.store_source_referenced, 2);
+  assert.ok(batch.results[1].reasons.includes('same_source_duplicate'));
+
+  // 读取公开数据：现有门店资料中的标准无参小红书链接可被识别，且不返回正文/URL。
+  const realRefs = loadStoreReferencedSources(ROOT);
+  assert.ok(realRefs.length > 0);
+  assert.ok(realRefs.every((r) => /^xhs:[0-9a-f]{24}$/.test(r.source_key) && !r.source_key.includes('http')));
+  const realObs = loadPublishedSources(ROOT);
+  assert.ok(Array.isArray(realObs));
+  // 已收观测的链接集合是门店引用集合的子集或交集按精确键判断，不越权吞并：同一笔记若已收观测则标 already_recorded。
+  const obsKey = realObs[0]?.source_url ? normalizeSourceUrl(realObs[0].source_url) : null;
+  if (obsKey && realObs[0].source_url.includes('xiaohongshu.com')) {
+    const leadObs = {
+      kind: 'announcement',
+      observed_at: '2026-12-20',
+      note_url: realObs[0].source_url,
+      source_key: `xhs:${obsKey.split('/').pop()}`,
+      text: '上海 百联ZX创趣场 AKIBA GO 明日方舟 通行证 54.0 到货',
+    };
+    const r = analyzeLead(leadObs, {
+      config: CONFIG,
+      stores: STORES,
+      publishedObservations: realObs,
+      storeReferencedSources: realRefs,
+    });
+    assert.equal(r.already_recorded, true);
+  }
 });
