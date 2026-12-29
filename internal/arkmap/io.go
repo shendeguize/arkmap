@@ -422,19 +422,12 @@ func IsInBounds(lat, lng float64, b Bounds) bool {
 func AppendNote(existing, addition string) string {
 	base := strings.TrimSpace(existing)
 	if base == "" {
-		if len(addition) > 1000 {
-			return addition[:1000]
-		}
-		return addition
+		return truncateRunes(addition, 1000)
 	}
 	if strings.Contains(base, addition) {
 		return base
 	}
-	out := base + "\n" + addition
-	if len(out) > 1000 {
-		out = out[:1000]
-	}
-	return out
+	return truncateRunes(base+"\n"+addition, 1000)
 }
 
 func ReadEvent(path string) (*IssueEvent, error) {
