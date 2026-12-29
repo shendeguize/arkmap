@@ -1,0 +1,42 @@
+{
+  "id": "store-sh-056",
+  "name": "AKIBA GO（百联ZX造趣场店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX造趣场",
+  "floor": "L2",
+  "address": "上海市杨浦区四平路2500号百联ZX造趣场L2",
+  "latitude": 31.298377,
+  "longitude": 121.516038,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-29",
+  "updated_at": "2026-12-29T06:46:25Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "Issue #9: [新增门店] AKIBA GO（百联ZX造趣场店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/9",
+      "author": "shendeguize",
+      "published_at": "2026-12-29",
+      "accessed_at": "2026-12-29",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload 930a3ae555b4"
+    }
+  ],
+  "review": {
+    "source_issue": 9,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "930a3ae555b46945a831b3a92ac44abec9fb0ae706f23b3e76d051a14bc33f86",
+    "published_version": null,
+    "published_at": "2026-12-29T06:46:25Z"
+  },
+  "notes": "按公开资料整理，非实地核实，不冒充亲访，不代表当前库存。\n探访日期字段含义：仅填主要公开来源页面显示日期 12-13（上海；按页面相对日期与笔记编号前缀核对为 2026-12-13，非到店日期）。\n主要来源（官方门店账号，店铺公开显示名 AKIBA GO五角场旗舰店）：页面编辑于 12-13 的笔记 https://www.xiaohongshu.com/explore/6b1e611b0000000025039ec8 称 54.0 通行证到店上新（即日起），带 #明日方舟 #通行证；仅历史公告，非当前现货。\n独立玩家原帖：https://www.xiaohongshu.com/explore/69ef4d6e000000003601ee3f 页面显示 04-27（无年份），标题「音律期间粥批去哪d（五角场篇）」；正文第一节明确百联ZX造趣场2L 萌购 & AKIBA GO，称萌购隔壁 AKB（原文写法，疑指 AKIBA GO）收银台能看到通行证，#明日方舟通行证；另提1L Animate与万达广场C栋1L 漫魂（仅回查线索，不涉本店地址）。仅作历史回查，年份与作者身份未核，不据此定精准到货时间，不代表当前库存。\n地址/楼层依据：公开活动公告 https://bbs.4399.cn/thread-view-tid-53272818 列明五角场百联ZX造趣场 L2 与南京东路 B1 为不同门店；公开页面 https://www.sina.cn/news/detail/5116671868538432.html 列明杨浦区四平路2500号百联ZX造趣场2楼。与南京东路百联ZX创趣场 B1 的 AKIBA GO 不是同一商场/门店，不混用。\n坐标依据：复用同商场已核验公开坐标 31.298377,121.516038（GCJ-02，同商场已入库萌购公开店址）；未单独取得 AKIBA GO 独立门店级 POI，坐标精度按商场/建筑位置（mall）标注，不伪造铺位坐标。\n本条不填盒号；54.0 仅为历史公告提及，不作当前库存或目击入库依据。\n由 Issue #9 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。",
+  "observations": [],
+  "boxes": []
+}
