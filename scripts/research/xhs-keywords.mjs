@@ -43,6 +43,55 @@ export function loadStores(root = DEFAULT_ROOT) {
     .map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
 }
 
+// 已发布目击来源：只读 data/observations 的公开 source_url，用于识别重复投稿；输出不泄露 URL。
+export function loadPublishedSources(root = DEFAULT_ROOT) {
+  const dir = path.join(root, 'data/observations');
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    const obs = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    if (!obs || !obs.source_url) continue;
+    // 只对标准无查询参数链接做精确比对，带参/非标准链接不进入比对集合。
+    const rawUrl = String(obs.source_url);
+    if (rawUrl.includes('?')) continue;
+    out.push({
+      id: obs.id || null,
+      store_id: obs.store_id || null,
+      observed_at: obs.observed_at || null,
+      source_url: rawUrl,
+    });
+  }
+  return out;
+}
+
+export function normalizeSourceUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    u.hash = '';
+    u.search = '';
+    u.hostname = u.hostname.toLowerCase();
+    let pathname = u.pathname.replace(/\/+$/, '');
+    return `${u.protocol}//${u.hostname}${pathname}`;
+  } catch {
+    return null;
+  }
+}
+
+function findPublishedMatch(lead, published) {
+  const rawUrl = lead?.note_url || lead?.url;
+  if (!rawUrl) return null;
+  const normalized = normalizeSourceUrl(rawUrl);
+  if (!normalized) return null;
+  // 只接受无查询参数的精确标准链接匹配，避免把不同笔记或带追踪参数的分享链接混为一谈。
+  const rawStr = String(rawUrl);
+  if (rawStr.includes('?')) return null;
+  const matched = (published || []).filter((p) => normalizeSourceUrl(p.source_url) === normalized);
+  return matched.length > 0 ? matched : null;
+}
+
 // ---- 归一与脱敏 ----
 export function normalizeQuery(value) {
   return String(value || '')
@@ -146,9 +195,25 @@ function aliasesOfPlace(place) {
 
 export function resolvePlace(config, text) {
   const hay = String(text || '');
+  const rawMatches = [];
+  for (const place of config.places || []) {
+    for (const alias of uniqueBy([...aliasesOfPlace(place), place.canonical], (x) => x)) {
+      if (alias && hay.includes(alias)) rawMatches.push({ place, alias });
+    }
+  }
+  // 短别名被另一地点的更长别名完整包含时（如“百联ZX”在“百联ZX造趣场”中），不按短别名记到旧地点。
+  const effective = rawMatches.filter((m) => {
+    const covered = rawMatches.some(
+      (other) => other.place.id !== m.place.id && other.alias.length > m.alias.length && other.alias.includes(m.alias)
+    );
+    return !covered;
+  });
   const hits = [];
   for (const place of config.places || []) {
-    const matched = uniqueBy([...aliasesOfPlace(place), place.canonical].filter((a) => hay.includes(a)), (x) => x);
+    const matched = uniqueBy(
+      effective.filter((m) => m.place.id === place.id).map((m) => m.alias),
+      (x) => x
+    );
     if (matched.length > 0) hits.push({ place, matched });
   }
   // 迪美M³ 命中时不再把“迪美”当成人民广场迪美购物中心。
@@ -160,10 +225,28 @@ export function resolvePlace(config, text) {
   return filtered;
 }
 
-function resolveStores(text, stores) {
+function storePlaceIds(store, places) {
+  const mall = String(store?.mall || '');
+  const ids = new Set();
+  for (const place of places || []) {
+    if ((place.stores || []).includes(store?.id)) ids.add(place.id);
+    if (!mall) continue;
+    if (place.canonical === mall || (place.aliases || []).includes(mall) || (place.malls || []).includes(mall)) {
+      ids.add(place.id);
+    }
+  }
+  return [...ids];
+}
+
+// 店名短名命中时，按文本中明确的商场/商圈进一步消歧：
+// - 直接写全名 -> 只用全名匹配；
+// - 只有短名 + 文本地点命中该店所属商场/商圈 -> 取对应分店；
+// - 只有短名但文本给出其他商场/商圈且对不上 -> 不猜、返回未匹配并保留歧义标记；
+// - 同名多店且没有地点线索 -> 保留全部分店由调用方标歧义。
+function resolveStoresDetailed(text, stores, config) {
   const hay = String(text || '');
   const direct = stores.filter((s) => hay.includes(s.name));
-  if (direct.length > 0) return direct;
+  if (direct.length > 0) return { stores: direct, unresolved: [] };
   const byShort = new Map();
   for (const store of stores) {
     const short = storeShortName(store.name);
@@ -172,7 +255,22 @@ function resolveStores(text, stores) {
     if (!byShort.has(short)) byShort.set(short, []);
     byShort.get(short).push(store);
   }
-  return [...byShort.values()].flat();
+  const hits = [...byShort.values()].flat();
+  if (hits.length === 0) return { stores: [], unresolved: [] };
+  const places = config?.places || [];
+  const placeHits = resolvePlace(config, hay).map((h) => h.place);
+  const resolvedPlaceIds = new Set(placeHits.map((p) => p.id));
+  const locatable = hits.filter((s) => storePlaceIds(s, places).some((id) => resolvedPlaceIds.has(id)));
+  if (locatable.length > 0) return { stores: uniqueBy(locatable, (s) => s.id), unresolved: [] };
+  const hasSpecificPlace = placeHits.some((p) => p.type === 'mall' || p.type === 'district');
+  if (hasSpecificPlace) {
+    return { stores: [], unresolved: uniqueBy(hits.map((s) => storeShortName(s.name)), (x) => x) };
+  }
+  return { stores: hits, unresolved: [] };
+}
+
+function resolveStores(text, stores, config) {
+  return resolveStoresDetailed(text, stores, config).stores;
 }
 
 function findStallHints(config, text) {
@@ -435,6 +533,8 @@ function extractSeriesTerms(config, text) {
 export function analyzeLead(lead, options = {}) {
   const config = options.config || loadKeywordConfig();
   const stores = options.stores || [];
+  const published = options.publishedObservations || [];
+  const publishedMatch = findPublishedMatch(lead, published);
   const { text: cleaned, risks } = sanitizeText(lead?.text || '');
   const kind = lead?.kind || 'player';
   const reasons = [];
@@ -445,7 +545,9 @@ export function analyzeLead(lead, options = {}) {
   const arkTerms = containsAny(cleaned, ctx.arknights);
   const otherTerms = containsAny(cleaned, ctx.otherIp);
   const nonMerch = containsAny(cleaned, ctx.nonMerch);
-  const storeMatches = resolveStores(cleaned, stores);
+  const storeResolution = resolveStoresDetailed(cleaned, stores, config);
+  const storeMatches = storeResolution.stores;
+  const unresolvedBrands = storeResolution.unresolved;
   const exactStoreMatches = stores.filter((st) => cleaned.includes(st.name));
   const multiBrandStores = exactStoreMatches.length === 0 && new Set(storeMatches.map((st) => storeShortName(st.name))).size < storeMatches.length;
   const placeHits = resolvePlace(config, cleaned);
@@ -494,7 +596,7 @@ export function analyzeLead(lead, options = {}) {
 
   // 地点冲突/歧义/人工提示。
   const placeNames = placeHits.map((h) => h.place);
-  const hasBailian = placeNames.some((p) => p.id === 'bailian-zx') || cleaned.includes('百联ZX');
+  const hasBailian = placeNames.some((p) => p.id === 'bailian-zx') || /百联ZX(?!造趣场)/.test(cleaned);
   const hasZaoqu = placeNames.some((p) => p.id === 'wujiaochang-zaoqu') || cleaned.includes('造趣场');
   if (hasBailian && hasZaoqu) verifyReasons.push('place_conflict_bailianzx_vs_zaoqu');
   if (placeNames.some((p) => p.id === 'dimei')) verifyReasons.push('place_ambiguous_dimei');
@@ -503,6 +605,12 @@ export function analyzeLead(lead, options = {}) {
   if (typoHints.length > 0) verifyReasons.push('typo_hint_manual_only');
   if (boxes.some((b) => !b.in_catalog)) verifyReasons.push('box_not_in_catalog');
   if (mixedIpSegment) verifyReasons.push('multi_ip_mixed_segment');
+
+  // 新候选必须同时具备明确目录内盒号与补货/到货等库存信号；缺任一保持待核。
+  // 只按方舟语境段判断，避免把其他 IP 段或楼层/门牌/日期/时间里的数字当作盒号或到货信号。
+  if (!boxes.some((b) => b.in_catalog)) verifyReasons.push('no_catalog_box');
+  const stockSignals = containsAny(arkScopedText, STOCK_TERMS);
+  if (stockSignals.length === 0) verifyReasons.push('no_stock_signal');
 
   // 跨城 / 无门店或地点 / 无货与询问 / 排除词。
   // 南京东路/南京西路是上海路名，不按其他城市「南京」处理。
@@ -515,6 +623,7 @@ export function analyzeLead(lead, options = {}) {
   }
   if (storeMatches.length > 1 && placeNames.length === 0) verifyReasons.push('store_ambiguous');
   if (multiBrandStores) verifyReasons.push('brand_multiple_stores');
+  if (unresolvedBrands.length > 0) verifyReasons.push('store_branch_unresolved');
   const negative = containsAny(arkScopedText, config.intents?.negative || []);
   const ask = containsAny(arkScopedText, config.intents?.ask || []);
   const questionMark = /[?？]/.test(arkScopedText);
@@ -523,10 +632,13 @@ export function analyzeLead(lead, options = {}) {
     const d = new Date(`${lead.observed_at}T00:00:00Z`);
     observedValid = !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === lead.observed_at;
   }
-  const dateText = arkScopedText.replace(/概率\s*\d+\s*\/\s*\d+|每款[^，。；]*\d+\s*\/\s*\d+/g, ' ');
+  const dateText = arkScopedText
+    .replace(/概率\s*\d+\s*\/\s*\d+|每款[^，。；]*\d+\s*\/\s*\d+/g, ' ')
+    .replace(/\d{1,2}\s*\/\s*\d{1,2}\s*(?:号?(?:出)?口|号线)/g, ' ')
+    .replace(/(?:地铁|出入口)\s*\d{1,2}\s*\/\s*\d{1,2}/g, ' ');
   const hasDate = Boolean(
     observedValid ||
-      /20\d{2}[-/年]\d{1,2}[-/月]\d{1,2}|\d{1,2}月\d{1,2}日|\d{1,2}\/\d{1,2}|今天|昨天|今日|刚刚/.test(dateText)
+      /20\d{2}[-/年]\d{1,2}[-/月]\d{1,2}|\d{1,2}月\d{1,2}日|\d{1,2}\/\d{1,2}(?!\d|\s*月)|今天|昨天|今日|刚刚/.test(dateText)
   );
   if (!hasDate) verifyReasons.push('date_unknown');
   if (negative.length > 0) verifyReasons.push('no_stock_or_sold_out_mention');
@@ -545,6 +657,7 @@ export function analyzeLead(lead, options = {}) {
   if (!hasAnchor && verifyReasons.length === 0) verifyReasons.push('no_arknights_anchor');
 
   // 去重原因编码。
+  if (publishedMatch) verifyReasons.push('already_recorded');
   const allReasons = [...new Set([...excludeReasons, ...verifyReasons])];
   let decision = 'candidate';
   if (excludeReasons.length > 0) decision = 'exclude';
@@ -563,8 +676,15 @@ export function analyzeLead(lead, options = {}) {
     verify: '人工补证或排除：核对门店/商场/日期与来源独立性；不作为有货依据，不转地图或 Issue。',
     exclude: '排除，不进入核查队列；不记录原文、URL 参数或用户标识。',
   };
+  const alreadyRecorded = Boolean(publishedMatch);
   const summaryParts = [
-    decision === 'candidate' ? '候选（待人工核查）' : decision === 'verify' ? '需核查' : '排除',
+    alreadyRecorded
+      ? '已收录（待复核，不重复投稿）'
+      : decision === 'candidate'
+        ? '候选（待人工核查）'
+        : decision === 'verify'
+          ? '需核查'
+          : '排除',
     `类型=${kind}`,
     matchedTerms.length ? `命中词=${matchedTerms.join('/')}` : '命中词=无',
     boxes.length ? `盒号=${boxes.map((b) => `${b.box_no}${b.in_catalog ? '' : '(目录外)'}`).join('/')}` : '盒号=无',
@@ -573,15 +693,21 @@ export function analyzeLead(lead, options = {}) {
     allReasons.length ? `理由=${allReasons.join('/')}` : '理由=方舟语境+明确门店/地点',
   ];
 
+  const nextStep = alreadyRecorded
+    ? '已发布于公开数据来源：不重复投稿，仅在新日期/新盒号时人工复核并另立线索。'
+    : nextStepByDecision[decision];
   return {
     decision,
     inventory_claim: 'none',
     kind,
     synthetic: Boolean(lead?.synthetic),
-    summary: summaryParts.join('；') + '；下一步：' + nextStepByDecision[decision],
-    next_step: nextStepByDecision[decision],
+    summary: summaryParts.join('；') + '；下一步：' + nextStep,
+    next_step: nextStep,
     reasons: allReasons,
+    already_recorded: alreadyRecorded,
     evidence: {
+      published_observation_ids: alreadyRecorded ? publishedMatch.map((p) => p.id).filter(Boolean) : [],
+      published_store_ids: alreadyRecorded ? [...new Set(publishedMatch.map((p) => p.store_id).filter(Boolean))] : [],
       matched_terms: matchedTerms,
       box_nos: boxes.map((b) => b.box_no),
       boxes_in_catalog: boxes.filter((b) => b.in_catalog).map((b) => b.box_no),
@@ -599,10 +725,11 @@ export function analyzeLead(lead, options = {}) {
 export function analyzeBatch(leads, options = {}) {
   const config = options.config || loadKeywordConfig();
   const stores = options.stores || [];
+  const publishedObservations = options.publishedObservations || [];
   const results = [];
   const seenSourceFacts = new Map();
   for (const lead of leads || []) {
-    const result = analyzeLead(lead, { config, stores });
+    const result = analyzeLead(lead, { config, stores, publishedObservations });
     // 同来源（source_key）+ 同门店/盒号/日期事实的后续条目降级为核查。
     const sourceKey = lead?.source_key ? String(lead.source_key) : null;
     if (sourceKey) {
@@ -622,35 +749,81 @@ export function analyzeBatch(leads, options = {}) {
       summary: result.summary,
       next_step: result.next_step,
       inventory_claim: result.inventory_claim,
+      already_recorded: result.already_recorded,
       evidence: result.evidence,
     });
   }
   const counts = {
     total: results.length,
     candidate: results.filter((r) => r.decision === 'candidate').length,
+    new_candidate: results.filter((r) => r.decision === 'candidate' && !r.already_recorded).length,
     verify: results.filter((r) => r.decision === 'verify').length,
     exclude: results.filter((r) => r.decision === 'exclude').length,
+    already_recorded: results.filter((r) => r.already_recorded).length,
   };
   return { mode: 'offline', synthetic: (leads || []).every((l) => l?.synthetic === true), counts, results };
 }
 
 // ---- 持续复查队列 ----
+function parseStateDate(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`状态文件日期非法（${label}）: 需为 YYYY-MM-DD`);
+  }
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
+    throw new Error(`状态文件日期非法（${label}）: ${value}`);
+  }
+  return d;
+}
+
+// 仅接受本地只读状态对象：键为队列 id 或来源类别 kind，值为 YYYY-MM-DD 或 null/空串（未核查）。
+export function normalizeRecheckState(config, rawState) {
+  if (rawState === undefined || rawState === null) return { provided: false, byId: {} };
+  if (typeof rawState !== 'object' || Array.isArray(rawState)) {
+    throw new Error('状态文件需为 JSON 对象，例如 {"store-announcement":"2026-12-29"}');
+  }
+  const items = config.recheckQueue || [];
+  const byId = {};
+  const keys = Object.keys(rawState);
+  for (const key of keys) {
+    const item = items.find((it) => it.id === key) || items.find((it) => it.kind === key);
+    if (!item) throw new Error(`状态文件含未知类别: ${key}`);
+    if (byId[item.id] !== undefined) throw new Error(`状态文件类别重复: ${key}`);
+    byId[item.id] = parseStateDate(rawState[key], key);
+  }
+  return { provided: true, byId };
+}
+
 export function buildRecheckQueue(options = {}) {
   const config = options.config || loadKeywordConfig();
   const now = options.now ? new Date(options.now) : new Date();
+  const state = options.state !== undefined ? normalizeRecheckState(config, options.state) : null;
   const lastChecked = options.lastChecked || {};
   const queue = (config.recheckQueue || []).map((item) => {
-    const last = lastChecked[item.id] ? new Date(lastChecked[item.id]) : null;
-    const due = last ? new Date(last.getTime() + item.interval_days * 86400000) : now;
-    const overdue = due.getTime() <= now.getTime();
+    let last = null;
+    let pending = false;
+    if (state && state.provided) {
+      last = Object.prototype.hasOwnProperty.call(state.byId, item.id) ? state.byId[item.id] : null;
+      pending = !last;
+    } else {
+      if (lastChecked[item.id]) {
+        const parsed = new Date(lastChecked[item.id]);
+        if (Number.isNaN(parsed.getTime())) throw new Error(`状态日期非法（${item.id}）: ${lastChecked[item.id]}`);
+        last = parsed;
+      }
+    }
+    const dueDate = last ? new Date(last.getTime() + item.interval_days * 86400000) : null;
+    const overdue = pending ? null : dueDate ? dueDate.getTime() <= now.getTime() : true;
     return {
       id: item.id,
       label: item.label,
       kind: item.kind,
       interval_days: item.interval_days,
       priority: item.priority,
+      status: pending ? 'pending' : last ? 'checked' : 'unchecked',
       last_checked_at: last ? last.toISOString().slice(0, 10) : null,
-      next_due_at: due.toISOString().slice(0, 10),
+      next_due_at: pending ? null : (dueDate || now).toISOString().slice(0, 10),
       due: overdue,
       action: item.action,
     };
@@ -689,7 +862,7 @@ function main() {
     console.error(
       '用法: xhs-keywords.mjs plan [--district 人广] [--store "店名"] [--box 54.0] [--max 20]\n' +
         '      xhs-keywords.mjs analyze (--input leads.json | --samples) [--kind player]\n' +
-        '      xhs-keywords.mjs queue [--now 2026-12-29]'
+        '      xhs-keywords.mjs queue [--now 2026-12-29] [--state state.json]'
     );
     process.exit(args.help ? 0 : 1);
   }
@@ -711,12 +884,21 @@ function main() {
     const leads = args.samples
       ? (config.samples || []).map((l) => ({ ...l, synthetic: true }))
       : readLeads(args.input, args.kind);
-    report = analyzeBatch(leads, { config, stores });
+    report = analyzeBatch(leads, { config, stores, publishedObservations: loadPublishedSources(DEFAULT_ROOT) });
     console.error(
       `xhs-keywords analyze: total=${report.counts.total} candidate=${report.counts.candidate} verify=${report.counts.verify} exclude=${report.counts.exclude}`
     );
   } else if (command === 'queue') {
-    report = buildRecheckQueue({ config, now: args.now || undefined });
+    let state;
+    if (args.state) {
+      const raw = fs.readFileSync(path.resolve(args.state), 'utf8');
+      try {
+        state = JSON.parse(raw);
+      } catch {
+        throw new Error('状态文件不是合法 JSON');
+      }
+    }
+    report = buildRecheckQueue({ config, now: args.now || undefined, state });
     console.error(`xhs-keywords queue: items=${report.queue.length}`);
   } else {
     throw new Error(`未知子命令: ${command}`);

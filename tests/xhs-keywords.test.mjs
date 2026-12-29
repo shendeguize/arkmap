@@ -436,3 +436,245 @@ test('验收回归：真实商场/路名、五角场不误绑造趣场、盒号5
   });
   assert.equal(realBatch.synthetic, false);
 });
+
+test('分店消歧：明确商圈与其他分店不同不映射旧店，未匹配保留歧义；明确南京东路店仍命中', () => {
+  const storesFixture = [
+    { id: 'fixture-a', name: '示例店（创趣场店）', mall: '百联ZX创趣场' },
+    { id: 'fixture-b', name: '示例店（造趣场店）', mall: '百联ZX造趣场' },
+  ];
+  const storesOnlyOld = [storesFixture[0]];
+  const cfg = {
+    places: [
+      { id: 'bailian-zx', type: 'mall', canonical: '百联ZX创趣场', aliases: ['百联ZX', '百联ZX创趣场', 'ZX创趣场'], district: 'd1', stores: ['fixture-a'] },
+      { id: 'wujiaochang-zaoqu', type: 'mall', canonical: '五角场造趣场', aliases: ['造趣场', '五角场造趣场', '百联ZX造趣场'], district: 'd2', stores: [] },
+      { id: 'wujiaochang', type: 'district', canonical: '五角场', aliases: ['五角场', '五角场万达'], malls: ['五角场万达广场', '造趣场'] },
+    ],
+    context: { arknights: ['明日方舟'], otherIp: [], nonMerch: [], weakTerms: ['通行证'] },
+    terms: [{ id: 'product', terms: ['到货'] }],
+    boxes: { nos: ['54.0'], extra: [] },
+    intents: { negative: [], ask: [], crossCity: [] },
+  };
+  const lead = (text) => ({ kind: 'player', observed_at: '2026-12-20', text });
+
+  // 点出另一商圈/商场（该商场暂无已入库分店）：不得映射到旧的同名分店。
+  const otherBranch = analyzeLead(lead('五角场 百联ZX造趣场 示例店 明日方舟 54.0 到货'), { config: cfg, stores: storesOnlyOld });
+  assert.equal(otherBranch.decision, 'verify');
+  assert.deepEqual(otherBranch.evidence.stores, []);
+  assert.ok(otherBranch.reasons.includes('store_branch_unresolved'));
+  assert.ok(!otherBranch.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
+  assert.ok(otherBranch.evidence.places.includes('五角场造趣场'));
+
+  // 两店均已在库时，明确写商场可消歧到对应分店。
+  const newBranch = analyzeLead(lead('五角场 百联ZX造趣场 示例店 明日方舟 54.0 到货'), {
+    config: cfg,
+    stores: [...storesFixture],
+  });
+  assert.deepEqual(newBranch.evidence.stores.map((s) => s.id), ['fixture-b']);
+  assert.ok(!newBranch.reasons.includes('store_branch_unresolved'));
+
+  // 明确写出旧店全名：仍准确命中旧店。
+  const oldBranch = analyzeLead(lead('百联ZX创趣场 示例店（创趣场店） 明日方舟 54.0 到货'), { config: cfg, stores: storesOnlyOld });
+  assert.deepEqual(oldBranch.evidence.stores.map((s) => s.id), ['fixture-a']);
+
+  // 真正把两处混提：保留冲突待核。
+  const conflict = analyzeLead(lead('百联ZX创趣场 百联ZX造趣场 明日方舟 54.0 到货'), { config: cfg, stores: storesFixture });
+  assert.equal(conflict.decision, 'verify');
+  assert.ok(conflict.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
+
+  // 同名多店且无任何地点线索：保留多店并标歧义。
+  const ambiguous = analyzeLead(lead('示例店 明日方舟 54.0 到货'), { config: cfg, stores: storesFixture });
+  assert.equal(ambiguous.evidence.stores.length, 2);
+  assert.ok(ambiguous.reasons.includes('store_ambiguous') || ambiguous.reasons.includes('brand_multiple_stores'));
+});
+
+test('造趣场子串：单独“百联ZX造趣场”不误触冲突，真正混提创趣场与造趣场仍待核', () => {
+  const zaoqu = analyzeLead(lead('五角场 百联ZX造趣场 明日方舟 通行证 54.0 到货'), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.ok(!zaoqu.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
+  assert.ok(zaoqu.evidence.places.includes('五角场造趣场'));
+  assert.ok(!zaoqu.evidence.places.includes('百联ZX创趣场'));
+
+  const conflict = analyzeLead(lead('百联ZX创趣场 百联ZX造趣场 明日方舟 54.0 到货'), { config: CONFIG, stores: STORES });
+  assert.equal(conflict.decision, 'verify');
+  assert.ok(conflict.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
+});
+
+test('日期：地铁 7/8 号口/出口不算日期，正常日期与概率/月份范围仍保持原判定', () => {
+  const stationA = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 店方指路 人民广场7/8号口 华盛婚纱街方向', { observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(stationA.decision, 'verify');
+  assert.ok(stationA.reasons.includes('date_unknown'));
+
+  const stationB = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 地铁7/8号出口 华盛婚纱街方向', { observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.ok(stationB.reasons.includes('date_unknown'));
+
+  const withDate = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 地铁7/8号口 2026-12-20 到货', { observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.ok(!withDate.reasons.includes('date_unknown'));
+
+  const ratio = analyzeLead(
+    lead('AKIBA GO（百联ZX创趣场B1店）明日方舟 54.0 到货 每款概率1/14', { observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.ok(ratio.reasons.includes('date_unknown'));
+
+  const monthRange = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 7/8月 到货', { observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.ok(monthRange.reasons.includes('date_unknown'));
+});
+
+test('已收录来源：标准 URL 精确匹配公开目击，标为已收录待复核；不同笔记不误判；带参链接不匹配', () => {
+  const url = 'https://example.invalid/note/abc123';
+  const published = [{ id: 'obs-fixture-1', store_id: 'store-fixture-1', observed_at: '2026-11-08', source_url: url }];
+  const base = lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货', { kind: 'announcement' });
+  const same = analyzeLead({ ...base, note_url: url }, { config: CONFIG, stores: STORES, publishedObservations: published });
+  assert.equal(same.decision, 'verify');
+  assert.equal(same.already_recorded, true);
+  assert.ok(same.reasons.includes('already_recorded'));
+  assert.ok(same.summary.includes('已收录'));
+  assert.deepEqual(same.evidence.published_observation_ids, ['obs-fixture-1']);
+  assert.ok(!JSON.stringify(same).includes(url));
+
+  const different = analyzeLead({ ...base, note_url: 'https://example.invalid/note/other' }, {
+    config: CONFIG,
+    stores: STORES,
+    publishedObservations: published,
+  });
+  assert.equal(different.decision, 'candidate');
+  assert.equal(different.already_recorded, false);
+  assert.ok(!different.reasons.includes('already_recorded'));
+
+  const withParams = analyzeLead({ ...base, note_url: `${url}?xsec_token=fixture` }, {
+    config: CONFIG,
+    stores: STORES,
+    publishedObservations: published,
+  });
+  assert.equal(withParams.already_recorded, false);
+
+  const batch = analyzeBatch([{ ...base, note_url: url }], {
+    config: CONFIG,
+    stores: STORES,
+    publishedObservations: published,
+  });
+  assert.equal(batch.counts.already_recorded, 1);
+  assert.equal(batch.counts.new_candidate, 0);
+});
+
+test('复查队列状态文件：可选只读状态按类别给日期，待查项保持 pending，非法日期/未知类别报错，原用法兼容', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xhs-keywords-state-'));
+  try {
+    const statePath = path.join(tmp, 'state.json');
+    fs.writeFileSync(statePath, JSON.stringify({ announcement: '2026-12-29', player: '2026-12-29' }));
+    const out = JSON.parse(runCli(['queue', '--now', '2026-12-29', '--state', statePath]));
+    const byKind = Object.fromEntries(out.queue.map((q) => [q.kind, q]));
+    assert.equal(byKind.announcement.status, 'checked');
+    assert.equal(byKind.announcement.next_due_at, '2027-01-05');
+    assert.equal(byKind.announcement.due, false);
+    assert.equal(byKind.player.next_due_at, '2027-01-05');
+    assert.equal(byKind.mall.status, 'pending');
+    assert.equal(byKind.mall.next_due_at, null);
+    assert.equal(byKind.mall.due, null);
+
+    const badPath = path.join(tmp, 'bad.json');
+    fs.writeFileSync(badPath, JSON.stringify({ announcement: '2026-02-30' }));
+    assert.throws(() => runCli(['queue', '--now', '2026-12-29', '--state', badPath]), /日期非法/);
+
+    const unknownPath = path.join(tmp, 'unknown.json');
+    fs.writeFileSync(unknownPath, JSON.stringify({ nope: '2026-12-29' }));
+    assert.throws(() => runCli(['queue', '--now', '2026-12-29', '--state', unknownPath]), /未知类别/);
+
+    const legacy = JSON.parse(runCli(['queue', '--now', '2026-12-29T00:00:00Z']));
+    assert.equal(legacy.queue.length, 3);
+    assert.ok(legacy.queue.every((q) => q.due === true && q.next_due_at === '2026-12-29'));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('候选门槛：须同时具备目录内盒号与到货/补货等信号；无盒号、纯楼层/日期/时间/数量数字与其他 IP 信号均保持待核', () => {
+  // 有明确方舟与门店、但无盒号也无到货等信号：不得成为候选。
+  const noBox = analyzeLead(lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行证 周年线下活动打卡'), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(noBox.decision, 'verify');
+  assert.ok(noBox.reasons.includes('no_catalog_box'));
+  assert.ok(noBox.reasons.includes('no_stock_signal'));
+  assert.deepEqual(noBox.evidence.box_nos, []);
+
+  // 有目录内盒号但无到货/补货等库存信号：仍待核。
+  const noSignal = analyzeLead(lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 打卡'), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(noSignal.decision, 'verify');
+  assert.ok(noSignal.reasons.includes('no_stock_signal'));
+  assert.ok(!noSignal.reasons.includes('no_catalog_box'));
+
+  // 楼层/铺号/出口/日期/时间/数量/价格等数字不当作目录内盒号。
+  const numbers = analyzeLead(
+    lead('上海 百联ZX创趣场 AKIBA GO 2F B2 DE09 L2-Z202 7/8号口 2026-12-20 11:27 2 个 价格 100 元 明日方舟 通行证 到货'),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(numbers.decision, 'verify');
+  assert.ok(numbers.reasons.includes('no_catalog_box'));
+  assert.deepEqual(numbers.evidence.box_nos, []);
+
+  // 其他 IP 段里的盒号与到货信号不参与方舟判定。
+  const otherSegment = analyzeLead(lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行证。原神 54.0 到货。'), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(otherSegment.decision, 'verify');
+  assert.ok(otherSegment.reasons.includes('no_catalog_box'));
+  assert.ok(otherSegment.reasons.includes('no_stock_signal'));
+
+  // 合成正例：明确上海门店 + 方舟 + 目录内盒号 + 到货信号才可候选，且不暗示库存。
+  const positive = analyzeLead(lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货'), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(positive.decision, 'candidate');
+  assert.equal(positive.inventory_claim, 'none');
+  assert.ok(positive.evidence.boxes_in_catalog.includes('54.0'));
+  assert.ok(!positive.reasons.includes('no_catalog_box'));
+  assert.ok(!positive.reasons.includes('no_stock_signal'));
+});
+
+test('无盒号通行证线索与同名分店：不误绑旧分店、不误触地点冲突、不成为候选', () => {
+  const storesFixture = [
+    { id: 'fixture-x', name: '示例店（创趣场店）', mall: '百联ZX创趣场' },
+  ];
+  const cfg = {
+    places: [
+      { id: 'bailian-zx', type: 'mall', canonical: '百联ZX创趣场', aliases: ['百联ZX', '百联ZX创趣场', 'ZX创趣场'], district: 'd1', stores: ['fixture-x'] },
+      { id: 'wujiaochang-zaoqu', type: 'mall', canonical: '五角场造趣场', aliases: ['造趣场', '五角场造趣场', '百联ZX造趣场'], district: 'd2', stores: [] },
+      { id: 'wujiaochang', type: 'district', canonical: '五角场', aliases: ['五角场', '五角场万达'], malls: ['五角场万达广场', '造趣场'] },
+    ],
+    context: { arknights: ['明日方舟', '方舟'], otherIp: [], nonMerch: [], weakTerms: ['通行证'] },
+    terms: [{ id: 'product', terms: ['到货'] }],
+    boxes: { nos: ['54.0'], extra: [] },
+    intents: { negative: [], ask: [], crossCity: [] },
+  };
+  const vague = analyzeLead(
+    { kind: 'player', observed_at: '2026-12-20', text: '五角场 百联ZX造趣场 示例店 方舟通行证 周年线下活动打卡' },
+    { config: cfg, stores: storesFixture }
+  );
+  assert.equal(vague.decision, 'verify');
+  assert.ok(vague.reasons.includes('store_branch_unresolved'));
+  assert.ok(vague.reasons.includes('no_catalog_box'));
+  assert.ok(vague.reasons.includes('no_stock_signal'));
+  assert.ok(!vague.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
+  assert.deepEqual(vague.evidence.stores, []);
+});
