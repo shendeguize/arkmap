@@ -1,0 +1,438 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  analyzeBatch,
+  analyzeLead,
+  buildPlan,
+  buildRecheckQueue,
+  dedupeQueries,
+  loadKeywordConfig,
+  loadStores,
+  normalizeQuery,
+  resolvePlace,
+} from '../scripts/research/xhs-keywords.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = path.join(ROOT, 'scripts/research/xhs-keywords.mjs');
+const CONFIG = loadKeywordConfig();
+const STORES = loadStores(ROOT);
+
+function lead(text, overrides = {}) {
+  return { kind: 'player', observed_at: '2026-12-20', text, ...overrides };
+}
+
+function runCli(args) {
+  return execFileSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: 'utf8' });
+}
+
+test('计划：按商圈/门店/盒号生成有限、有序、去重查询，脱敏仅用店铺机构名与合成样例', () => {
+  const plan = buildPlan({ config: CONFIG, stores: STORES, district: '人广', max: 12 });
+  assert.equal(plan.scope, '上海');
+  assert.equal(plan.lane, 'xhs-manual');
+  assert.equal(plan.queries.length, 12);
+  assert.deepEqual(plan.queries.map((q) => q.order), Array.from({ length: 12 }, (_, i) => i + 1));
+  assert.ok(plan.queries[0].query.includes('人广'));
+  assert.ok(plan.queries.some((q) => q.query.includes('线下 哪家')));
+  const keys = plan.queries.map((q) => normalizeQuery(q.query));
+  assert.equal(new Set(keys).size, keys.length);
+  // 查询里不得出现 URL 或用户标识。
+  for (const item of plan.queries) {
+    assert.ok(!/https?:\/\/|@[A-Za-z0-9_]/.test(item.query));
+    assert.ok(item.reason.length > 0);
+  }
+
+  const storePlan = buildPlan({ config: CONFIG, stores: STORES, store: 'AKIBA GO（百联ZX创趣场B1店）', max: 6 });
+  assert.ok(storePlan.queries.some((q) => q.dimension === 'store' && q.store_id === 'store-sh-051'));
+  assert.ok(storePlan.queries.some((q) => q.query.includes('AKIBA GO') && q.query.includes('通行认证')));
+
+  const boxPlan = buildPlan({ config: CONFIG, stores: STORES, box: '54.0', max: 10 });
+  assert.ok(boxPlan.queries.every((q) => q.dimension === 'box'));
+  assert.ok(boxPlan.queries.some((q) => q.query.includes('54.0') && q.query.includes('上海')));
+  assert.ok(boxPlan.queries.some((q) => q.reason.includes('公开目录')));
+
+  // 去重与有限性：相同查询只保留一次，数量不超过 max。
+  const deduped = dedupeQueries([
+    { query: '人广 明日方舟 通行认证 到货' },
+    { query: ' 人广  明日方舟 通行认证 到货 ' },
+    { query: '人广 明日方舟 通行认证 补货' },
+  ]);
+  assert.equal(deduped.length, 2);
+  const small = buildPlan({ config: CONFIG, stores: STORES, district: '五角场', max: 3 });
+  assert.equal(small.queries.length, 3);
+});
+
+test('计划：商圈与门店/商场区分，不混用百联ZX与造趣场、迪美与迪美M³、华盛小亭，提示错写玉间星间', () => {
+  const plan = buildPlan({ config: CONFIG, stores: STORES, district: '人广', max: 80 }).queries;
+  const queries = plan.map((q) => q.query).join('\n');
+  assert.ok(queries.includes('百联ZX创趣场'));
+  assert.ok(queries.includes('华盛'));
+  assert.ok(queries.includes('49.0'));
+  assert.ok(queries.includes('怪奇梦魇'));
+  assert.ok(!queries.includes('造趣场'));
+
+  const dimeiM3 = resolvePlace(CONFIG, '迪美M³ 118广场');
+  assert.deepEqual(dimeiM3.map((h) => h.place.id), ['dimei-m3']);
+  const dimeiAlone = resolvePlace(CONFIG, '人广 迪美');
+  assert.ok(dimeiAlone.some((h) => h.place.id === 'dimei'));
+  assert.equal(dimeiAlone.find((h) => h.place.id === 'dimei').place.ambiguous, true);
+
+  const zaoqu = resolvePlace(CONFIG, '五角场造趣场');
+  assert.ok(zaoqu.some((h) => h.place.id === 'wujiaochang-zaoqu'));
+  assert.ok(!zaoqu.some((h) => h.place.id === 'bailian-zx'));
+
+  const result = analyzeLead(lead('上海 明日方舟 迪美 52.0 到货，玉间星间 旁边', { observed_at: '2026-12-20' }), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(result.decision, 'verify');
+  assert.ok(result.reasons.includes('place_ambiguous_dimei'));
+  assert.ok(result.reasons.includes('typo_hint_manual_only'));
+  assert.deepEqual(result.evidence.typo_hints.map((h) => h.suggest), ['玉见星间']);
+  assert.ok(!result.summary.includes('玉见星间'));
+});
+
+test('分流：方舟语境（舟/舟游/舟谷/通行认证/舟通行证）命中候选或核查，单独“舟”无上下文不误判', () => {
+  const blockText =
+    '上海 人广 华盛小亭吃谷指南：舟批 上海线下抽 沪上通行证 保配池 混池 剩饭 上新 铺货 补货 到店 盲抽 实抽 战果 余量 新盒 开盒 49期 49.0 49盒';
+  const blocked = analyzeLead(lead(blockText), { config: CONFIG, stores: STORES });
+  assert.equal(blocked.decision, 'verify');
+  assert.ok(blocked.reasons.includes('box_not_in_catalog'));
+  assert.ok(blocked.evidence.matched_terms.includes('保配池'));
+  assert.ok(blocked.evidence.matched_terms.includes('混池'));
+  assert.ok(blocked.evidence.matched_terms.includes('剩饭'));
+  assert.ok(blocked.evidence.boxes_out_of_catalog.includes('49.0'));
+
+  const weak = analyzeLead(lead('上海 舟 线下 通行证 49期 保配池'), { config: CONFIG, stores: STORES });
+  assert.ok(weak.reasons.includes('alias_requires_context'));
+
+  const noCtx = analyzeLead(lead('舟 通行证 到货'), { config: CONFIG, stores: STORES });
+  assert.ok(noCtx.decision === 'verify');
+  assert.ok(noCtx.reasons.includes('alias_requires_context') || noCtx.reasons.includes('no_store_or_place'));
+  // 仅有“上海”的弱别名仍不得当候选
+  assert.equal(weak.decision, 'verify');
+});
+
+test('分流：门店公告明确方舟商品可候选，无货/售罄与询问、纯线上/拼团/代购/私人摊位/快闪/日期未知/错别字均不转为候选', () => {
+  const storeNotice = analyzeLead(
+    lead('上海 三月兽（百联ZX创趣场店）公告：明日方舟 通行认证54.0 怪奇梦魇系列 补货，2026-12-20 到店。', {
+      kind: 'announcement',
+      observed_at: '2026-12-20',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(storeNotice.decision, 'candidate');
+  assert.equal(storeNotice.inventory_claim, 'none');
+  assert.ok(storeNotice.evidence.boxes_in_catalog.includes('54.0'));
+  assert.ok(storeNotice.evidence.series_terms.includes('怪奇梦魇'));
+
+  const negative = analyzeLead(lead('上海 明日方舟 52.0 无货 售罄 哪家 有货吗'), { config: CONFIG, stores: STORES });
+  assert.equal(negative.decision, 'verify');
+  assert.ok(negative.reasons.includes('no_stock_or_sold_out_mention'));
+  assert.ok(negative.reasons.includes('question_or_asking'));
+
+  const online = analyzeLead(lead('上海 明日方舟 52.0 纯线上 拼团 代购 换卡'), { config: CONFIG, stores: STORES });
+  assert.equal(online.decision, 'exclude');
+  assert.ok(online.reasons.includes('online_only'));
+  assert.ok(online.reasons.includes('group_buy'));
+  assert.ok(online.reasons.includes('reseller_or_swap'));
+
+  const stall = analyzeLead(lead('上海 明日方舟 52.0 私人摊位 放生 灭火器旁'), { config: CONFIG, stores: STORES });
+  assert.equal(stall.decision, 'verify');
+  assert.ok(stall.reasons.includes('private_stall'));
+  assert.ok(stall.reasons.includes('unusual_place'));
+
+  const popup = analyzeLead(lead('上海 明日方舟 52.0 快闪'), { config: CONFIG, stores: STORES });
+  assert.equal(popup.decision, 'verify');
+  assert.ok(popup.reasons.includes('popup_event'));
+
+  const noDate = analyzeLead(lead('上海 明日方舟 52.0 到货', { observed_at: undefined }), { config: CONFIG, stores: STORES });
+  assert.equal(noDate.decision, 'verify');
+  assert.ok(noDate.reasons.includes('date_unknown'));
+
+  const crossCity = analyzeLead(lead('杭州 明日方舟 52.0 到货', { observed_at: '2026-12-20' }), {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(crossCity.decision, 'exclude');
+  assert.ok(crossCity.reasons.includes('cross_city'));
+});
+
+test('多 IP 公告：保留明确方舟段的 54.0，其他 IP 的数字不关联；同来源重复降级为核查', () => {
+  const multi = analyzeLead(
+    lead(
+      'AKIBA GO（百联ZX创趣场B1店）：明日方舟 通行认证54.0 怪奇梦魇系列 到货。原神 新盒 88.0 同步上架，原神 新盒 52.0。',
+      { kind: 'announcement', observed_at: '2026-12-20' }
+    ),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(multi.decision, 'candidate');
+  assert.deepEqual(multi.evidence.box_nos, ['54.0']);
+  assert.ok(multi.evidence.boxes_in_catalog.includes('54.0'));
+  assert.ok(!multi.evidence.box_nos.includes('88.0'));
+
+  const otherOnly = analyzeLead(
+    lead('AKIBA GO 原神 新盒 88.0 同步上架', { kind: 'announcement', observed_at: '2026-12-20' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(otherOnly.decision, 'exclude');
+  assert.ok(otherOnly.reasons.includes('other_ip_only'));
+
+  const mixed = analyzeLead(
+    lead('AKIBA GO 明日方舟 54.0 与原神 88.0 同框', { kind: 'announcement', observed_at: '2026-12-20' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(mixed.decision, 'verify');
+  assert.ok(mixed.reasons.includes('multi_ip_mixed_segment'));
+
+  const batch = analyzeBatch(
+    [
+      lead('上海 三月兽（百联ZX创趣场店）明日方舟 通行认证54.0 怪奇梦魇 到货', {
+        source_key: 'store-announcement-2026-12-20',
+        observed_at: '2026-12-20',
+      }),
+      lead('上海 三月兽（百联ZX创趣场店）明日方舟 通行认证54.0 怪奇梦魇 到货', {
+        source_key: 'store-announcement-2026-12-20',
+        observed_at: '2026-12-20',
+      }),
+    ],
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(batch.results[0].decision, 'candidate');
+  assert.equal(batch.results[1].decision, 'verify');
+  assert.ok(batch.results[1].reasons.includes('same_source_duplicate'));
+
+  const exactBatch = analyzeBatch(
+    [
+      lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货', {
+        source_key: 'announcement-1',
+        observed_at: '2026-12-20',
+        kind: 'announcement',
+      }),
+      lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货', {
+        source_key: 'announcement-1',
+        observed_at: '2026-12-20',
+        kind: 'announcement',
+      }),
+    ],
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(exactBatch.results[0].decision, 'candidate');
+  assert.equal(exactBatch.results[1].decision, 'verify');
+  assert.ok(exactBatch.results[1].reasons.includes('same_source_duplicate'));
+});
+
+test('脱敏与边界：不输出 URL 参数/用户标识/原文，不写文件不联网，与前序流程隔离', () => {
+  const syntheticNoteId = 'example000000000000000000';
+  const privacy = analyzeLead(
+    lead(
+      `AKIBA GO 明日方舟 54.0 到货 https://www.xiaohongshu.com/explore/${syntheticNoteId}?xsec_token=demo&foo=bar @some_user 13800138000`,
+      { kind: 'announcement', observed_at: '2026-12-20' }
+    ),
+    { config: CONFIG, stores: STORES }
+  );
+  const serialized = JSON.stringify(privacy);
+  assert.ok(privacy.reasons.includes('url_or_params_not_accepted'));
+  assert.ok(privacy.reasons.includes('tracking_params_not_accepted'));
+  assert.ok(privacy.reasons.includes('user_handle_redacted'));
+  assert.ok(privacy.reasons.includes('phone_redacted'));
+  assert.ok(!serialized.includes(syntheticNoteId));
+  assert.ok(!serialized.includes('xsec_token'));
+  assert.ok(!serialized.includes('foo=bar'));
+  assert.ok(!serialized.includes('@some_user'));
+  assert.ok(!serialized.includes('13800138000'));
+  assert.ok(!serialized.includes('https://'));
+
+  const script = fs.readFileSync(SCRIPT, 'utf8');
+  assert.ok(!/fetch\(|https\.get|http\.get|require\(['"]https|from ['"]node:https/.test(script));
+  assert.ok(!/follow\.mjs|source-follow\.mjs|follow-sources\.json/.test(script));
+  const configText = fs.readFileSync(path.join(ROOT, 'scripts/research/xhs-keywords.json'), 'utf8');
+  assert.ok(!/https?:\/\//.test(configText));
+  assert.ok(!/xsec_token=/.test(configText));
+  assert.ok(!/example000000000000000000/.test(configText));
+  // 测试文件本身也不含可用的真实平台追踪参数值。
+  const testText = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  assert.ok(!/xsec_token=[A-Za-z0-9]{8,}/.test(testText));
+});
+
+test('复查队列：门店公告（7 天）、商场（14 天）、玩家（7 天）与周期/下一步', () => {
+  const queue = buildRecheckQueue({ config: CONFIG, now: '2026-12-29T00:00:00Z' });
+  assert.deepEqual(queue.queue.map((q) => q.kind), ['announcement', 'mall', 'player']);
+  const byKind = Object.fromEntries(queue.queue.map((q) => [q.kind, q]));
+  assert.equal(byKind.announcement.interval_days, 7);
+  assert.equal(byKind.mall.interval_days, 14);
+  assert.equal(byKind.player.interval_days, 7);
+  assert.ok(queue.queue.every((q) => q.due === true && q.next_due_at === '2026-12-29'));
+  assert.ok(queue.queue.every((q) => typeof q.action === 'string' && q.action.includes('人工')));
+  assert.ok(queue.queue.every((q) => q.action.includes('不推断') || q.action.includes('不复制') || q.action.includes('不代表')));
+});
+
+test('CLI：plan/analyze/queue 输出 JSON 与计数，样例分析不输出原文', () => {
+  const planOut = JSON.parse(runCli(['plan', '--district', '人广', '--max', '5']));
+  assert.equal(planOut.count, 5);
+  const analyzeOut = JSON.parse(runCli(['analyze', '--samples']));
+  assert.equal(analyzeOut.mode, 'offline');
+  assert.equal(analyzeOut.counts.total, 4);
+  assert.equal(analyzeOut.counts.candidate + analyzeOut.counts.verify + analyzeOut.counts.exclude, 4);
+  const queueOut = JSON.parse(runCli(['queue', '--now', '2026-12-29T00:00:00Z']));
+  assert.equal(queueOut.queue.length, 3);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xhs-keywords-test-'));
+  try {
+    const input = path.join(tmp, 'leads.json');
+    fs.writeFileSync(
+      input,
+      JSON.stringify({ leads: [lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货', { kind: 'announcement' })] })
+    );
+    const out = JSON.parse(runCli(['analyze', '--input', input, '--kind', 'announcement']));
+    assert.equal(out.counts.total, 1);
+    assert.equal(out.results[0].decision, 'candidate');
+    assert.equal(out.results[0].inventory_claim, 'none');
+    assert.ok(!JSON.stringify(out).includes('怪奇梦魇系列 到货'));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('补充边界：预告/二手/单品牌多店/混池保配/错别字/多城均保守待核或排除', () => {
+  const preview = analyzeLead(
+    lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 预告 即将上架', { kind: 'announcement' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(preview.decision, 'verify');
+  assert.ok(preview.reasons.includes('preorder_or_preview'));
+
+  const secondHand = analyzeLead(
+    lead('上海 明日方舟 通行认证54.0 二手 中古 转卖', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(secondHand.decision, 'verify');
+  assert.ok(secondHand.reasons.includes('second_hand_or_resale'));
+
+  const brand = analyzeLead(
+    lead('上海 三月兽 明日方舟 通行认证54.0 怪奇梦魇 到货', { kind: 'announcement' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(brand.decision, 'verify');
+  assert.ok(brand.reasons.includes('brand_multiple_stores'));
+
+  const noPlace = analyzeLead(
+    lead('明日方舟 通行认证54.0 怪奇梦魇 补货 到货', { kind: 'announcement' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(noPlace.decision, 'verify');
+  assert.ok(noPlace.reasons.includes('no_store_or_place'));
+
+  const otherCity = analyzeLead(
+    lead('苏州 明日方舟 通行认证54.0 到货', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(otherCity.decision, 'exclude');
+  assert.ok(otherCity.reasons.includes('cross_city'));
+
+  const typoOnly = analyzeLead(
+    lead('上海 明日方舟 玉间星间 54.0 到货', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(typoOnly.decision, 'verify');
+  assert.ok(typoOnly.reasons.includes('typo_hint_manual_only'));
+
+  const mixedPool = analyzeLead(
+    lead('上海 明日方舟 保配池 混池 54.0 到货', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(mixedPool.decision, 'verify');
+  assert.ok(mixedPool.reasons.includes('no_store_or_place'));
+});
+
+test('验收回归：真实商场/路名、五角场不误绑造趣场、盒号52/54与短名、其他 IP 段隔离、问句与未核日期', () => {
+  // 南京东路是上海路名，不得把百联ZX公告误判成其他城市。
+  const nanjingRoad = analyzeLead(
+    lead('南京东路百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货', {
+      kind: 'announcement',
+      observed_at: '2026-12-20',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(nanjingRoad.decision, 'candidate');
+  assert.ok(!nanjingRoad.reasons.includes('cross_city'));
+
+  // 五角场商圈通用说法不误绑到造趣场门店。
+  const wujiaochangPlan = buildPlan({ config: CONFIG, stores: STORES, district: '五角场', max: 8 });
+  assert.ok(wujiaochangPlan.queries.some((q) => q.place_id === 'wujiaochang' && q.anchor === '五角场'));
+  assert.ok(!wujiaochangPlan.queries.some((q) => q.place_id === 'wujiaochang-zaoqu'));
+  const zaoquOnly = resolvePlace(CONFIG, '五角场造趣场');
+  assert.ok(zaoquOnly.some((h) => h.place.id === 'wujiaochang-zaoqu'));
+  assert.ok(!zaoquOnly.some((h) => h.place.id === 'bailian-zx'));
+
+  // 52/54 都能生成目录盒号查询；目录外候选项不能标成 in_catalog。
+  for (const box of ['52', '54']) {
+    const plan = buildPlan({ config: CONFIG, stores: STORES, box, max: 40 });
+    assert.ok(plan.queries.some((q) => q.box_no === `${box}.0` && q.in_catalog === true && q.query.includes(`${box}.0`)));
+    assert.ok(plan.queries.some((q) => q.box_no === box && q.in_catalog === true && q.query.includes(` ${box} `)));
+    const extra = plan.queries.find((q) => q.box_no === '49.0');
+    assert.equal(extra.in_catalog, false);
+    assert.equal(extra.extra_candidate, true);
+    assert.ok(extra.reason.includes('不在当前公开目录'));
+  }
+
+  // 实际店名（含短名与分店限定）均可查询；同名多店给出歧义提示而不静默选第一家。
+  const storePlan = buildPlan({ config: CONFIG, stores: STORES, store: 'AKIBA GO', max: 1 });
+  assert.equal(storePlan.count, 1);
+  assert.equal(storePlan.queries[0].store_id, 'store-sh-051');
+  const animate = buildPlan({ config: CONFIG, stores: STORES, store: 'Animate（大学路店）', max: 2 });
+  assert.equal(animate.queries[0].store_id, 'store-sh-049');
+  const amb = buildPlan({ config: CONFIG, stores: STORES, store: '三月兽', max: 2 });
+  assert.equal(amb.queries[0].store_ambiguous, true);
+  assert.equal(amb.queries[0].candidate_stores.length, 4);
+  assert.ok(amb.queries[0].note.includes('同名'));
+
+  // 明确方舟段的到货不被其他 IP 段的售罄/代购/问句污染；混合段仍转待核。
+  const otherSoldOut = analyzeLead(
+    lead('AKIBA GO（百联ZX创趣场B1店）明日方舟 54.0 到货。原神 88.0 售罄。', {
+      kind: 'announcement',
+      observed_at: '2026-12-20',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(otherSoldOut.decision, 'candidate');
+  assert.deepEqual(otherSoldOut.evidence.box_nos, ['54.0']);
+  const otherReseller = analyzeLead(
+    lead('AKIBA GO（百联ZX创趣场B1店）明日方舟 54.0 到货。原神 支持线下代购。', {
+      kind: 'announcement',
+      observed_at: '2026-12-20',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(otherReseller.decision, 'candidate');
+
+  // 方舟段内问号/无货/未核日期仍转待核；概率 1/14 不得被当作日期。
+  const asked = analyzeLead(
+    lead('AKIBA GO（百联ZX创趣场B1店）明日方舟 54.0 到货？', { kind: 'announcement', observed_at: '2026-12-20' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(asked.decision, 'verify');
+  assert.ok(asked.reasons.includes('question_or_asking'));
+  const ratioOnly = analyzeLead(
+    lead('AKIBA GO（百联ZX创趣场B1店）明日方舟 54.0 到货 每款概率1/14', { kind: 'announcement', observed_at: undefined }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(ratioOnly.decision, 'verify');
+  assert.ok(ratioOnly.reasons.includes('date_unknown'));
+  const soldOut = analyzeLead(
+    lead('上海 明日方舟 54.0 已经售罄', { kind: 'player', observed_at: '2026-12-20' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.ok(soldOut.reasons.includes('no_stock_or_sold_out_mention'));
+
+  // 未标 synthetic 的输入不得被报告为合成样例。
+  const realBatch = analyzeBatch([lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 通行认证54.0 怪奇梦魇 到货')], {
+    config: CONFIG,
+    stores: STORES,
+  });
+  assert.equal(realBatch.synthetic, false);
+});
