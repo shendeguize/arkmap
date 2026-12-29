@@ -252,6 +252,61 @@ function setDocument(transaction, id, data, dbMode) {
   return ref.set({ data: document });
 }
 
+// @cloudbase/node-sdk 4.2.4 事务缺少读写冲突检测：在同一事务内先以
+// add({ _id: guardId }) 写入按 userKey 唯一的 guard 文档，取得串行写机会后
+// 才读写 req/daily；所有正常返回（含提前返回）都在同一事务内 remove guard
+// 后提交，任何 add/remove/业务异常直接抛出并由事务整体回滚（不留 guard）。
+// guardId 复用 docId 十六进制编码，跨日跨请求稳定且不包含原始身份；仅存在于
+// submission_limits 集合的临时事务文档，提交或回滚后无残留。
+function guardId(userKey) {
+  return docId('guard', userKey);
+}
+
+function withNodeGuard(db, userKey, fn) {
+  const guardDocId = guardId(userKey);
+  return db.runTransaction(async (transaction) => {
+    const collection = transaction.collection(COLLECTION);
+    if (!collection || typeof collection.add !== 'function') {
+      throw new Error('事务不支持 guard 写入，拒绝无保护执行');
+    }
+    const guardRef = collection.doc(guardDocId);
+    if (!guardRef || typeof guardRef.remove !== 'function') {
+      throw new Error('事务不支持 guard 清理，拒绝无保护执行');
+    }
+    await collection.add({ _id: guardDocId });
+    const result = await fn(transaction);
+    await guardRef.remove();
+    return result;
+  });
+}
+
+function runReservationTransaction(db, dbMode, userKey, fn) {
+  // 旧 wx 模式保持既有事务签名与语义；Node SDK 模式一律启用 guard。
+  if (dbMode === 'node') return withNodeGuard(db, userKey, fn);
+  return db.runTransaction(fn);
+}
+
+// finish 兼容仅传 requestKey 的旧调用：生产约定 requestKey =
+// `${openidHash}:${requestId}`（openidHash 不含冒号，requestId 仅
+// [A-Za-z0-9_-]）。handler 会显式传入同一 userKey；未传时仅接受可无歧义
+// 解析出 userKey 的 requestKey，否则 fail closed。事务内还会核对记录
+// userKey/requestKey 一致，保证 guardId 与 reserve/release 相同。
+function resolveFinishUserKey(input, requestKey) {
+  if (input && input.userKey !== undefined) {
+    requireString(input.userKey, 'userKey');
+    return input.userKey;
+  }
+  const sep = requestKey.indexOf(':');
+  if (
+    sep <= 0 ||
+    sep !== requestKey.lastIndexOf(':') ||
+    sep === requestKey.length - 1
+  ) {
+    throw new Error('finish 缺少 userKey 且 requestKey 无法识别归属');
+  }
+  return requestKey.slice(0, sep);
+}
+
 async function reserve(db, input) {
   const { userKey, requestKey, day, limit, expireAt } = input || {};
   requireString(userKey, 'userKey');
@@ -265,7 +320,7 @@ async function reserve(db, input) {
   const reqId = docId('req', requestKey);
   const expireDate = toDate(expireAt);
 
-  return db.runTransaction(async (transaction) => {
+  return runReservationTransaction(db, dbMode, userKey, async (transaction) => {
     const existingRaw = await txnRead(transaction, reqId);
     if (existingRaw) {
       const existingReq = normalizeRequest(existingRaw);
@@ -312,12 +367,19 @@ async function finish(db, input) {
   requireString(requestKey, 'requestKey');
   if (result === undefined || result === null) throw new Error('result 不能为空');
   const dbMode = normalizeDbMode(input && input.dbMode);
+  // 旧 wx 模式保持原签名/语义，仅在 Node 模式启用 guard 时解析归属。
+  const userKey =
+    dbMode === 'node' ? resolveFinishUserKey(input, requestKey) : null;
 
   const reqId = docId('req', requestKey);
-  return db.runTransaction(async (transaction) => {
+  return runReservationTransaction(db, dbMode, userKey, async (transaction) => {
     const existingRaw = await txnRead(transaction, reqId);
     if (!existingRaw) throw new Error('未找到待完成请求');
     const existingReq = normalizeRequest(existingRaw);
+    if (existingReq.requestKey !== requestKey) throw corruptRecord('请求');
+    if (dbMode === 'node' && existingReq.userKey !== userKey) {
+      throw new Error('请求记录归属不一致');
+    }
     if (existingReq.result !== null) {
       return { state: 'done', result: existingReq.result };
     }
@@ -340,7 +402,7 @@ async function release(db, input) {
   const dailyId = docId('daily', `${userKey}\n${day}`);
   const reqId = docId('req', requestKey);
 
-  return db.runTransaction(async (transaction) => {
+  return runReservationTransaction(db, dbMode, userKey, async (transaction) => {
     const existingRaw = await txnRead(transaction, reqId);
     if (!existingRaw) return { state: 'released' };
     const existingReq = normalizeRequest(existingRaw);

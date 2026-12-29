@@ -588,6 +588,28 @@ function makePhysicalDb(options = {}) {
       const tx = {
         collection() {
           return {
+            // node-sdk 事务 unique add：仅 Node 模式需要提供的 guard 锁接口。
+            ...(setMode === 'node'
+              ? {
+                  async add(document) {
+                    if (hooks.yield) await hooks.yield();
+                    if (!document || typeof document !== 'object' || Array.isArray(document) || typeof document._id !== 'string' || !document._id) {
+                      const err = new Error('参数必需包含字符串 _id');
+                      err.errCode = -1;
+                      throw err;
+                    }
+                    const id = document._id;
+                    if (docs.has(id) || (writes.has(id) && writes.get(id).add)) {
+                      const err = new Error(`document with _id ${id} already exists`);
+                      err.errCode = -501001;
+                      throw err;
+                    }
+                    const { _id, ...data } = cloneKeepDate(document);
+                    writes.set(id, { id, data, add: true });
+                    return { inserted: 1, ok: 1, id };
+                  },
+                }
+              : {}),
             doc(id) {
               return {
                 async get() {
@@ -625,6 +647,11 @@ function makePhysicalDb(options = {}) {
         if (write.remove) {
           docs.delete(write.id);
         } else {
+          if (write.add && docs.has(write.id)) {
+            const err = new Error(`document with _id ${write.id} already exists`);
+            err.errCode = -501001;
+            throw err;
+          }
           const prev = docs.get(write.id);
           docs.set(write.id, { version: (prev ? prev.version : 0) + 1, data: cloneKeepDate(write.data) });
         }

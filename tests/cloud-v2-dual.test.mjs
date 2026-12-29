@@ -58,6 +58,24 @@ function makeSharedDb(mode = 'wx') {
     },
     collection() {
       return {
+        // node-sdk 事务 unique add，供 reservation 的 guard 锁使用。
+        async add(document) {
+          if (mode !== 'node') return undefined;
+          if (!document || typeof document !== 'object' || Array.isArray(document) || typeof document._id !== 'string' || !document._id) {
+            const err = new Error('参数必需包含字符串 _id');
+            err.errCode = -1;
+            throw err;
+          }
+          const id = document._id;
+          if (docs.has(id)) {
+            const err = new Error(`document with _id ${id} already exists`);
+            err.errCode = -501001;
+            throw err;
+          }
+          const { _id, ...data } = clone(document);
+          docs.set(id, clone(data));
+          return { inserted: 1, ok: 1, id };
+        },
         doc(id) {
           return {
             async get() {

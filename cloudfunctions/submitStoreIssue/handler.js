@@ -289,7 +289,9 @@ function createHandler(deps) {
       };
       let finished;
       try {
-        finished = await withTxRetry(() => reservation.finish(db, { requestKey, result, dbMode }));
+        finished = await withTxRetry(() =>
+          reservation.finish(db, { userKey: openidHash, requestKey, result, dbMode })
+        );
       } catch (err) {
         throw new UserFacingError(SERVICE_UNAVAILABLE_MESSAGE);
       }
