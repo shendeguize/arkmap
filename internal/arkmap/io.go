@@ -325,8 +325,13 @@ func PrivacyFindings(text string) []PrivacyFinding {
 	if text == "" {
 		return out
 	}
+	phoneText := maskTrustedXHSNoteURLs(text)
 	for _, p := range privacyPatterns {
-		m := p.re.FindString(text)
+		scanText := text
+		if p.name == "手机号" {
+			scanText = phoneText
+		}
+		m := p.re.FindString(scanText)
 		if m != "" {
 			m = strings.TrimSpace(m)
 			// Remove the leading non-token boundary we consumed for lookbehind emulation.
