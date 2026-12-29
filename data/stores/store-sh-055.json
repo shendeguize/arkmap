@@ -1,0 +1,40 @@
+{
+  "id": "store-sh-055",
+  "name": "玉见星间模玩谷铺（华盛街店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "华盛街",
+  "floor": "B2",
+  "address": "上海市黄浦区南京东路街道人民广场华盛街B2 DE16",
+  "latitude": 31.232962,
+  "longitude": 121.472066,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-29",
+  "updated_at": "2026-12-29T03:39:46Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "Issue #6: [新增门店] 玉见星间模玩谷铺（华盛街店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/6",
+      "author": "shendeguize",
+      "published_at": "2026-12-29",
+      "accessed_at": "2026-12-29",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload b31962004d41"
+    }
+  ],
+  "review": {
+    "source_issue": 6,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "b31962004d41cd18c34fc3570e3af328fcce0b2ec018f17e450213e1efb3b373",
+    "published_version": null,
+    "published_at": "2026-12-29T03:39:46Z"
+  },
+  "notes": "按公开记录整理，日期为来源发布日期（2026-12-18 为第三方笔记发布日期），非本人实访。第三方 2026-12-18 小红书笔记 https://www.xiaohongshu.com/explore/6b25387a000000000401b9ba 明确关联该店，作者与店铺是否独立尚未验证。店方 2026-11-26 笔记 https://www.xiaohongshu.com/explore/6b07f543000000002b003ff0 是通行证49.0预告（拟11-27发售），预告不算到货。店方指路笔记 https://www.xiaohongshu.com/explore/681c877d00000000220374d8 只确认人民广场7/8号口及华盛婚纱街方向；B2 DE16 柜号来自腾讯地图（https://lbs.qq.com/getPoint/ 独立POI 6722270029878144250，31.232962,121.472066，GCJ-02，前台标注上海市黄浦区南京东路街道人民广场华盛街B2 DE16）。\n由 Issue #6 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}

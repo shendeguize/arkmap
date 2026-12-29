@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-29T03:37:47Z",
-  "version": "2026.12.29-b6a4f308",
+  "generated_at": "2026-12-29T03:39:46Z",
+  "version": "2026.12.29-e2f41cdf",
   "counts": {
-    "stores": 54,
-    "visible_stores": 36,
+    "stores": 55,
+    "visible_stores": 37,
     "observations": 19,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "4fb75ab6201ade7d2b115be094e7c525eb597dfd4c26410946bf1b00196927a6",
-      "size": 38913,
-      "store_count": 36,
-      "updated_at": "2026-12-29T03:37:47Z",
-      "version": "2026.12.29-b6a4f308"
+      "sha256": "93a17ec94479c042f098f8ca854287e9139fe3d0180f6afe212ce4c4782d185e",
+      "size": 39600,
+      "store_count": 37,
+      "updated_at": "2026-12-29T03:39:46Z",
+      "version": "2026.12.29-e2f41cdf"
     }
   },
   "visible_stores": [
@@ -899,6 +899,29 @@
       "verification": "reviewed",
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T03:37:47Z",
+      "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-055",
+      "name": "玉见星间模玩谷铺（华盛街店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "华盛街",
+      "floor": "B2",
+      "address": "上海市黄浦区南京东路街道人民广场华盛街B2 DE16",
+      "latitude": 31.232962,
+      "longitude": 121.472066,
+      "coordinate_precision": "store",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-29",
+      "updated_at": "2026-12-29T03:39:46Z",
       "source_count": 1,
       "observation_count": 0,
       "box_ids": []

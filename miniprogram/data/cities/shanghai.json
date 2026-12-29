@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.29-b6a4f308",
-  "generated_at": "2026-12-29T03:37:47Z",
-  "updated_at": "2026-12-29T03:37:47Z",
-  "store_count": 36,
+  "version": "2026.12.29-e2f41cdf",
+  "generated_at": "2026-12-29T03:39:46Z",
+  "updated_at": "2026-12-29T03:39:46Z",
+  "store_count": 37,
   "observation_count": 18,
   "stores": [
     {
@@ -886,6 +886,29 @@
       "verification": "reviewed",
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T03:37:47Z",
+      "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-055",
+      "name": "玉见星间模玩谷铺（华盛街店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "华盛街",
+      "floor": "B2",
+      "address": "上海市黄浦区南京东路街道人民广场华盛街B2 DE16",
+      "latitude": 31.232962,
+      "longitude": 121.472066,
+      "coordinate_precision": "store",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-29",
+      "updated_at": "2026-12-29T03:39:46Z",
       "source_count": 1,
       "observation_count": 0,
       "box_ids": []
