@@ -1,0 +1,41 @@
+{
+  "id": "store-sh-052",
+  "name": "莉糖屋（华盛小亭店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "华盛小亭",
+  "floor": "B2",
+  "address": "上海市黄浦区南京西路19号人民广场地铁站7号口内华盛小亭B2 DE09",
+  "latitude": 31.233951,
+  "longitude": 121.473542,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass",
+    "blind_box"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-29",
+  "updated_at": "2026-12-29T03:25:48Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "Issue #3: [新增门店] 莉糖屋（华盛小亭店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/3",
+      "author": "shendeguize",
+      "published_at": "2026-12-29",
+      "accessed_at": "2026-12-29",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload c94c9ae06e38"
+    }
+  ],
+  "review": {
+    "source_issue": 3,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "c94c9ae06e3894efcc23f998f5ae20a04ff0a4dc113f38c140a8a563dc0f7a6a",
+    "published_version": null,
+    "published_at": "2026-12-29T03:25:48Z"
+  },
+  "notes": "按公开资料整理，非实地核实，不代表当前库存。\n\n探访日期字段含义：仅填主要公开来源发布日期 2026-11-26，不代表到店日期。\n地址与柜位：上海市黄浦区南京西路19号人民广场地铁站7号口内华盛小亭B2 DE09。\n坐标依据：腾讯位置服务 https://lbs.qq.com/getPoint/ 前台选上海实查 GCJ-02，商场POI 18210370816736503549，坐标 31.233951,121.473542；柜位无独立POI，使用商场/建筑精度（mall）。\n主要来源：门店公告，发布 2026-11-26，明确 49.0 盲抽上新和 B2 DE09。\n第二来源（独立玩家公开记录，编辑于 2026-11-30）：https://www.xiaohongshu.com/explore/6b0c5ae70000000023013746\n第二来源明确提及莉糖屋 49.0 抽取。\n盒号说明：49.0 未在当前盒号目录中，本条不填盒号；49.0 仅为历史公告记录，不是当前库存。\n由 Issue #3 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}

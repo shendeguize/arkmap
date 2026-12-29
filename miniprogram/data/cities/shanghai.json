@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.28-51546ab9",
-  "generated_at": "2026-12-28T03:08:54Z",
-  "updated_at": "2026-12-27T18:22:09Z",
-  "store_count": 33,
+  "version": "2026.12.29-d190f82e",
+  "generated_at": "2026-12-29T03:25:48Z",
+  "updated_at": "2026-12-29T03:25:48Z",
+  "store_count": 34,
   "observation_count": 18,
   "stores": [
     {
@@ -819,6 +819,30 @@
       "box_ids": [
         "box-pass-54"
       ]
+    },
+    {
+      "id": "store-sh-052",
+      "name": "莉糖屋（华盛小亭店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "华盛小亭",
+      "floor": "B2",
+      "address": "上海市黄浦区南京西路19号人民广场地铁站7号口内华盛小亭B2 DE09",
+      "latitude": 31.233951,
+      "longitude": 121.473542,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-29",
+      "updated_at": "2026-12-29T03:25:48Z",
+      "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
     }
   ],
   "observations": [
@@ -1106,7 +1130,7 @@
       "source_title": "漫魂迪美M³店独立玩家到店笔记",
       "source_url": "https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76",
       "verification": "community-reported",
-      "freshness": "confirm-before-visit",
+      "freshness": "historical",
       "updated_at": "2026-12-27T17:20:45Z",
       "notes": "独立玩家笔记称2026-11-28在店内见兔和泡，非特定盒号；仅代表当日个人目击，不代表当前库存；不公开个人昵称。"
     },
