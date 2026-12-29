@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.29-d190f82e",
-  "generated_at": "2026-12-29T03:25:48Z",
-  "updated_at": "2026-12-29T03:25:48Z",
-  "store_count": 34,
+  "version": "2026.12.29-219f01c8",
+  "generated_at": "2026-12-29T03:29:19Z",
+  "updated_at": "2026-12-29T03:29:19Z",
+  "store_count": 35,
   "observation_count": 18,
   "stores": [
     {
@@ -840,6 +840,29 @@
       "verification": "reviewed",
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T03:25:48Z",
+      "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-053",
+      "name": "萌购（百联ZX造趣场店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX造趣场",
+      "floor": "L2",
+      "address": "上海市杨浦区四平路2500号百联ZX造趣场L2-Z202",
+      "latitude": 31.298377,
+      "longitude": 121.516038,
+      "coordinate_precision": "store",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-29",
+      "updated_at": "2026-12-29T03:29:19Z",
       "source_count": 1,
       "observation_count": 0,
       "box_ids": []

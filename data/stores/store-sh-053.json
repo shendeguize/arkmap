@@ -1,0 +1,40 @@
+{
+  "id": "store-sh-053",
+  "name": "萌购（百联ZX造趣场店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX造趣场",
+  "floor": "L2",
+  "address": "上海市杨浦区四平路2500号百联ZX造趣场L2-Z202",
+  "latitude": 31.298377,
+  "longitude": 121.516038,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-29",
+  "updated_at": "2026-12-29T03:29:19Z",
+  "sources": [
+    {
+      "type": "player_report",
+      "title": "Issue #4: [新增门店] 萌购（百联ZX造趣场店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/4",
+      "author": "shendeguize",
+      "published_at": "2026-12-29",
+      "accessed_at": "2026-12-29",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload c895815f8d11"
+    }
+  ],
+  "review": {
+    "source_issue": 4,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "c895815f8d116d960957fd0e05123af74c22d132c895cab0f626ebdab46d6562",
+    "published_version": null,
+    "published_at": "2026-12-29T03:29:19Z"
+  },
+  "notes": "按公开资料整理，非实地核实，不代表当前库存。\n\n探访日期字段含义：仅填主要公开来源日期 2026-10-24，内容为方舟通行证周年线下活动，不代表到店日期。\n坐标依据：腾讯位置服务 https://lbs.qq.com/getPoint/ 前台选上海实查 GCJ-02，门店POI 17370931258055237574，坐标 31.298377,121.516038；使用门店位置精度（store）。\n主要来源：2026-10-24 方舟通行证周年线下活动公开打卡记录。\n第二来源（独立玩家公开记录，标题日期 2026-12-25）：https://www.xiaohongshu.com/explore/6b2e1d77000000000a03cd85\n第二来源正文指向五角场，明确抽通行证并带萌购、次元GO与明日方舟标签；不推断盒号。\n位置补充（商场报道，2025-01-29）：https://sghexport.shobserver.com/html/baijiahao/2025/01/29/1505840.html\n商场报道确认萌购在造趣场。\n本条不填盒号。\n由 Issue #4 投稿并由 @shendeguize 自愿确认；建议后续补充第二独\ufffd"
+}
