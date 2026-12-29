@@ -7,7 +7,7 @@
 
 - `scripts/research/source-follow.mjs`：候选校验、受信来源白名单、隐私扫描、去重与可选 `--apply` 导入。
 - `scripts/research/follow-inbox/`：本地候选 JSON 收件箱（默认空，`README.md` 说明格式）。
-- `.github/workflows/source-follow.yml`：每周一 03:30 UTC / 手动触发的只读 dry-run。
+- `.github/workflows/source-follow.yml`：按 `cron: "30 */6 * * *"` 每 6 小时一次（每日 4 次；计划时刻为北京时间 08:30/14:30/20:30/次日 02:30，对应 00:30/06:30/12:30/18:30 UTC，计划时刻不等于实际运行时刻，以 Actions 调度与运行记录为准）/ 手动触发的只读 dry-run。
 - `tests/source-follow.test.mjs`：离线测试，仅在 `mktemp` 临时副本中写入。
 
 ## 工作流权限与安全边界
@@ -91,7 +91,7 @@ cp -R . "$tmp/arkmap"
   `robots.txt` 404）；CLI 不接受任意 URL，禁止重定向（`redirect: "manual"`，3xx 直接拒绝）、
   仅接受 200、8 秒超时、1 MB 响应上限、串行请求、最小请求间隔 1500ms。
 - **现有门店来源变化跟踪**：对 `data/stores` 中已收录且通过受信域名白名单校验的来源 URL
-  计算内容哈希，按最近检查时间轮转，每次最多 `--max-store-urls`（默认 5）个；输出
+  计算内容哈希，按最近检查时间轮转，每次最多 `--max-store-urls`（默认 20）个；输出
   `new` / `unchanged` / `changed` 状态，不保存正文。
 - **关键词与链接去重**：解析官网页面内嵌 `LATEST.list`，按关键词（通行认证/线下/快闪/
   联动/门店/预售/复刻）筛选；另以带上下文别名补充“通行证+盒号”（如 44.0/54.0）
@@ -103,7 +103,7 @@ cp -R . "$tmp/arkmap"
   实体商品复刻及同时含线下线索的混合公告仍命中（不按文章 ID 或标题硬编码）；
   已存在于 `data/` 的来源链接不重复产出；
   游标记录已见链接与标题哈希，标题变化标记 `title_changed`，新条目标记 `new`。
-- **6h 增量与 Actions cache 游标**：工作流每 6 小时运行一次（cron `30 */6 * * *`），
+- **6h 增量与 Actions cache 游标**：工作流按 `cron: "30 */6 * * *"` 每 6 小时运行一次（每日 4 次；计划时刻为 00:30/06:30/12:30/18:30 UTC，即北京时间 08:30/14:30/20:30/次日 02:30；计划时刻不等于实际运行时刻，GitHub Actions 定时调度可能延迟，`--min-interval-hours 6` 与下方容差用于避免相邻运行误跳过），
   `--min-interval-hours 6` 跳过 6 小时内已检查的来源；游标 `.follow-cursor/state.json`
   通过 `actions/cache/restore@v4` / `actions/cache/save@v4` 持久化；公开候选写入
   `$RUNNER_TEMP/source-follow-candidates.json`，通过 `actions/upload-artifact@v4` 输出供人工审。
@@ -169,18 +169,19 @@ node scripts/research/follow.mjs \
 ## 轮转、受限与覆盖统计（2026-12-27 更新）
 
 - **先最久未查**：`follow.mjs` 按游标 `last_checked_at` 升序轮转现有门店来源 URL（未查过排最前），默认每轮上限 `--max-store-urls 20`，足以覆盖当前 15 个唯一 URL；仍保持 1500ms 串行限速、8 秒超时、1 MB 上限、禁止重定向与仅 200。
-- **403 人工受限**：门店来源返回 `HTTP 403` 时写入 `report.restricted`，游标标记 `restricted: true` 与 `last_status: "restricted"`；后续运行跳过该来源、不再自动重试，需人工整理证据走收件箱或审核后解除。
+- **403 人工受限**：门店来源返回 `HTTP 403` 时写入 `report.restricted`，游标标记 `restricted: true` 与 `last_status: "restricted"`；后续运行跳过该来源、不再自动重试，需人工整理证据走收件箱或审核后解除。其他非 200 状态（如 `HTTP 202`）不计为受限，而写入 `report.errors`（`last_status: "error"`），后续轮转仍会重试。白名单与 `--max-store-urls` 仅界定自动采集/人工离线导入的允许范围，不代表页面当前可访问或内容已核实。
 - **覆盖统计**：输出 `coverage`（门店 URL 总数/本轮抓取/受限/剩余/未查、官方端点 ok/error/skipped、清单已核实/未核实/受限数），命令行日志同步打印。
 - **官方候选导入**：`ak.hypergryph.com` 加入受信白名单但仅允许 `/news` 或 `/news/<数字>`；`source-follow.mjs` 对官网候选要求人工补充 `published_at` 与证据说明（`notes` 或 `source.note`）才接受，且仍只做 dry-run/显式 `--apply`，不自动发布。
 - **上海官方/玩家账号跟进清单**：`scripts/research/follow-sources.json` 记录来源状态（`verified`/`pending`/`restricted`）、`auto_fetch`、`reviewed_at`、`reviewer`、`evidence_url`。未核实、`auto_fetch != true`、受限或非受信域名一律跳过；不得虚构账号。自动发现只产出候选 artifact，导入前必须人工复核，禁止未经审核发布。
 
-## 上海当前口径与手工复核（2026-12-28 更新）
+## 上海当前口径与手工复核（2026-12-29 更新）
 
-- 当前数据以 `data/` 与 `miniprogram/data/` 实际数据为准（`miniprogram/data/manifest.json` 版本 `2026.12.28-32979e0c`）：上海 51 家门店（33 家可见、18 家待核）、19 条目击（城市包可见 18 条，`obs-sh-016` 关联待核门店 `store-sh-042`）、8 个盒号；52.0 可见门店 3 家（`store-sh-001`、`store-sh-028`、`store-sh-048`，另 1 条关联待核门店 `store-sh-042`），54.0 可见门店 1 家（`store-sh-051`）。`docs/testing.md`、`docs/launch-checklist.md` 中 2026-12-27 的 50 / 30 / 16 / 7 等为历史测试与历史快照，不代表本次构建。
-- 上海 7 个手工核实的小红书公开证据 URL（均不含查询参数与片段；`check-links` 标记 `manual_review`，`follow.mjs` 不自动抓取）：
+- 当前数据以 `data/` 与 `miniprogram/data/` 实际数据为准（2026-12-29 更新：`miniprogram/data/manifest.json` 版本 `2026.12.29-42724663`）：上海 56 家门店（38 家可见、18 家待核）、20 条目击（`data/observations/` 原始 20 条；上海城市包公开可见 19 条，`obs-sh-016` 因关联待核门店 `store-sh-042` 未入城市包；`store-sh-050` 的 `obs-sh-011`/`obs-sh-012`/`obs-sh-017` 为 `confirm-before-visit`）、8 个盒号；52.0 可见门店 3 家（`store-sh-001`、`store-sh-028`、`store-sh-048`，另 1 条关联待核门店 `store-sh-042`），54.0 可见门店 2 家（`store-sh-051`、`store-sh-054`）。2026-12-28 快照（`miniprogram/data/manifest.json` 版本 `2026.12.28-32979e0c`，上海 51 家门店/33 家可见、19 条目击/城市包可见 18 条、54.0 可见门店 1 家 `store-sh-051`）仅作历史事实。`docs/testing.md`、`docs/launch-checklist.md` 中 2026-12-27 的 50 / 30 / 16 / 7 等为历史测试与历史快照，不代表本次构建。
+- 上海数据中 8 个小红书公开证据 URL（2026-12-28 的 7 个均经 `check-links` 标记 `manual_review`；另 1 个为 `obs-sh-020`/`store-sh-054` 的来源，2026-12-29 新增，尚未重跑 `check-links`；均不含查询参数与片段，`follow.mjs` 不自动抓取）：
   - https://www.xiaohongshu.com/explore/69ee08750000000036019671
   - https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef
   - https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64
+  - https://www.xiaohongshu.com/explore/6af02e19000000001a02599b
   - https://www.xiaohongshu.com/explore/6b056d64000000002501167e
   - https://www.xiaohongshu.com/explore/6b0abf3c000000002b027b76
   - https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575
