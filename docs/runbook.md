@@ -10,11 +10,14 @@
 
 ### 投稿返回 pending（5xx/网络不确定结果）的人工核查与回退
 
-云函数在创建 GitHub Issue 前先做数据库事务预占（`submission_limits` 集合）；GitHub 返回 5xx、超时或响应丢失时**无法确定 Issue 是否已创建**，因此不自动释放预占，后续同一 `requestId` 返回 `PENDING`（“投稿正在处理中，请勿重复提交，请稍后重试”），不再重复发送。处理步骤：
+云函数在创建 GitHub Issue 前先做数据库事务预占（`submission_limits` 集合）；GitHub 返回 5xx、超时或响应丢失时**无法确定 Issue 是否已创建**，因此不自动释放预占，后续同一 `requestId` 返回 `PENDING`（“投稿正在处理中，请勿重复提交，请稍后重试”），不再重复发送。**判定边界**：Issue 标题/正文不含 `requestId`，pending 记录也没有 `issue_number`；按标题/时间/标签搜索可能命中 0 条或多条，均不能作为唯一匹配证据，“没找到”不等于“未发送”。客户端 10 分钟会话保留期只影响是否复用 `requestId`，不是服务端预占到期的依据；服务端 `expireAt`（写入后 7 天）无 TTL 索引，生产 cbf V2 也不支持 `cleanupExpiredSubmissionLimits` 依赖 `TRIGGER_SRC` 的定时清理，不会自动删除。
 
-1. 在仓库 Issues 按投稿标题/时间与 `type/*`、`city/*` 筛选，确认是否已生成对应公开 Issue（避免重复创建）；
-2. 已生成：确认 Issue 字段与隐私无异常后按正常标签流程处理，无需重发；云函数写入的 `expireAt` 按当前时间 + 7 天设置，但生产 PG Document 控制台核实明确没有 TTL 索引，也未部署可用定时清理，不得依赖自动删除；人工核对 pending，按日期后清理。人工核对需注意历史记录存在 `data` 嵌套（`daily` 字段在 `data` 下，`req` 的请求字段在 `data.data`、结果在 `data.result`）。生产 cbf V2 目前不支持 `cleanupExpiredSubmissionLimits` 依赖 `TRIGGER_SRC` 的定时清理，不能视为已自动清理，必要时由管理员在云开发控制台人工核查/清理；
-3. 未生成：请投稿人稍后重试（前端失败会恢复表单快照并保留原 `requestId`，同一内容再次提交仍会命中 pending；需换内容或重新打开投稿页才会生成新 `requestId`）；如需立即解除，可在云开发控制台 `submission_limits` 中删除对应的 `req_<十六进制>` 文档，并把对应 `daily_<十六进制>` 文档的 `count` 减 1（无该文档则删除），**仅确认 Issue 未创建后操作**；
+按以下三类判定并处置：
+
+1. **已确认创建**：仅在存在独立权威、与 `req_*` 一一对应的证据时成立（不能仅凭标题/时间/标签相似）。保留 pending，不删除 `req_*`、不回退 `daily_*` 计数、不重发；确认 Issue 字段与隐私无异常后按正常标签流程处理。已确认成功结果仅在有上述独立权威一一映射**且**有安全事务工具时才可恢复为 `done`：现有 `reservation.finish` 原语在事务内按精确 `requestKey`（`openidHash:requestId`）写入结果，已有非空 `result` 时返回原结果、不覆盖，旧结构会规范化、损坏记录拒绝；但它不是线上管理工具，当前 Issue 与 pending 间没有该一一映射、日志也不含 ID，**线上不能安全恢复**，也不得手工改库伪造结果。若日后具备前置条件，需核对 `requestKey`、记录结构与未完成状态，写入权威 `issue_number`/`issue_url`，并验证同一 `requestId` 重放返回原 `done` 且不再调用 GitHub。
+2. **已确认未发送**：仅在取得独立权威的未送达证据时成立（例如两次 429 重试耗尽由函数按 `DefinitelyUnsentError` 自动释放；配置缺失在预占前失败，不产生记录）；不得以搜索无结果或普通 5xx/超时推断。且记录为规范结构、`result` 为空、`userKey`/`requestKey`/`day` 与记录一致的 pending 时，才可在具备安全事务工具时使用内部原语 `reservation.release` 释放（它和 `finish` 一样只是内部原语，不是线上/控制台工具，当前线上无调用入口，不得手工改库）：必须传入该记录自身的 `userKey`、`requestKey` 与原始 `day`（它不核对输入 `day` 与记录 `day` 是否一致，传错会回退错误日期的计数或漏回退原日期），事务内仅删除未完成记录并回退当日计数，已完成记录返回 `done` 不删除；旧结构、结构损坏或归属/键不一致的记录一律保留、停止自动处理，不得绕过事务手工删除 `req_*` 或直接改 `daily_*` 计数。
+3. **无法判断**（默认）：单纯 5xx/超时、旧结构（历史 `data` 嵌套：`daily` 字段在 `data` 下，`req` 请求字段在 `data.data`、结果在 `data.result`）、损坏/不一致记录及匹配不唯一均属此类；保留 pending，不删除、不改计数、不换号重发。同一 `requestId` 且预占记录仍存在时的重查不调用 GitHub、不修改预占，但仍会先做内容安全检测并依赖有效配置，只返回 `PENDING`/原结果，不能判断 Issue 是否已创建，**不是只读核验，也不能作为核对工具**；换 `requestId`、改内容或重开页面（客户端 10 分钟后可能生成新 `requestId`）属于可能真实写入的合法新提交，同样不得用于 pending 的“重试/核查”。取得权威证据后再归入上述两类；需立即止损时按本节开头停用投稿入口。
+
 4. 数据库事务持续不可用时云函数直接拒绝提交、不发送 GitHub（提示“服务暂不可用，请稍后重试”），检查 `submission_limits` 集合是否存在、云函数数据库权限与事务配额；
 5. 2026-12-27 官方 CLI 增量部署已验证 dev 环境：回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与本地一致，入口配置与依赖未变，函数 Active；微信模拟器非法输入返回 `VALIDATION_FAILED`，未建 Issue。以上仅验证开发环境输入校验；2026-12-29 13:59 唯一一次真实生产投稿经 `msgSecCheck` 通过并创建公开 Issue #8，15 秒后以 `NOT_PLANNED` 关闭且未入库（当时为旧版）；不得再发起真实投稿。2026-12-29 15:12 同生产环境、同子账号凭据下隔离临时函数实际调用 `security.msgSecCheck` 返回 `attempted=true, ok=true, code=0, suggest=pass`，临时函数已回收且未再创建投稿；北京时间 2026-12-29 15:51:33 仅部署 `cloud-v0.3.6` 的投稿函数代码（云包 Actions run 52474455525），回读 7/7 清单一致、timeout=14 秒、Node.js 20.19、环境配置未变，新版部署后无成功有效投稿；2026-12-29 15:59 开发者工具模拟器对新版投稿做一次严格空输入调用，按预期返回 `VALIDATION_FAILED` 7 条，未入库或新增 Issue（不替代真机）；收窄后完整生产投稿链路未重跑。其余限流/幂等/隐私拒绝/5xx pending 与人工核查联调、完整数据库事务与 TTL 策略尚未验收。生产 PG Document 核实仅 2 条历史记录（历史 `data` 嵌套），`expireAt` 按 7 天设置但无 TTL 索引，例行人工核对过期日期、未决记录不能自动删除；上线前仍须在非生产环境按成功/限流/幂等/5xx pending 联调。事务预占与 `reservation.js` 已由 Node mock 测试覆盖（见 [testing.md](testing.md)）。
 
