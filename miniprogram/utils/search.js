@@ -136,6 +136,7 @@ function storeIndex(store) {
     [
       store.name,
       store.mall,
+      ...aliases.districtAliases(store.mall, store.address),
       store.floor,
       store.address,
       PRODUCT_LABELS[store.product_types?.[0]] || '',

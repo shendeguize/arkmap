@@ -62,6 +62,30 @@ const BOX_SERIES_ALIASES = {
   通行认证: ['通行证', '通行认证', '通行证盲盒', '通行认证盲盒'],
 };
 
+// 商圈别名：仅按门店 mall/address 识别完整地名，避免「迪美M³」（普陀118广场）被误当成人广。
+const DISTRICT_RULES = [
+  {
+    places: ['人民广场', '华盛小亭', '华盛街', '百米香榭', '迪美购物中心', '新世界城', '第一百货'],
+    aliases: ['人广', '人民广场', '华盛小亭', '华盛街'],
+  },
+  {
+    places: ['五角场', '百联ZX造趣场'],
+    aliases: ['五角场'],
+  },
+];
+
+function districtAliases(...values) {
+  const norm = toHalfWidth(values.filter(Boolean).join(' ')).toLowerCase().replace(/\s+/g, '');
+  if (!norm) return [];
+  const out = [];
+  for (const rule of DISTRICT_RULES) {
+    if (rule.places.some((place) => norm.indexOf(toHalfWidth(place).toLowerCase()) !== -1)) {
+      out.push(...rule.aliases);
+    }
+  }
+  return out;
+}
+
 function toHalfWidth(value) {
   return String(value || '').replace(/[！-～]/g, (ch) =>
     String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
@@ -177,4 +201,5 @@ module.exports = {
   boxIdVariants,
   boxNumberFromQuery,
   aliasExpand,
+  districtAliases,
 };

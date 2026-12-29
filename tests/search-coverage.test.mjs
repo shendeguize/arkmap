@@ -90,7 +90,13 @@ test('多词查询 AND 与顺序无关', () => {
   assert.deepEqual(storeIds('三月兽 百联'), ['store-sh-001']);
   assert.deepEqual(storeIds('新世界城 4F'), storeIds('4F 新世界城'));
   assert.ok(storeIds('新世界城 4F').length > 0);
-  assert.deepEqual(storeIds('百联 五角场'), []);
+  // 不同门店的词语不得跨店拼接命中（百联在南京东路/五角场门店，新世界城门店无百联）
+  assert.deepEqual(storeIds('百联 新世界城'), []);
+  assert.deepEqual(storeIds('新世界城 百联'), []);
+  assert.deepEqual(storeIds('萌购 新世界城'), []);
+  assert.ok(storeIds('百联 五角场').includes('store-sh-053'));
+  assert.ok(!storeIds('百联 五角场').includes('store-sh-001'));
+  assert.ok(!storeIds('百联 五角场').includes('store-sh-048'));
   assert.ok(boxIds('通行认证 52').includes('box-pass-52'));
   assert.deepEqual(boxIds('通行证 52.0 三月兽'), []);
 });
