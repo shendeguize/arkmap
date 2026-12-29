@@ -771,3 +771,176 @@ test('页脚推荐：猜你想搜中的上海词不得把异地笔记当作上�
   assert.equal(shanghai.decision, 'candidate');
   assert.deepEqual(shanghai.evidence.stores.map((s) => s.id), ['fx-new']);
 });
+
+test('华盛门店解析：052/054/055 不再误标纯地标；华盛小亭/华盛街无店名时才保留 landmark_not_store', () => {
+  // 已入库华盛街门店（store-sh-055 玉见星间）按真实门店解析，不应是纯地标。
+  const d7 = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺（华盛街店）店方 明日方舟通行证54.0寻访行动预告 页面显示11-05 无年份 不猜年 正文明确本批已于11.5上新供应', {
+      kind: 'announcement',
+      observed_at: undefined,
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(d7.decision, 'verify');
+  assert.deepEqual(d7.evidence.stores.map((s) => s.id), ['store-sh-055']);
+  assert.ok(!d7.reasons.includes('landmark_not_store'));
+  assert.ok(d7.reasons.includes('date_unknown'));
+  assert.ok(d7.reasons.includes('preorder_or_preview'));
+  assert.equal(d7.already_recorded, false);
+  assert.equal(d7.inventory_claim, 'none');
+
+  // 华盛小亭门店（store-sh-052 莉糖屋 / store-sh-054 树枝谷岛）同样不误判为纯地标，且不被归到 055。
+  const a1 = analyzeLead(
+    lead('上海 华盛小亭 莉糖屋（华盛小亭店）门店公告 明日方舟 通行证 49.0 盲抽上新 柜位 B2 DE09', {
+      kind: 'announcement',
+      observed_at: '2026-11-26',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.deepEqual(a1.evidence.stores.map((s) => s.id), ['store-sh-052']);
+  assert.ok(!a1.reasons.includes('landmark_not_store'));
+  assert.ok(a1.reasons.includes('box_not_in_catalog'));
+
+  const c1 = analyzeLead(
+    lead('上海 华盛小亭 树枝谷岛（华盛小亭店）店方笔记 BE-85 明日方舟 通行证 49.0 已到货', {
+      kind: 'announcement',
+      observed_at: '2026-12-07',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.deepEqual(c1.evidence.stores.map((s) => s.id), ['store-sh-054']);
+  assert.ok(!c1.reasons.includes('landmark_not_store'));
+  assert.ok(!c1.evidence.stores.some((s) => s.id === 'store-sh-055'));
+
+  // 纯地标：未写已入库门店名时仍保留 landmark_not_store；异写「玉间星间」也不转为门店。
+  const landmark = analyzeLead(lead('上海 华盛街 明日方舟 通行证 54.0 到货 华盛婚纱街方向'), { config: CONFIG, stores: STORES });
+  assert.equal(landmark.decision, 'verify');
+  assert.ok(landmark.reasons.includes('landmark_not_store'));
+  const typo = analyzeLead(
+    lead('上海 华盛街 玉间星间 明日方舟 通行证 54.0 到货 华盛婚纱街方向'),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(typo.decision, 'verify');
+  assert.ok(typo.reasons.includes('landmark_not_store'));
+  assert.ok(typo.reasons.includes('typo_hint_manual_only'));
+
+  // 多店同帖、仅 @ 商家、计划到货/预览、猜你想搜推荐词均不得自动转正。
+  const multi = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 莉糖屋 明日方舟 通行证 54.0 到货', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(multi.decision, 'verify');
+  assert.ok(multi.reasons.includes('store_multiple_mentions'));
+
+  const atOnly = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 只@商家 仅问有没有 54.0', { kind: 'player' }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(atOnly.decision, 'verify');
+  assert.ok(atOnly.reasons.includes('user_handle_redacted'));
+  assert.ok(atOnly.reasons.includes('no_catalog_box') || atOnly.reasons.includes('question_or_asking'));
+
+  const preview = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 明日方舟 通行证 54.0 预告 将于 11.27 上新', {
+      kind: 'announcement',
+      observed_at: undefined,
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(preview.decision, 'verify');
+  assert.ok(preview.reasons.includes('preorder_or_preview'));
+  assert.ok(preview.reasons.includes('date_unknown'));
+
+  // 猜你想搜：片段出现在推荐页脚时被清除，52.0 不参与候选。
+  const footer = analyzeLead(
+    lead('上海 华盛街 玉见星间模玩谷铺 明日方舟通行证音律补货上新～ 猜你想搜 52.0 通行证到货', {
+      kind: 'announcement',
+      observed_at: '2026-12-03',
+    }),
+    { config: CONFIG, stores: STORES }
+  );
+  assert.equal(footer.decision, 'verify');
+  assert.ok(footer.reasons.includes('no_catalog_box'));
+  assert.ok(!footer.evidence.box_nos.includes('52.0'));
+});
+
+test('已发布新店与历史目击区分：E-5 证据 URL 不在观察数据中时仍是 new_candidate；仅当有精确历史目击来源时 already_recorded', () => {
+  const note = {
+    evidence_id: 'E-5',
+    kind: 'announcement',
+    observed_at: '2026-12-13',
+    source_key: 'xhs:example000000000000000000',
+    note_url: 'https://www.xiaohongshu.com/explore/example000000000000000000',
+    text: '上海 杨浦区 四平路2500号 百联ZX造趣场 2F 五角场 AKIBA GO五角场旗舰店 店方账号笔记 正文确认 明日方舟 通行证 54.0 到店上新 页面编辑于2026-12-13 上海 写有即日起 标签 明日方舟 通行证 店方自述 非本人核实 非当前库存',
+  };
+  const current = analyzeLead(note, { config: CONFIG, stores: STORES, publishedObservations: [] });
+  assert.equal(current.decision, 'candidate');
+  assert.equal(current.already_recorded, false);
+  assert.deepEqual(current.evidence.stores.map((s) => s.id), ['store-sh-056']);
+  assert.deepEqual(current.evidence.box_nos, ['54.0']);
+  assert.equal(current.inventory_claim, 'none');
+
+  // 已发布新店（store-sh-056）不等于目击已入库：当前 data/observations 中确无该来源 URL。
+  const published = [{ id: 'obs-fixture-e5', store_id: 'store-sh-056', observed_at: '2026-12-13', source_url: note.note_url }];
+  const recorded = analyzeLead(note, { config: CONFIG, stores: STORES, publishedObservations: published });
+  assert.equal(recorded.decision, 'verify');
+  assert.equal(recorded.already_recorded, true);
+  assert.ok(recorded.reasons.includes('already_recorded'));
+  assert.equal(recorded.summary.includes('已收录'), true);
+
+  // 带参链接即使同一笔记 id 也不标已收录。
+  const withParams = analyzeLead({ ...note, note_url: `${note.note_url}?xsec_token=fixture-only` }, {
+    config: CONFIG,
+    stores: STORES,
+    publishedObservations: published,
+  });
+  assert.equal(withParams.already_recorded, false);
+});
+
+test('受控合成 fixture：已发布门店不等于历史目击已入库，仅精确来源 URL 才标 already_recorded', () => {
+  const fixtureUrl = 'https://www.xiaohongshu.com/explore/example000000000000000000';
+  const fixtureOtherUrl = 'https://www.xiaohongshu.com/explore/example000000000000000001';
+  const fixtureStores = [
+    { id: 'store-sh-056', name: 'AKIBA GO（百联ZX造趣场店）', mall: '百联ZX造趣场' },
+    { id: 'store-sh-054', name: '示例谷店（华盛小亭店）', mall: '华盛小亭' },
+  ];
+  const fixtureNote = {
+    evidence_id: 'E-FIXTURE',
+    kind: 'announcement',
+    observed_at: '2026-12-13',
+    source_key: 'xhs:example000000000000000000',
+    note_url: fixtureUrl,
+    text: '上海 杨浦区 四平路2500号 百联ZX造趣场 2F 五角场 AKIBA GO五角场旗舰店 店方账号笔记 正文确认 明日方舟 通行证 54.0 到店上新 页面编辑于2026-12-13 上海 写有即日起',
+  };
+
+  // 门店已发布但没有对应目击：仍应作为新候选，不因门店存在而误标已收录。
+  const withoutObs = analyzeLead(fixtureNote, { config: CONFIG, stores: fixtureStores, publishedObservations: [] });
+  assert.equal(withoutObs.decision, 'candidate');
+  assert.equal(withoutObs.already_recorded, false);
+  assert.deepEqual(withoutObs.evidence.stores.map((s) => s.id), ['store-sh-056']);
+
+  // 同店但不同来源 URL：不标已收录。
+  const unrelatedObs = analyzeLead(fixtureNote, {
+    config: CONFIG,
+    stores: fixtureStores,
+    publishedObservations: [
+      { id: 'obs-fixture-000', store_id: 'store-sh-056', observed_at: '2026-12-13', source_url: fixtureOtherUrl },
+    ],
+  });
+  assert.equal(unrelatedObs.already_recorded, false);
+
+  // 精确匹配已发布来源 URL：才标 already_recorded，且输出仅带公开编号。
+  const recorded = analyzeLead(fixtureNote, {
+    config: CONFIG,
+    stores: fixtureStores,
+    publishedObservations: [
+      { id: 'obs-fixture-001', store_id: 'store-sh-056', observed_at: '2026-12-13', source_url: fixtureUrl },
+    ],
+  });
+  assert.equal(recorded.decision, 'verify');
+  assert.equal(recorded.already_recorded, true);
+  assert.ok(recorded.reasons.includes('already_recorded'));
+  assert.deepEqual(recorded.evidence.published_observation_ids, ['obs-fixture-001']);
+  assert.deepEqual(recorded.evidence.published_store_ids, ['store-sh-056']);
+  assert.equal(JSON.stringify(recorded).includes(fixtureUrl), false);
+});

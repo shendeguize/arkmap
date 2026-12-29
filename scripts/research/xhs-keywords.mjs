@@ -616,7 +616,14 @@ export function analyzeLead(lead, options = {}) {
   const hasZaoqu = placeNames.some((p) => p.id === 'wujiaochang-zaoqu') || cleaned.includes('造趣场');
   if (hasBailian && hasZaoqu) verifyReasons.push('place_conflict_bailianzx_vs_zaoqu');
   if (placeNames.some((p) => p.id === 'dimei')) verifyReasons.push('place_ambiguous_dimei');
-  if (placeNames.some((p) => p.id === 'huasheng')) verifyReasons.push('landmark_not_store');
+  // 华盛小亭/华盛街仅当文本未命中所属已入库华盛门店（如 store-sh-052/054/055）时才按“纯地标”提示；
+  // 明确写出已入库门店时按真实门店解析，不误判为纯地标。异写/仅地标/未入库仍保留 landmark_not_store。
+  const matchedHuashengStore = storeMatches.some((store) =>
+    storePlaceIds(store, config.places || []).includes('huasheng')
+  );
+  if (placeNames.some((p) => p.id === 'huasheng') && !matchedHuashengStore) {
+    verifyReasons.push('landmark_not_store');
+  }
   if (stallHints.length > 0) verifyReasons.push('stall_clue_needs_manual');
   if (typoHints.length > 0) verifyReasons.push('typo_hint_manual_only');
   if (boxes.some((b) => !b.in_catalog)) verifyReasons.push('box_not_in_catalog');
