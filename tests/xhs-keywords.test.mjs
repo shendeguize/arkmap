@@ -678,3 +678,96 @@ test('无盒号通行证线索与同名分店：不误绑旧分店、不误触�
   assert.ok(!vague.reasons.includes('place_conflict_bailianzx_vs_zaoqu'));
   assert.deepEqual(vague.evidence.stores, []);
 });
+
+test('新店与分店分流：拉丁店名空格归一、双店同帖与隔壁店不默认为单店目击', () => {
+  const storesFixture = [
+    { id: 'fx-old', name: '示例 GO（百联ZX创趣场店）', mall: '百联ZX创趣场' },
+    { id: 'fx-new', name: '示例 GO（百联ZX造趣场店）', mall: '百联ZX造趣场' },
+    { id: 'fx-mall-a', name: '示例谷店（百联ZX造趣场店）', mall: '百联ZX造趣场' },
+    { id: 'fx-mall-b', name: '示例模玩（百联ZX造趣场店）', mall: '百联ZX造趣场' },
+  ];
+  const cfg = {
+    places: [
+      { id: 'bailian-zx', type: 'mall', canonical: '百联ZX创趣场', aliases: ['百联ZX', '百联ZX创趣场', 'ZX创趣场'], district: 'd1', stores: ['fx-old'] },
+      { id: 'wujiaochang-zaoqu', type: 'mall', canonical: '五角场造趣场', aliases: ['造趣场', '五角场造趣场', '百联ZX造趣场'], district: 'd2', stores: ['fx-new', 'fx-mall-a', 'fx-mall-b'] },
+      { id: 'wujiaochang', type: 'district', canonical: '五角场', aliases: ['五角场', '五角场万达'], malls: ['五角场万达广场', '造趣场'] },
+    ],
+    context: { arknights: ['明日方舟', '方舟'], otherIp: [], nonMerch: [], weakTerms: ['通行证'] },
+    terms: [{ id: 'product', terms: ['到货'] }],
+    boxes: { nos: ['54.0'], extra: [] },
+    intents: { negative: [], ask: [], crossCity: [] },
+  };
+  const mk = (text, overrides = {}) => ({ kind: 'player', observed_at: '2026-12-20', text, ...overrides });
+
+  // 拉丁短名去空格仍按商场消歧到新店，不串到南京东路旧店。
+  const compactNew = analyzeLead(mk('上海 五角场 百联ZX造趣场 示例GO 明日方舟 54.0 到货'), { config: cfg, stores: storesFixture });
+  assert.deepEqual(compactNew.evidence.stores.map((s) => s.id), ['fx-new']);
+  const compactOld = analyzeLead(mk('上海 南京东路 百联ZX创趣场 示例GO 明日方舟 54.0 到货'), { config: cfg, stores: storesFixture });
+  assert.deepEqual(compactOld.evidence.stores.map((s) => s.id), ['fx-old']);
+  // 只给商圈不给商场：不猜分店。
+  const onlyDistrict = analyzeLead(mk('五角场 示例GO 明日方舟 54.0 到货'), { config: cfg, stores: storesFixture });
+  assert.equal(onlyDistrict.decision, 'verify');
+  assert.ok(onlyDistrict.reasons.includes('store_branch_unresolved'));
+  assert.deepEqual(onlyDistrict.evidence.stores, []);
+
+  // 同帖明确提到两家店：不默认归为单店目击。
+  const both = analyzeLead(mk('上海 五角场 百联ZX造趣场 2L 示例谷店 & 示例模玩 明日方舟 54.0 到货'), {
+    config: cfg,
+    stores: storesFixture,
+  });
+  assert.equal(both.decision, 'verify');
+  assert.ok(both.reasons.includes('store_multiple_mentions'));
+  assert.equal(both.evidence.stores.length, 2);
+  assert.equal(both.inventory_claim, 'none');
+
+  // 隔壁/旁边表述：仍待核，不当作单店确认。
+  const neighbor = analyzeLead(mk('上海 五角场 百联ZX造趣场 2L 示例谷店 隔壁 示例模玩 收银台能看到通行证 明日方舟 54.0 到货'), {
+    config: cfg,
+    stores: storesFixture,
+  });
+  assert.equal(neighbor.decision, 'verify');
+  assert.ok(neighbor.reasons.includes('neighbor_store_mention'));
+});
+
+test('页脚推荐：猜你想搜中的上海词不得把异地笔记当作上海门店线索', () => {
+  const cfg = {
+    places: [
+      { id: 'wujiaochang-zaoqu', type: 'mall', canonical: '五角场造趣场', aliases: ['造趣场', '五角场造趣场', '百联ZX造趣场'], district: 'd2', stores: [] },
+      { id: 'wujiaochang', type: 'district', canonical: '五角场', aliases: ['五角场', '五角场万达'], malls: ['五角场万达广场', '造趣场'] },
+    ],
+    context: { arknights: ['明日方舟', '方舟'], otherIp: [], nonMerch: [], weakTerms: ['通行证'] },
+    terms: [{ id: 'product', terms: ['到货'] }],
+    boxes: { nos: ['54.0'], extra: [] },
+    intents: { negative: [], ask: [], crossCity: [] },
+  };
+  const storesFixture = [{ id: 'fx-new', name: '示例店（百联ZX造趣场店）', mall: '百联ZX造趣场' }];
+  const mk = (text) => ({ kind: 'player', observed_at: '2026-12-20', text });
+
+  // 只有页脚推荐出现上海：不得识别出上海门店/地点，且异地城市排除。
+  const footerOnly = analyzeLead(mk('乌鲁木齐 明日方舟 通行证 54.0 到货 猜你想搜 上海明日方舟通行证线下店'), {
+    config: cfg,
+    stores: storesFixture,
+  });
+  assert.equal(footerOnly.decision, 'exclude');
+  assert.ok(footerOnly.reasons.includes('cross_city'));
+  assert.ok(footerOnly.reasons.includes('no_store_or_place'));
+  assert.deepEqual(footerOnly.evidence.places, []);
+  assert.deepEqual(footerOnly.evidence.stores, []);
+
+  // 正文含外地城市，即使同时带上海商场名与页脚推荐，仍排除、不作为上海候选。
+  const mixed = analyzeLead(mk('新疆 乌鲁木齐 五角场 百联ZX造趣场 示例店 明日方舟 54.0 到货 猜你想搜 上海明日方舟通行证线下店'), {
+    config: cfg,
+    stores: storesFixture,
+  });
+  assert.equal(mixed.decision, 'exclude');
+  assert.ok(mixed.reasons.includes('cross_city'));
+  assert.equal(mixed.inventory_claim, 'none');
+
+  // 上海本地正文带页脚推荐仍按原逻辑处理，不因页脚排除。
+  const shanghai = analyzeLead(mk('上海 五角场 百联ZX造趣场 示例店 明日方舟 54.0 到货 猜你想搜 上海明日方舟通行证线下店'), {
+    config: cfg,
+    stores: storesFixture,
+  });
+  assert.equal(shanghai.decision, 'candidate');
+  assert.deepEqual(shanghai.evidence.stores.map((s) => s.id), ['fx-new']);
+});

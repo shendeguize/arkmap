@@ -28,6 +28,10 @@ const GENERIC_SERIES = ['怪奇梦魇', '黑流树海', '酒神', '蒂比', '音
 const URL_PATTERN = /https?:\/\/[^\s<>"'）)】]+/gi;
 const HANDLE_PATTERN = /@[A-Za-z0-9_一-鿿-]{2,}/g;
 const PHONE_PATTERN = /(?<!\d)1[3-9]\d(?:[ -]?\d{4}){2}(?!\d)/g;
+// 小红书「猜你想搜」是页面推荐页脚，不是笔记正文；不能据推荐词把异地笔记当上海店。
+const FOOTER_RECOMMEND_PATTERN = /猜你想搜[\s:：]*[^。；;！!？?\n]*/g;
+// 配置未列但真实核验会出现的外地城市；不放入上海路名易混淆的城市名。
+const EXTRA_CROSS_CITY = ['乌鲁木齐', '新疆'];
 
 export function loadKeywordConfig(file = DEFAULT_CONFIG) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -119,7 +123,8 @@ const TRACKING_PARAM_PATTERN = /(?:^|[\s?&#])(?:xsec_token|xsec_source|share_id|
 function sanitizeText(raw) {
   const text = String(raw || '');
   const risks = [];
-  let cleaned = text;
+  // 先剔除「猜你想搜」推荐页脚，避免推荐里的上海/门店词污染正文判断。
+  let cleaned = text.replace(FOOTER_RECOMMEND_PATTERN, ' ');
   for (const url of text.match(URL_PATTERN) || []) {
     if (url.includes('?') || /xhslink\.com/i.test(url) || /xiaohongshu\.com/i.test(url)) {
       risks.push('url_or_params_not_accepted');
@@ -170,6 +175,11 @@ function storeShortName(name) {
     .replace(/（.*?）/g, '')
     .replace(/\(.*?\)/g, '')
     .trim();
+}
+
+// 拉丁店名去空白比较（如「AKIBA GO」与「AKIBAGO」），仅用于含空白的短名，避免误配短中文名。
+function compactLatinName(value) {
+  return String(value || '').toLowerCase().replace(/\s+/g, '');
 }
 
 function findPlaceForAlias(config, districtQuery) {
@@ -245,13 +255,19 @@ function storePlaceIds(store, places) {
 // - 同名多店且没有地点线索 -> 保留全部分店由调用方标歧义。
 function resolveStoresDetailed(text, stores, config) {
   const hay = String(text || '');
+  const compactHay = compactLatinName(hay);
   const direct = stores.filter((s) => hay.includes(s.name));
   if (direct.length > 0) return { stores: direct, unresolved: [] };
   const byShort = new Map();
   for (const store of stores) {
     const short = storeShortName(store.name);
     if (!short) continue;
-    if (!hay.toLowerCase().includes(short.toLowerCase())) continue;
+    const compactShort = compactLatinName(short);
+    const spacedLatin = /\s/.test(short) && /[A-Za-z]/.test(short);
+    const matched =
+      hay.toLowerCase().includes(short.toLowerCase()) ||
+      (spacedLatin && compactShort.length >= 4 && compactHay.includes(compactShort));
+    if (!matched) continue;
     if (!byShort.has(short)) byShort.set(short, []);
     byShort.get(short).push(store);
   }
@@ -615,15 +631,18 @@ export function analyzeLead(lead, options = {}) {
   // 跨城 / 无门店或地点 / 无货与询问 / 排除词。
   // 南京东路/南京西路是上海路名，不按其他城市「南京」处理。
   const cityText = cleaned.replace(/南京东路|南京西路/g, ' ');
-  const crossCity = containsAny(cityText, config.intents?.crossCity || []);
+  const crossCity = containsAny(cityText, [...(config.intents?.crossCity || []), ...EXTRA_CROSS_CITY]);
   if (crossCity.length > 0 && !cleaned.includes('上海')) excludeReasons.push('cross_city');
   else if (crossCity.length > 0) verifyReasons.push('cross_city_mention');
   if (storeMatches.length === 0 && placeNames.length === 0 && stallHints.length === 0) {
     verifyReasons.push('no_store_or_place');
   }
   if (storeMatches.length > 1 && placeNames.length === 0) verifyReasons.push('store_ambiguous');
+  if (storeMatches.length > 1) verifyReasons.push('store_multiple_mentions');
   if (multiBrandStores) verifyReasons.push('brand_multiple_stores');
   if (unresolvedBrands.length > 0) verifyReasons.push('store_branch_unresolved');
+  // 同帖提到「隔壁/旁边/对面」等相邻店时，不能默认归为其中一家门店的目击。
+  if (storeMatches.length > 0 && /隔壁|旁边|对面|邻店/.test(cleaned)) verifyReasons.push('neighbor_store_mention');
   const negative = containsAny(arkScopedText, config.intents?.negative || []);
   const ask = containsAny(arkScopedText, config.intents?.ask || []);
   const questionMark = /[?？]/.test(arkScopedText);
