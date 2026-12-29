@@ -320,3 +320,21 @@ test('search：复用小程序同义词/拼音/全半角/多词/盒号规则，�
   assert.ok(ArkData.search(data, '三月兽 百联').length > 0);
   assert.equal(ArkData.search(data.stores, '').length, data.stores.length, '也支持直接传入门店数组');
 });
+
+test('search：中文盒号前缀、全半角、空白冒号与小数写法应命中同一批门店', async () => {
+  const { ArkData } = loadGuide({ routes: fullRoutes() });
+  const data = await ArkData.load();
+  const ids = (query) => ArkData.search(data, query).map((s) => s.id).sort();
+
+  const plain54 = ids('54');
+  const plain52 = ids('52.0');
+  assert.ok(plain54.length > 0, '本地数据应能命中 54，避免空结果形成假通过');
+  assert.ok(plain52.length > 0, '本地数据应能命中 52.0，避免空结果形成假通过');
+
+  for (const query of ['盒号54', '盒号 54.0', '盒号：５４', '盒号: 54', '盒号：54.0', '盒号 ５４']) {
+    assert.deepEqual(ids(query), plain54, `查询“${query}”应与“54”命中相同门店`);
+  }
+  for (const query of ['盒号52.0', '盒号 52.0', '盒号：５２', '盒号: 52']) {
+    assert.deepEqual(ids(query), plain52, `查询“${query}”应与“52.0”命中相同门店`);
+  }
+});

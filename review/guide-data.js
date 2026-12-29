@@ -856,9 +856,15 @@
     );
   }
 
+  // 仅去掉“盒号”引导前缀（紧接数字或空格/全半角冒号+数字），不改原查询值。
+  function stripBoxCodePrefix(query) {
+    return String(query).replace(/^\s*盒号(?:\s*[:：]\s*|\s*)(?=[0-9０-９])/, '');
+  }
+
   function search(data, query) {
     var source = Array.isArray(data) ? data : data && Array.isArray(data.stores) ? data.stores : [];
-    var tokens = splitTokens(query);
+    var normalizedQuery = stripBoxCodePrefix(query);
+    var tokens = splitTokens(normalizedQuery);
     if (tokens.length === 0) return source;
     var indexed = source
       .filter(isPlainObject)
@@ -874,11 +880,11 @@
         .filter(function (item) {
           return boxNums.every(function (n) { return item.index.boxNumbers.indexOf(n) !== -1; });
         })
-        .filter(function (item) { return matchIndex(item.index, query); });
+        .filter(function (item) { return matchIndex(item.index, normalizedQuery); });
       if (exact.length > 0) return exact.map(function (item) { return item.store; });
     }
     return indexed
-      .filter(function (item) { return matchIndex(item.index, query); })
+      .filter(function (item) { return matchIndex(item.index, normalizedQuery); })
       .map(function (item) { return item.store; });
   }
 
