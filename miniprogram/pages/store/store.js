@@ -115,8 +115,8 @@ function rewritePublicSentence(sentence, mode) {
       .replace(/笔记提到/g, '笔记显示');
   }
   s = s
-    .replace(/非实地核实/g, '未实地确认')
-    .replace(/非本人实访/g, '未实地确认')
+    .replace(/非实地核实/g, '未经实地核实')
+    .replace(/非本人实访/g, '未经实地核实')
     .replace(/不冒充亲访[，,。；;]?/g, '')
     .replace(/仅作历史回查/g, '仅作历史参考')
     .replace(/回查线索/g, '参考线索')

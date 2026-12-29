@@ -493,7 +493,7 @@ test('门店详情：旧线上 Issue 投稿形状（合成脱敏）清洗审核�
   assert.doesNotMatch(obs.notesText, /Issue|auto-review|自愿确认/);
 
   // 门店说明：转为自然审慎措辞，保留日期与不暗示库存的提示
-  assert.match(page.data.notesText, /未实地确认/);
+  assert.match(page.data.notesText, /未经实地核实/);
   assert.match(page.data.notesText, /不代表当前库存/);
   assert.match(page.data.notesText, /不代表到店日期/);
   assert.match(page.data.notesText, /54\.0/);
@@ -503,7 +503,7 @@ test('门店详情：旧线上 Issue 投稿形状（合成脱敏）清洗审核�
 test('门店详情：store-sh-051 非实地核实/坐标口径转为自然措辞且保留事实', async () => {
   const page = await loadDetail('store-sh-051');
   assertNoReviewTerms(page, 'store-sh-051');
-  assert.match(page.data.notesText, /未实地确认/);
+  assert.match(page.data.notesText, /未经实地核实/);
   assert.match(page.data.notesText, /2026-12-14/);
   assert.match(page.data.notesText, /不代表当前库存/);
   assert.ok(page.data.sources.some((s) => /百联ZX创趣场公告/.test(s.title)));
@@ -542,13 +542,17 @@ test('门店详情：store-sh-052 至 056 的 Issue 投稿来源与 054 目击�
   assert.match(obs.notesText, /出发前请向店家确认/);
   assert.doesNotMatch(obs.notesText, /Issue #7|@auto-review|自愿确认/);
 
+  // 门店级 notes 当前未在 store.wxml 渲染（仅目击/盒号 notesText 与来源 noteText 有绑定）；
+  // 对 056 校验清洗后的公开说明与来源事实，同时断言模板不渲染门店级 notesText。
+  assert.doesNotMatch(STORE_WXML, /\{\{\s*notesText\s*\}\}/, '门店级 notesText 不得直接绑定渲染');
   const page056 = await loadDetail('store-sh-056');
-  assert.match(page056.data.notesText, /54\.0/);
-  assert.match(page056.data.notesText, /不代表当前库存/);
-  assert.match(page056.data.notesText, /不代表到店日期/);
-  assert.doesNotMatch(page056.data.notesText, /不冒充亲访|坐标依据|探访日期字段含义/);
+  assert.equal(page056.data.notesText, '', '含“提到/未核实”等采集口径的门店备注不在详情渲染');
   assert.equal(page056.data.verifyLabel, '已核实');
   assert.equal(page056.data.store.address, '上海市杨浦区四平路2500号百联ZX造趣场L2');
+  assert.ok(page056.data.sources[0].url);
+  assert.ok(page056.data.sources[0].publishedText);
+  assert.ok(page056.data.sources[0].accessedText);
+  assert.equal(page056.data.sources[0].author, '用户投稿');
 });
 
 test('门店详情：全部内置门店渲染文本不泄漏审核/投稿追溯术语', async () => {

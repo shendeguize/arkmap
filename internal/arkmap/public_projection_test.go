@@ -184,6 +184,9 @@ func TestPublicProjectionRewriteSourceAndTitles(t *testing.T) {
 	if got := rewriteSourceNote("GitHub Issue Form 投稿；审核人 @reviewer；payload deadbeefcafe"); got != "" {
 		t.Fatalf("issue note should be dropped: %s", got)
 	}
+	if got := rewriteSourceNote("非实地核实。"); got != "" {
+		t.Fatalf("bare non-fieldwork note should be dropped: %s", got)
+	}
 	note := rewriteSourceNote("公开上新记录明确2026-12-14当日有通行证54.0现货；仅指当日，非实地核实，不代表当前库存。")
 	assertNoPublicProjectionTerms(t, "rewriteSourceNote", note)
 	if !strings.Contains(note, "2026-12-14") || !strings.Contains(note, "不代表当前库存") {
@@ -191,6 +194,19 @@ func TestPublicProjectionRewriteSourceAndTitles(t *testing.T) {
 	}
 	if got := rewriteSourceNote("公开公告：2026-12-14 当日通行证 54.0 现货。"); got != "公开公告：2026-12-14 当日通行证 54.0 现货。" {
 		t.Fatalf("normal source note changed: %s", got)
+	}
+	generic := rewriteNoteText("探访日期字段含义：仅填主要公开来源页面显示日期 2026-12-13（非到店日期）。\n事实保留。")
+	assertNoPublicProjectionTerms(t, "generic-date-note", generic)
+	if !strings.Contains(generic, "2026-12-13") || !strings.Contains(generic, "事实保留") {
+		t.Fatalf("generic date note lost facts: %s", generic)
+	}
+	proj := rewriteSource(Source{URL: "https://github.com/example/example/issues/99", Title: "Issue #99: [新增门店] 示例门店", Author: "reviewer", Note: "GitHub Issue Form 投稿；审核人 @reviewer；payload deadbeefcafe"})
+	if proj.Author != "用户投稿" {
+		t.Fatalf("issue source author not anonymized: %s", proj.Author)
+	}
+	normalSrc := rewriteSource(Source{URL: "https://example.com/notice", Title: "测试商场公告", Author: "测试商场（公开公告）", Note: "公开公告"})
+	if normalSrc.Author != "测试商场（公开公告）" || normalSrc.Title != "测试商场公告" {
+		t.Fatalf("normal source changed: %+v", normalSrc)
 	}
 }
 
@@ -232,7 +248,7 @@ func TestPublicProjectionPublicCopies(t *testing.T) {
 		}
 		if detail.Sources[0].Title != "新增门店：示例门店（测试商场店）" ||
 			detail.Sources[0].URL != "https://github.com/example/example/issues/99" ||
-			detail.Sources[0].Author != "reviewer" || detail.Sources[0].Note != "" {
+			detail.Sources[0].Author != "用户投稿" || detail.Sources[0].Note != "" {
 			t.Fatalf("%s source[0] unexpected: %+v", rel, detail.Sources[0])
 		}
 		if detail.Sources[1].Title != "测试商场公告：示例门店通行证上新" ||
@@ -252,6 +268,9 @@ func TestPublicProjectionPublicCopies(t *testing.T) {
 		obs := detail.Observations[0]
 		if obs.SourceTitle != "目击记录：示例门店（测试商场店）" {
 			t.Fatalf("%s obs title: %s", rel, obs.SourceTitle)
+		}
+		if obs.SourceAuthor != "用户投稿" {
+			t.Fatalf("%s obs author: %s", rel, obs.SourceAuthor)
 		}
 		if !strings.Contains(obs.Notes, "仅供回顾") || strings.Contains(obs.Notes, "Issue #7") ||
 			strings.Contains(obs.Notes, "@auto-review") {

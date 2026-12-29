@@ -13,6 +13,23 @@ const ISSUE_SOURCE_TITLE_RE = /^Issue #\d+:\s*\[([^\]]+)\]\s*(.+)$/;
 const ISSUE_TITLE_ONLY_RE = /^Issue #\d+:\s*(.+)$/;
 const SOURCE_REF_RE = /(^|[\s；;，,、。：:（(【\["'“”])S\d+(?:\s*\/\s*S?\d+)*([ \t]|$|[；;，,、。：:）)】\]])/g;
 const COORD_FIRST_LOCATE_RE = /坐标先定位到([^；。\n]+?)区域/g;
+const VISIT_DATE_PHRASE_RE = /探访日期字段含义：[^。\n]*。?/g;
+const DATE_TOKEN_RE = /\d{4}-\d{2}-\d{2}|\d{1,2}-\d{1,2}/;
+const ISSUE_URL_RE = /^https?:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+(?:[/?#]|$)/i;
+const ISSUE_SUBMISSION_AUTHOR = '用户投稿';
+
+export function isIssueSourceShape({ url = '', title = '', note = '' } = {}) {
+  const u = String(url || '').trim();
+  const t = String(title || '').trim();
+  const n = String(note || '').trim();
+  return (
+    ISSUE_URL_RE.test(u) ||
+    ISSUE_SOURCE_TITLE_RE.test(t) ||
+    ISSUE_TITLE_ONLY_RE.test(t) ||
+    n.includes('GitHub Issue Form') ||
+    n.includes('审核人 @')
+  );
+}
 
 const NOTE_PHRASE_REPLACEMENTS = [
   ['按公开资料整理，非实地核实，不代表当前库存。', '按公开资料整理，未经实地核实，不代表当前库存。'],
@@ -79,7 +96,13 @@ export function rewriteNoteText(raw) {
     }
     kept.push(line);
   }
-  const joined = cleanCommon(kept.join('\n'));
+  let joined = cleanCommon(kept.join('\n'));
+  joined = joined.replace(VISIT_DATE_PHRASE_RE, (line) => {
+    const d = line.match(DATE_TOKEN_RE);
+    return d
+      ? `所列日期为公开来源日期（${d[0]}），不代表到店日期。`
+      : '所列日期为公开来源日期，不代表到店日期。';
+  });
   const compact = [];
   let blank = false;
   for (const line of joined.split('\n')) {
@@ -101,9 +124,9 @@ export function rewriteSourceNote(raw) {
   if (typeof raw !== 'string') return '';
   const text = raw.trim();
   if (!text) return '';
-  if (ISSUE_SOURCE_NOTE_RE.test(text)) return '';
+  if (ISSUE_SOURCE_NOTE_RE.test(text) || text === '非实地核实。') return '';
   const out = cleanCommon(text).trim();
-  return out === '非实地核实。' ? '' : out;
+  return out;
 }
 
 export function rewriteSourceTitle(raw) {
@@ -119,6 +142,9 @@ export function rewriteSourceTitle(raw) {
 export function rewriteSource(source) {
   if (!source || typeof source !== 'object') return source;
   const out = { ...source };
+  if (isIssueSourceShape({ url: out.url, title: out.title, note: out.note })) {
+    out.author = ISSUE_SUBMISSION_AUTHOR;
+  }
   if (typeof out.title === 'string') out.title = rewriteSourceTitle(out.title);
   if (typeof out.note === 'string') {
     const note = rewriteSourceNote(out.note);
@@ -136,6 +162,9 @@ export function rewriteSources(sources) {
 export function rewriteObservationPublic(obs) {
   if (!obs || typeof obs !== 'object') return obs;
   const out = { ...obs };
+  if (isIssueSourceShape({ url: out.source_url, title: out.source_title, note: out.notes })) {
+    out.source_author = ISSUE_SUBMISSION_AUTHOR;
+  }
   if (typeof out.source_title === 'string') out.source_title = rewriteSourceTitle(out.source_title);
   if (typeof out.notes === 'string') out.notes = rewriteNoteText(out.notes);
   return out;

@@ -18,7 +18,22 @@ var (
 	issueTitleOnlyRe      = regexp.MustCompile(`^Issue #\d+:\s*(.+)$`)
 	sourceRefRe           = regexp.MustCompile(`(^|[\s；;，,、。：:（(【\["'“”])S\d+(?:\s*/\s*S?\d+)*([ \t]|$|[；;，,、。：:）)】\]])`)
 	coordFirstLocateRe    = regexp.MustCompile(`坐标先定位到([^；。\n]+?)区域`)
+	visitDatePhraseRe     = regexp.MustCompile(`探访日期字段含义：[^。\n]*。?`)
+	dateTokenRe           = regexp.MustCompile(`\d{4}-\d{2}-\d{2}|\d{1,2}-\d{1,2}`)
 )
+
+const issueSubmissionAuthor = "用户投稿"
+
+func isIssueSourceShape(url, title, note string) bool {
+	if regexp.MustCompile(`^https?://github\.com/[^/]+/[^/]+/issues/\d+(?:[/?#]|$)`).MatchString(strings.TrimSpace(url)) {
+		return true
+	}
+	if issueSourceTitleRe.MatchString(strings.TrimSpace(title)) || issueTitleOnlyRe.MatchString(strings.TrimSpace(title)) {
+		return true
+	}
+	trimmedNote := strings.TrimSpace(note)
+	return strings.Contains(trimmedNote, "GitHub Issue Form") || strings.Contains(trimmedNote, "审核人 @")
+}
 
 var notePhraseReplacements = [][2]string{
 	{"按公开资料整理，非实地核实，不代表当前库存。", "按公开资料整理，未经实地核实，不代表当前库存。"},
@@ -65,6 +80,12 @@ func rewriteNoteText(raw string) string {
 	for _, pair := range notePhraseReplacements {
 		joined = strings.ReplaceAll(joined, pair[0], pair[1])
 	}
+	joined = visitDatePhraseRe.ReplaceAllStringFunc(joined, func(line string) string {
+		if d := dateTokenRe.FindString(line); d != "" {
+			return "所列日期为公开来源日期（" + d + "），不代表到店日期。"
+		}
+		return "所列日期为公开来源日期，不代表到店日期。"
+	})
 	joined = sourceRefRe.ReplaceAllString(joined, "$1$2")
 	joined = coordFirstLocateRe.ReplaceAllString(joined, "位置为$1大致区域，到店以现场为准")
 	joined = strings.ReplaceAll(joined, "非实地核实", "未经实地核实")
@@ -102,7 +123,7 @@ func rewriteSourceNote(raw string) string {
 	if text == "" {
 		return ""
 	}
-	if issueSourceNoteRe.MatchString(text) {
+	if issueSourceNoteRe.MatchString(text) || text == "非实地核实。" {
 		return ""
 	}
 	for _, pair := range notePhraseReplacements {
@@ -130,6 +151,9 @@ func rewriteSourceTitle(raw string) string {
 }
 
 func rewriteSource(source Source) Source {
+	if isIssueSourceShape(source.URL, source.Title, source.Note) {
+		source.Author = issueSubmissionAuthor
+	}
 	source.Title = rewriteSourceTitle(source.Title)
 	source.Note = rewriteSourceNote(source.Note)
 	return source
@@ -151,6 +175,9 @@ func rewriteStorePublic(store Store) Store {
 }
 
 func rewriteObservationPublic(obs Observation) Observation {
+	if isIssueSourceShape(obs.SourceURL, obs.SourceTitle, obs.Notes) {
+		obs.SourceAuthor = issueSubmissionAuthor
+	}
 	obs.SourceTitle = rewriteSourceTitle(obs.SourceTitle)
 	obs.Notes = rewriteNoteText(obs.Notes)
 	return obs

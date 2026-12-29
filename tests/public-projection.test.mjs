@@ -229,7 +229,7 @@ test('public-projection：来源标题仅改写 Issue 前缀，正常标题保�
 
 test('public-projection：来源备注清理审核术语，保留正常来源摘要与 URL/日期', () => {
   assert.equal(rewriteSourceNote('GitHub Issue Form 投稿；审核人 @reviewer；payload deadbeefcafe'), '');
-  assert.equal(rewriteSourceNote('非实地核实。'), '未经实地核实。');
+  assert.equal(rewriteSourceNote('非实地核实。'), '');
   assertNoBanned(rewriteSourceNote('非实地核实。'), 'source-note-short');
   const cleaned = rewriteSourceNote('公开上新记录明确2026-12-14当日有通行证54.0现货；仅指当日，非实地核实，不代表当前库存。');
   assert.equal(cleaned, '公开上新记录明确2026-12-14当日有通行证54.0现货；仅指当日，未经实地核实，不代表当前库存。');
@@ -254,6 +254,10 @@ test('public-projection：门店说明去除审核/坐标口径句，保留日�
   assert.match(out, /https:\/\/www\.xiaohongshu\.com\/explore\/6b1e611b0000000025039ec8/);
   assert.doesNotMatch(out, /本条不填盒号/);
   assert.doesNotMatch(out, /建议后续补充第二独立来源/);
+  const generic = rewriteNoteText('探访日期字段含义：仅填主要公开来源页面显示日期 12-13（非到店日期）。\n事实保留。');
+  assert.match(generic, /所列日期为公开来源日期（2026-12-13）|所列日期为公开来源日期/);
+  assert.match(generic, /事实保留/);
+  assertNoBanned(generic, 'note-generic-date');
 });
 
 test('public-projection：来源去重与对象字段保留，review 元数据仅从公开副本移除', () => {
@@ -266,7 +270,7 @@ test('public-projection：来源去重与对象字段保留，review 元数据�
   assert.equal(projected.published_version, undefined);
   assert.equal(raw.review.source_issue, 99, '原始对象不被就地修改');
   assert.equal(projected.sources[0].url, 'https://github.com/example/example/issues/99');
-  assert.equal(projected.sources[0].author, 'reviewer');
+  assert.equal(projected.sources[0].author, '用户投稿');
   assert.equal(projected.sources[0].accessed_at, '2026-12-29');
   assert.equal(projected.sources[0].title, '新增门店：示例门店（测试商场店）');
   assert.equal(projected.sources[0].note, undefined);
@@ -285,6 +289,7 @@ test('public-projection：目击与盒号公开副本清理审核句、内部来
   const raw = rawStoreDetail();
   const obs = rewriteObservationPublic(raw.observations[0]);
   assert.equal(obs.source_title, '目击记录：示例门店（测试商场店）');
+  assert.equal(obs.source_author, '用户投稿');
   assert.match(obs.notes, /2026 年 12 月 14 日公布 54\.0 到货消息/);
   assert.match(obs.notes, /仅供回顾/);
   assert.doesNotMatch(obs.notes, /Issue #7|@auto-review|自愿确认/);
@@ -313,7 +318,7 @@ test('public-projection：Pages 导出路径（writeStagedSite）清洗旧线上
   assert.equal(store.review, undefined);
   assert.equal(store.sources[0].title, '新增门店：示例门店（测试商场店）');
   assert.equal(store.sources[0].url, 'https://github.com/example/example/issues/99');
-  assert.equal(store.sources[0].author, 'reviewer');
+  assert.equal(store.sources[0].author, '用户投稿');
   assert.equal(store.sources[0].published_at, '2026-12-29');
   assert.equal(store.sources[0].note, undefined);
   assert.equal(store.sources[1].title, '测试商场公告：示例门店通行证上新');
@@ -330,6 +335,7 @@ test('public-projection：Pages 导出路径（writeStagedSite）清洗旧线上
   const cityObs = city.observations.find((o) => o.id === 'obs-sh-099');
   assert.ok(cityObs);
   assert.equal(cityObs.source_title, '目击记录：示例门店（测试商场店）');
+  assert.equal(cityObs.source_author, '用户投稿');
   assert.match(cityObs.notes, /仅供回顾/);
   assert.doesNotMatch(cityObs.notes, /Issue #7|@auto-review|自愿确认/);
   assert.equal(cityObs.observed_at, '2026-12-14');
