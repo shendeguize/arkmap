@@ -23,15 +23,126 @@ function cleanNote(value) {
     .replace(/[；;]/g, '，')
     .replace(/\s+/g, ' ')
     .replace(/^[，,、\s]+/, '')
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+    .replace(/\s+([，,。；;：:）)])/g, '$1')
+    .replace(/([（(])\s+/g, '$1')
     .replace(/[，,、\s]+$/, '')
     .trim();
+}
+
+// 旧线上数据兼容：GitHub Issue 投稿标题/作者/备注里的审核与追溯术语不面向用户展示
+const ISSUE_TITLE_PREFIX = /^\s*Issue\s*#\d+\s*[:：]?\s*/i;
+const ISSUE_BRACKET = /^\[([^\]]+)\]\s*/;
+
+function isIssueSource(source) {
+  if (!source || typeof source !== 'object') return false;
+  const url = String(source.url || source.source_url || '');
+  const title = String(source.title || source.source_title || '');
+  const note = String(source.note || source.notes || '');
+  return (
+    /^https?:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+(?:[/?#]|$)/i.test(url) ||
+    ISSUE_TITLE_PREFIX.test(title) ||
+    /GitHub\s*Issue\s*Form\s*投稿|审核人\s*@/.test(note)
+  );
+}
+
+function sourceTitleText(value) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw || !ISSUE_TITLE_PREFIX.test(raw)) return raw;
+  const rest = raw.replace(ISSUE_TITLE_PREFIX, '').trim();
+  if (!rest) return '用户投稿';
+  const bracket = rest.match(ISSUE_BRACKET);
+  if (bracket) {
+    const event = bracket[1].trim();
+    const name = rest.slice(bracket[0].length).trim();
+    if (!event) return name ? '用户投稿：' + name : '用户投稿';
+    return name ? event + '：' + name : event;
+  }
+  return '用户投稿：' + rest;
+}
+
+function sourceAuthorText(author, source) {
+  if (isIssueSource(source)) return '用户投稿';
+  return typeof author === 'string' ? author : '';
+}
+
+// 投稿/审核流程句子不面向用户展示；保留同段真实事实与风险提示
+const ISSUE_PROCESS_SENTENCE =
+  /(?:由\s*)?Issue\s*#\d+|GitHub\s*Issue\s*Form|审核人\s*@|payload\s*[0-9a-f]+|@auto-review|自愿确认|建议后续补充第二独立来源/;
+
+function tidyPublicText(text) {
+  return String(text || '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/，{2,}/g, '，')
+    .replace(/。\s*，/g, '。')
+    .replace(/，\s*。/g, '。')
+    .replace(/（\s*）/g, '')
+    .replace(/^[，,、。；;\s]+/, '')
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+    .replace(/\s+([，,。；;：:）)])/g, '$1')
+    .replace(/([（(])\s+/g, '$1')
+    .replace(/[，,、\s]+$/, '')
+    .trim();
+}
+
+function rewritePublicSentence(sentence, mode) {
+  let s = sentence.trim();
+  if (!s) return '';
+  if (ISSUE_PROCESS_SENTENCE.test(s)) return '';
+
+  if (/^探访日期字段含义：/.test(s)) {
+    const date = (s.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+    const label = /页面显示日期/.test(s) ? '公开来源页面显示日期' : '公开来源发布日期';
+    return date
+      ? '日期为' + label + ' ' + date + '，不代表到店日期。'
+      : '日期为公开来源日期，不代表到店日期。';
+  }
+  if (/^(?:坐标|位置)依据：/.test(s)) {
+    return '位置按商场/建筑大致标注，以现场为准。';
+  }
+  if (/^地址\/楼层依据：/.test(s)) {
+    s = s.replace(/^地址\/楼层依据：/, '地址与楼层：').replace(/https?:\/\/\S+\s*/g, '');
+    s = s.replace(/列明/g, '显示').replace(/[，,]?\s*不混用[。]?$/, '。');
+    return tidyPublicText(s);
+  }
+
+  if (mode === 'store') {
+    s = s
+      .replace(/笔记称/g, '笔记写明')
+      .replace(/([，,])\s*称\s*/g, '$1写明')
+      .replace(/\s称\s*/g, ' 写明 ')
+      .replace(/\s提到\s*/g, '显示')
+      .replace(/笔记提到/g, '笔记显示');
+  }
+  s = s
+    .replace(/非实地核实/g, '未实地确认')
+    .replace(/非本人实访/g, '未实地确认')
+    .replace(/不冒充亲访[，,。；;]?/g, '')
+    .replace(/仅作历史回查/g, '仅作历史参考')
+    .replace(/回查线索/g, '参考线索')
+    .replace(/不作当前库存或目击入库依据/g, '不代表当前库存')
+    .replace(/盒号说明：\s*(\d+(?:\.\d+)?)\s*未在当前盒号目录中[，,]\s*本条不填盒号[，,]\s*\1\s*/g, '盒号说明：$1 未在当前盒号目录中，')
+    .replace(/本条不填盒号[，,]\s*/g, '')
+    .replace(/（[^（）]*GCJ-02[^（）]*）/g, '');
+  return tidyPublicText(s);
+}
+
+function sanitizePublicText(value, mode) {
+  if (typeof value !== 'string') return '';
+  const sentences = value.match(/[^。！？!?]+[。！？!?]?/g) || [];
+  const kept = [];
+  for (const sentence of sentences) {
+    const out = rewritePublicSentence(sentence, mode);
+    if (out) kept.push(out);
+  }
+  return tidyPublicText(kept.join(''));
 }
 
 // 门店 notes 多为采集/整理期备注（“称…”“摘要称…”“列于…”等），含内部表述时不对外展示
 const RAW_STORE_NOTE = /称|(^|[，,。；;\s])列|摘要|写作|走访|提到|待补充|未核实|可能为|坐标先定位|作为目击来源|百度百科|主干来源|首版门店清单|辅助线索|AI\s*摘要|未点名/;
 
 function storeNoteText(value) {
-  const text = cleanNote(value);
+  const text = sanitizePublicText(cleanNote(value), 'store');
   if (!text || RAW_STORE_NOTE.test(text)) return '';
   return text;
 }
@@ -40,7 +151,7 @@ function storeNoteText(value) {
 const PROMO_NOTE = /品质有保障|有保障|必去|最多|人少|余留|风格相似|谷多|推荐|值得|口碑|首选|圣地|宝藏|好吃|不错|最佳|最全|最好|一绝|靠谱|实惠|便宜/;
 
 function observationNoteText(value) {
-  const text = cleanNote(value);
+  const text = sanitizePublicText(cleanNote(value), 'observation');
   if (!text || /摘要/.test(text) || PROMO_NOTE.test(text)) return '';
   if (/^(?:称|提到)\s*/.test(text)) {
     const rest = text.replace(/^(?:称|提到)\s*/, '').replace(/^[，,、\s]+/, '').trim();
@@ -54,7 +165,7 @@ function observationNoteText(value) {
 const RAW_SOURCE_NOTE = /主干来源|首版门店清单|辅助线索|AI\s*摘要|待补充|未点名|作为目击来源|摘要(?:称|也|提到)/;
 
 function sourceNoteText(value) {
-  const text = cleanNote(value);
+  const text = sanitizePublicText(cleanNote(value), 'source');
   if (!text || RAW_SOURCE_NOTE.test(text) || PROMO_NOTE.test(text)) return '';
   if (/^(?:提到|称)\s*/.test(text)) {
     const rest = text.replace(/^(?:提到|称)\s*/, '').replace(/^[，,、\s]+/, '').trim();
@@ -138,11 +249,19 @@ Page({
             .join('、'),
           productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
           sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
+          source_title: sourceTitleText(obs.source_title),
+          source_author: sourceAuthorText(obs.source_author, {
+            url: obs.source_url,
+            title: obs.source_title,
+            note: obs.notes,
+          }),
           notesText: observationNoteText(obs.notes),
         };
       });
       const sources = (detail.sources || []).map((src) => ({
         ...src,
+        title: sourceTitleText(src.title),
+        author: sourceAuthorText(src.author, src),
         typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
         publishedText: dateText(src.published_at) || '未知',
         accessedText: dateText(src.accessed_at) || '未知',
