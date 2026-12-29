@@ -1,11 +1,11 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.29-b7947e63",
-  "generated_at": "2026-12-29T04:18:39Z",
+  "version": "2026.12.29-04d40549",
+  "generated_at": "2026-12-29T04:35:12Z",
   "updated_at": "2026-12-29T03:39:46Z",
   "store_count": 37,
-  "observation_count": 18,
+  "observation_count": 19,
   "stores": [
     {
       "id": "store-sh-001",
@@ -887,8 +887,10 @@
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T03:37:47Z",
       "source_count": 1,
-      "observation_count": 0,
-      "box_ids": []
+      "observation_count": 1,
+      "box_ids": [
+        "box-pass-54"
+      ]
     },
     {
       "id": "store-sh-055",
@@ -1239,6 +1241,25 @@
       "freshness": "confirm-before-visit",
       "updated_at": "2026-12-27T17:14:33Z",
       "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，非实地核实，不代表当前库存。"
+    },
+    {
+      "id": "obs-sh-020",
+      "store_id": "store-sh-054",
+      "box_ids": [
+        "box-pass-54"
+      ],
+      "product_types": [
+        "pass"
+      ],
+      "observed_at": "2026-11-08",
+      "source_type": "official_account",
+      "source_title": "Issue #7: [目击记录] 树枝谷岛（华盛小亭店）",
+      "source_url": "https://www.xiaohongshu.com/explore/6af02e19000000001a02599b",
+      "source_author": "shendeguize",
+      "verification": "reviewed",
+      "freshness": "historical",
+      "updated_at": "2026-12-29T04:35:12Z",
+      "notes": "门店于 2026 年 11 月 8 日公布华盛小亭 BE-85 的 54.0 到货消息。仅供回顾，出发前请向店家确认。\n由 Issue #7 投稿并由 @auto-review 自愿确认。"
     }
   ]
 }

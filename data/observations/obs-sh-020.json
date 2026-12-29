@@ -1,0 +1,18 @@
+{
+  "id": "obs-sh-020",
+  "store_id": "store-sh-054",
+  "box_ids": [
+    "box-pass-54"
+  ],
+  "product_types": [
+    "pass"
+  ],
+  "observed_at": "2026-11-08",
+  "source_type": "official_account",
+  "source_title": "Issue #7: [目击记录] 树枝谷岛（华盛小亭店）",
+  "source_url": "https://www.xiaohongshu.com/explore/6af02e19000000001a02599b",
+  "source_author": "shendeguize",
+  "verification": "reviewed",
+  "updated_at": "2026-12-29T04:35:12Z",
+  "notes": "门店于 2026 年 11 月 8 日公布华盛小亭 BE-85 的 54.0 到货消息。仅供回顾，出发前请向店家确认。\n由 Issue #7 投稿并由 @auto-review 自愿确认。"
+}

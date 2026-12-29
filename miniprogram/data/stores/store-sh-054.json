@@ -37,6 +37,66 @@
     "published_at": "2026-12-29T03:37:47Z"
   },
   "notes": "按公开记录整理，日期为来源发布日期（2026-12-07 为门店发布日），非本人实访。店方 2026-12-07 小红书笔记称通行证49.0已到货。独立玩家 2026-08-26 笔记 https://www.xiaohongshu.com/explore/6a8ee22d00000000250262f4 提到华盛街 BE085 有52和53陈列，BE085 与 BE-85 编号等价；该记录仅反映当时的历史陈列，不代表当前现货，也不据此录入目录外商品。位置依据：腾讯位置服务（https://lbs.qq.com/getPoint/）上海搜「树枝谷岛」得到独立POI 10697527196279011458（31.233793,121.473172，GCJ-02，上海市黄浦区），距华盛小亭POI约40m，店名和区域匹配。门店位于华盛小亭BE-85柜位，地址按人民广场地铁站7/8号口描述；楼层待确认。\n由 Issue #5 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。",
-  "observations": [],
-  "boxes": []
+  "observations": [
+    {
+      "id": "obs-sh-020",
+      "store_id": "store-sh-054",
+      "box_ids": [
+        "box-pass-54"
+      ],
+      "product_types": [
+        "pass"
+      ],
+      "observed_at": "2026-11-08",
+      "source_type": "official_account",
+      "source_title": "Issue #7: [目击记录] 树枝谷岛（华盛小亭店）",
+      "source_url": "https://www.xiaohongshu.com/explore/6af02e19000000001a02599b",
+      "source_author": "shendeguize",
+      "verification": "reviewed",
+      "freshness": "historical",
+      "updated_at": "2026-12-29T04:35:12Z",
+      "notes": "门店于 2026 年 11 月 8 日公布华盛小亭 BE-85 的 54.0 到货消息。仅供回顾，出发前请向店家确认。\n由 Issue #7 投稿并由 @auto-review 自愿确认。"
+    }
+  ],
+  "boxes": [
+    {
+      "id": "box-pass-54",
+      "series": "通行认证",
+      "box_no": "54.0",
+      "name": "明日方舟 盲盒亚克力挂件-通行认证54.0（怪奇梦魇系列）",
+      "product_type": "pass",
+      "status": "on_sale",
+      "updated_at": "2026-12-27T23:35:00Z",
+      "notes": "2026-12-11樱漫书店公告通行证54.0亚克力挂件盲盒12/12全门店预告、模玩熊公告怪奇梦魇系列通行认证54.0预计12月12日起陆续上架（排除卡牌店/折扣工场/快闪店，各门店有差异）；2026-12-14商场公开公告记录B1 AKIBA GO当日通行证54.0怪奇梦魇系列现货；具体规格与名单未确认。",
+      "sources": [
+        {
+          "type": "official_account",
+          "title": "百联ZX创趣场公告：AKIBA GO B1 通行证54.0怪奇梦魇系列现货",
+          "url": "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890",
+          "author": "百联ZX创趣场（公开公告）",
+          "published_at": "2026-12-14",
+          "accessed_at": "2026-12-28",
+          "note": "公开公告记录2026-12-14当日通行证54.0（怪奇梦魇系列）现货；仅代表当日，非实地核实。"
+        },
+        {
+          "type": "official_account",
+          "title": "樱漫书店公告：通行证54.0 亚克力挂件盲盒 12/12全门店预告",
+          "url": "https://www.sina.cn/news/detail/5374728349156009.html",
+          "author": "樱漫书店（新浪微博转载）",
+          "published_at": "2026-12-11",
+          "accessed_at": "2026-12-28",
+          "note": "樱漫书店公告：通行证54.0亚克力挂件盲盒，12/12全门店预告；仅作商品证据，不推断分店库存或角色名单。"
+        },
+        {
+          "type": "official_account",
+          "title": "模玩熊公告：明日方舟怪奇梦魇系列 通行认证54.0 预计12月12日起陆续上架",
+          "url": "https://www.sina.cn/news/detail/5374915958015153.html",
+          "author": "模玩熊（新浪微博转载）",
+          "published_at": "2026-12-11",
+          "accessed_at": "2026-12-28",
+          "note": "模玩熊公告：明日方舟怪奇梦魇系列通行认证54.0预计12月12日起陆续上架，排除卡牌店/折扣工场/快闪店，各门店有差异；仅作商品证据，不推断分店库存或角色名单。"
+        }
+      ]
+    }
+  ]
 }
