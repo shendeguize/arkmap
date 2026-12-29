@@ -40,7 +40,7 @@
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
     }
   ],
-  "notes": "S1 称大学路的animate；坐标先定位到大学路区域。",
+  "notes": "称大学路的animate；位置为大学路大致区域，到店以现场为准。",
   "observations": [
     {
       "id": "obs-sh-010",
@@ -58,7 +58,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称大学路有Animate。"
+      "notes": "称大学路有Animate。"
     }
   ],
   "boxes": []

@@ -38,7 +38,7 @@
       "note": "公开探店笔记；提到潮玩星球餐厅有柯南主题和舟主题。"
     }
   ],
-  "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题；S2 称另一家为主题餐厅。",
+  "notes": "称潮玩星球餐厅有柯南主题和舟主题； 称另一家为主题餐厅。",
   "observations": [
     {
       "id": "obs-sh-008",
@@ -55,7 +55,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题。"
+      "notes": "称潮玩星球餐厅有柯南主题和舟主题。"
     }
   ],
   "boxes": []

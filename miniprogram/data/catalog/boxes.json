@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.29-1a4c7d76",
-  "generated_at": "2026-12-29T06:46:25Z",
+  "version": "2026.12.29-193121fb",
+  "generated_at": "2026-12-29T08:45:07Z",
   "boxes": [
     {
       "id": "box-pass-24",
@@ -15,7 +15,7 @@
       "probability": "1/14",
       "box_spec": "14包/盒",
       "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "S18 2026-11-05 视频提到24.0再贩。",
+      "notes": "2026-11-05 视频提到24.0再贩。",
       "sources": [
         {
           "type": "official_account",
@@ -37,7 +37,7 @@
       "status": "on_sale",
       "release_date": "2025-08-20",
       "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "S21 2025-08-20 微博提到罗德岛夏日补给快闪店上新通行认证26.0盲盒亚克力挂件。",
+      "notes": "2025-08-20 微博提到罗德岛夏日补给快闪店上新通行认证26.0盲盒亚克力挂件。",
       "sources": [
         {
           "type": "official_account",
@@ -85,13 +85,13 @@
         "陈",
         "拉普兰德"
       ],
-      "operators_note": "S18 视频标题提及三位干员；完整7位干员名单以官方为准。",
+      "operators_note": "视频标题提及三位干员；完整7位干员名单以官方为准。",
       "designs_per_box": 14,
       "operators_per_series": 7,
       "probability": "1/14",
       "box_spec": "14包/盒",
       "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "S18 2026-11-05 视频提到44.0再贩。",
+      "notes": "2026-11-05 视频提到44.0再贩。",
       "sources": [
         {
           "type": "official_account",
@@ -143,7 +143,7 @@
           "author": "百联ZX创趣场（公开公告）",
           "published_at": "2026-12-14",
           "accessed_at": "2026-12-28",
-          "note": "公开公告记录2026-12-14当日通行证54.0（怪奇梦魇系列）现货；仅代表当日，非实地核实。"
+          "note": "公开公告记录2026-12-14当日通行证54.0（怪奇梦魇系列）现货；仅代表当日，未经实地核实。"
         },
         {
           "type": "official_account",
@@ -199,7 +199,7 @@
       "probability": "1/14",
       "box_spec": "14包/盒",
       "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "S18 2026-11-05 视频提到56.0为新品；具体发售日与名单以官方为准。",
+      "notes": "2026-11-05 视频提到56.0为新品；具体发售日与名单以官方为准。",
       "sources": [
         {
           "type": "official_account",

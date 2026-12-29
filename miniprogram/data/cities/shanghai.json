@@ -1,8 +1,8 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.29-1a4c7d76",
-  "generated_at": "2026-12-29T06:46:25Z",
+  "version": "2026.12.29-193121fb",
+  "generated_at": "2026-12-29T08:45:07Z",
   "updated_at": "2026-12-29T06:46:25Z",
   "store_count": 38,
   "observation_count": 19,
@@ -955,7 +955,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。"
+      "notes": "攻略将百联ZX 1F三月兽列为原价谷子/立牌色纸等。"
     },
     {
       "id": "obs-sh-002",
@@ -974,7 +974,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称樱漫书店有官网已下架谷子。"
+      "notes": "称樱漫书店有官网已下架谷子。"
     },
     {
       "id": "obs-sh-003",
@@ -991,7 +991,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称萌果酱有整合运动cafe联动谷子。"
+      "notes": "称萌果酱有整合运动cafe联动谷子。"
     },
     {
       "id": "obs-sh-004",
@@ -1009,7 +1009,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称Animate有茶会cafe和其他谷子。"
+      "notes": "称Animate有茶会cafe和其他谷子。"
     },
     {
       "id": "obs-sh-005",
@@ -1044,7 +1044,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S3 称猫受屋有古早谷子。"
+      "notes": "称猫受屋有古早谷子。"
     },
     {
       "id": "obs-sh-007",
@@ -1062,7 +1062,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S2 称新世界城4F谷子店产品包括明日方舟、原神、初音未来等；潮玩星球有周边店与主题餐厅。"
+      "notes": "称新世界城4F谷子店产品包括明日方舟、原神、初音未来等；潮玩星球有周边店与主题餐厅。"
     },
     {
       "id": "obs-sh-008",
@@ -1079,7 +1079,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S7 称潮玩星球餐厅有柯南主题和舟主题。"
+      "notes": "称潮玩星球餐厅有柯南主题和舟主题。"
     },
     {
       "id": "obs-sh-009",
@@ -1097,7 +1097,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称五角场万达广场楼下有三月兽。"
+      "notes": "称五角场万达广场楼下有三月兽。"
     },
     {
       "id": "obs-sh-010",
@@ -1115,7 +1115,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称大学路有Animate。"
+      "notes": "称大学路有Animate。"
     },
     {
       "id": "obs-sh-011",
@@ -1133,7 +1133,7 @@
       "verification": "community-reported",
       "freshness": "confirm-before-visit",
       "updated_at": "2026-12-27T17:20:45Z",
-      "notes": "S9 称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。2026-12-28 补充：漫魂ComicSoul开业公告（编辑于2026-12-01）称2026-11-28开业，11-28有通行认证1.0与Mujica SP；11-29通行认证52.0为预告，不记为目击。"
+      "notes": "称迪美M³试运营首日漫魂举办《明日方舟》限量版通行证发行，限量商品不到一小时售罄。2026-12-28 补充：漫魂ComicSoul开业公告（编辑于2026-12-01）称2026-11-28开业，11-28有通行认证1.0与Mujica SP；11-29通行认证52.0为预告，不记为目击。"
     },
     {
       "id": "obs-sh-012",
@@ -1150,7 +1150,7 @@
       "verification": "community-reported",
       "freshness": "confirm-before-visit",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S10 称漫魂发售的《明日方舟》限量周边不到一小时售罄。"
+      "notes": "称漫魂发售的《明日方舟》限量周边不到一小时售罄。"
     },
     {
       "id": "obs-sh-013",
@@ -1170,7 +1170,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。"
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。"
     },
     {
       "id": "obs-sh-014",
@@ -1190,7 +1190,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。"
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。"
     },
     {
       "id": "obs-sh-015",
@@ -1210,7 +1210,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
     },
     {
       "id": "obs-sh-017",
@@ -1246,7 +1246,7 @@
       "verification": "community-reported",
       "freshness": "confirm-before-visit",
       "updated_at": "2026-12-27T17:14:33Z",
-      "notes": "商场公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，非实地核实，不代表当前库存。"
+      "notes": "商场公开上新记录明确2026-12-14当日B1 AKIBA GO有通行证54.0（怪奇梦魇系列）现货及夏荫同栖周边；仅指当日，未经实地核实，不代表当前库存。"
     },
     {
       "id": "obs-sh-019",
@@ -1263,7 +1263,7 @@
       "verification": "community-reported",
       "freshness": "confirm-before-visit",
       "updated_at": "2026-12-27T17:14:33Z",
-      "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，非实地核实，不代表当前库存。"
+      "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，未经实地核实，不代表当前库存。"
     },
     {
       "id": "obs-sh-020",
@@ -1276,13 +1276,13 @@
       ],
       "observed_at": "2026-11-08",
       "source_type": "official_account",
-      "source_title": "Issue #7: [目击记录] 树枝谷岛（华盛小亭店）",
+      "source_title": "目击记录：树枝谷岛（华盛小亭店）",
       "source_url": "https://www.xiaohongshu.com/explore/6af02e19000000001a02599b",
       "source_author": "shendeguize",
       "verification": "reviewed",
       "freshness": "historical",
       "updated_at": "2026-12-29T04:35:12Z",
-      "notes": "门店于 2026 年 11 月 8 日公布华盛小亭 BE-85 的 54.0 到货消息。仅供回顾，出发前请向店家确认。\n由 Issue #7 投稿并由 @auto-review 自愿确认。"
+      "notes": "门店于 2026 年 11 月 8 日公布华盛小亭 BE-85 的 54.0 到货消息。仅供回顾，出发前请向店家确认。"
     }
   ]
 }

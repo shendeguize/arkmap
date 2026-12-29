@@ -21,21 +21,13 @@
   "sources": [
     {
       "type": "player_report",
-      "title": "Issue #4: [新增门店] 萌购（百联ZX造趣场店）",
+      "title": "新增门店：萌购（百联ZX造趣场店）",
       "url": "https://github.com/shendeguize/arkmap/issues/4",
       "author": "shendeguize",
       "published_at": "2026-12-29",
-      "accessed_at": "2026-12-29",
-      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload c895815f8d11"
+      "accessed_at": "2026-12-29"
     }
   ],
-  "review": {
-    "source_issue": 4,
-    "reviewed_by": "shendeguize",
-    "approved_payload_hash": "c895815f8d116d960957fd0e05123af74c22d132c895cab0f626ebdab46d6562",
-    "published_version": null,
-    "published_at": "2026-12-29T03:29:19Z"
-  },
   "notes": "门店在百联ZX造趣场 L2-Z202。通行证记录来自 2026 年 10 月和 12 月的公开分享，出发前请向店内确认。",
   "observations": [],
   "boxes": []

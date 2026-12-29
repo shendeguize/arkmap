@@ -4,6 +4,11 @@ import path from 'node:path';
 import { PATHS, CITY_NAMES, VISIBLE_VERIFICATIONS, OBSERVATION_FRESHNESS_DAYS } from './lib/constants.mjs';
 import { loadData, uniqueSources, sha256, shortHash, stableStringify, daysBetween } from './lib/io.mjs';
 import { validateData, validateManifest } from './lib/validate.mjs';
+import {
+  rewriteObservationPublic,
+  rewriteBoxPublic,
+  rewriteStorePublic,
+} from './lib/public-projection.mjs';
 
 const NOW = process.env.ARKMAP_BUILD_NOW ? new Date(process.env.ARKMAP_BUILD_NOW) : new Date();
 const TODAY = NOW.toISOString().slice(0, 10);
@@ -67,9 +72,13 @@ function buildAll() {
     for (const e of validation.errors) console.error('  - ' + e);
     process.exit(1);
   }
-  const stores = data.stores.map((s) => ({ ...s, sources: uniqueSources(s.sources) }));
-  const observations = data.observations.map((o) => ({ ...o }));
-  const boxes = data.boxes.map((b) => ({ ...b, sources: uniqueSources(b.sources) }));
+  const rawStores = data.stores.map((s) => ({ ...s, sources: uniqueSources(s.sources) }));
+  const rawObservations = data.observations.map((o) => ({ ...o }));
+  const rawBoxes = data.boxes.map((b) => ({ ...b, sources: uniqueSources(b.sources) }));
+  // Public projections strip internal review metadata and review workflow wording.
+  const stores = rawStores.map(rewriteStorePublic);
+  const observations = rawObservations.map(rewriteObservationPublic);
+  const boxes = rawBoxes.map(rewriteBoxPublic);
 
   const visibleStores = stores.filter(
     (s) => VISIBLE_VERIFICATIONS.has(s.verification) && s.status !== 'closed'

@@ -133,21 +133,28 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		return BuildResult{}, fmt.Errorf("data validation failed:\n  - %s", strings.Join(validation.Errors, "\n  - "))
 	}
 	cloned := cloneData(data)
-	stores := cloned.Stores
-	observations := cloned.Observations
-	boxes := cloned.Boxes
-	for i := range stores {
-		stores[i].Sources = UniqueSources(stores[i].Sources)
+	rawStores := cloned.Stores
+	rawObservations := cloned.Observations
+	rawBoxes := cloned.Boxes
+	for i := range rawStores {
+		rawStores[i].Sources = UniqueSources(rawStores[i].Sources)
 	}
-	for i := range boxes {
-		boxes[i].Sources = UniqueSources(boxes[i].Sources)
+	for i := range rawBoxes {
+		rawBoxes[i].Sources = UniqueSources(rawBoxes[i].Sources)
 	}
-	if observations == nil {
-		observations = []Observation{}
+	if rawObservations == nil {
+		rawObservations = []Observation{}
 	}
+	// Public projections strip internal review metadata and review workflow
+	// wording while data/ keeps the original review trail untouched.
+	stores, observations, boxes := publicProjection(Data{
+		Stores:       rawStores,
+		Observations: rawObservations,
+		Boxes:        rawBoxes,
+	})
 
 	var visibleStores, pendingStores []Store
-	for _, s := range stores {
+	for _, s := range rawStores {
 		if VisibleVerifications[s.Verification] && s.Status != "closed" {
 			visibleStores = append(visibleStores, s)
 		} else {
@@ -158,12 +165,26 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 	for _, s := range visibleStores {
 		visibleIDs[s.ID] = true
 	}
-	var visibleObs, pendingObs []Observation
+	storePublicByID := make(map[string]Store, len(stores))
+	for _, s := range stores {
+		storePublicByID[s.ID] = s
+	}
+	obsPublicByID := make(map[string]Observation, len(observations))
 	for _, o := range observations {
+		obsPublicByID[o.ID] = o
+	}
+	for i := range visibleStores {
+		visibleStores[i] = storePublicByID[visibleStores[i].ID]
+	}
+	for i := range pendingStores {
+		pendingStores[i] = storePublicByID[pendingStores[i].ID]
+	}
+	var visibleObs, pendingObs []Observation
+	for _, o := range rawObservations {
 		if visibleIDs[o.StoreID] {
-			visibleObs = append(visibleObs, o)
+			visibleObs = append(visibleObs, obsPublicByID[o.ID])
 		} else {
-			pendingObs = append(pendingObs, o)
+			pendingObs = append(pendingObs, obsPublicByID[o.ID])
 		}
 	}
 

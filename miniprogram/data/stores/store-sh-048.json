@@ -40,7 +40,7 @@
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
     }
   ],
-  "notes": "S1 称万达广场的三月兽；S3 称五角场万达广场楼下有三月兽。",
+  "notes": "称万达广场的三月兽； 称五角场万达广场楼下有三月兽。",
   "observations": [
     {
       "id": "obs-sh-009",
@@ -58,7 +58,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称五角场万达广场楼下有三月兽。"
+      "notes": "称五角场万达广场楼下有三月兽。"
     },
     {
       "id": "obs-sh-015",
@@ -78,7 +78,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "S17 三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
     }
   ],
   "boxes": [

@@ -41,7 +41,7 @@
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
     }
   ],
-  "notes": "S3 称樱漫书店有官网已下架谷子；S1 称北座有樱漫。",
+  "notes": "称樱漫书店有官网已下架谷子； 称北座有樱漫。",
   "observations": [
     {
       "id": "obs-sh-002",
@@ -60,7 +60,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "S3 称樱漫书店有官网已下架谷子。"
+      "notes": "称樱漫书店有官网已下架谷子。"
     }
   ],
   "boxes": []

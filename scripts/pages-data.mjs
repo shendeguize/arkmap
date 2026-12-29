@@ -13,6 +13,12 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { CITY_NAMES, VISIBLE_VERIFICATIONS } from './lib/constants.mjs';
 import { privacyFindings } from './lib/io.mjs';
+import {
+  rewriteObservationPublic,
+  rewriteBoxPublic,
+  rewriteStorePublic,
+  rewriteSource,
+} from './lib/public-projection.mjs';
 
 export const DATA_DIR = 'map-data';
 
@@ -186,18 +192,18 @@ function assertVisibleStore(store, where, expectedCity) {
 function sanitizeSources(raw, where) {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) fail(`${where} 必须是数组`);
-  return raw.map((src, i) => pick(src, SOURCE_KEYS, `${where}[${i}]`));
+  return raw.map((src, i) => rewriteSource(pick(src, SOURCE_KEYS, `${where}[${i}]`)));
 }
 
 function sanitizeObservation(raw, where) {
-  const obs = pick(raw, OBSERVATION_KEYS, where);
+  const obs = rewriteObservationPublic(pick(raw, OBSERVATION_KEYS, where));
   if (obs.box_ids !== undefined && !Array.isArray(obs.box_ids)) fail(`${where}.box_ids 必须是数组`);
   if (obs.product_types !== undefined && !Array.isArray(obs.product_types)) fail(`${where}.product_types 必须是数组`);
   return obs;
 }
 
 function sanitizeBox(raw, where) {
-  const box = pick(raw, BOX_KEYS, where);
+  const box = rewriteBoxPublic(pick(raw, BOX_KEYS, where));
   if (box.operators !== undefined && !Array.isArray(box.operators)) fail(`${where}.operators 必须是数组`);
   if (box.sources !== undefined) box.sources = sanitizeSources(box.sources, `${where}.sources`);
   return box;
@@ -368,7 +374,8 @@ export function buildStagedSite({ source, hub, includeData = true }) {
       detail.boxes = detail.boxes.map((box, i) => sanitizeBox(box, `${where}.boxes[${i}]`));
     }
     if (detail.sources !== undefined) detail.sources = sanitizeSources(detail.sources, `${where}.sources`);
-    const content = Buffer.from(JSON.stringify(detail, null, 2) + '\n');
+    const sanitizedDetail = rewriteStorePublic(detail);
+    const content = Buffer.from(JSON.stringify(sanitizedDetail, null, 2) + '\n');
     files.set(`${DATA_DIR}/${rel}`, content);
   }
 
