@@ -1,5 +1,6 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
+const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
   VERIFY_LABELS,
@@ -137,6 +138,7 @@ Page({
         verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
         statusLabel: STATUS_LABELS[store.status] || store.status,
         productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
+        recordText: recordCountText(store.observation_count),
         verifyDateText: dateText(store.last_verified_at) || '未知',
         trusted: ['reviewed', 'published', 'corroborated'].includes(store.verification),
       }));

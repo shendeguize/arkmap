@@ -1,6 +1,7 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
 const search = require('../../utils/search.js');
+const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
   VERIFY_LABELS,
@@ -35,9 +36,7 @@ function withDates(store) {
     verifyDateText: dateText(store.last_verified_at) || '未知',
     locationText:
       store.mall ? store.mall + (store.floor ? ' · ' + store.floor : '') : store.address || '',
-    observationText: store.observation_count
-      ? store.observation_count + ' 条目击'
-      : '暂无目击',
+    observationText: recordCountText(store.observation_count),
   };
 }
 

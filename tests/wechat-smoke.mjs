@@ -165,7 +165,7 @@ async function main() {
     assert.ok(chipTexts.includes('多来源或已核实'), '应保留已核实筛选');
     const riskNote = await page.$('.risk-note');
     assert.ok(riskNote, '附近页应展示时效提示');
-    assert.ok(normalizeText(await riskNote.text()).includes('目击记录非实时库存，到店前请先确认'));
+    assert.ok(normalizeText(await riskNote.text()).includes('以上记录非实时库存，到店前请先确认'));
     const nearRoot = await page.$('.page');
     const nearPageText = normalizeText(await nearRoot.text());
     assert.ok(!nearPageText.includes('核验日期'), '附近页不展示核验日期');
@@ -185,12 +185,12 @@ async function main() {
     );
     const nearStore050 = nearby.stores.find((s) => s.id === 'store-sh-050');
     assert.ok(nearStore050, '附近数据应包含 store-sh-050');
-    assert.ok(nearStore050.observation_count >= 2, '漫魂应至少有 2 条目击');
+    assert.ok(nearStore050.observation_count >= 2, '漫魂应至少有 2 条记录');
     const card050 = nearTexts.find((t) => t.includes('漫魂（迪美M³店）'));
     assert.ok(card050, '应展示漫魂（迪美M³店）卡片');
     assert.ok(
-      card050.includes(`${nearStore050.observation_count} 条目击`),
-      '附近卡片应展示目击数量'
+      card050.includes(`${nearStore050.observation_count} 条记录`),
+      '附近卡片应展示记录数量'
     );
     check(
       '附近页',
@@ -467,8 +467,8 @@ async function main() {
       '搜索门店卡片不应展示核验日期'
     );
     assert.ok(
-      searchCardTexts.every((t) => /条目击|暂无目击/.test(t)),
-      '搜索门店卡片应展示目击数量'
+      searchCardTexts.every((t) => /条记录|暂无记录/.test(t)),
+      '搜索门店卡片应展示记录数量'
     );
     check(
       '搜索页-门店',
@@ -603,7 +603,7 @@ async function main() {
     assert.equal((box52CardText.match(/盒号 52\.0/g) || []).length, 1, '52.0 盒号标题只展示一次');
     assert.equal((box52CardText.match(/已发售/g) || []).length, 1, '52.0 状态只展示一次');
     assert.equal((box52CardText.match(/收起/g) || []).length, 1, '52.0 收起动作只展示一次');
-    assert.ok(!box52CardText.includes('查看见过此盒号的门店 →'), '52.0 展开后应隐藏门店入口动作');
+    assert.ok(!box52CardText.includes('查看相关门店 →'), '52.0 展开后应隐藏门店入口动作');
     const box52StoreEls = await page.$$('.box-store');
     assert.equal(box52StoreEls.length, boxStores.length, '52.0 关联门店渲染数应与数据一致');
     assert.ok(
@@ -663,7 +663,7 @@ async function main() {
       assert.equal((search54Text.match(/盒号 54\.0/g) || []).length, 1, '54.0 标题只应出现一次');
       assert.equal((search54Text.match(/已发售/g) || []).length, 1, '54.0 状态只应出现一次');
       assert.equal((search54Text.match(/收起/g) || []).length, 1, '54.0 收起动作只应出现一次');
-      assert.ok(!search54Text.includes('查看见过此盒号的门店 →'), '54.0 展开后应隐藏门店入口动作');
+      assert.ok(!search54Text.includes('查看相关门店 →'), '54.0 展开后应隐藏门店入口动作');
       assert.equal((await page.$$('.box-store')).length, box54Stores.length, '54.0 关联门店应逐家展示');
       assert.equal(
         (await page.$$('.selected-box .box-store')).length,
@@ -712,7 +712,7 @@ async function main() {
     }
     assert.equal(sourcesData.showMore, false, '来源页统计默认折叠');
     const sourcesCollapsedText = normalizeText(await (await page.$('.page')).text());
-    const statsText = `${sourcesData.storeCount} 家门店 · ${sourcesData.observationCount} 条目击`;
+    const statsText = `${sourcesData.storeCount} 家门店 · ${sourcesData.observationCount} 条记录`;
     assert.ok(!sourcesCollapsedText.includes(statsText), '折叠时不应展示来源统计');
     assert.ok(sourcesCollapsedText.includes('如何判断可信度'));
     assert.ok(sourcesCollapsedText.includes('已核实'));
@@ -726,7 +726,7 @@ async function main() {
     await waitFor(async () => (await page.data('showMore')) === true, { timeout: 3000 });
     const sourcesExpandedText = normalizeText(await (await page.$('.page')).text());
     assert.ok(sourcesExpandedText.includes(statsText), '展开后应展示来源统计');
-    assert.ok(sourcesExpandedText.includes('目击时效分级'));
+    assert.ok(sourcesExpandedText.includes('记录时效分级'));
     assert.ok(sourcesExpandedText.includes('复制隐私政策链接'));
     assert.ok(sourcesExpandedText.includes('复制用户协议链接'));
     assert.ok(sourcesExpandedText.includes('复制数据许可链接'));

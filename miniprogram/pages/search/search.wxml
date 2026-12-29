@@ -134,7 +134,7 @@
             <button class="btn btn-ghost btn-small" catchtap="clearSelectedBox">收起</button>
           </view>
         </view>
-        <view wx:else class="small link box-link">查看见过此盒号的门店 →</view>
+        <view wx:else class="small link box-link">查看相关门店 →</view>
       </view>
     </block>
   </block>

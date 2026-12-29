@@ -170,7 +170,7 @@ test('门店详情：空态不重复展示说明，空盒号卡片隐藏', async
   await flush(3);
   assert.equal(second.page.data.error, '');
   assert.equal(second.page.data.observations.length, 0);
-  assert.equal(second.page.data.observationsTitle, '目击记录', '空态标题保持普通目击记录');
+  assert.equal(second.page.data.observationsTitle, '相关记录', '空态标题保持中性相关记录');
   assert.equal(second.page.data.observationsMixed, false);
   assert.equal(second.page.data.boxes.length, 0);
   assert.equal(second.page.data.levelLabel, '待核实');
@@ -228,7 +228,7 @@ test('门店详情：store-sh-002 历史目击保留客观信息，隐藏宣传�
   assert.equal(obs.notesText, '', '宣传评价“原价谷子、品质有保障”不得展示');
   assert.doesNotMatch(JSON.stringify(renderedTexts(page)), /品质有保障|原价谷子|商家背书/);
   assert.equal(page.data.statusLabel, '上次核对时在营');
-  assert.equal(page.data.observationsTitle, '历史目击记录', '全为历史目击时标题标明历史');
+  assert.equal(page.data.observationsTitle, '历史相关记录', '公开笔记非玩家目击，使用中性历史相关记录');
   assert.equal(page.data.observationsMixed, false);
   assert.match(STORE_WXML, /\{\{observationsTitle\}\}/);
   assert.doesNotMatch(STORE_WXML, /近期目击/);
@@ -305,7 +305,8 @@ test('门店详情：历史、近期、混合目击的标题与逐项日期', as
   }
 
   const historyPage = await loadSynthetic([historical]);
-  assert.equal(historyPage.data.observationsTitle, '历史目击记录');
+  assert.equal(historyPage.data.observationsTitle, '历史相关记录');
+  assert.equal(historyPage.data.observations[0].dateLabel, '记录日期');
   assert.equal(historyPage.data.observationsMixed, false);
   assert.equal(historyPage.data.observations[0].observedText, '2024-09-12');
   assert.equal(historyPage.data.observations[0].freshnessLabel, '超过 30 天，历史信息');
@@ -317,8 +318,10 @@ test('门店详情：历史、近期、混合目击的标题与逐项日期', as
   assert.equal(recentPage.data.observations[0].freshnessLabel, '24 小时内');
 
   const mixedPage = await loadSynthetic([historical, recent]);
-  assert.equal(mixedPage.data.observationsTitle, '目击记录');
+  assert.equal(mixedPage.data.observationsTitle, '相关记录');
   assert.equal(mixedPage.data.observationsMixed, true);
+  assert.equal(mixedPage.data.observationsKind, 'neutral');
+  assert.ok(mixedPage.data.observations.every((o) => o.dateLabel === '记录日期'));
   const byId = Object.fromEntries(mixedPage.data.observations.map((o) => [o.id, o]));
   assert.equal(byId['obs-hist'].observedText, '2024-09-12');
   assert.equal(byId['obs-hist'].freshnessLabel, '超过 30 天，历史信息');
@@ -486,8 +489,8 @@ test('门店详情：旧线上 Issue 投稿形状（合成脱敏）清洗审核�
 
   // 目击：标题/作者清洗，事实与“仅供回顾”提示保留
   const obs = page.data.observations[0];
-  assert.equal(obs.source_title, '目击记录：示例门店（测试商场店）');
-  assert.equal(obs.source_author, '用户投稿');
+  assert.equal(obs.source_title, '官方信息：示例门店（测试商场店）');
+  assert.equal(obs.source_author, '', '官方记录不显示“用户投稿”');
   assert.match(obs.notesText, /2026 年 12 月 14 日公布 54\.0 到货消息/);
   assert.match(obs.notesText, /仅供回顾/);
   assert.doesNotMatch(obs.notesText, /Issue|auto-review|自愿确认/);
@@ -536,8 +539,9 @@ test('门店详情：store-sh-052 至 056 的 Issue 投稿来源与 054 目击�
   const page054 = await loadDetail('store-sh-054');
   assert.equal(page054.data.observations.length, 1);
   const obs = page054.data.observations[0];
-  assert.equal(obs.source_title, '目击记录：树枝谷岛（华盛小亭店）');
-  assert.equal(obs.source_author, '用户投稿');
+  assert.equal(obs.source_title, '官方信息：树枝谷岛（华盛小亭店）');
+  assert.equal(obs.source_author, '', '官方记录不显示“用户投稿”');
+  assert.equal(obs.dateLabel, '来源日期', '官方页面日期不称为目击日期');
   assert.match(obs.notesText, /2026 年 11 月 8 日公布华盛小亭 BE-85 的 54\.0 到货消息/);
   assert.match(obs.notesText, /出发前请向店家确认/);
   assert.doesNotMatch(obs.notesText, /Issue #7|@auto-review|自愿确认/);

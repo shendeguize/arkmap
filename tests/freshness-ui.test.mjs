@@ -319,11 +319,11 @@ test('时效展示：搜索页与盒号关联门店保留核验日期数据，�
 
   const wxml = readWxml('pages/search/search.wxml');
   assert.doesNotMatch(wxml, /核验日期|verifyDateText/, '搜索列表不再展示核验日期');
-  assert.match(wxml, /store-meta">\{\{item\.observationText\}\}/, '门店卡仍展示目击数量');
-  assert.match(wxml, /\{\{item\.locationText\}\} · \{\{item\.observationText\}\}/, '盒号关联门店仍展示目击数量');
+  assert.match(wxml, /store-meta">\{\{item\.observationText\}\}/, '门店卡仍展示记录数量');
+  assert.match(wxml, /\{\{item\.locationText\}\} · \{\{item\.observationText\}\}/, '盒号关联门店仍展示记录数量');
   assert.match(wxml, /可能过期/);
-  assert.ok(page.data.stores.every((s) => /条目击|暂无目击/.test(s.observationText)));
-  assert.ok(page.data.boxStores.every((s) => /条目击|暂无目击/.test(s.observationText)));
+  assert.ok(page.data.stores.every((s) => /条记录|暂无记录/.test(s.observationText)));
+  assert.ok(page.data.boxStores.every((s) => /条记录|暂无记录/.test(s.observationText)));
   const storeWxml = readWxml('pages/store/store.wxml');
   assert.match(storeWxml, /最近核对 \{\{verifyDateText\}\}/, '核验日期移至详情');
 });

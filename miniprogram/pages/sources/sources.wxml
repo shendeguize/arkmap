@@ -42,7 +42,7 @@
         <view class="card-title">更新与时效</view>
         <view class="small">更新于 {{updatedAt}}</view>
       </view>
-      <view class="card-sub">目击只代表见过或抽到过，不等于现在有现货，到店前请先确认。</view>
+      <view class="card-sub">记录只代表当时来源，不等于现在有现货，到店前请先确认。</view>
     </view>
 
     <view class="card">
@@ -52,14 +52,14 @@
       </view>
       <view wx:if="{{showMore}}">
         <view class="divider"></view>
-        <view class="sub-title">目击时效分级</view>
+        <view class="sub-title">记录时效分级</view>
         <view class="fresh-grid">
           <view class="fresh-item"><view class="fresh-num">{{freshness.recent}}</view><view class="small">24 小时内</view></view>
           <view class="fresh-item"><view class="fresh-num">{{freshness.recentIntel}}</view><view class="small">7 天内</view></view>
           <view class="fresh-item"><view class="fresh-num">{{freshness.confirmBeforeVisit}}</view><view class="small">8～30 天</view></view>
           <view class="fresh-item"><view class="fresh-num">{{freshness.historical}}</view><view class="small">超过 30 天</view></view>
         </view>
-        <view class="info-row"><text class="info-key">{{cityName}}收录</text><text class="info-val">{{storeCount}} 家门店 · {{observationCount}} 条目击</text></view>
+        <view class="info-row"><text class="info-key">{{cityName}}收录</text><text class="info-val">{{storeCount}} 家门店 · {{observationCount}} 条记录</text></view>
         <view class="small">门店位置用于地图标记和导航。</view>
         <view class="divider"></view>
         <view class="small">发现错误或需撤下，请在 GitHub Issues 反馈。</view>

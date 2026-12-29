@@ -66,6 +66,21 @@ function sourceAuthorText(author, source) {
   return typeof author === 'string' ? author : '';
 }
 
+// 仅依据结构化 source_type 区分官方信息与真实玩家目击；其余类型保持中性。
+function recordKind(obs) {
+  const type = obs && obs.source_type;
+  if (type === 'official_account') return 'official';
+  if (type === 'player_report') return 'sighting';
+  return 'neutral';
+}
+
+function officialTitleText(title) {
+  if (typeof title !== 'string') return title;
+  // 旧线上 Issue 标题被投影为“目击记录：店名”，官方来源改为中性“官方信息：店名”
+  const match = title.match(/^目击记录[：:]\s*(.+)$/);
+  return match ? '官方信息：' + match[1] : title;
+}
+
 // 投稿/审核流程句子不面向用户展示；保留同段真实事实与风险提示
 const ISSUE_PROCESS_SENTENCE =
   /(?:由\s*)?Issue\s*#\d+|GitHub\s*Issue\s*Form|审核人\s*@|payload\s*[0-9a-f]+|@auto-review|自愿确认|建议后续补充第二独立来源/;
@@ -181,8 +196,9 @@ Page({
     error: '',
     store: null,
     observations: [],
-    observationsTitle: '目击记录',
+    observationsTitle: '相关记录',
     observationsMixed: false,
+    observationsKind: 'neutral',
     sources: [],
     boxes: [],
     levelLabel: '',
@@ -238,8 +254,17 @@ Page({
       }));
       const observations = (detail.observations || []).map((obs) => {
         const fresh = geo.freshness(obs.observed_at);
+        const kind = recordKind(obs);
+        const official = kind === 'official';
+        const title = sourceTitleText(obs.source_title);
+        const author = sourceAuthorText(obs.source_author, {
+          url: obs.source_url,
+          title: obs.source_title,
+          note: obs.notes,
+        });
         return {
           ...obs,
+          kind,
           observedText: dateText(obs.observed_at) || '未知',
           freshnessKey: fresh.key,
           freshnessLabel: fresh.label,
@@ -249,31 +274,43 @@ Page({
             .join('、'),
           productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
           sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
-          source_title: sourceTitleText(obs.source_title),
-          source_author: sourceAuthorText(obs.source_author, {
-            url: obs.source_url,
-            title: obs.source_title,
-            note: obs.notes,
-          }),
+          source_title: official ? officialTitleText(title) : title,
+          source_author: official && author === '用户投稿' ? '' : author,
           notesText: observationNoteText(obs.notes),
         };
       });
-      const sources = (detail.sources || []).map((src) => ({
-        ...src,
-        title: sourceTitleText(src.title),
-        author: sourceAuthorText(src.author, src),
-        typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
-        publishedText: dateText(src.published_at) || '未知',
-        accessedText: dateText(src.accessed_at) || '未知',
-        noteText: sourceNoteText(src.note),
-      }));
+      const sources = (detail.sources || []).map((src) => {
+        const title = sourceTitleText(src.title);
+        const author = sourceAuthorText(src.author, src);
+        const official = src.type === 'official_account';
+        return {
+          ...src,
+          title: official ? officialTitleText(title) : title,
+          author: official && author === '用户投稿' && /^目击记录/.test(title) ? '' : author,
+          typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
+          publishedText: dateText(src.published_at) || '未知',
+          accessedText: dateText(src.accessed_at) || '未知',
+          noteText: sourceNoteText(src.note),
+        };
+      });
       const seenNotes = new Set();
       const historicalCount = observations.filter((o) => o.freshnessKey === 'historical').length;
       const observationsAllHistorical =
         observations.length > 0 && historicalCount === observations.length;
       const observationsMixed =
         observations.length > 0 && historicalCount > 0 && historicalCount < observations.length;
-      const observationsTitle = observationsAllHistorical ? '历史目击记录' : '目击记录';
+      const kinds = new Set(observations.map((o) => o.kind));
+      const kindsMixed = kinds.size > 1;
+      const observationsKind = kindsMixed || observationsMixed ? 'neutral' : (kinds.size === 1 ? [...kinds][0] : 'neutral');
+      const observationsTitle =
+        observationsKind === 'official'
+          ? (observationsAllHistorical ? '历史官方信息' : '官方信息')
+          : observationsKind === 'sighting'
+            ? (observationsAllHistorical ? '历史目击记录' : '目击记录')
+            : (observationsAllHistorical ? '历史相关记录' : '相关记录');
+      const dateLabel =
+        observationsKind === 'official' ? '来源日期' : observationsKind === 'sighting' ? '目击日期' : '记录日期';
+      for (const item of observations) item.dateLabel = dateLabel;
       for (const item of [...observations, ...boxes, ...sources]) {
         const key = item.notesText !== undefined ? 'notesText' : 'noteText';
         const text = item[key];
@@ -300,6 +337,7 @@ Page({
         observations,
         observationsTitle,
         observationsMixed,
+        observationsKind,
         sources,
         boxes,
         levelLabel,

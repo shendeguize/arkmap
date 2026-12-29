@@ -144,7 +144,7 @@ test('搜索页盒号卡片：只渲染一个列表，选中态复用原卡，�
   );
   assert.equal(count(boxBlock, '收起'), 1, '收起动作只渲染一次');
   assert.equal(
-    count(boxBlock, '查看见过此盒号的门店 →'),
+    count(boxBlock, '查看相关门店 →'),
     1,
     '门店入口动作只渲染一次'
   );
@@ -160,7 +160,7 @@ test('搜索页盒号卡片：只渲染一个列表，选中态复用原卡，�
   );
   assert.match(
     boxBlock,
-    /wx:if="\{\{selectedBox && selectedBox\.id === item\.id\}\}"\s+class="box-expanded"[\s\S]*?class="box-store"[\s\S]*?catchtap="openStore"[\s\S]*?catchtap="clearSelectedBox">收起<\/button>[\s\S]*?wx:else class="small link box-link">查看见过此盒号的门店 →<\/view>/,
+    /wx:if="\{\{selectedBox && selectedBox\.id === item\.id\}\}"\s+class="box-expanded"[\s\S]*?class="box-store"[\s\S]*?catchtap="openStore"[\s\S]*?catchtap="clearSelectedBox">收起<\/button>[\s\S]*?wx:else class="small link box-link">查看相关门店 →<\/view>/,
     '展开时原位展示关联门店与收起，并隐藏入口动作；收起与门店点击需阻止冒泡'
   );
   assert.match(boxBlock, /class="box-store"[\s\S]{0,120}catchtap="openStore"/);

@@ -90,7 +90,7 @@
     <view class="list-head">
       <text>{{visibleCount}} 家门店</text>
     </view>
-    <view class="small risk-note">目击记录非实时库存，到店前请先确认</view>
+    <view class="small risk-note">以上记录非实时库存，到店前请先确认</view>
 
     <view wx:if="{{stores.length === 0}}" class="empty">
       <view wx:if="{{totalCount === 0}}">当前城市暂无门店</view>
@@ -116,7 +116,7 @@
       </view>
       <view class="card-sub">{{item.mall ? item.mall + (item.floor ? ' · ' + item.floor : '') : item.address}}</view>
       <view wx:if="{{item.observation_count || item.productsText}}" class="small" style="margin-top: 6rpx;">
-        {{item.observation_count ? item.observation_count + ' 条目击' : item.productsText}}
+        {{item.observation_count ? item.recordText : item.productsText}}
       </view>
     </view>
   </block>

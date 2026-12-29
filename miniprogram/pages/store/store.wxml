@@ -40,7 +40,7 @@
         <button class="btn btn-small head-btn" open-type="share">分享门店</button>
       </view>
       <view class="small head-meta">
-        最近核对 {{verifyDateText}} · {{sources.length}} 条来源 · {{observations.length}} 条目击
+        最近核对 {{verifyDateText}} · {{sources.length}} 条来源 · {{observations.length}} 条记录
       </view>
     </view>
 
@@ -54,13 +54,16 @@
 
     <view class="card">
       <view class="card-title">{{observationsTitle}}</view>
-      <view wx:if="{{observationsMixed}}" class="card-sub">含历史与较新目击，请逐项查看目击日期；目击只代表当时见过，不代表现在有货</view>
-      <view wx:elif="{{observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
-      <view wx:if="{{observations.length === 0}}" class="small">暂无目击记录</view>
+      <view wx:if="{{observationsKind === 'sighting' && observationsMixed}}" class="card-sub">含历史与较新目击，请逐项查看目击日期；目击只代表当时见过，不代表现在有货</view>
+      <view wx:elif="{{observationsKind === 'sighting' && observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
+      <view wx:elif="{{observationsMixed}}" class="card-sub">含历史与较新记录，请逐项查看记录日期；记录只代表当时来源，不代表现在有货</view>
+      <view wx:elif="{{observations.length > 0}}" class="card-sub">记录只代表当时来源，不代表现在有货</view>
+      <view wx:if="{{observations.length === 0}}" class="small">{{observationsKind === 'sighting' ? '暂无目击记录' : '暂无记录'}}</view>
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">
           <view class="tag {{item.freshnessTone === 'good' ? 'tag-good' : 'tag-warn'}}">{{item.freshnessLabel}}</view>
-          <view class="small">目击日期 {{item.observedText}}</view>
+          <view wx:if="{{item.dateLabel === '目击日期'}}" class="small">目击日期 {{item.observedText}}</view>
+          <view wx:else class="small">{{item.dateLabel}} {{item.observedText}}</view>
         </view>
         <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
         <view wx:if="{{item.source_title}}" class="small obs-source">{{item.source_title}}{{item.source_author ? ' · ' + item.source_author : ''}}</view>
