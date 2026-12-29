@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-const indexHtml = read('review/index.html');
+const hubHtml = read('review/hub.html');
 const privacyHtml = read('review/privacy.html');
 const termsHtml = read('review/terms.html');
 const docsPrivacy = read('docs/privacy.md');
@@ -655,7 +655,7 @@ test('真实模板解析：门店信息修正与目击记录可解析校验并�
 });
 
 test('公开 Pages 文案：移除无实际支持的承诺，明确只读、外链登录 GitHub、公开不匿名、隐私与小程序差异', () => {
-  const indexText = plainText(indexHtml);
+  const indexText = plainText(hubHtml);
   assert.doesNotMatch(indexText, /已由社区完成/, '不应承诺 Actions 会提示“已由社区完成”');
   assert.doesNotMatch(indexText, /写操作全部跳转 GitHub Issue/, '不应声称所有写操作都由 Issue 承接');
   assert.match(indexText, /本页为只读协作台/);
@@ -669,7 +669,7 @@ test('公开 Pages 文案：移除无实际支持的承诺，明确只读、外�
   assert.match(indexText, /小程序投稿入口不可用时只在小程序内提示稍后重试/);
   assert.match(indexText, /不会自动跳转到 GitHub/);
   assert.match(indexText, /不存放任何凭据/);
-  assert.match(indexHtml, /https:\/\/github\.com\/shendeguize\/arkmap\/issues\/new\/choose/);
+  assert.match(hubHtml, /https:\/\/github\.com\/shendeguize\/arkmap\/issues\/new\/choose/);
   assert.doesNotMatch(indexText, /支持匿名|匿名提交|匿名投稿|无需登录/);
 
   const privacyText = plainText(privacyHtml);

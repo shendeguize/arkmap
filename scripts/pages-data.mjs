@@ -22,8 +22,10 @@ import {
 
 export const DATA_DIR = 'map-data';
 
+// 站点白名单：根 index.html 为静态查店页；旧协作台完整另存为 hub.html（只读，仍由 app.js 读取 data/）。
 export const HUB_FILES = [
   'index.html',
+  'hub.html',
   'app.js',
   'config.js',
   'style.css',
@@ -31,6 +33,12 @@ export const HUB_FILES = [
   'terms.html',
   'data/overview.json',
   'data/pending.json',
+  // 查店页静态资源（纯原生 JS，无外部依赖）。
+  'guide.css',
+  'guide-map.css',
+  'guide-data.js',
+  'guide-map.js',
+  'guide.js',
 ];
 
 const MANIFEST_KEYS = ['version', 'generated_at', 'counts', 'cities', 'catalog'];

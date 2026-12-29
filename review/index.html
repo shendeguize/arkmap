@@ -2,178 +2,251 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>arkmap 社区协作台</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>arkmap 上海谷店地图</title>
     <meta
       name="description"
-      content="arkmap 明日方舟谷店地图的社区协作台：一分钟微任务、来源补充、重复确认与数据新鲜度。"
+      content="arkmap 上海谷店地图：查询上海明日方舟谷店的门店位置、楼层、地址、盒号目击与公开来源。非官方玩家工具。"
     />
-    <link rel="stylesheet" href="style.css" />
+    <meta name="theme-color" content="#F7F6F0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%2730%27%20height%3D%2730%27%20rx%3D%278%27%20fill%3D%27%23106C68%27%2F%3E%3Cpath%20d%3D%27M6.5%2011.2l5.6-2.4%207.8%202.4%205.6-2.4v13.2l-5.6%202.4-7.8-2.4-5.6%202.4V11.2z%27%20fill%3D%27none%27%20stroke%3D%27%23F7F6F0%27%20stroke-width%3D%271.6%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M16%209.6c-2.1%200-3.8%201.7-3.8%203.8%200%202.8%203.8%206.6%203.8%206.6s3.8-3.8%203.8-6.6c0-2.1-1.7-3.8-3.8-3.8z%27%20fill%3D%27%23F66232%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2713.4%27%20r%3D%271.4%27%20fill%3D%27%23F7F6F0%27%2F%3E%3C%2Fsvg%3E" />
+    <link rel="stylesheet" href="./guide.css" />
+    <link rel="stylesheet" href="./guide-map.css" />
+    <script src="./guide-data.js" defer></script>
+    <script src="./guide-map.js" defer></script>
+    <script src="./guide.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="wrap">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">A</span>
-          <div>
-            <h1>arkmap 社区协作台</h1>
-            <p class="subtitle">明日方舟非官方玩家共建谷店地图 · 顺手补充，不必负责</p>
-          </div>
-        </div>
-        <nav class="nav" aria-label="页面导航">
-          <a href="#quick">可以顺手确认</a>
-          <a href="#sources">缺少来源</a>
-          <a href="#duplicates">可能重复</a>
-          <a href="#published">最近数据</a>
-          <a href="#about">协作规则</a>
-        </nav>
-      </div>
-    </header>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M16 16l5 5" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+      </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <circle cx="18" cy="5" r="2.5" />
+        <circle cx="6" cy="12" r="2.5" />
+        <circle cx="18" cy="19" r="2.5" />
+        <path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6" />
+      </symbol>
+      <symbol id="i-nav" viewBox="0 0 24 24">
+        <path d="M21 3L3 10.2l7.2 2.8L13 20.5 21 3z" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h12M8 12h12M8 18h12" />
+        <circle cx="4" cy="6" r="1" />
+        <circle cx="4" cy="12" r="1" />
+        <circle cx="4" cy="18" r="1" />
+      </symbol>
+      <symbol id="i-map" viewBox="0 0 24 24">
+        <path d="M3 7l6-2.2L15 7l6-2.2v12.2L15 19.2 9 17 3 19.2V7z" />
+        <path d="M9 4.8V17M15 7v12.2" />
+      </symbol>
+    </svg>
 
-    <main class="wrap">
-      <div class="error-banner" id="error-banner" role="alert" hidden></div>
-      <div class="loading-note" id="loading-note" role="status">正在读取协作台数据…</div>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">开放协作 · 自愿参与 · 无人负责 · 自动降级</p>
-          <h2>顺手做一分钟的小事，<br />让地图保持一点点新鲜。</h2>
-          <p>
-            这里不是工作队列，也没有城市负责人、排班、审核时限或 KPI。
-            你可以只看熟悉的城市，只处理有把握的信息，或者直接关掉页面。
-            <strong>“不确定”是正常选项。</strong>
-          </p>
-          <p>
-            <strong>本页为只读协作台</strong>，不提供网页登录、投稿或评论。投稿、纠错、反馈与撤下需通过外部 GitHub Issues 进行：提交或评论需<strong>登录 GitHub 账号</strong>，内容会<strong>公开可见、不匿名</strong>。请保护隐私，不要填写手机号、微信号、邮箱、OpenID 或你的当前位置。
-          </p>
-          <div class="hero-actions">
-            <a class="btn primary" href="#quick">看看可以顺手确认什么</a>
-            <a class="btn" href="https://github.com/shendeguize/arkmap/issues/new/choose" target="_blank" rel="noopener noreferrer">去 GitHub 投稿/反馈</a>
-            <a class="btn" id="repo-link" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">打开 GitHub 仓库</a>
-          </div>
-          <div class="freshness-bar" id="freshness-bar" aria-label="数据新鲜度摘要"></div>
-        </div>
-        <div class="stats" id="stats" aria-live="polite">
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-version">—</span><span class="stat-label">数据版本</span></div>
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-visible">—</span><span class="stat-label">地图门店</span></div>
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-pending">—</span><span class="stat-label">待核实门店</span></div>
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-issues">—</span><span class="stat-label">开放投稿</span></div>
-        </div>
-      </section>
-
-      <section class="panel" id="quick">
-        <div class="panel-head">
-          <div>
-            <h2>可以顺手确认</h2>
-            <p class="muted">默认优先展示一分钟能完成的小事；这里只展示当前公开 Issue 与待核实门店，实际处理进度以 GitHub Issue 为准。</p>
-          </div>
-          <div class="filters" id="quick-filters" aria-label="筛选">
-            <button class="chip active" data-filter="all" data-count="">全部</button>
-            <button class="chip" data-filter="need-source" data-count="">缺来源</button>
-            <button class="chip" data-filter="need-confirmation" data-count="">待确认</button>
-            <button class="chip" data-filter="freshness" data-count="">可能过期</button>
-            <button class="chip" data-filter="duplicate" data-count="">疑似重复</button>
-          </div>
-        </div>
-        <div id="quick-list" class="card-grid"></div>
-        <p class="empty" id="quick-empty" hidden>目前没有需要展示的微任务。可以去 GitHub Issues 看看最新投稿。</p>
-      </section>
-
-      <div class="two-col">
-        <section class="panel" id="sources">
-          <div class="panel-head">
-            <div>
-              <h2>缺少一条来源</h2>
-              <p class="muted">单来源记录只停留在协作台，默认不进入正式地图；补到第二条独立来源后才会标为“社区反馈”。</p>
-            </div>
-          </div>
-          <div id="source-list" class="card-list"></div>
-          <p class="empty" id="source-empty" hidden>没有单来源门店需要补充。</p>
-        </section>
-
-        <section class="panel" id="duplicates">
-          <div class="panel-head">
-            <div>
-              <h2>可能是同一家店</h2>
-              <p class="muted">距离很近、名称相似，或者投稿里被自动标记为重复风险。看一眼就能判断，也可以选“不确定”。</p>
-            </div>
-          </div>
-          <div id="duplicate-list" class="card-list"></div>
-          <p class="empty" id="duplicate-empty" hidden>当前没有疑似重复项。</p>
-        </section>
-      </div>
-
-      <section class="panel" id="published">
-        <div class="panel-head">
-          <div>
-            <h2>最近数据</h2>
-            <p class="muted">已进入正式地图的门店（多来源印证 / 已核实 / 已发布 / 历史降级）。点开可查看来源文件。</p>
-          </div>
-          <div class="filters" id="published-filters" aria-label="筛选">
-            <button class="chip active" data-filter="all">全部</button>
-            <button class="chip" data-filter="some">有方舟谷</button>
-            <button class="chip" data-filter="many">方舟谷较多</button>
-            <button class="chip" data-filter="main">主营方舟谷</button>
-            <button class="chip" data-filter="unknown">待核实</button>
-          </div>
-        </div>
-        <div id="published-list" class="card-grid"></div>
-        <p class="empty" id="published-empty" hidden>还没有发布门店。</p>
-      </section>
-
-      <section class="panel about" id="about">
-        <div class="panel-head">
-          <div>
-            <h2>协作规则（很短）</h2>
-            <p class="muted">审核权限只是能力，不是职责。</p>
-          </div>
-        </div>
-        <div class="rules">
-          <div class="rule">
-            <h3>一分钟微任务</h3>
-            <p>这家店还在吗？地址和坐标一致吗？这两个记录重复吗？这条来源能证明近期有方舟商品吗？选“不确定”也可以。</p>
-          </div>
-          <div class="rule">
-            <h3>不制造压力</h3>
-            <p>不显示逾期警告、积压天数、审核完成率、城市排名或贡献排行榜；没有认领，任何人都可以同时处理，重复劳动不惩罚。</p>
-          </div>
-          <div class="rule">
-            <h3>自动降级</h3>
-            <p>长期无人更新的信息自动变为历史信息或降低排序；无人更新只代表无人更新，不代表门店已关闭。</p>
-          </div>
-          <div class="rule">
-            <h3>不复制内容</h3>
-            <p>只沉淀店名、地址、盒号、日期和公开来源链接；不整篇搬运小红书笔记或图片，不收集联系方式、OpenID 或用户当前位置。</p>
-          </div>
-          <div class="rule">
-            <h3>网页与小程序</h3>
-            <p>本页只读展示，不提供网页表单。微信小程序内可浏览门店，并按实际运行状态提交投稿；小程序投稿入口不可用时只在小程序内提示稍后重试，不会自动跳转到 GitHub。通过本页或小程序内“关于/来源”页的 GitHub 外链投稿、评论、纠错或申请撤下时，需登录 GitHub 账号，内容公开可见、不匿名，并受 GitHub 规则约束。请勿填写手机号、微信号、邮箱、OpenID 或个人当前位置等隐私信息。</p>
-          </div>
-          <div class="rule">
-            <h3>如何动手</h3>
-            <p>有权限的协作者可在 GitHub Issue 上添加 <code>status/reviewed</code> 标签（需登录 GitHub 并具备协作权限）；Actions 会再次校验并写入数据。普通贡献者可登录 GitHub 后在 Issue 中提交线索或评论补充来源，内容公开可见、不匿名。</p>
-          </div>
-          <div class="rule">
-            <h3>不确定？</h3>
-            <p>直接跳过或评论“不确定”。不需要为了完成任务而猜，也不需要解释为什么退出。</p>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <div class="wrap">
-        <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。数据来自公开来源与社区投稿，不承诺实时或完整。</p>
+    <noscript>
+      <div class="noscript">
+        <p>这个页面需要启用 JavaScript 才能搜索和查看门店资料。</p>
         <p>
-          <a id="footer-repo" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">GitHub 仓库</a>
-          · <a href="https://github.com/shendeguize/arkmap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a>
-          · <a href="privacy.html">隐私政策</a>
-          · <a href="terms.html">用户协议</a>
+          你仍可前往 <a href="./hub.html">社区协作台</a> 或
+          <a href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>。
         </p>
-        <p>协作台为只读静态页面，不提供网页登录、投稿或评论功能，也不存放任何凭据；投稿、反馈、纠错与撤下需前往外部 GitHub Issues（需登录 GitHub 账号，内容公开、不匿名）。请勿填写个人隐私信息。</p>
       </div>
-    </footer>
+    </noscript>
 
-    <script src="config.js"></script>
-    <script src="app.js"></script>
+    <div class="app">
+      <header class="g-header">
+        <div class="header-inner">
+          <a class="brand" href="./" aria-label="arkmap 上海谷店地图首页">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <rect x="1" y="1" width="30" height="30" rx="8" fill="#106C68" />
+              <path
+                d="M6.5 11.2l5.6-2.4 7.8 2.4 5.6-2.4v13.2l-5.6 2.4-7.8-2.4-5.6 2.4V11.2z"
+                fill="none"
+                stroke="#F7F6F0"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+              <path d="M12.1 8.8v13.2M19.9 11.2v13.2" fill="none" stroke="#F7F6F0" stroke-width="1.2" opacity=".7" />
+              <path
+                d="M16 9.6c-2.1 0-3.8 1.7-3.8 3.8 0 2.8 3.8 6.6 3.8 6.6s3.8-3.8 3.8-6.6c0-2.1-1.7-3.8-3.8-3.8z"
+                fill="#F66232"
+              />
+              <circle cx="16" cy="13.4" r="1.4" fill="#F7F6F0" />
+            </svg>
+            <span class="brand-title">
+              <strong>arkmap</strong>
+              <span class="brand-sep" aria-hidden="true">/</span>
+              <span>上海谷店地图</span>
+            </span>
+          </a>
+          <div class="header-right">
+            <button type="button" id="more-toggle" class="more-btn" aria-expanded="false" aria-controls="more-panel">
+              更多
+              <span class="more-caret" aria-hidden="true"></span>
+            </button>
+            <div class="menu-panel" id="more-panel">
+              <div class="header-status">
+                <span id="data-date" class="data-date">资料日期 —</span>
+                <span id="cache-badge" class="cache-badge" hidden>本地缓存</span>
+              </div>
+              <nav class="aux-links" aria-label="辅助入口">
+                <a href="./hub.html">协作台</a>
+                <a href="./privacy.html" aria-label="隐私政策"
+                  ><span class="link-wide">隐私政策</span><span class="link-narrow">隐私</span></a
+                >
+                <a href="./terms.html" aria-label="用户协议"
+                  ><span class="link-wide">用户协议</span><span class="link-narrow">条款</span></a
+                >
+              </nav>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="g-shell" id="shell" data-view="list">
+        <section class="panel-left" aria-label="门店搜索与列表">
+          <div class="controls">
+            <div class="search-row">
+              <div class="search-field">
+                <svg class="icon search-icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+                <label class="sr-only" for="q">搜索店名、商场或盒号</label>
+                <input
+                  id="q"
+                  name="q"
+                  type="search"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  maxlength="80"
+                  placeholder="店名、商场或盒号"
+                  enterkeyhint="search"
+                />
+                <button type="button" id="clear-q" class="clear-btn" aria-label="清除搜索" hidden>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+                </button>
+              </div>
+              <div class="view-toggle" role="group" aria-label="切换列表或地图视图">
+                <button type="button" id="view-list" class="view-btn" aria-pressed="true">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"></use></svg>
+                  <span>列表</span>
+                </button>
+                <button type="button" id="view-map" class="view-btn" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-map"></use></svg>
+                  <span>地图</span>
+                </button>
+              </div>
+            </div>
+            <div class="filters" role="group" aria-label="筛选门店">
+              <div class="select-wrap">
+                <label class="sr-only" for="f-mall">按商场筛选</label>
+                <select id="f-mall">
+                  <option value="">全部商场</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <label class="sr-only" for="f-district">按区域筛选</label>
+                <select id="f-district">
+                  <option value="">全部区域</option>
+                </select>
+              </div>
+              <button type="button" id="f-obs" class="chip" aria-pressed="false">
+                <span>有目击记录</span>
+                <span id="f-obs-count" class="chip-count"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="list-region">
+            <div class="list-head">
+              <p id="result-count" class="result-count" aria-live="polite">正在读取门店资料…</p>
+              <button type="button" id="reset-filters" class="text-btn" hidden>重置筛选</button>
+            </div>
+
+            <div id="state-loading" class="state-box" role="status">
+              <span class="loading-dot" aria-hidden="true"></span>
+              正在读取门店资料…
+            </div>
+
+            <div id="state-error" class="state-box error" role="alert" hidden>
+              <p>门店资料暂时读取失败，请检查网络后重试。</p>
+              <button type="button" id="retry-load" class="btn primary small">重新加载</button>
+            </div>
+
+            <div id="state-empty" class="state-box" hidden>
+              <p>没有符合条件的门店。</p>
+              <p class="state-sub">可以换个关键词，或重置筛选查看上海全部门店。</p>
+              <button type="button" id="reset-empty" class="btn small">重置筛选</button>
+            </div>
+
+            <ul id="store-list" class="store-list"></ul>
+          </div>
+        </section>
+
+        <section class="map-panel" id="map-panel" aria-label="上海门店地图">
+          <div id="map-canvas" class="map-canvas"></div>
+          <div id="map-fallback" class="map-fallback" hidden>
+            <svg class="icon fallback-icon" aria-hidden="true" focusable="false"><use href="#i-map"></use></svg>
+            <p>地图暂时不可用，已切换为列表查店。</p>
+            <p class="state-sub">请使用左侧搜索、筛选和门店列表查找。</p>
+          </div>
+          <p id="map-hint" class="map-hint" hidden></p>
+        </section>
+      </main>
+
+      <footer class="g-footer">
+        <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。记录不代表实时库存，到店前请先确认。</p>
+        <nav aria-label="页脚链接">
+          <a href="./hub.html">协作台</a>
+          <a href="./privacy.html">隐私政策</a>
+          <a href="./terms.html">用户协议</a>
+          <a href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        </nav>
+      </footer>
+    </div>
+
+    <div id="detail-backdrop" class="detail-backdrop" hidden></div>
+    <aside
+      id="detail"
+      class="detail"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="detail-title"
+      tabindex="-1"
+      hidden
+    >
+      <div class="detail-head">
+        <div class="detail-head-text">
+          <p class="detail-eyebrow">门店详情</p>
+          <h2 id="detail-title"></h2>
+          <div id="detail-tags" class="detail-tags"></div>
+        </div>
+        <button type="button" id="detail-close" class="icon-btn" aria-label="关闭详情">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div id="detail-body" class="detail-body"></div>
+      <div class="detail-actions">
+        <a id="detail-nav" class="btn primary" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-nav"></use></svg>
+          高德地图导航
+        </a>
+        <button type="button" id="detail-copy" class="btn">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
+          复制地址
+        </button>
+        <button type="button" id="detail-share" class="btn">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+          分享链接
+        </button>
+      </div>
+    </aside>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

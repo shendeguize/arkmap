@@ -52,15 +52,23 @@ function makeFixture(t) {
   );
 
   fs.mkdirSync(path.join(hub, 'data'), { recursive: true });
-  for (const rel of HUB_FILES) {
-    fs.mkdirSync(path.dirname(path.join(hub, rel)), { recursive: true });
-    fs.copyFileSync(path.join(HUB_SOURCE, rel), path.join(hub, rel));
-  }
+  copyHubFiles(hub);
   // 协作台目录中的非白名单/敏感文件不得进入站点。
   fs.writeFileSync(path.join(hub, '.env'), 'SECRET=1\n');
   fs.writeFileSync(path.join(hub, 'secret.json'), '{"token":"x"}\n');
   fs.writeFileSync(path.join(hub, 'data', 'pending-extra.json'), '{"secret":true}\n');
   return { dir, source, hub, out };
+}
+
+// 仅把工作树 review/ 的真实白名单文件复制到测试临时目录；任一缺失即失败，不生成占位资源。
+function copyHubFiles(hub) {
+  for (const rel of HUB_FILES) {
+    const src = path.join(HUB_SOURCE, rel);
+    const dest = path.join(hub, rel);
+    assert.ok(fs.existsSync(src) && fs.statSync(src).isFile(), `缺少真实协作台资源: review/${rel}`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(src, dest);
+  }
 }
 
 function readJson(file) {
@@ -291,10 +299,7 @@ function makeFixtureInto(root) {
   for (const name of fs.readdirSync(path.join(SNAPSHOT, 'stores'))) {
     if (name.endsWith('.json')) fs.copyFileSync(path.join(SNAPSHOT, 'stores', name), path.join(source, 'stores', name));
   }
-  for (const rel of HUB_FILES) {
-    fs.mkdirSync(path.dirname(path.join(hub, rel)), { recursive: true });
-    fs.copyFileSync(path.join(HUB_SOURCE, rel), path.join(hub, rel));
-  }
+  copyHubFiles(hub);
   return { source, hub, out };
 }
 
@@ -518,6 +523,58 @@ test('pages 数据校验：篡改详情内容会被隐私/可见性扫描拦截'
   detail.verification = 'community-reported';
   fs.writeFileSync(detailFile, JSON.stringify(detail, null, 2) + '\n');
   assert.throws(() => verifyStagedSite(out), /不是正式地图可见状态/);
+});
+
+test('pages 白名单：根查店页与旧协作台并存，新增静态资源按白名单打包且拒绝未白名单资源', (t) => {
+  // 白名单合同：根 index.html 保留，hub.html 与查店静态资源纳入。
+  for (const rel of ['index.html', 'hub.html', 'guide.css', 'guide-map.css', 'guide-data.js', 'guide-map.js', 'guide.js']) {
+    assert.ok(HUB_FILES.includes(rel), `HUB_FILES 应包含 ${rel}`);
+  }
+  assert.ok(!HUB_FILES.includes('hub-extra.js'));
+  assert.ok(!HUB_FILES.some((rel) => rel.startsWith('../') || rel.includes('.git')));
+
+  const { source, hub, out } = makeFixture(t);
+  // 协作台中的其它静态资源/临时文件（包括并行开发中的 review/index.html 同目录文件）不得进入站点。
+  fs.writeFileSync(path.join(hub, 'guide-extra.js'), 'console.log("extra");\n');
+  fs.writeFileSync(path.join(hub, 'hub-old.html'), '<html></html>\n');
+  fs.mkdirSync(path.join(hub, 'map-data'), { recursive: true });
+  fs.writeFileSync(path.join(hub, 'map-data', 'manifest.json'), '{}\n');
+
+  const result = writeStagedSite({ source, hub, out });
+  const files = listFiles(out);
+  for (const rel of HUB_FILES) {
+    assert.ok(files.includes(rel), `应打包白名单文件 ${rel}`);
+    assert.ok(fs.readFileSync(path.join(out, rel)).equals(fs.readFileSync(path.join(hub, rel))), `${rel} 内容应与源一致`);
+  }
+  for (const rel of ['guide-extra.js', 'hub-old.html']) {
+    assert.ok(!files.includes(rel), `不得打包未白名单文件 ${rel}`);
+  }
+  assert.deepEqual(readJson(path.join(out, 'map-data/manifest.json')), readJson(path.join(SNAPSHOT, 'manifest.json')));
+  assert.equal(result.stores, SNAPSHOT_STORES);
+
+  // hub.html 保留只读声明、相对资源与返回查店入口。
+  const hubHtml = fs.readFileSync(path.join(out, 'hub.html'), 'utf8');
+  assert.match(hubHtml, /本页为只读协作台/);
+  assert.match(hubHtml, /不存放任何凭据/);
+  assert.match(hubHtml, /href="\.\/index\.html"/);
+  assert.match(hubHtml, /href="\.\/style\.css"/);
+  assert.match(hubHtml, /src="\.\/app\.js"/);
+  assert.match(hubHtml, /href="privacy\.html"/);
+  assert.match(hubHtml, /href="terms\.html"/);
+
+  // 隐私页/协议页的协作台与首页链接指向真实页面。
+  for (const rel of ['privacy.html', 'terms.html']) {
+    const text = fs.readFileSync(path.join(out, rel), 'utf8');
+    assert.match(text, /href="\.\/hub\.html#/, `${rel} 应使用 ./hub.html 锚点`);
+    assert.match(text, /href="\.\/index\.html"/, `${rel} 应返回查店首页`);
+    assert.match(text, /href="\.\/hub\.html">返回协作台/, `${rel} 旧“返回协作台”应指向 hub.html`);
+    assert.match(text, /href="\.\/index\.html">返回查店/, `${rel} 查店链接应指向 index.html`);
+    assert.doesNotMatch(text, /href="index\.html"/, `${rel} 不得保留旧首页相对链接`);
+  }
+
+  // verify 拒绝站点中的白名单外静态资源。
+  fs.writeFileSync(path.join(out, 'guide-extra.js'), 'x\n');
+  assert.throws(() => verifyStagedSite(out), /白名单外文件/);
 });
 
 test('pages 数据校验：hub-only 模式不读取 dist、不复制协作台目录额外文件', (t) => {

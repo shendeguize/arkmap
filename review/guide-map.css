@@ -1,0 +1,361 @@
+/* ArkMap 上海门店分布示意图：仅作用于 .am- 模块自有类名 */
+.am-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid #e3e1d6;
+  border-radius: 16px;
+  background: #f7f6f0;
+  color: #172a30;
+  font-family: "PingFang SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  box-sizing: border-box;
+}
+.am-root *,
+.am-root *::before,
+.am-root *::after { box-sizing: border-box; }
+
+.am-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.am-stage:active { cursor: grabbing; }
+
+.am-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.am-water { fill: #f7f6f0; }
+.am-grid path {
+  fill: none;
+  stroke: #e4e2d6;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.am-river-hp {
+  fill: none;
+  stroke: #a9d3d0;
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.am-river-sz {
+  fill: none;
+  stroke: #b9dcd9;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.am-water-name {
+  fill: #4f8f8b;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.am-leader {
+  stroke: #106c68;
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.am-leader-active { stroke: #f66232; opacity: 0.9; }
+.am-origin { fill: #106c68; opacity: 0.55; pointer-events: none; }
+.am-region {
+  fill: #8a9793;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #f7f6f0;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.am-mark { cursor: pointer; outline: none; }
+.am-mark .am-hit { fill: transparent; }
+.am-mark .am-ring {
+  fill: #ffffff;
+  stroke: #106c68;
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+.am-mark .am-dot {
+  fill: #106c68;
+  stroke: #ffffff;
+  stroke-width: 2;
+  transition: fill 0.15s ease;
+}
+.am-mark .am-core { fill: #ffffff; pointer-events: none; }
+.am-mark .am-count {
+  fill: #ffffff;
+  font-family: "DIN Alternate", "PingFang SC", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.am-mark:hover .am-dot,
+.am-mark:focus-visible .am-dot { fill: #0b5552; }
+.am-mark:focus-visible .am-ring,
+.am-mark:hover .am-ring { stroke: #f66232; stroke-width: 2.5; }
+.am-mark.am-active .am-dot { fill: #f66232; }
+.am-mark.am-active .am-ring { stroke: #f66232; stroke-width: 2.5; }
+.am-mark.am-active .am-core { fill: #ffffff; }
+
+.am-label { pointer-events: none; }
+.am-label rect {
+  fill: rgba(255, 255, 255, 0.94);
+  stroke: #dcdacd;
+  stroke-width: 1;
+}
+.am-label text {
+  fill: #172a30;
+  font-size: 12px;
+  font-weight: 500;
+}
+.am-label.am-label-active rect {
+  fill: #172a30;
+  stroke: #172a30;
+}
+.am-label.am-label-active text {
+  fill: #ffffff;
+  font-weight: 600;
+}
+
+.am-notice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 64px;
+  margin: 0;
+  padding: 5px 10px;
+  width: fit-content;
+  max-width: calc(100% - 76px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e3e1d6;
+  color: #55625f;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.am-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: calc(100% - 150px);
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e3e1d6;
+  color: #3f4d4a;
+  font-size: 12px;
+  pointer-events: none;
+}
+.am-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.am-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #106c68;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #106c68;
+}
+.am-dot-cluster {
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 1.5px #106c68;
+}
+.am-dot-active {
+  background: #f66232;
+  box-shadow: 0 0 0 1px #f66232;
+}
+.am-line {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: #a9d3d0;
+}
+
+.am-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #e3e1d6;
+  box-shadow: 0 4px 14px rgba(23, 42, 48, 0.08);
+}
+.am-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #172a30;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.am-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.am-btn:hover:not(:disabled) { background: #f7f6f0; color: #106c68; }
+.am-btn:focus-visible { outline: 2px solid #106c68; outline-offset: 1px; }
+.am-btn:disabled { opacity: 0.35; cursor: default; }
+.am-btn-reset { border-top: 1px solid #e3e1d6; border-radius: 0 0 8px 8px; }
+
+.am-pop {
+  position: absolute;
+  left: 8px;
+  bottom: 48px;
+  z-index: 3;
+  width: min(260px, calc(100% - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #dcdacd;
+  box-shadow: 0 10px 28px rgba(23, 42, 48, 0.16);
+  color: #172a30;
+  font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: pan-y;
+}
+.am-pop[hidden] { display: none; }
+.am-pop-title {
+  position: sticky;
+  top: 0;
+  padding: 9px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #eeece2;
+  font-size: 12px;
+  font-weight: 600;
+  color: #55625f;
+}
+.am-pop-list { padding: 4px; }
+.am-pop-group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a9793;
+}
+.am-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #172a30;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.am-pop-item:hover { background: #f7f6f0; }
+.am-pop-item:focus-visible { outline: 2px solid #106c68; outline-offset: -2px; }
+.am-pop-item.am-active { background: #fff1eb; color: #c2411a; }
+.am-pop-name { min-width: 0; overflow-wrap: anywhere; }
+.am-pop-floor {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #eef3f2;
+  color: #106c68;
+  font-family: "DIN Alternate", "PingFang SC", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.am-compass {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 34px;
+  padding: 4px 0 5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e3e1d6;
+  color: #172a30;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.am-compass svg { width: 20px; height: 20px; }
+.am-compass-arrow { fill: #f66232; }
+.am-compass-tail { fill: #b9c4c1; }
+
+.am-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #e3e1d6;
+  color: #55625f;
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.am-empty[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .am-root { min-height: 280px; border-radius: 12px; }
+  .am-notice { font-size: 11px; padding: 4px 8px; right: 56px; max-width: calc(100% - 68px); }
+  .am-legend { font-size: 11px; gap: 3px 8px; max-width: calc(100% - 16px); bottom: 8px; left: 8px; }
+  .am-controls { top: 8px; right: 8px; }
+  .am-btn { width: 40px; height: 40px; }
+  .am-pop { bottom: 44px; }
+}
