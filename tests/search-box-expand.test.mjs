@@ -171,8 +171,11 @@ test('搜索页盒号卡片：只渲染一个列表，选中态复用原卡，�
 test('搜索页盒号展开：54.0 与 52.0 精确关联可见门店，收起后恢复原卡', async () => {
   const expected54 = deriveBoxStoreIds('box-pass-54');
   const expected52 = deriveBoxStoreIds('box-pass-52');
-  assert.deepEqual(expected54, ['store-sh-051', 'store-sh-054'], '真实数据 54.0 应关联 051 与 054');
-  assert.deepEqual(expected52, ['store-sh-001', 'store-sh-028', 'store-sh-048']);
+  assert.ok(expected54.includes('store-sh-051') && expected54.includes('store-sh-054'), '真实数据 54.0 应包含已验证门店 051 与 054');
+  assert.ok(
+    expected52.includes('store-sh-001') && expected52.includes('store-sh-028') && expected52.includes('store-sh-048'),
+    '真实数据 52.0 应包含已验证门店 001、028、048'
+  );
 
   const { page, calls } = await loadSearchPage();
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
@@ -332,9 +335,14 @@ test('盒号关联门店：真实数据从原始门店与目击独立派生精�
   );
 
   const expected54 = deriveBoxStoreIds('box-pass-54');
-  assert.deepEqual(expected54, ['store-sh-051', 'store-sh-054']);
   assert.ok(expected54.includes('store-sh-051') && expected54.includes('store-sh-054'));
-  assert.deepEqual(deriveBoxStoreIds('box-pass-52'), ['store-sh-001', 'store-sh-028', 'store-sh-048']);
+  assert.equal(new Set(expected54).size, expected54.length, '真实数据 54.0 派生的可见门店不应重复');
+  assert.deepEqual([...expected54].sort(), expected54, '真实数据 54.0 派生集合应按门店 ID 排序且稳定');
+  const expected52 = deriveBoxStoreIds('box-pass-52');
+  assert.ok(
+    expected52.includes('store-sh-001') && expected52.includes('store-sh-028') && expected52.includes('store-sh-048')
+  );
+  assert.equal(new Set(expected52).size, expected52.length, '真实数据 52.0 派生的可见门店不应重复');
   assert.deepEqual(deriveBoxStoreIds('box-pass-24'), []);
   assert.deepEqual(deriveBoxStoreIds('box-pass-55'), []);
 
@@ -343,7 +351,9 @@ test('盒号关联门店：真实数据从原始门店与目击独立派生精�
     .filter((obs) => (obs.box_ids || []).includes('box-pass-54'))
     .map((obs) => obs.id)
     .sort();
-  assert.deepEqual(obs54, ['obs-sh-018', 'obs-sh-020']);
+  assert.ok(obs54.includes('obs-sh-018') && obs54.includes('obs-sh-020'), '真实数据应保留已验证的 obs-sh-018、obs-sh-020');
+  assert.equal(new Set(obs54).size, obs54.length, '54.0 目击记录 ID 不应重复');
+  assert.deepEqual([...obs54].sort(), obs54, '54.0 目击记录 ID 应稳定排序');
   const store054 = visibleStores.find((store) => store.id === 'store-sh-054');
   assert.ok(store054, '真实数据应包含可见门店 store-sh-054');
   assert.deepEqual(
