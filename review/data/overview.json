@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-29T03:29:19Z",
-  "version": "2026.12.29-219f01c8",
+  "generated_at": "2026-12-29T03:37:47Z",
+  "version": "2026.12.29-b6a4f308",
   "counts": {
-    "stores": 53,
-    "visible_stores": 35,
+    "stores": 54,
+    "visible_stores": 36,
     "observations": 19,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "4cf4cd1515b0828bf66d2f599c18edd52bd6c1f67a0073461c397255585adb40",
-      "size": 38224,
-      "store_count": 35,
-      "updated_at": "2026-12-29T03:29:19Z",
-      "version": "2026.12.29-219f01c8"
+      "sha256": "4fb75ab6201ade7d2b115be094e7c525eb597dfd4c26410946bf1b00196927a6",
+      "size": 38913,
+      "store_count": 36,
+      "updated_at": "2026-12-29T03:37:47Z",
+      "version": "2026.12.29-b6a4f308"
     }
   },
   "visible_stores": [
@@ -876,6 +876,29 @@
       "verification": "reviewed",
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T03:29:19Z",
+      "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-054",
+      "name": "树枝谷岛（华盛小亭店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "华盛小亭",
+      "floor": "待确认",
+      "address": "上海市黄浦区人民广场地铁站7/8号口华盛小亭BE-85",
+      "latitude": 31.233793,
+      "longitude": 121.473172,
+      "coordinate_precision": "store",
+      "status": "open",
+      "arknights_level": "some",
+      "product_types": [
+        "pass"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-29",
+      "updated_at": "2026-12-29T03:37:47Z",
       "source_count": 1,
       "observation_count": 0,
       "box_ids": []

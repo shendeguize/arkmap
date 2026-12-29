@@ -1,0 +1,40 @@
+{
+  "id": "store-sh-054",
+  "name": "树枝谷岛（华盛小亭店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "华盛小亭",
+  "floor": "待确认",
+  "address": "上海市黄浦区人民广场地铁站7/8号口华盛小亭BE-85",
+  "latitude": 31.233793,
+  "longitude": 121.473172,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "some",
+  "product_types": [
+    "pass"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-29",
+  "updated_at": "2026-12-29T03:37:47Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "Issue #5: [新增门店] 树枝谷岛（华盛小亭店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/5",
+      "author": "shendeguize",
+      "published_at": "2026-12-29",
+      "accessed_at": "2026-12-29",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload b9833071e2a9"
+    }
+  ],
+  "review": {
+    "source_issue": 5,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "b9833071e2a9acaa51056a9718e1e8b7c13925e6b2f6ac8dddcbd0d1a818dd40",
+    "published_version": null,
+    "published_at": "2026-12-29T03:37:47Z"
+  },
+  "notes": "按公开记录整理，日期为来源发布日期（2026-12-07 为门店发布日），非本人实访。店方 2026-12-07 小红书笔记称通行证49.0已到货。独立玩家 2026-08-26 笔记 https://www.xiaohongshu.com/explore/6a8ee22d00000000250262f4 提到华盛街 BE085 有52和53陈列，BE085 与 BE-85 编号等价；该记录仅反映当时的历史陈列，不代表当前现货，也不据此录入目录外商品。位置依据：腾讯位置服务（https://lbs.qq.com/getPoint/）上海搜「树枝谷岛」得到独立POI 10697527196279011458（31.233793,121.473172，GCJ-02，上海市黄浦区），距华盛小亭POI约40m，店名和区域匹配。门店位于华盛小亭BE-85柜位，地址按人民广场地铁站7/8号口描述；楼层待确认。\n由 Issue #5 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}
