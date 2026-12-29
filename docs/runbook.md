@@ -63,6 +63,10 @@ gh workflow disable build-deploy-data.yml --repo shendeguize/arkmap
 - 下游：仅当 CLI 输出 `published=true` 时才派发 `build-deploy-data.yml` 与 `pages.yml`；
 - 关闭：把仓库变量 `ARKMAP_AUTO_REVIEW` 设为 `0`/删除，或把 `ARKMAP_AUTO_DAILY_LIMIT` 设为 `0`；关闭后 `auto-publish` 被跳过，新投稿留在人工路径，`auto-review.yml` 回退仍可用；已发布数据按回退步骤处理；当前仓库变量 `ARKMAP_AUTO_REVIEW=false` 明确关闭，不影响已审核发布（Issue 人工确认 + `publish-approved` 流程）；历史 #7 仅本地 dry-run 成功，线上真实回滚未执行；
 - 回退某次自动发布（仅接受该 Issue 的 `data: auto-publish issue #N (...)` 提交）：在 Actions 手动运行 `auto-review.yml`（`workflow_dispatch`，输入 Issue 号与自动发布提交哈希），或本地执行 `go run ./cmd/arkmap rollback-auto --issue <N> --commit <HASH> --apply`（先不加 `--apply` 预览）；仅逆转该提交对原始事实文件（`data/stores/`、`data/observations/`、`data/catalog/boxes/` 下 `.json`）的改动并重建产物，不整提交 `git revert`；相关路径（`data`、`miniprogram/data`、`review/data`）有未提交改动或原始事实已被后续修改/删除（冲突）时拒绝且不写入；自动开关停用后仍可手动回退。回退后重新触发 `build-deploy-data.yml` 与 `pages.yml`。该回退尚未在真实线上演练（仅本地/测试验证）。
+- 回退操作补充（保留全部保护，不清理或重置原工作区）：
+  1. `rollback-auto` 会重建并提交产物；若同一工作区此前运行过 `npm run build`，`generated_at` 与派生哈希会使工作树变脏并触发“工作区存在未提交修改”拒绝。不要用 `reset --hard`、`checkout -- .`、`clean` 或强推绕过；改用全新克隆（确认自动发布提交在 `origin/main` 历史中）先 dry-run 再 `--apply`，原工作区、未提交改动与原本地未推提交全部保留。
+  2. 推送失败时先判定远端是否已接收：对比本地 `HEAD` 与 `git ls-remote origin refs/heads/main`（或全新克隆的 `git log`）。远端尚无 `revert: rollback auto-publish issue #N (<short>)` 才可在全新克隆重试一次；远端已有该 revert 时禁止重复执行（事实文件已恢复会报冲突）；此时 Actions 后续步骤未运行，核对 `data/` 已恢复后需人工把 Issue 从 `status/published` 改回 `status/ready`、重新打开，并手动运行 `build-deploy-data.yml` 与 `pages.yml`。
+  3. 恢复后用 `npm run validate` 核对，勿在回退前额外运行 `build`；`rollback-auto` 已自行重建并提交派生文件，不要推送本地时间戳改动。
 
 ## 3. 恢复上一版数据
 
