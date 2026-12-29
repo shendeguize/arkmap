@@ -1,8 +1,8 @@
 # 上线检查清单
 
-最后更新：2026-12-28
+最后更新：2026-12-29
 
-> 实测状态（2026-12-28）：AppID 与 `cloudEnv` 已填（`cloudEnv` 当前为生产环境，已由 dev 环境切换；控制台权限仅回读 `submission_limits` 集合为 `ADMINONLY`，其余权限未验收）；dev 环境已通过官方 CLI 增量部署 `submitStoreIssue` 与 `getMapData` 并确认 Active（2026-12-27 回下载文件与当时本地一致，入口配置与依赖未变；2026-12-28 官方 CLI 只读核验两个函数均 Active、实际超时分别为 getMapData 7 秒 / submitStoreIssue 14 秒（超时检查仅因环境名含 dev 输出 `NON_PRODUCTION_ENV` 警报）；同日通过官方 CLI 增量更新并重新下载比对，dev 环境 `submitStoreIssue` 的已知源码文件（含 `handler.js`、`index.js`）与 `cloud-v0.3.1` 一致；正式环境两函数已于 2026-12-28 由官方 CLI 部署 `cloud-v0.3.1` 产物并回读 Active、实际超时为 getMapData 7 秒 / submitStoreIssue 14 秒、下载源码与包一致，`check-cloud-runtime` 通过；生产控制台回读 `submission_limits` 集合权限 `ADMINONLY`，索引表单未显示 TTL 索引；生产官方模拟器隔离副本冒烟 16/16 项通过、加载 33 家可见门店、空投稿返回 `VALIDATION_FAILED`；权限/事务/TTL/真机未验收）；dev 与生产模拟器输入校验已验证（含非法与空投稿），真实数据库事务、TTL、环境变量、内容安全权限、有效投稿联调与真机未验收；GitHub Pages 已按设计路径由 `.github/workflows/pages.yml` 对 `dist/` 白名单打包并部署公开地图数据 `map-data/`，`dataBaseUrl` 默认指向 `https://shendeguize.github.io/arkmap/map-data`，2026-12-28 只读线上核验 `release-readiness --online --github` 为 `verdict=not_ready`、`blockers=0`，线上 manifest 与本地交付版本一致、全部可见门店详情核对通过且 `source=remote` 非回退，剩余人工/未知项及三项真机 `pending` 标记；2026-12-27 微信官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测远程命中（`source=remote`、`stale=false`、未捕获异常 0），直连域名仍未配置为 request 合法域名（仅影响直接 HTTPS 回退路径）；自动审核工作流 `auto-review.yml` 与 CLI 已本地接入、默认关闭未启用；模拟器冒烟与 `cli preview` 均不替代真机验收；发布标签区分：客户端 `v0.3.1`（`vX.Y.Z`）已创建 GitHub Release（仅构建包，未上传微信、未提审、未上架），云函数 `cloud-v0.3.1`（`cloud-vX.Y.Z`）仅由 `.github/workflows/cloud-package.yml` 生成只读 Actions artifact（不创建 Release、不上传微信、不部署）；真机仍未验收。
+> 实测状态（2026-12-29）：AppID 与 `cloudEnv` 已填（生产环境）；生产 `submission_limits` 客户端禁止读写，仅有 2 条历史记录（历史 `data` 嵌套），`expireAt` 为写入后 7 天但无 TTL 索引；例行人工核对过期日期，未决记录不能自动删除。生产两函数当前 Active（getMapData 7 秒 / submitStoreIssue 14 秒）；`submitStoreIssue` 以双 SDK v2 运行，所需变量已配置（控制面确认 `GITHUB_REPO` 匹配且其余非空）；云端源码回读与 `cloud-v0.3.5` 一致（`getMapData` 云端附加无依赖 `package-lock.json` 不在 tag 内），SDK 版本与锁一致。2026-12-29 13:59 唯一一次真实生产投稿通过 `msgSecCheck` 并创建公开 Issue #8，15 秒后以 `NOT_PLANNED` 关闭且未入库；不得再发起真实投稿。2026-12-29 15:12 同生产环境、同子账号凭据下用隔离临时函数实际调用 `security.msgSecCheck` 返回 `attempted=true, ok=true, code=0, suggest=pass`，临时函数已回收且未再创建投稿；收窄后完整生产投稿链路未重跑。新版 SDK 修复尚未部署。其余投稿联调、完整事务/TTL、权限/内容安全回归与真机仍未验收。GitHub Pages 已部署公开地图数据 `map-data/`，2026-12-28 只读核验 `release-readiness --online --github` 为 `verdict=not_ready`、`blockers=0`；模拟器冒烟与 `cli preview` 不替代真机；自动审核默认关闭；客户端 `v0.3.1`（`vX.Y.Z`）Release 仅构建包；真机仍未验收。
 
 ## GitHub / Pages（已完成）
 
@@ -39,12 +39,12 @@
 ### 云开发（完整上线需要）
 
 - [x] 云开发环境 ID → `miniprogram/config.js` 的 `cloudEnv`（实测已填，2026-12-28 当前为生产环境，已由 dev 环境切换）
-- [x] 部署 `cloudfunctions/submitStoreIssue`（dev 环境 2026-12-27 官方 CLI 增量部署后回下载 `reservation.js`、`lib.js`、`handler.js` SHA 与当时本地一致，入口配置与依赖未变，函数 Active；2026-12-28 官方 CLI 只读核验仍为 Active；2026-12-28 官方 CLI 增量更新 `handler.js`/`index.js` 至 `cloud-v0.3.1` 后重新下载，已知源码文件与该标签包逐字一致，入口配置与依赖未变，函数 Active、timeout=14 秒；正式环境 2026-12-28 由官方 CLI 部署 `cloud-v0.3.1` 包，回读 Active、timeout=14 秒，下载已知源码与包一致；生产控制台回读 `submission_limits` 集合权限 `ADMINONLY`；生产模拟器空投稿返回 `VALIDATION_FAILED`；环境变量、数据库事务/TTL、内容安全权限与有效投稿联调仍未验收）
-- [ ] 云函数环境变量：`GITHUB_ISSUE_TOKEN`、`OPENID_HASH_SALT`、可选 `GITHUB_REPO`（云端是否已配置未核对）
-- [ ] 数据库集合 `submission_limits`，配置 `expireAt` TTL 索引（事务预占使用 `daily_*` / `req_*` 文档；2026-12-28 生产控制台回读集合权限为 `ADMINONLY`，索引表单未显示 TTL 索引；集合、TTL 策略与真实数据库事务均未验证）
-- [ ] 开通 `security.msgSecCheck` openapi 权限（未核对）
-- [x] 只读数据云函数 `getMapData`（dev 与生产环境）：已部署并确认 Active（2026-12-28 官方 CLI 只读核验；生产环境回读 timeout=7 秒、下载源码与包一致），云端 `index.js`、`lib.js`、`package.json` 与本地一致；独立副本开启 `urlCheck=true` 模拟器真实 `callFunction` 成功（非法路径返回 `INVALID_PATH`，数据细节以线上 manifest 为准）；`miniprogram/config.js` 已配置 `dataCloudFunction: 'getMapData'`
-- [ ] getMapData 正式环境部署、真机 `callFunction` 验收与费用/调用量告警核对（2026-12-28 正式环境已由官方 CLI 部署 `cloud-v0.3.1` 包并回读 Active、timeout=7 秒、下载源码与包一致；生产官方模拟器隔离副本冒烟 16/16 项通过、加载 33 家可见门店，模拟器结果不替代真机；真机 `callFunction` 与告警仍未验收，不据此判定页面已通过） <!-- device:cloud status:pending -->
+- [x] 部署 `cloudfunctions/submitStoreIssue`（dev 环境已部署并验证 Active；生产当前 Active、timeout=14 秒，以双 SDK v2 运行、所需变量已配置；云端源码回读与 `cloud-v0.3.5` 一致（7 个必需文件，SDK 版本与锁一致）；生产 `submission_limits` 客户端禁止读写，2 条历史记录（历史 `data` 嵌套）、7 天 `expireAt` 但无 TTL 索引，例行人工核对过期日期、未决记录不能自动删除；2026-12-29 13:59 唯一一次真实生产投稿通过 `msgSecCheck` 并创建 Issue #8，15 秒后以 `NOT_PLANNED` 关闭且未入库，不得再发起真实投稿；15:12 隔离临时函数实际调用 `security.msgSecCheck` 通过（`attempted=true, ok=true, code=0, suggest=pass`），临时函数已回收且未再创建投稿；收窄后完整生产投稿链路未重跑；其余投稿联调、完整事务/TTL、权限/内容安全回归仍未验收）
+- [x] 云函数环境变量：`GITHUB_ISSUE_TOKEN`、`OPENID_HASH_SALT`、可选 `GITHUB_REPO` 及双 SDK v2 所需密钥变量已配置（控制面确认 `GITHUB_REPO` 匹配且其余非空；一次生产成功调用覆盖必要变量读取；权限/内容安全回归见 15:12 隔离临时函数；不记录具体值）
+- [ ] 数据库集合 `submission_limits`，配置 `expireAt` TTL 索引（生产 PG Document 核实仅有 2 条历史记录；历史结构存在 `data` 嵌套：`daily` 计数在 `data` 下，`req` 请求字段在 `data.data`、结果在 `data.result`；`expireAt` 写入后 7 天但明确无 TTL 索引；客户端禁止读写；事务验证仅一次成功调用，完整验证待回归；例行人工核对过期日期，未决记录不能自动删除）
+- [x] 开通 `security.msgSecCheck` openapi 权限（2026-12-29 13:59 唯一一次真实生产投稿链路经 `msgSecCheck` 通过；15:12 同生产环境、同子账号凭据下隔离临时函数实际调用返回 `attempted=true, ok=true, code=0, suggest=pass`，临时函数已回收且未再创建投稿；收窄后完整生产投稿链路未重跑）
+- [x] 只读数据云函数 `getMapData`（dev 与生产环境）：已部署并确认 Active（dev 环境 2026-12-28 官方 CLI 只读核验、timeout=7 秒，云端 `index.js`、`lib.js`、`package.json` 与本地一致；生产环境当前 Active、timeout=7 秒，云端源码回读与 `cloud-v0.3.5` 一致（3 个必需文件，云端附加无依赖 `package-lock.json` 不在 tag 内））；独立副本开启 `urlCheck=true` 模拟器真实 `callFunction` 成功（非法路径返回 `INVALID_PATH`，数据细节以线上 manifest 为准）；`miniprogram/config.js` 已配置 `dataCloudFunction: 'getMapData'`
+- [ ] getMapData 正式环境部署、真机 `callFunction` 验收与费用/调用量告警核对（生产环境当前 Active、timeout=7 秒；云端源码回读与 `cloud-v0.3.5` 一致（3 个必需文件，云端附加无依赖 `package-lock.json` 不在 tag 内）；生产官方模拟器隔离副本冒烟 16/16 项通过、加载 33 家可见门店，模拟器结果不替代真机；真机 `callFunction` 与告警仍未验收，不据此判定页面已通过） <!-- device:cloud status:pending -->
 
 ### 远程数据（可选）
 
@@ -61,7 +61,7 @@
 - [x] 微信开发者工具编译无报错、无 `touristappid`（模拟器冒烟通过，console/exception=0；2026-12-27 官方模拟器隔离副本 `urlCheck=true` 冷启动页面实测 `source=remote`、`stale=false`、未捕获异常 0；2026-12-28 生产环境官方模拟器隔离副本冒烟 16/16 项通过、加载 33 家可见门店，见 [testing.md](testing.md)）
 - [ ] 真机预览：附近、搜索、门店详情、投稿、来源、关于、隐私政策/用户协议链接（未验收；`cli preview` 开发预览包已生成但未真机走查，模拟器仅覆盖只读浏览与表单本地交互） <!-- device:preview status:pending -->
 - [ ] 禁用位置后仍可浏览谷店列表、搜索、手动选城市和门店详情（Node 模拟通过，真机未验收） <!-- device:denied status:pending -->
-- [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（Node 模拟测试通过，见 [testing.md](testing.md)；dev 云函数仅验证 3 次非法输入均返回 `VALIDATION_FAILED`（含不存在日期且未建 Issue），2026-12-28 生产模拟器空投稿返回 `VALIDATION_FAILED`；成功/隐私拒绝/限流/幂等/内容安全/5xx pending 真实联调未执行，真实数据库事务与 TTL 未验证）
+- [ ] 投稿云函数联调：成功、隐私拒绝、限流、幂等、内容安全、5xx/超时 pending 与人工核查（Node 模拟测试通过，见 [testing.md](testing.md)；dev 云函数仅验证非法输入返回 `VALIDATION_FAILED`；2026-12-29 13:59 唯一一次真实生产投稿通过 `msgSecCheck` 并创建 Issue #8，15 秒后以 `NOT_PLANNED` 关闭且未入库；不得再发起真实投稿；15:12 隔离临时函数实际调用 `security.msgSecCheck` 通过，临时函数已回收且未再创建投稿；收窄后完整生产投稿链路未重跑，隐私拒绝/限流/幂等/5xx pending 与人工核查真实联调、完整数据库事务与 TTL 未验证；`submission_limits` 仅 2 条历史记录（历史 `data` 嵌套）、7 天 `expireAt` 无 TTL 索引，例行人工核对过期日期、未决记录不能自动删除）
 - [ ] 自动审核工作流（`auto-review.yml`）与 `rollback-auto` 回退演练（已本地接入、单元测试通过；默认关闭未启用，未在远端演练）
 - [x] 审核材料中说明：非官方玩家工具、无交易/无公开社区、数据来源与时效、纠错撤下入口（2026-12-28 核对实际审核包 `../arkmap-wechat-review-v0.3.2/审核素材.zip` 内 `审核备注.txt`：与本地同名文件 SHA-256 一致，载明非官方且与鹰角网络/明日方舟官方无关、不提供登录/账号体系/交易/支付/评论/私信/图片上传/用户主页、公开网页只读、数据来自公开来源与社区投稿且可能过期、目击不代表实时库存；纠错反馈与撤下入口在小程序“关于”页及 GitHub Issues，`miniprogram/pages/about/about.wxml`、`miniprogram/pages/sources/sources.wxml`、`review/index.html` 均有入口，线上 `https://github.com/shendeguize/arkmap/issues`、`/issues/new/choose` 及 Pages 页面只读核验 HTTP 200；仅确认审核材料文字准备，不代表微信已上传/提审/上架）
 - [x] 不使用官方 Logo、角色立绘、官方商品图作为图标或宣传素材（已核对：仓库唯一图片 `miniprogram/assets/marker.png` 与审核头像均由 `scripts/generate-map-icon.mjs` 纯几何生成；6 张实际审核截图及头像无官方素材，头像/截图尚未上传微信后台）

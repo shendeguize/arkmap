@@ -230,6 +230,13 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 	if event.Label != nil {
 		labelName = event.Label.Name
 	}
+	// Closed submissions must never be auto-published, even if labels were
+	// added by a bot after close. The live snapshot below enforces open state
+	// again, and VerifyIssueBeforePublish re-checks it immediately before write.
+	if isClosedIssueState(issue.State) {
+		outcome.Skipped = "issue is closed，自动通道不处理"
+		return outcome, nil
+	}
 	switch event.Action {
 	case "opened", "edited":
 	case "labeled":

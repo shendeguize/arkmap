@@ -73,6 +73,7 @@ function createHandler(deps) {
     env = process.env,
     now = () => new Date(),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    dbMode = 'wx',
   } = deps;
   // V2 模式下内容安全检测使用独立微信实例的 openapi；V1 保持 cloud.openapi。
   const securityOpenapi = openapi || (cloud && cloud.openapi);
@@ -245,6 +246,7 @@ function createHandler(deps) {
             day,
             limit: DAILY_LIMIT,
             expireAt,
+            dbMode,
           })
         );
       } catch (err) {
@@ -271,7 +273,7 @@ function createHandler(deps) {
         if (err instanceof DefinitelyUnsentError) {
           try {
             await withTxRetry(() =>
-              reservation.release(db, { userKey: openidHash, requestKey, day })
+              reservation.release(db, { userKey: openidHash, requestKey, day, dbMode })
             );
           } catch (releaseErr) {
             // 释放失败保持 pending，避免重复发布
@@ -287,7 +289,7 @@ function createHandler(deps) {
       };
       let finished;
       try {
-        finished = await withTxRetry(() => reservation.finish(db, { requestKey, result }));
+        finished = await withTxRetry(() => reservation.finish(db, { requestKey, result, dbMode }));
       } catch (err) {
         throw new UserFacingError(SERVICE_UNAVAILABLE_MESSAGE);
       }

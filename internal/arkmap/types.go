@@ -360,6 +360,7 @@ type IssueResult struct {
 	AddLabels           []string             `json:"add_labels,omitempty"`
 	RemoveLabels        []string             `json:"remove_labels,omitempty"`
 	Comment             string               `json:"comment,omitempty"`
+	Skipped             string               `json:"skipped,omitempty"`
 }
 
 func ptr[T any](v T) *T { return &v }

@@ -535,3 +535,415 @@ test('预约：文档不存在（真实 SDK 错误形态）仍按未找到处理
     { state: 'released' }
   );
 });
+
+
+// 生产实际物理结构（PG Document，经控制台证实，仅以占位值示意）：
+// daily: { _id, data: { count, day, expireAt: Date, updatedAt: Date } }
+// req:   { _id, data: { data: { day, expireAt, requestKey, result: null, updatedAt, userKey }, result: { ... }, updatedAt } }
+function makePhysicalDb(options = {}) {
+  const docs = new Map();
+  const stats = { transactions: 0, conflicts: 0 };
+  const hooks = options.hooks || {};
+  const setMode = options.setMode || 'node';
+  const cloneKeepDate = (value) =>
+    value === undefined ? undefined : structuredClone(value);
+
+  function readState(id) {
+    const entry = docs.get(id);
+    return entry ? { version: entry.version, data: { ...cloneKeepDate(entry.data), _id: id } } : null;
+  }
+  function assertNoReadOnly(input, mode) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      const err = new Error('参数必需是非空对象');
+      err.errCode = -1;
+      throw err;
+    }
+    if (Object.prototype.hasOwnProperty.call(input, '_id')) {
+      const err = new Error('不能更新_id的值');
+      err.errCode = -1;
+      throw err;
+    }
+    if (mode === 'wx' && (!input.data || typeof input.data !== 'object')) {
+      const err = new Error('parameter data should be object instead of undefined');
+      err.errCode = -1;
+      throw err;
+    }
+  }
+  function unwrapSet(input, mode) {
+    assertNoReadOnly(input, mode);
+    return mode === 'wx' ? cloneKeepDate(input.data) : cloneKeepDate(input);
+  }
+  const db = {
+    _stats: stats,
+    _snapshot() {
+      return new Map([...docs].map(([id, e]) => [id, cloneKeepDate(e.data)]));
+    },
+    _seed(id, document) {
+      docs.set(id, { version: 1, data: cloneKeepDate(document) });
+    },
+    async runTransaction(fn) {
+      stats.transactions += 1;
+      const reads = new Map();
+      const writes = new Map();
+      const tx = {
+        collection() {
+          return {
+            doc(id) {
+              return {
+                async get() {
+                  if (hooks.yield) await hooks.yield();
+                  const entry = readState(id);
+                  reads.set(id, entry ? entry.version : 0);
+                  return { data: entry ? cloneKeepDate(entry.data) : null };
+                },
+                async set(input) {
+                  if (hooks.yield) await hooks.yield();
+                  const data = unwrapSet(input, setMode);
+                  writes.set(id, { id, data });
+                  return { updated: 1, upserted: [{ _id: id }] };
+                },
+                async remove() {
+                  if (hooks.yield) await hooks.yield();
+                  writes.set(id, { id, remove: true });
+                  return { deleted: 1 };
+                },
+              };
+            },
+          };
+        },
+      };
+      const result = await fn(tx);
+      for (const [id, version] of reads) {
+        const entry = docs.get(id);
+        const currentVersion = entry ? entry.version : 0;
+        if (currentVersion !== version) {
+          stats.conflicts += 1;
+          throw conflictError();
+        }
+      }
+      for (const write of writes.values()) {
+        if (write.remove) {
+          docs.delete(write.id);
+        } else {
+          const prev = docs.get(write.id);
+          docs.set(write.id, { version: (prev ? prev.version : 0) + 1, data: cloneKeepDate(write.data) });
+        }
+      }
+      return result;
+    },
+  };
+  return db;
+}
+
+const LEGACY_DAY = '2026-12-28';
+const LEGACY_USER = 'user-legacy-hash';
+const LEGACY_REQ_KEY = 'user-legacy-hash:req-legacy-0001';
+const LEGACY_EXPIRE = new Date('2027-01-04T00:00:00Z');
+const LEGACY_UPDATED = new Date('2026-12-28T00:00:00Z');
+const LEGACY_RESULT = {
+  ok: true,
+  issue_number: 8,
+  issue_url: 'https://github.com/shendeguize/arkmap/issues/8',
+  message: 'done',
+};
+const DAILY_ID = `daily_${Buffer.from(`${LEGACY_USER}\n${LEGACY_DAY}`).toString('hex')}`;
+const REQ_ID = `req_${Buffer.from(LEGACY_REQ_KEY).toString('hex')}`;
+
+function seedProductionShape(db) {
+  db._seed(DAILY_ID, {
+    data: { count: 1, day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED },
+  });
+  db._seed(REQ_ID, {
+    data: {
+      data: {
+        day: LEGACY_DAY,
+        expireAt: LEGACY_EXPIRE,
+        requestKey: LEGACY_REQ_KEY,
+        result: null,
+        updatedAt: LEGACY_UPDATED,
+        userKey: LEGACY_USER,
+      },
+      result: LEGACY_RESULT,
+      updatedAt: LEGACY_UPDATED,
+    },
+  });
+}
+
+test('双SDK/旧结构：node 模式 doc.set 裸文档且读回保留 Date 与规范层级', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  const res = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'reserved' });
+  const docs = db._snapshot();
+  const daily = docs.get(DAILY_ID);
+  const req = docs.get(REQ_ID);
+  assert.equal(Object.prototype.hasOwnProperty.call(daily, 'data'), false, 'node 模式 daily 不应再包一层 data');
+  assert.equal(daily.count, 1);
+  assert.equal(daily.day, LEGACY_DAY);
+  assert.ok(daily.expireAt instanceof Date);
+  assert.ok(daily.updatedAt instanceof Date);
+  assert.equal(Object.prototype.hasOwnProperty.call(req, 'data'), false, 'node 模式 req 不应再包一层 data');
+  assert.equal(req.userKey, LEGACY_USER);
+  assert.equal(req.requestKey, LEGACY_REQ_KEY);
+  assert.equal(req.result, null);
+  assert.ok(req.expireAt instanceof Date);
+  await finish(db, { requestKey: LEGACY_REQ_KEY, result: LEGACY_RESULT, dbMode: 'node' });
+  const after = db._snapshot().get(REQ_ID);
+  assert.equal(after.result.issue_number, 8);
+  assert.equal(Object.prototype.hasOwnProperty.call(after, 'data'), false);
+});
+
+test('双SDK/旧结构：wx 模式 doc.set 必须 {data:文档}，落库不出现双层 data', async () => {
+  const db = makePhysicalDb({ setMode: 'wx' });
+  const res = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'wx',
+  });
+  assert.deepEqual(res, { state: 'reserved' });
+  const docs = db._snapshot();
+  for (const [id, doc] of docs) {
+    assert.ok(id.startsWith('daily_') || id.startsWith('req_'), '只应有 daily/req 文档');
+    assert.equal(Object.prototype.hasOwnProperty.call(doc, 'data'), false, 'wx 落库不应有顶层 data');
+  }
+  const daily = docs.get(DAILY_ID);
+  const req = docs.get(REQ_ID);
+  assert.ok(daily.expireAt instanceof Date);
+  assert.ok(req.expireAt instanceof Date);
+  await finish(db, { requestKey: LEGACY_REQ_KEY, result: LEGACY_RESULT, dbMode: 'wx' });
+  for (const doc of docs.values()) {
+    assert.equal(Object.prototype.hasOwnProperty.call(doc, 'data'), false);
+  }
+});
+
+test('双SDK/旧结构：生产既有 daily{data:{...}} 仍被识别并计入每日 5 次上限', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  seedProductionShape(db);
+  for (let i = 0; i < 4; i++) {
+    const res = await reserve(db, {
+      userKey: LEGACY_USER,
+      requestKey: `user-legacy-hash:req-new-${i}`,
+      day: LEGACY_DAY,
+      limit: 5,
+      expireAt: LEGACY_EXPIRE,
+      dbMode: 'node',
+    });
+    assert.deepEqual(res, { state: 'reserved' });
+  }
+  const limited = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: 'user-legacy-hash:req-new-over',
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(limited, { state: 'limited' });
+  const daily = db._snapshot().get(DAILY_ID);
+  assert.equal(Object.prototype.hasOwnProperty.call(daily, 'data'), false, '已授权事务写回后应为规范结构');
+  assert.equal(daily.count, 5);
+});
+
+test('双SDK/旧结构：生产既有嵌套成功 req 直接重放 done 且不新增 req/daily 写入', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  seedProductionShape(db);
+  const before = db._snapshot();
+  const res = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'done', result: LEGACY_RESULT });
+  const after = db._snapshot();
+  assert.deepEqual([...after.keys()].sort(), [...before.keys()].sort());
+  assert.deepEqual(after.get(REQ_ID), before.get(REQ_ID));
+  assert.deepEqual(after.get(DAILY_ID), before.get(DAILY_ID));
+  assert.equal(db._stats.transactions, 1);
+});
+
+function seedPendingProductionShape(db) {
+  // 旧 node-sdk 的 reserve 写入的待定记录：单层包装 { data: 请求字段 }。
+  db._seed(REQ_ID, {
+    data: {
+      userKey: LEGACY_USER,
+      requestKey: LEGACY_REQ_KEY,
+      day: LEGACY_DAY,
+      result: null,
+      updatedAt: LEGACY_UPDATED,
+      expireAt: LEGACY_EXPIRE,
+    },
+  });
+}
+
+test('双SDK/旧结构：生产既有嵌套 pending req 返回 pending，不重投不修改', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  seedPendingProductionShape(db);
+  const before = db._snapshot().get(REQ_ID);
+  const res = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'pending' });
+  assert.deepEqual(db._snapshot().get(REQ_ID), before);
+  // pending 上再次 reserve 仍为 pending，不会进入 GitHub 发送路径。
+  const again = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(again, { state: 'pending' });
+  assert.deepEqual(db._snapshot().get(REQ_ID), before);
+});
+
+test('双SDK/旧结构：旧 pending finish 写回规范单层结构并保留 Date', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  seedPendingProductionShape(db);
+  const res = await finish(db, {
+    requestKey: LEGACY_REQ_KEY,
+    result: LEGACY_RESULT,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'done', result: LEGACY_RESULT });
+  const req = db._snapshot().get(REQ_ID);
+  assert.equal(Object.prototype.hasOwnProperty.call(req, 'data'), false);
+  assert.equal(req.userKey, LEGACY_USER);
+  assert.equal(req.result.issue_number, 8);
+  assert.ok(req.expireAt instanceof Date);
+  assert.ok(req.updatedAt instanceof Date);
+});
+
+test('双SDK/旧结构：旧 pending release 回退 daily 计数并保持规范结构', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  seedProductionShape(db);
+  db._seed(REQ_ID, {
+    data: {
+      userKey: LEGACY_USER,
+      requestKey: LEGACY_REQ_KEY,
+      day: LEGACY_DAY,
+      result: null,
+      updatedAt: LEGACY_UPDATED,
+      expireAt: LEGACY_EXPIRE,
+    },
+  });
+  const res = await release(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'released' });
+  assert.equal(db._snapshot().has(REQ_ID), false);
+  // 计数回退为 0 时 release 会删除当日 daily 文档（原行为）。
+  assert.equal(db._snapshot().has(DAILY_ID), false);
+});
+
+test('双SDK/旧结构：旧 node-sdk 单层包装 {data:{count..}}/{data:{userKey..}} 仍兼容', async () => {
+  const db = makePhysicalDb({ setMode: 'node' });
+  db._seed(DAILY_ID, {
+    data: { count: 1, day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED },
+  });
+  db._seed(REQ_ID, {
+    data: {
+      userKey: LEGACY_USER,
+      requestKey: LEGACY_REQ_KEY,
+      day: LEGACY_DAY,
+      result: LEGACY_RESULT,
+      updatedAt: LEGACY_UPDATED,
+      expireAt: LEGACY_EXPIRE,
+    },
+  });
+  const res = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: LEGACY_REQ_KEY,
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(res, { state: 'done', result: LEGACY_RESULT });
+  const daily = await reserve(db, {
+    userKey: LEGACY_USER,
+    requestKey: 'user-legacy-hash:req-legacy-0002',
+    day: LEGACY_DAY,
+    limit: 5,
+    expireAt: LEGACY_EXPIRE,
+    dbMode: 'node',
+  });
+  assert.deepEqual(daily, { state: 'reserved' });
+  const doc = db._snapshot().get(DAILY_ID);
+  assert.equal(Object.prototype.hasOwnProperty.call(doc, 'data'), false);
+  assert.equal(doc.count, 2);
+});
+
+test('双SDK/旧结构：嵌套记录损坏或未知结构 fail closed，不写库不误判 done/pending', async () => {
+  const cases = [
+    ['未知顶层字段', { data: { data: { day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, requestKey: LEGACY_REQ_KEY, result: null, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: LEGACY_RESULT, updatedAt: LEGACY_UPDATED, extra: 'x' } }],
+    ['内外结果冲突', { data: { data: { day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, requestKey: LEGACY_REQ_KEY, result: { ok: true, issue_number: 1 }, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: LEGACY_RESULT, updatedAt: LEGACY_UPDATED } }],
+    ['内层结果非空外层空', { data: { data: { day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, requestKey: LEGACY_REQ_KEY, result: LEGACY_RESULT, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: null, updatedAt: LEGACY_UPDATED } }],
+    ['缺少 data', { data: { result: LEGACY_RESULT, updatedAt: LEGACY_UPDATED } }],
+    ['result 非对象', { data: { data: { day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, requestKey: LEGACY_REQ_KEY, result: null, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: 'bad', updatedAt: LEGACY_UPDATED } }],
+    ['Date 被写坏', { data: { data: { day: LEGACY_DAY, expireAt: 'not-a-date', requestKey: LEGACY_REQ_KEY, result: null, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: LEGACY_RESULT, updatedAt: LEGACY_UPDATED } }],
+    ['嵌套但外层 result 为 null', { data: { data: { day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, requestKey: LEGACY_REQ_KEY, result: null, updatedAt: LEGACY_UPDATED, userKey: LEGACY_USER }, result: null, updatedAt: LEGACY_UPDATED } }],
+  ];
+  for (const [label, doc] of cases) {
+    const db = makePhysicalDb({ setMode: 'node' });
+    db._seed(REQ_ID, doc);
+    await assert.rejects(
+      reserve(db, {
+        userKey: LEGACY_USER,
+        requestKey: LEGACY_REQ_KEY,
+        day: LEGACY_DAY,
+        limit: 5,
+        expireAt: LEGACY_EXPIRE,
+        dbMode: 'node',
+      }),
+      /结构异常/,
+      label
+    );
+    assert.equal(db._snapshot().get(REQ_ID).data !== undefined || db._snapshot().get(REQ_ID).count !== undefined, true);
+    assert.equal(db._stats.transactions, 1, `${label} 不应重试或产生写入`);
+  }
+});
+
+test('双SDK/旧结构：daily 损坏 fail closed 且不重置计数', async () => {
+  for (const doc of [
+    { data: { count: '1', day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED } },
+    { data: { count: -1, day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED } },
+    { data: { count: 1, day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED, extra: 1 } },
+    { data: { data: { count: 1, day: LEGACY_DAY, expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED }, extra: 1 } },
+    { data: { count: 1, day: '2026-12-27', expireAt: LEGACY_EXPIRE, updatedAt: LEGACY_UPDATED } },
+  ]) {
+    const db = makePhysicalDb({ setMode: 'node' });
+    db._seed(DAILY_ID, doc);
+    await assert.rejects(
+      reserve(db, {
+        userKey: LEGACY_USER,
+        requestKey: 'user-legacy-hash:req-bad-daily',
+        day: LEGACY_DAY,
+        limit: 5,
+        expireAt: LEGACY_EXPIRE,
+        dbMode: 'node',
+      }),
+      /结构异常/
+    );
+  }
+});

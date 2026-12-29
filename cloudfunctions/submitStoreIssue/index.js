@@ -56,7 +56,7 @@ function resolveV2Config(env) {
 function createRuntime({ env = process.env, wxInstance = wx, loadNodeSdk } = {}) {
   const config = resolveV2Config(env);
   if (config.mode === 'v1') {
-    return { cloud: wxInstance, db: wxInstance.database() };
+    return { cloud: wxInstance, db: wxInstance.database(), dbMode: 'wx' };
   }
   if (config.mode === 'invalid') {
     return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
@@ -77,7 +77,7 @@ function createRuntime({ env = process.env, wxInstance = wx, loadNodeSdk } = {})
     if (!wechat || !wechat.openapi) {
       return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
     }
-    return { cloud: wxInstance, db, openapi: wechat.openapi };
+    return { cloud: wxInstance, db, dbMode: 'node', openapi: wechat.openapi };
   } catch (err) {
     // 初始化失败时仅返回通用失败标记，禁止记录错误消息或任何配置值。
     return { cloud: wxInstance, db: null, openapi: null, runtimeError: true };
@@ -126,6 +126,7 @@ function createMain({
     httpsRequest: request,
     env,
   };
+  if (runtime.dbMode) deps.dbMode = runtime.dbMode;
   if (logger !== undefined) deps.logger = logger;
   if (runtime.openapi !== undefined) deps.openapi = runtime.openapi;
   if (runtime.runtimeError) deps.runtimeError = true;

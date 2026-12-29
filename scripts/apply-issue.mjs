@@ -20,10 +20,26 @@ function parseArgs(argv) {
   return args;
 }
 
+function githubApiBaseUrl() {
+  const raw = String(process.env.GITHUB_API_URL || '').trim();
+  if (!raw) return 'https://api.github.com';
+  try {
+    const u = new URL(raw);
+    if (!['http:', 'https:'].includes(u.protocol)) return 'https://api.github.com';
+    if (u.username || u.password || u.search || u.hash) return 'https://api.github.com';
+    const host = String(u.hostname || '').toLowerCase();
+    if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) return 'https://api.github.com';
+    return raw.replace(/\/+$/, '');
+  } catch (err) {
+    return 'https://api.github.com';
+  }
+}
+
 async function githubRequest(method, path, body) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) return null;
-  const res = await fetch(`https://api.github.com${path}`, {
+  const apiBase = githubApiBaseUrl();
+  const res = await fetch(`${apiBase}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -43,6 +59,11 @@ async function githubRequest(method, path, body) {
 
 function issueLabelNames(issue) {
   return (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
+}
+
+function isClosedIssueState(state) {
+  const normalized = String(state || '').trim().toLowerCase();
+  return normalized === 'closed' || normalized === 'completed' || normalized === 'not_planned';
 }
 
 async function comment(repo, number, body) {
@@ -110,6 +131,24 @@ async function main() {
     }
     console.log(`already published: issue #${issue.number}`);
     return;
+  }
+
+  if (isClosedIssueState(issue.state)) {
+    console.log(`skip: issue is closed`);
+    return;
+  }
+  if (repo && process.env.GITHUB_TOKEN) {
+    let latest;
+    try {
+      latest = await githubRequest('GET', `/repos/${repo}/issues/${issue.number}`);
+    } catch (err) {
+      console.log(`skip: 无法确认最新 Issue 状态 (${String(err && err.message || err).slice(0, 120)})`);
+      return;
+    }
+    if (!latest || isClosedIssueState(latest.state)) {
+      console.log(`skip: issue is closed`);
+      return;
+    }
   }
 
   // 权限检查：Triage 及以上（所有者/写权限/维护/管理员/Triage）
@@ -194,6 +233,19 @@ async function main() {
     return;
   }
 
+  if (repo && process.env.GITHUB_TOKEN) {
+    let latest;
+    try {
+      latest = await githubRequest('GET', `/repos/${repo}/issues/${issue.number}`);
+    } catch (err) {
+      console.log(`skip: 写入前无法确认最新 Issue 状态`);
+      return;
+    }
+    if (!latest || isClosedIssueState(latest.state)) {
+      console.log(`skip: issue is closed`);
+      return;
+    }
+  }
   for (const change of applied.changes) {
     writeJson(path.resolve(change.path), change.content);
   }

@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   intake:
+    if: github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     concurrency:
       group: issue-intake-${{ github.event.issue.number }}
@@ -31,6 +32,7 @@ jobs:
       github.event_name == 'issues' &&
       (github.event.action == 'opened' || github.event.action == 'edited') &&
       github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
       vars.ARKMAP_AUTO_REVIEW == '1'
     runs-on: ubuntu-latest
     concurrency:

@@ -31,6 +31,27 @@ func appendGitHubOutput(lines []string) {
 	_, _ = f.WriteString(strings.Join(lines, "\n") + "\n")
 }
 
+func isClosedIssueState(state string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(state))
+	return normalized == "closed" || normalized == "completed" || normalized == "not_planned"
+}
+
+func skipIntakeResult(root string, event *IssueEvent, issue *GitHubIssue, reason string) (IssueResult, error) {
+	action := ""
+	if event != nil {
+		action = event.Action
+	}
+	result := IssueResult{
+		Action:  action,
+		Issue:   issue.Number,
+		Skipped: reason,
+	}
+	if err := writeIssueResult(root, result); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
 func IssueIntake(root, eventPath string, dryRun bool, now time.Time) (IssueResult, error) {
 	event, err := ReadEvent(eventPath)
 	if err != nil {
@@ -68,6 +89,22 @@ func IssueIntake(root, eventPath string, dryRun bool, now time.Time) (IssueResul
 			_ = client.Comment(issue.Number, comment)
 		}
 		return result, nil
+	}
+
+	// Closed submissions must never be marked ready or otherwise mutated by
+	// intake. Check the event state first, then the live GitHub state to close
+	// the race where an issue is closed between event delivery and job run.
+	if isClosedIssueState(issue.State) {
+		return skipIntakeResult(root, event, issue, "issue is closed; skip intake")
+	}
+	if hasToken {
+		latestState, stateErr := client.FetchIssueState(issue.Number)
+		if stateErr != nil {
+			return skipIntakeResult(root, event, issue, "无法确认最新 Issue 状态，跳过 intake")
+		}
+		if isClosedIssueState(latestState) {
+			return skipIntakeResult(root, event, issue, "issue is closed; skip intake")
+		}
 	}
 
 	data, err := LoadData(root)
@@ -246,6 +283,23 @@ func ApplyIssue(root, eventPath string, apply, noPush bool, now time.Time) (Appl
 		return ApplyOutcome{Already: true, Issue: issue.Number}, nil
 	}
 
+	// Closed submissions must never be published. Check both the event state
+	// and the live GitHub state; an unreachable state check fails closed.
+	if isClosedIssueState(issue.State) {
+		return ApplyOutcome{Skipped: "issue is closed", Issue: issue.Number}, nil
+	}
+	latestState := "open"
+	if hasToken {
+		state, stateErr := client.FetchIssueState(issue.Number)
+		if stateErr != nil {
+			return ApplyOutcome{Skipped: "无法确认最新 Issue 状态，跳过发布", Issue: issue.Number}, nil
+		}
+		latestState = state
+		if !strings.EqualFold(strings.TrimSpace(latestState), "open") {
+			return ApplyOutcome{Skipped: "issue is closed", Issue: issue.Number}, nil
+		}
+	}
+
 	if apply && hasToken {
 		permission, err := client.Permission(reviewer)
 		if err != nil {
@@ -309,6 +363,17 @@ func ApplyIssue(root, eventPath string, apply, noPush bool, now time.Time) (Appl
 		}, nil
 	}
 
+	if hasToken {
+		// Re-read the live issue immediately before writing data so a close or
+		// reopen race between the first check and this point stops the publish.
+		state, stateErr := client.FetchIssueState(issue.Number)
+		if stateErr != nil {
+			return ApplyOutcome{Skipped: "写入前无法确认最新 Issue 状态，已停止且未写入", Issue: issue.Number}, nil
+		}
+		if !strings.EqualFold(strings.TrimSpace(state), "open") {
+			return ApplyOutcome{Skipped: "issue is closed", Issue: issue.Number}, nil
+		}
+	}
 	for _, change := range applied.Changes {
 		if err := WriteJSON(filepath.Join(root, change.Path), change.Content); err != nil {
 			return ApplyOutcome{}, err

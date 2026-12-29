@@ -14,15 +14,48 @@ function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
-function makeSharedDb() {
+// 按真实 SDK 的 doc.set 签名建模：
+// - wx-server-sdk 5.x：doc.set({ data: 文档 })，落库文档为 data 本身；
+// - @cloudbase/node-sdk 4.2.4（js-sdk 事务）：doc.set(裸文档)，若调用方误传
+//   { data: 文档 }，会原样落成顶层 data 字段（历史生产物理结构即如此）。
+function makeSharedDb(mode = 'wx') {
   const docs = new Map();
   let transactions = 0;
   function read(id) {
-    return docs.has(id) ? { ...clone(docs.get(id)) } : null;
+    return docs.has(id) ? { ...clone(docs.get(id)), _id: id } : null;
+  }
+  function setDoc(id, raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      const err = new Error('参数必需是非空对象');
+      err.errCode = -1;
+      throw err;
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, '_id')) {
+      const err = new Error('不能更新_id的值');
+      err.errCode = -1;
+      throw err;
+    }
+    if (mode === 'wx') {
+      if (!raw.data || typeof raw.data !== 'object') {
+        const err = new Error('parameter data should be object instead of undefined');
+        err.errCode = -1;
+        throw err;
+      }
+      docs.set(id, clone(raw.data));
+      return;
+    }
+    docs.set(id, clone(raw));
   }
   const db = {
+    _mode: mode,
     _transactions: () => transactions,
     _size: () => docs.size,
+    _seed(id, document) {
+      docs.set(id, clone(document));
+    },
+    _snapshot() {
+      return new Map([...docs].map(([id, data]) => [id, clone(data)]));
+    },
     collection() {
       return {
         doc(id) {
@@ -36,8 +69,8 @@ function makeSharedDb() {
               }
               return { data };
             },
-            async set({ data }) {
-              docs.set(id, clone(data));
+            async set(raw) {
+              setDoc(id, raw);
             },
             async remove() {
               docs.delete(id);
@@ -48,6 +81,8 @@ function makeSharedDb() {
     },
     async runTransaction(fn) {
       transactions += 1;
+      // 与 node-sdk 4.2.4 的 CollectionReference 一样，事务 collection().doc()
+      // 返回带 transactionId 的 DocumentReference；get 返回 { data: 文档|null }。
       const tx = {
         collection: () => db.collection(),
       };
@@ -77,7 +112,7 @@ function makeWxMock(options = {}) {
       },
     },
   };
-  const db = options.db || makeSharedDb();
+  const db = options.db || makeSharedDb('wx');
   const wx = {
     DYNAMIC_CURRENT_ENV: Symbol.for('dynamic-current-env'),
     init(config) {
@@ -114,7 +149,7 @@ function makeWxMock(options = {}) {
 
 function makeNodeSdk(options = {}) {
   const calls = { init: [], database: 0 };
-  const db = options.db || makeSharedDb();
+  const db = options.db || makeSharedDb('node');
   return {
     calls,
     db,
@@ -416,7 +451,7 @@ test('投稿 V2：node-sdk 或 createNewInstance 初始化异常时 fail-closed 
 });
 
 test('投稿 V2：身份隔离——同一 V2 数据库中不同 OpenID 的幂等记录互不可见', async () => {
-  const sharedDb = makeSharedDb();
+  const sharedDb = makeSharedDb('node');
   const node = makeNodeSdk({ db: sharedDb });
   const run = async (openid, requestId) => {
     const wxMock = makeWxMock({ openid, db: sharedDb });
@@ -459,4 +494,102 @@ test('投稿 V2：身份隔离——同一 V2 数据库中不同 OpenID 的幂�
   assert.equal(a2.res.duplicate, true);
   assert.equal(a2.res.issue_number, 42);
   assert.equal(a2.httpsCalls.length, 0);
+});
+
+
+test('投稿 V2：生产既有嵌套成功记录直接返回 duplicate，不再创建 Issue', async () => {
+  const crypto = require('node:crypto');
+  const db = makeSharedDb('node');
+  const openid = 'v2-openid';
+  const salt = 'test-salt';
+  const requestId = 'req-prod-done-1234';
+  const hash = crypto.createHash('sha256').update(`${salt}:${openid}`).digest('hex');
+  const requestKey = `${hash}:${requestId}`;
+  const reqId = `req_${Buffer.from(requestKey).toString('hex')}`;
+  const result = {
+    ok: true,
+    issue_number: 8,
+    issue_url: 'https://github.com/shendeguize/arkmap/issues/8',
+    message: 'done',
+  };
+  const now = new Date('2026-12-28T00:00:00Z');
+  db._seed(reqId, {
+    data: {
+      data: {
+        day: '2026-12-28',
+        expireAt: new Date('2027-01-04T00:00:00Z'),
+        requestKey,
+        result: null,
+        updatedAt: now,
+        userKey: hash,
+      },
+      result,
+      updatedAt: now,
+    },
+  });
+  const wxMock = makeWxMock({ openid, db });
+  const node = makeNodeSdk({ db });
+  const index = loadIndexWithMocks({ wxModule: wxMock.wx, nodeSdk: node.sdk, env: V2_ENV });
+  const httpsCalls = [];
+  const handler = index.createMain({
+    env: {
+      ...V2_ENV,
+      GITHUB_ISSUE_TOKEN: 'test-token',
+      GITHUB_REPO: 'shendeguize/arkmap',
+      OPENID_HASH_SALT: salt,
+      ARKMAP_SILENT_ERRORS: '1',
+    },
+    wxInstance: wxMock.wx,
+    nodeSdk: node.sdk,
+    request: makeHttpsMock(httpsCalls),
+    logger: { error() {}, warn() {}, info() {}, log() {} },
+  });
+  const res = await handler.main(baseEvent({ requestId }));
+  assert.equal(res.ok, true);
+  assert.equal(res.duplicate, true);
+  assert.equal(res.issue_number, 8);
+  assert.equal(httpsCalls.length, 0);
+});
+
+test('投稿 V2：生产旧 node-sdk 单层 pending 记录返回 PENDING，禁止重投', async () => {
+  const crypto = require('node:crypto');
+  const db = makeSharedDb('node');
+  const openid = 'v2-openid';
+  const salt = 'test-salt';
+  const requestId = 'req-prod-pending-1234';
+  const hash = crypto.createHash('sha256').update(`${salt}:${openid}`).digest('hex');
+  const requestKey = `${hash}:${requestId}`;
+  const reqId = `req_${Buffer.from(requestKey).toString('hex')}`;
+  const now = new Date('2026-12-28T00:00:00Z');
+  db._seed(reqId, {
+    data: {
+      userKey: hash,
+      requestKey,
+      day: '2026-12-28',
+      result: null,
+      updatedAt: now,
+      expireAt: new Date('2027-01-04T00:00:00Z'),
+    },
+  });
+  const wxMock = makeWxMock({ openid, db });
+  const node = makeNodeSdk({ db });
+  const index = loadIndexWithMocks({ wxModule: wxMock.wx, nodeSdk: node.sdk, env: V2_ENV });
+  const httpsCalls = [];
+  const handler = index.createMain({
+    env: {
+      ...V2_ENV,
+      GITHUB_ISSUE_TOKEN: 'test-token',
+      GITHUB_REPO: 'shendeguize/arkmap',
+      OPENID_HASH_SALT: salt,
+      ARKMAP_SILENT_ERRORS: '1',
+    },
+    wxInstance: wxMock.wx,
+    nodeSdk: node.sdk,
+    request: makeHttpsMock(httpsCalls),
+    logger: { error() {}, warn() {}, info() {}, log() {} },
+  });
+  const res = await handler.main(baseEvent({ requestId }));
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'PENDING');
+  assert.equal(httpsCalls.length, 0);
 });

@@ -46,12 +46,82 @@ func NewGitHubClientExact(repo, token string) *GitHubClient {
 	if repo == "" {
 		repo = os.Getenv("GITHUB_REPOSITORY")
 	}
-	return &GitHubClient{
+	client := &GitHubClient{
 		Token:   token,
 		Repo:    repo,
 		BaseURL: "https://api.github.com",
 		HTTP:    &http.Client{Timeout: 20 * time.Second},
 	}
+	client.BaseURL = githubAPIBaseURL()
+	return client
+}
+
+// githubAPIBaseURL keeps the production GitHub API fixed. GITHUB_API_URL is
+// only honored for loopback test servers so an unexpected environment value
+// can never redirect a request carrying GITHUB_TOKEN to another host.
+func githubAPIBaseURL() string {
+	raw := strings.TrimSpace(os.Getenv("GITHUB_API_URL"))
+	if raw == "" {
+		return "https://api.github.com"
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return "https://api.github.com"
+	}
+	if u.User != nil || u.Host == "" {
+		return "https://api.github.com"
+	}
+	switch strings.ToLower(strings.TrimSpace(u.Hostname())) {
+	case "127.0.0.1", "localhost", "::1":
+		if u.RawQuery != "" || u.Fragment != "" {
+			return "https://api.github.com"
+		}
+		return strings.TrimRight(u.String(), "/")
+	default:
+		return "https://api.github.com"
+	}
+}
+
+// FetchIssueState reads the latest Issue state with a single read-only GET.
+// It rejects cross-repo or mismatched responses and Pull Requests.
+func (c *GitHubClient) FetchIssueState(number int) (string, error) {
+	if c == nil || c.HTTP == nil {
+		return "", fmt.Errorf("GitHub 客户端未初始化")
+	}
+	repo := strings.TrimSpace(c.Repo)
+	if repo == "" {
+		return "", fmt.Errorf("缺少仓库名，拒绝读取 Issue 状态")
+	}
+	if number <= 0 {
+		return "", fmt.Errorf("无效的 issue 编号: %d", number)
+	}
+	data, _, err := c.Do("GET", fmt.Sprintf("/repos/%s/issues/%d", repo, number), nil)
+	if err != nil {
+		return "", err
+	}
+	var payload struct {
+		Number        int             `json:"number"`
+		State         string          `json:"state"`
+		PullRequest   json.RawMessage `json:"pull_request"`
+		RepositoryURL string          `json:"repository_url"`
+	}
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return "", fmt.Errorf("解析 GitHub Issue 状态响应失败: %w", err)
+	}
+	if payload.Number != number {
+		return "", fmt.Errorf("Issue 编号不一致: 期望 %d，响应 %d", number, payload.Number)
+	}
+	if len(payload.PullRequest) > 0 && strings.TrimSpace(string(payload.PullRequest)) != "null" {
+		return "", fmt.Errorf("Issue #%d 实际是 Pull Request，拒绝作为投稿", number)
+	}
+	if payload.RepositoryURL != "" && !issueSnapshotRepoMatches(payload.RepositoryURL, repo) {
+		return "", fmt.Errorf("Issue #%d 仓库不一致（跨库响应），期望 %s", number, repo)
+	}
+	state := strings.ToLower(strings.TrimSpace(payload.State))
+	if state == "" {
+		return "", fmt.Errorf("Issue #%d 缺少状态", number)
+	}
+	return state, nil
 }
 
 func (c *GitHubClient) Do(method, path string, body any) ([]byte, int, error) {
