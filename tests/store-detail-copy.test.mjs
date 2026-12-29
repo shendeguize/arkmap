@@ -321,8 +321,9 @@ test('门店详情：历史、近期、混合目击的标题与逐项日期', as
   assert.equal(mixedPage.data.observationsTitle, '相关记录');
   assert.equal(mixedPage.data.observationsMixed, true);
   assert.equal(mixedPage.data.observationsKind, 'neutral');
-  assert.ok(mixedPage.data.observations.every((o) => o.dateLabel === '记录日期'));
   const byId = Object.fromEntries(mixedPage.data.observations.map((o) => [o.id, o]));
+  assert.equal(byId['obs-hist'].dateLabel, '记录日期');
+  assert.equal(byId['obs-new'].dateLabel, '目击日期');
   assert.equal(byId['obs-hist'].observedText, '2024-09-12');
   assert.equal(byId['obs-hist'].freshnessLabel, '超过 30 天，历史信息');
   assert.equal(byId['obs-new'].observedText, '2026-12-26');

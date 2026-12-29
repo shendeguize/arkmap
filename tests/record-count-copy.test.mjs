@@ -137,6 +137,6 @@ test('来源页统计：混合来源汇总使用“N 条记录”中性文案，
   assert.match(wxml, /\{\{storeCount\}\} 家门店 · \{\{observationCount\}\} 条记录/);
   assert.doesNotMatch(wxml, /条目击|目击时效分级|目击只代表见过/);
   assert.match(wxml, /记录时效分级/);
-  assert.match(wxml, /记录只代表当时来源/);
+  assert.match(wxml, /记录反映当时的情况，不等于现在有现货，到店前请先确认。/);
   assert.match(wxml, /门店位置用于地图标记和导航/);
 });

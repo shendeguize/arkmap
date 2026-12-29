@@ -74,11 +74,14 @@ function recordKind(obs) {
   return 'neutral';
 }
 
-function officialTitleText(title) {
+function recordTitleText(title, kind) {
   if (typeof title !== 'string') return title;
-  // 旧线上 Issue 标题被投影为“目击记录：店名”，官方来源改为中性“官方信息：店名”
+  // 标准投稿投影前缀“目击记录：店名”只适用于可靠识别的玩家目击；
+  // 官方/未知类型改为对应中性前缀，其他原始标题保持原样。
   const match = title.match(/^目击记录[：:]\s*(.+)$/);
-  return match ? '官方信息：' + match[1] : title;
+  if (!match) return title;
+  if (kind === 'sighting') return title;
+  return (kind === 'official' ? '官方信息' : '相关记录') + '：' + match[1];
 }
 
 // 投稿/审核流程句子不面向用户展示；保留同段真实事实与风险提示
@@ -274,7 +277,7 @@ Page({
             .join('、'),
           productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
           sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
-          source_title: official ? officialTitleText(title) : title,
+          source_title: recordTitleText(title, kind),
           source_author: official && author === '用户投稿' ? '' : author,
           notesText: observationNoteText(obs.notes),
         };
@@ -282,10 +285,11 @@ Page({
       const sources = (detail.sources || []).map((src) => {
         const title = sourceTitleText(src.title);
         const author = sourceAuthorText(src.author, src);
-        const official = src.type === 'official_account';
+        const kind = recordKind({ source_type: src.type });
+        const official = kind === 'official';
         return {
           ...src,
-          title: official ? officialTitleText(title) : title,
+          title: recordTitleText(title, kind),
           author: official && author === '用户投稿' && /^目击记录/.test(title) ? '' : author,
           typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
           publishedText: dateText(src.published_at) || '未知',
@@ -308,9 +312,10 @@ Page({
           : observationsKind === 'sighting'
             ? (observationsAllHistorical ? '历史目击记录' : '目击记录')
             : (observationsAllHistorical ? '历史相关记录' : '相关记录');
-      const dateLabel =
-        observationsKind === 'official' ? '来源日期' : observationsKind === 'sighting' ? '目击日期' : '记录日期';
-      for (const item of observations) item.dateLabel = dateLabel;
+      const kindDateLabel = (kind) =>
+        kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期';
+      // 各条日期按自身来源类型；混合标题/数量保持中性
+      for (const item of observations) item.dateLabel = kindDateLabel(item.kind);
       for (const item of [...observations, ...boxes, ...sources]) {
         const key = item.notesText !== undefined ? 'notesText' : 'noteText';
         const text = item[key];

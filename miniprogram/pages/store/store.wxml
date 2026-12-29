@@ -56,8 +56,8 @@
       <view class="card-title">{{observationsTitle}}</view>
       <view wx:if="{{observationsKind === 'sighting' && observationsMixed}}" class="card-sub">含历史与较新目击，请逐项查看目击日期；目击只代表当时见过，不代表现在有货</view>
       <view wx:elif="{{observationsKind === 'sighting' && observations.length > 0}}" class="card-sub">目击只代表当时见过，不代表现在有货</view>
-      <view wx:elif="{{observationsMixed}}" class="card-sub">含历史与较新记录，请逐项查看记录日期；记录只代表当时来源，不代表现在有货</view>
-      <view wx:elif="{{observations.length > 0}}" class="card-sub">记录只代表当时来源，不代表现在有货</view>
+      <view wx:elif="{{observationsMixed}}" class="card-sub">含历史与较新记录，请逐项查看记录日期；记录反映当时的情况，不代表当前库存。</view>
+      <view wx:elif="{{observations.length > 0}}" class="card-sub">记录反映当时的情况，不代表当前库存。</view>
       <view wx:if="{{observations.length === 0}}" class="small">{{observationsKind === 'sighting' ? '暂无目击记录' : '暂无记录'}}</view>
       <view wx:for="{{observations}}" wx:key="id" class="obs-item">
         <view class="row-between">

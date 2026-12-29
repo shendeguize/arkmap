@@ -42,7 +42,7 @@
         <view class="card-title">更新与时效</view>
         <view class="small">更新于 {{updatedAt}}</view>
       </view>
-      <view class="card-sub">记录只代表当时来源，不等于现在有现货，到店前请先确认。</view>
+      <view class="card-sub">记录反映当时的情况，不等于现在有现货，到店前请先确认。</view>
     </view>
 
     <view class="card">

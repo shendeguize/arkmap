@@ -129,11 +129,13 @@ test('门店记录类型：官方与玩家混合使用中性“相关记录/记�
   assert.equal(page.data.observationsTitle, '相关记录');
   assert.equal(page.data.observationsMixed, true);
   assert.equal(page.data.observationsKind, 'neutral');
+  const byId = Object.fromEntries(page.data.observations.map((o) => [o.id, o]));
+  assert.equal(byId['obs-official'].dateLabel, '来源日期');
+  assert.equal(byId['obs-player'].dateLabel, '目击日期');
   for (const o of page.data.observations) {
-    assert.equal(o.dateLabel, '记录日期');
     assert.doesNotMatch(o.source_title, /^目击记录：/);
   }
-  assert.match(STORE_WXML, /记录只代表当时来源，不代表现在有货/);
+  assert.match(STORE_WXML, /记录反映当时的情况，不代表当前库存。/);
 });
 
 test('门店记录类型：官方与玩家同为近期时仍用中性“相关记录/记录日期”', async () => {
@@ -141,7 +143,9 @@ test('门店记录类型：官方与玩家同为近期时仍用中性“相关�
   assert.equal(page.data.observationsTitle, '相关记录');
   assert.equal(page.data.observationsMixed, false);
   assert.equal(page.data.observationsKind, 'neutral');
-  assert.ok(page.data.observations.every((o) => o.dateLabel === '记录日期'));
+  const byId = Object.fromEntries(page.data.observations.map((o) => [o.id, o]));
+  assert.equal(byId['obs-official'].dateLabel, '来源日期');
+  assert.equal(byId['obs-player'].dateLabel, '目击日期');
 });
 
 test('门店记录类型：未知/公开笔记类型使用中性“相关记录/记录日期”', async () => {
@@ -177,4 +181,92 @@ test('门店记录类型：官方来源块不渲染误导的“目击记录：�
   assert.equal(src.title, '官方信息：记录类型测试店');
   assert.doesNotMatch(src.title, /目击记录/);
   assert.notEqual(src.author, '用户投稿');
+});
+
+test('门店记录类型：未知/公开笔记记录的标准“目击记录：”前缀改为中性，不升级为官方，保留来源作者', async () => {
+  const issueUnknown = {
+    ...note,
+    id: 'obs-unknown-issue',
+    source_type: 'web_note',
+    source_title: 'Issue #9901: [目击记录] 记录类型测试店',
+    source_url: 'https://github.com/example/example/issues/9901',
+    source_author: 'fixture-author',
+  };
+  const page = await loadSynthetic([issueUnknown]);
+  assert.equal(page.data.observationsTitle, '历史相关记录');
+  const obs = page.data.observations[0];
+  assert.equal(obs.dateLabel, '记录日期');
+  assert.equal(obs.source_title, '相关记录：记录类型测试店');
+  assert.equal(obs.source_author, '用户投稿');
+  assert.doesNotMatch(obs.source_title, /目击记录|官方信息/);
+
+  const newsUnknown = {
+    ...note,
+    id: 'obs-unknown-news',
+    source_type: 'news_article',
+    source_title: 'Issue #9904: [目击记录] 记录类型测试店',
+    source_url: 'https://github.com/example/example/issues/9904',
+    source_author: 'fixture-author',
+  };
+  const news = await loadSynthetic([newsUnknown]);
+  assert.equal(news.data.observationsTitle, '历史相关记录');
+  assert.equal(news.data.observations[0].source_title, '相关记录：记录类型测试店');
+  assert.equal(news.data.observations[0].source_author, '用户投稿');
+
+  // 非标准前缀的原始标题不改写
+  const rawTitle = await loadSynthetic([{ ...note, id: 'obs-raw', source_title: '某店目击记录实录' }]);
+  assert.equal(rawTitle.data.observations[0].source_title, '某店目击记录实录');
+});
+
+test('门店记录类型：玩家投稿标准“目击记录：”前缀保留，不降级为中性', async () => {
+  const issuePlayer = {
+    ...player,
+    id: 'obs-player-issue',
+    source_type: 'player_report',
+    source_title: 'Issue #9905: [目击记录] 记录类型测试店',
+    source_url: 'https://github.com/example/example/issues/9905',
+    source_author: 'fixture-author',
+  };
+  const page = await loadSynthetic([issuePlayer]);
+  assert.equal(page.data.observationsTitle, '目击记录');
+  assert.equal(page.data.observations[0].dateLabel, '目击日期');
+  assert.equal(page.data.observations[0].source_title, '目击记录：记录类型测试店');
+  assert.equal(page.data.observations[0].source_author, '用户投稿');
+});
+
+test('门店记录类型：来源区同规则处理未知/官方/玩家前缀，不把未知升级为官方', async () => {
+  const sources = [
+    {
+      type: 'web_note',
+      title: 'Issue #9901: [目击记录] 记录类型测试店',
+      url: 'https://github.com/example/example/issues/9901',
+      author: 'fixture-author',
+      published_at: '2026-12-29',
+      accessed_at: '2026-12-29',
+    },
+    {
+      type: 'player_report',
+      title: 'Issue #9905: [目击记录] 记录类型测试店',
+      url: 'https://github.com/example/example/issues/9905',
+      author: 'fixture-author',
+      published_at: '2026-12-29',
+      accessed_at: '2026-12-29',
+    },
+    {
+      type: 'news_article',
+      title: '原始新闻报道标题',
+      url: 'https://example.com/news',
+      author: '媒体作者',
+      published_at: '2026-12-01',
+      accessed_at: '2026-12-29',
+    },
+  ];
+  const page = await loadSynthetic([], sources);
+  assert.equal(page.data.sources[0].title, '相关记录：记录类型测试店');
+  assert.equal(page.data.sources[0].author, '用户投稿');
+  assert.doesNotMatch(page.data.sources[0].title, /官方信息|目击记录/);
+  assert.equal(page.data.sources[1].title, '目击记录：记录类型测试店');
+  assert.equal(page.data.sources[1].author, '用户投稿');
+  assert.equal(page.data.sources[2].title, '原始新闻报道标题');
+  assert.equal(page.data.sources[2].author, '媒体作者');
 });
