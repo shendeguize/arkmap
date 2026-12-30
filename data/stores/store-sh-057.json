@@ -1,0 +1,47 @@
+{
+  "id": "store-sh-057",
+  "name": "三丽鸥（上海新世界商场店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "新世界城",
+  "floor": "4F",
+  "address": "上海市南京西路2-68号4F",
+  "latitude": 31.235026,
+  "longitude": 121.473636,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T06:52:56Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "Issue #12: [新增门店] 三丽鸥（上海新世界商场店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/12",
+      "author": "shendeguize",
+      "published_at": "2026-12-30",
+      "accessed_at": "2026-12-30",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload 8bd475443de0"
+    },
+    {
+      "type": "official_account",
+      "title": "三丽鸥（上海新世界商场店） 公开来源",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "accessed_at": "2026-12-30",
+      "note": "投稿表单提供的公开来源链接，未实地核实。"
+    }
+  ],
+  "review": {
+    "source_issue": 12,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "8bd475443de088edf834807f760bea4b39c9d5710c9305ae240e67ad3c634566",
+    "published_version": null,
+    "published_at": "2026-12-30T06:52:56Z"
+  },
+  "notes": "据三丽鸥官网线下门店目录整理，非实地探访。到店前请确认营业情况。\n由 Issue #12 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}

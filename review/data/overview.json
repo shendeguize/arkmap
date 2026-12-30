@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T06:48:00Z",
-  "version": "2026.12.30-42724663",
+  "generated_at": "2026-12-30T06:52:56Z",
+  "version": "2026.12.30-62ee273b",
   "counts": {
-    "stores": 56,
-    "visible_stores": 38,
+    "stores": 57,
+    "visible_stores": 39,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "7756366c8781f41428c1df3a7d69062159e4e5b0d688e00caaa5aa3c7ca07ee8",
-      "size": 40953,
-      "store_count": 38,
-      "updated_at": "2026-12-29T06:46:25Z",
-      "version": "2026.12.30-42724663"
+      "sha256": "085ec04ad02eea4a026f6fbcad7f4ceb9f7e0303a127c832d04dc07e81997334",
+      "size": 41618,
+      "store_count": 39,
+      "updated_at": "2026-12-30T06:52:56Z",
+      "version": "2026.12.30-62ee273b"
     }
   },
   "visible_stores": [
@@ -948,6 +948,29 @@
       "last_verified_at": "2026-12-29",
       "updated_at": "2026-12-29T06:46:25Z",
       "source_count": 1,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-057",
+      "name": "三丽鸥（上海新世界商场店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "新世界城",
+      "floor": "4F",
+      "address": "上海市南京西路2-68号4F",
+      "latitude": 31.235026,
+      "longitude": 121.473636,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T06:52:56Z",
+      "source_count": 2,
       "observation_count": 0,
       "box_ids": []
     }
