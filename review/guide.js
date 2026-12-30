@@ -277,6 +277,10 @@
   var fCity = $('f-city');
   var nationalToggle = $('national-toggle');
   var nationalNote = $('national-note');
+  var nationalEmpty = $('national-empty');
+  var nationalEmptyTitle = $('national-empty-title');
+  var nationalEmptySub = $('national-empty-sub');
+  var nationalEmptyBoxCatalog = $('national-empty-box-catalog');
   var filtersToggle = $('filters-toggle');
   var filtersCount = $('filters-count');
   var moreFilters = $('more-filters');
@@ -355,6 +359,7 @@
       token: 0,
       prevScroll: 0,
       prevListScroll: 0,
+      opener: null,
     },
     trips: null,
     national: {
@@ -1151,8 +1156,12 @@
 
   function openBoxCatalog(initialQuery) {
     if (!state.data) return;
-    if (state.national.active) setNationalActive(false);
     var bc = state.boxCatalog;
+    var active = document.activeElement;
+    bc.opener =
+      active && active !== document.body && !(boxCatalogPanel && boxCatalogPanel.contains(active))
+        ? active
+        : null;
     bc.prevScroll = panelScrollTop();
     bc.prevListScroll = listEl && typeof listEl.scrollTop === 'number' ? listEl.scrollTop : 0;
     bc.open = true;
@@ -1215,12 +1224,23 @@
     else renderList();
     restorePanelScroll(bc.prevScroll);
     if (listEl && typeof listEl.scrollTop === 'number') listEl.scrollTop = bc.prevListScroll;
-    if (restoreFocus && boxCatalogToggle) {
-      try {
-        boxCatalogToggle.focus({ preventScroll: true });
-      } catch (err) {
-        boxCatalogToggle.focus();
+    if (restoreFocus) {
+      var target = null;
+      var opener = bc.opener;
+      bc.opener = null;
+      if (opener && opener.isConnected && typeof opener.focus === 'function' && !(boxCatalogPanel && boxCatalogPanel.contains(opener))) {
+        if (!opener.closest || !opener.closest('[hidden]')) target = opener;
       }
+      if (!target) target = boxCatalogToggle;
+      if (target) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch (err) {
+          target.focus();
+        }
+      }
+    } else {
+      bc.opener = null;
     }
   }
 
@@ -1525,6 +1545,10 @@
     resetFilters.hidden = active || !hasActiveFilters();
     if (guideToggle) guideToggle.hidden = active || !(state.data && state.filtered.length > 0);
     if (boxCatalogToggle) boxCatalogToggle.hidden = !state.data;
+    if (nationalEmpty) {
+      nationalEmpty.hidden = true;
+      if (nationalEmptyBoxCatalog) nationalEmptyBoxCatalog.hidden = true;
+    }
     if (!active) return;
     clear(list);
     status.textContent = '';
@@ -1542,7 +1566,9 @@
     }
     status.textContent = ns.results.length
       ? '全国搜索：' + ns.results.length + ' 家门店（关键词“' + ns.query + '”）'
-      : '全国搜索未找到匹配“' + ns.query + '”的门店。';
+      : ns.failed.length
+        ? '已读取城市中未找到匹配“' + ns.query + '”的门店。'
+        : '全国搜索未找到匹配“' + ns.query + '”的门店。';
     if (ns.failed.length && failedEl) {
       var names = ns.failed
         .map(function (id) {
@@ -1583,6 +1609,64 @@
       frag.appendChild(li);
     });
     list.appendChild(frag);
+    if (!ns.results.length) renderNationalEmptyBox();
+  }
+
+  function renderNationalEmptyBox() {
+    if (!nationalEmpty || !nationalEmptyTitle || !nationalEmptySub) return;
+    var ns = state.national;
+    var q = safeText(ns.query);
+    if (!ns.active || !q) return;
+    var boxes = state.data && Array.isArray(state.data.boxes) ? state.data.boxes : [];
+    if (!boxes.length && state.boxCatalog && Array.isArray(state.boxCatalog.boxes)) boxes = state.boxCatalog.boxes;
+    if (!boxes.length) return;
+    var matched = [];
+    if (window.ArkData && typeof window.ArkData.searchBoxes === 'function') {
+      matched = window.ArkData.searchBoxes(boxes, q);
+    } else {
+      var needle = q.toLowerCase().replace(/\s+/g, '');
+      matched = boxes.filter(function (b) {
+        return b && ((safeText(b.box_no) + ' ' + safeText(b.name) + ' ' + safeText(b.id)).toLowerCase().replace(/\s+/g, '').indexOf(needle) !== -1);
+      });
+    }
+    var boxLike = false;
+    if (window.ArkData && typeof window.ArkData.isBoxQuery === 'function') boxLike = window.ArkData.isBoxQuery(q);
+    if (!matched.length && !boxLike) return;
+    var cityName = state.cityName || '当前城市';
+    var scopeText = '盒号目录按当前城市（' + cityName + '）范围展示分店记录。';
+    if (matched.length) {
+      nationalEmptyTitle.textContent = '目录已收录，当前已查城市暂无关联门店';
+      nationalEmptySub.textContent =
+        '“' + q + '”在盒号目录中已收录；本次全国搜索未在' +
+        (ns.failed.length ? '已成功读取的城市' : '各城市') +
+        '找到关联门店。' + scopeText;
+      if (nationalEmptyBoxCatalog) {
+        nationalEmptyBoxCatalog.hidden = false;
+        nationalEmptyBoxCatalog.textContent = '查看盒号目录';
+        nationalEmptyBoxCatalog.setAttribute('data-catalog-query', q);
+      }
+    } else if (boxLike) {
+      var partial = [];
+      (q.match(/\d+(?:\.0)?/g) || []).forEach(function (num) {
+        var one = [];
+        if (window.ArkData && typeof window.ArkData.searchBoxes === 'function') {
+          one = window.ArkData.searchBoxes(boxes, num);
+        }
+        if (one.length) partial = partial.concat(one);
+      });
+      if (partial.length) {
+        nationalEmptyTitle.textContent = '未找到同时满足这些条件的已收录盒号';
+        nationalEmptySub.textContent =
+          '盒号目录中有与查询中盒号匹配的记录，但未同时满足其余条件“' + q + '”；可缩短关键词重试。' + scopeText;
+      } else {
+        nationalEmptyTitle.textContent = '盒号目录暂无此号。';
+        nationalEmptySub.textContent = '当前已验证目录未收录“' + q + '”；可改为盒号数字或商品名搜索，或切换城市查看。' + scopeText;
+      }
+      if (nationalEmptyBoxCatalog) nationalEmptyBoxCatalog.hidden = true;
+    } else {
+      return;
+    }
+    nationalEmpty.hidden = false;
   }
 
   function runNationalSearch() {
@@ -2900,6 +2984,12 @@
     emptyBoxCatalog.addEventListener('click', function () {
       var hintQuery = emptyBoxCatalog.getAttribute('data-catalog-query') || '';
       openBoxCatalog(hintQuery);
+    });
+  }
+  if (nationalEmptyBoxCatalog) {
+    nationalEmptyBoxCatalog.addEventListener('click', function () {
+      var query = nationalEmptyBoxCatalog.getAttribute('data-catalog-query') || state.national.query || '';
+      openBoxCatalog(query);
     });
   }
   resetFilters.addEventListener('click', resetAll);

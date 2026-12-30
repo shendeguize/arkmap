@@ -1,0 +1,50 @@
+{
+  "id": "store-sh-070",
+  "name": "万代卡牌官方游戏中心·上海店",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "龙之梦城市生活中心（上海龙之梦购物中心）",
+  "floor": "4F（红中庭 4006-4012 铺位）",
+  "address": "上海市长宁区长宁路1018号龙之梦城市生活中心4层红中庭4006-4012铺位",
+  "latitude": 31.2190902,
+  "longitude": 121.4166747,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "航海王卡牌对战（ONE PIECE CARD GAME 简体中文版）官方网站｜店铺列表",
+      "url": "https://www.onepiece-cardgame.cn/storelist",
+      "author": "航海王卡牌对战中国官方网站",
+      "accessed_at": "2026-12-30",
+      "note": "官方“店铺列表”公开页现行列示：“万代卡牌官方游戏中心·上海店”，店铺地址“上海市长宁区长宁路1018号龙之梦城市生活中心4层红中庭4006-4012铺位”。可回查方式：官网首页→店铺→店铺列表，搜索“万代卡牌官方游戏中心·上海店”。页面无发布日期，2026-12-30 核对在线，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "航海王卡牌对战 ONE PIECE HEROINES PRECIOUS BOX｜商品详情",
+      "url": "https://www.onepiece-cardgame.cn/products/newDetail?id=140&type=3",
+      "author": "航海王卡牌对战中国官方网站",
+      "accessed_at": "2026-12-30",
+      "note": "官方商品详情页现行原文：“※仅在万代卡牌官方游戏中心贩售。”可回查方式：官网→商品→商品一览（https://www.onepiece-cardgame.cn/products）→ 航海王卡牌对战 ONE PIECE HEROINES PRECIOUS BOX。该句为官方游戏中心通用销售规则，不代表本店库存。页面无发布日期，2026-12-30 核对在线。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 45711546 龙之梦购物中心",
+      "url": "https://www.openstreetmap.org/way/45711546",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OSM way 45711546（龙之梦购物中心 / Cloud Nine Shopping Mall，building=retail，shop=mall）中心点 WGS-84 31.2209318,121.4120267，按标准公式由 WGS-84 换算为国内地图坐标 31.2190902,121.4166747，精度为商场级；与同商场已核实商场锚点（store-sh-066）一致，复算差异约 0.01 米（七位小数取整）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据航海王卡牌对战中国官方网站现行“店铺列表”公开目录（2026-12-30 核对）与官方商品详情页“仅在万代卡牌官方游戏中心贩售”规则整理，未实地到店。官方目录地址为“龙之梦城市生活中心4层红中庭4006-4012铺位”，同商场另有宝可梦官方卡牌道馆（三楼红中庭），与本店楼层不同、门店不同。位置为龙之梦购物中心建筑级参考坐标（复用同商场已核实商场锚点，来源 OpenStreetMap way 45711546，© OpenStreetMap contributors，ODbL 1.0），非铺位坐标。官方目录与商品页未提明日方舟，相关度保持 unknown，不推断具体商品。到店请以现场与官方信息为准。",
+  "observations": [],
+  "boxes": []
+}

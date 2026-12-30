@@ -305,6 +305,38 @@ test('盒号目录回归：缓存按版本与通道隔离，并发请求去重�
   await assert.rejects(badVer.ArkData.catalog(dL), /版本/);
 });
 
+test('全国搜索空结果：盒号目录提示控件与列表入口存在，且先生成通用空态', () => {
+  for (const id of ['national-empty', 'national-empty-title', 'national-empty-sub', 'national-empty-box-catalog']) {
+    assert.match(HTML, new RegExp(`id="${id}"`), `缺少全国空结果控件 ${id}`);
+  }
+  assert.match(HTML, /id="national-empty"[^>]*hidden/);
+  assert.match(GUIDE_JS, /renderNationalEmptyBox/);
+  assert.match(GUIDE_JS, /当前已查城市暂无关联门店/);
+  assert.match(GUIDE_JS, /盒号目录暂无此号/);
+  assert.match(GUIDE_JS, /未找到同时满足这些条件的已收录盒号/);
+  assert.match(GUIDE_JS, /data-catalog-query/);
+  assert.match(GUIDE_JS, /ns\.failed\.length \? '已成功读取的城市' : '各城市'/);
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(GUIDE_JS));
+  // 目录打开不再关闭全国搜索，关闭后可恢复全国结果
+  var openBlock = GUIDE_JS.split('function openBoxCatalog')[1].split('function isCatalogLikeQuery')[0];
+  assert.ok(!/setNationalActive\(false\)/.test(openBlock), '打开目录不应清掉全国查询');
+  assert.match(GUIDE_JS, /bc\.opener/, '记录打开来源用于焦点恢复');
+});
+
+test('全国搜索：同版本目录商品名检索可命中，组合条件未满足与未收录区分', async () => {
+  const { ArkData, requests } = loadGuide({
+    national: { 'catalog/boxes.json': catalogFor(VERSION, SAMPLE_BOXES) },
+  });
+  const data = { version: VERSION, stores: [], observations: [], boxes: clone(SAMPLE_BOXES), cityId: 'shanghai', channel: 'national' };
+  assert.deepEqual(ArkData.searchBoxes(data.boxes, '54.0 怪奇').map((b) => b.id), ['box-pass-54']);
+  assert.deepEqual(ArkData.searchBoxes(data.boxes, '52.0').map((b) => b.id), ['box-pass-52']);
+  assert.deepEqual(ArkData.searchBoxes(data.boxes, '99.0'), []);
+  assert.deepEqual(ArkData.searchBoxes(data.boxes, '52.0 怪奇'), []);
+  assert.equal(ArkData.isBoxQuery('2026年'), false);
+  assert.equal(ArkData.isBoxQuery('99.0'), true);
+  assert.deepEqual(requests, [], '目录已随数据提供时不应额外请求');
+});
+
 test('盒号目录回归：非盒号数字查询不提示“暂无此号”，目录打开隐藏旧计数且筛选/导览不覆盖', async () => {
   const { ArkData } = loadGuide({});
   assert.equal(ArkData.isBoxQuery('2026年'), false);

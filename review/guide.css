@@ -1891,6 +1891,11 @@ ul {
   margin: 0;
 }
 
+.national-empty {
+  margin: var(--sp-1) 0;
+  padding: var(--sp-4) var(--sp-3);
+}
+
 .national-list {
   display: flex;
   flex-direction: column;

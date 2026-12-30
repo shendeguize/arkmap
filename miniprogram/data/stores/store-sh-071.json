@@ -1,0 +1,68 @@
+{
+  "id": "store-sh-071",
+  "name": "迪士尼世界商店（迪士尼小镇店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "迪士尼小镇（Disneytown）",
+  "floor": "待确认",
+  "address": "上海市浦东新区上海迪士尼度假区迪士尼小镇（迪士尼世界商店）",
+  "latitude": 31.139495,
+  "longitude": 121.6621806,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "Shops | Shanghai Disney Resort（官方商店目录）",
+      "url": "https://www.shanghaidisneyresort.com/experience/?group=shop",
+      "author": "Shanghai Disney Resort（上海迪士尼度假区官网）",
+      "accessed_at": "2026-12-30",
+      "note": "2026-12-30 核对现行商店目录：列有 World of Disney Store，类型为商店，位于 Shanghai Disney Resort 的迪士尼小镇（Disneytown，非 Shanghai Disneyland 乐园内）；目录介绍原文：“The World of Disney Store offers a wide range of merchandise while providing a high-tech interactive experience in Disneytown at Shanghai Disney Resort.” 页面无发布日期，仅证明现行列示。"
+    },
+    {
+      "type": "news_article",
+      "title": "迪士尼小镇4月26日欢庆十周年，加你更奇妙！",
+      "url": "https://news.qq.com/rain/a/20260422A0865V00",
+      "author": "腾讯新闻（子彦娱乐）",
+      "published_at": "2026-04-22",
+      "accessed_at": "2026-12-30",
+      "note": "原文短摘：“迪士尼世界商店作为迪士尼小镇的标志性购物空间，处处藏着惊喜，不仅能一站式集齐服装、玩具、文具等精选好物”；“迪士尼小镇作为游客在乐园之外延续奇妙体验的必选去处”。2026-04 报道，说明报道时点仍在营业且位于乐园之外的小镇；历史报道不代表实时营业。"
+    },
+    {
+      "type": "news_article",
+      "title": "上海迪士尼小镇如何玩转大IP？",
+      "url": "https://www.eeo.com.cn/2018/0303/323701.shtml",
+      "author": "经济观察网 谢敏敏",
+      "published_at": "2018-03-03",
+      "accessed_at": "2026-12-30",
+      "note": "原文短摘：“小镇入口处，一幢占地3000平方米的怀旧风格绿色圆形建筑十分醒目，这便是迪士尼小镇的主力店之一——迪士尼世界商店”；“店内商品共15个类别，品种超过4000件，涵盖了服装及配饰、食品、头饰、家居用品、饰品、个性定制商品、徽章、上海迪士尼乐园主题商品、文具、毛绒玩具、手表等”；店员原话“即便不特地去乐园也能在我们这买买东西”。历史报道，用于商品构成与无需入园购物的公开依据。"
+    },
+    {
+      "type": "web_note",
+      "title": "Disneytown - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Disneytown",
+      "author": "Wikipedia contributors",
+      "accessed_at": "2026-12-30",
+      "note": "页面修订时间 2026-11-07；原文短摘：“Disneytown has a 3,000-square-meter World of Disney Store. The store is inspired by a railroad roundhouse and offers thousands of products for sale inspired by and made exclusively for the Shanghai Disney Resort.” 页面坐标 31.1420°N 121.6578°E 与 OSM 小镇位置接近，仅作独立旁证。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 495962096 迪士尼世界商店",
+      "url": "https://www.openstreetmap.org/way/495962096",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 495962096（building=yes、name=迪士尼世界商店、name:en=World of Disney、shop=gift）中心点 WGS-84 31.1416762,121.6579249，按标准公式由 WGS-84 换算为国内地图坐标 31.139495,121.6621806；精度为该店独立建筑轮廓中心（store）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；署名 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据上海迪士尼度假区官网现行商店目录（迪士尼小镇项下列出 World of Disney Store）及公开报道整理，2026-12-30 核对，未实地到店。门店位于乐园外的迪士尼小镇，公开报道显示可不进入乐园购物，实际安排以官方现场为准；为常设商店，不承诺实时营业或库存。公开报道列出服装、玩具、文具、徽章、毛绒等迪士尼主题商品品类；明日方舟商品在售情况未知。官网未提供门牌号，地址仅写到度假区、迪士尼小镇与店名；楼层待确认。位置参考 OpenStreetMap way 495962096 该店独立建筑轮廓中心，由 WGS-84 换算为国内地图坐标；到店以现场为准。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/",
+  "observations": [],
+  "boxes": []
+}
