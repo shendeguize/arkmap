@@ -1,0 +1,74 @@
+{
+  "id": "store-sz-010",
+  "name": "宝可梦官方卡牌道馆-深圳 福田（斑斑马）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "领展中心城",
+  "floor": "G层",
+  "address": "深圳市福田区福华一路3号领展中心城G层",
+  "latitude": 22.5358335,
+  "longitude": 114.0597393,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-深圳 福田（斑斑马） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e6%b7%b1%e5%9c%b3-%e7%a6%8f%e7%94%b0%ef%bc%88%e6%96%91%e6%96%91%e9%a9%ac%ef%bc%89",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-11-09",
+      "note": "该分店官方详情页（页面发布 2026-11-09，修改 2026-11-09；2026-12-30 核对），与官方店铺索引分店名称一致；仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-深圳 福田（斑斑马）”，营业时间、地址原文：“宝可梦官方卡牌道馆-深圳 福田（斑斑马）…营业时间：周日至周四 10:00~22:00，周五及周六 10:00~22:30…地址：深圳市福田区福华一路3号领展中心城G层”；2026-12-30 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”（含补充包、构筑卡组、礼盒套装、周边道具），适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-30 核对。"
+    },
+    {
+      "type": "official_site",
+      "title": "领展中心城 | 领展",
+      "url": "https://www.linkreit.com/sc/business/properties/link-centralwalk/",
+      "accessed_at": "2026-12-30",
+      "author": "领展房地产投资信托基金（Link REIT）官网",
+      "note": "官方项目页载“领展中心城”“地址 中国广东省深圳福田福华一路3号”；2026-12-30 核对；仅用于核对商场名称与门牌，不证明分店存在。"
+    },
+    {
+      "type": "official_site",
+      "title": "“宝可梦官方卡牌道馆-深圳 福田（斑斑马）”即将与大家见面 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/tcg/campaign/24632.html",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-11-06",
+      "note": "官方公告原文：“将于2026年11月8日（周日）与大家见面”；“在深圳道馆（斑斑马）内消费满99元的训练家，将有机会获得深圳道馆（斑斑马）特典卡——‘斑斑马’1张”；“店内会根据实时情况实施或解除限流…给您带来良好的购物体验”。证明该具体分店有实体商品消费；公告为限期活动，不代表当前库存。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 193921212 领展中心城",
+      "url": "https://www.openstreetmap.org/way/193921212",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 193921212（领展中心城，shop=mall，name:en=Link CentralWalk，addr:street=福华一路、addr:housenumber=3）中心点 WGS-84 22.538557,114.0546296，按标准公式换算 GCJ-02 22.5358335,114.0597393；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录、分店详情页、官方公告（2026-11-06）与官方商品一览页整理（2026-12-30 核对），未实地到店。官方公告写明该店 2026-11-08 与大家见面，并在店内消费满99元可获特典卡；商品一览页“购买渠道”亦列“宝可梦官方卡牌道馆”。地址与门牌“福田区福华一路3号领展中心城G层”以官方目录原文为准，并与领展官网项目页及 OSM way 193921212 地址标签一致。同商场无已收录门店；与 store-sz-002/007（大中华）距离约 240m。位置为商场建筑级参考，非铺位级；到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 193921212（领展中心城），© OpenStreetMap contributors（ODbL）。"
+}

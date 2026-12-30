@@ -1,0 +1,66 @@
+{
+  "id": "store-sz-009",
+  "name": "宝可梦官方卡牌道馆-深圳 龙华（虫电宝）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "壹方天地A区",
+  "floor": "待确认",
+  "address": "深圳市龙华区龙华街道4020号壹方天地A区",
+  "latitude": 22.6491122,
+  "longitude": 114.0279855,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-深圳 龙华（虫电宝） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e6%b7%b1%e5%9c%b3-%e9%be%99%e5%8d%8e%ef%bc%88%e8%99%ab%e7%94%b5%e5%ae%9d%ef%bc%89",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-05-06",
+      "note": "该分店官方详情页（页面发布 2026-05-06，修改 2026-09-08；2026-12-30 核对），与官方店铺索引分店名称一致；仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-深圳 龙华（虫电宝）”，营业时间、地址原文：“宝可梦官方卡牌道馆-深圳 龙华（虫电宝）…营业时间：周日至周四 10:00~22:00，周五及周六 10:00~22:30…地址：深圳市龙华区龙华街道4020号壹方天地A区”；2026-12-30 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”（含补充包、构筑卡组、礼盒套装、周边道具），适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-30 核对。"
+    },
+    {
+      "type": "official_site",
+      "title": "“宝可梦官方卡牌道馆-深圳 龙华 （虫电宝）”正式开业 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/tcg/campaign/19670.html",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2025-12-02",
+      "note": "官方开业公告原文：“将于2025年12月4日（周四）正式开店”；“在深圳道馆（虫电宝）内消费满99元的训练家，将有机会获得…特典卡——‘虫电宝’1张”；“在深圳道馆（虫电宝）购买指定卡牌商品，赠深圳大师赛纪念特典卡‘轰鸣月ex’1张”。证明该具体分店有实体商品消费/卡牌购买；公告为限期活动，不代表当前库存。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 839528287 壹方天地A区",
+      "url": "https://www.openstreetmap.org/way/839528287",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 839528287（壹方天地A区，building=retail，name:en=Uniworld Zone A）中心点 WGS-84 22.6518966,114.0229274，按标准公式换算 GCJ-02 22.6491122,114.0279855；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录、分店详情页、官方开业公告（2025-12-02）与官方商品一览页整理（2026-12-30 核对），未实地到店。官方公告写明该店 2025-12-04 正式开店，并在店内消费满99元、购买指定卡牌商品可获赠品；商品一览页“购买渠道”亦列“宝可梦官方卡牌道馆”。官方目录未写楼层，楼层“待确认”不推断；地址“龙华区龙华街道4020号壹方天地A区”为官方目录原文，未取得独立门牌核对，不猜路名。OSM way 未标地址标签。与 store-sz-006（壹方天地C区）非同区、距离约 600m。位置为商场建筑级参考，非铺位级；到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 839528287（壹方天地A区），© OpenStreetMap contributors（ODbL）。"
+}

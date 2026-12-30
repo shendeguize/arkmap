@@ -1,0 +1,56 @@
+{
+  "id": "store-sz-011",
+  "name": "THE GUNDAM BASE 高达基地（深圳前海壹方城店）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "深圳前海壹方城",
+  "floor": "B2",
+  "address": "广东省深圳市宝安区新湖路99号前海壹方城B2层",
+  "latitude": 22.5523179,
+  "longitude": 113.8878368,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-30",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Shenzhen Shop B2-015, Qianhai Uniwalk, No.99 Xinhu Road, Bao'an District, Shenzhen City”；页面无发布日期，2026-12-30 核对在线；仅证明官方现行列示，未实地到店。英文目录铺位号写 B2-015，与中文门店页 B2-015A 存在差异，本记录仅记楼层 B2。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-30",
+      "note": "现行中文店铺列表原文：“深圳前海壹方城店 2026年01月开业”，条目链接 ./sz_qianhai；原“深圳益田假日广场店 2022年10月开业”条目在页面源码中已被整体注释（下架），按闭店/搬迁不收。2026-12-30 核对在线。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（深圳前海壹方城店）",
+      "url": "https://bandaihobbysite.cn/gbase/sz_qianhai",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-30",
+      "note": "官方门店页原文：“THE GUNDAM BASE 高达基地（深圳前海壹方城店） 广东省深圳市宝安区新湖路99号前海壹方城B2-015A 周一至周四,周日 10:00-22:00 周五,周六 10:00-22:30”；页面另载“仅可在高达基地店内购买到高达基地限定款的高达模型”。铺位号 B2-015A 与英文目录 B2-015 不一致，待现场核实。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 535309689 前海壹方城 Uniwalk",
+      "url": "https://www.openstreetmap.org/way/535309689",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 535309689（前海壹方城 Uniwalk，addr:housenumber=99、addr:street=新湖路）中心点 WGS-84 22.5553627,113.8829494 换算 GCJ-02 22.5523179,113.8878368；与基线同商场已核实锚点 store-sz-004 一致；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据万代拼装模型官网 THE GUNDAM BASE 现行分店目录（INLAND CHINA）、Inland China 中文店铺列表与门店页整理（2026-12-30 核对），未实地到店。来源均属万代拼装模型官网同一集团，按“现行官方分店目录单证”记 reviewed，不记 corroborated。楼层 B2 见官方目录与门店页；官方英文目录铺位号写 B2-015，中文门店页写 B2-015A，差异未臆断，本记录地址仅写到 B2 层，铺位号待现场核实。原深圳益田假日广场店条目已在中文店铺列表源码中注释下架，按闭店/搬迁不收；未找到万代南梦宫（中国）关于前海壹方城的官方新闻。官方目录未提明日方舟，arknights_level 保持 unknown。坐标为前海壹方城商场建筑级 GCJ-02 参考（复用基线 store-sz-004 同商场锚点，与 OSM way 535309689 换算一致，precision=mall），未伪造铺位坐标。位置参考 OpenStreetMap way 535309689，© OpenStreetMap contributors（ODbL 1.0）。"
+}

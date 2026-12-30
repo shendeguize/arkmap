@@ -1,0 +1,65 @@
+{
+  "id": "store-sz-008",
+  "name": "宝可梦官方卡牌道馆-深圳 前海（小磁怪）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "前海壹方城",
+  "floor": "B2层",
+  "address": "广东省深圳市宝安区新湖路99号前海壹方城B2层 捣谷岛谷街区内",
+  "latitude": 22.5523179,
+  "longitude": 113.8878368,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-深圳 前海（小磁怪） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e6%b7%b1%e5%9c%b3-%e5%89%8d%e6%b5%b7%ef%bc%88%e5%b0%8f%e7%a3%81%e6%80%aa%ef%bc%89",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-05-06",
+      "note": "该分店官方详情页（页面发布 2026-05-06，修改 2026-09-08；2026-12-30 核对），与官方店铺索引分店名称一致；仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-深圳 前海（小磁怪）”，营业时间、地址原文：“宝可梦官方卡牌道馆-深圳 前海（小磁怪）…营业时间：周日至周四 10:00~22:00，周五及周六 10:00~22:30…地址：广东省深圳市宝安区前海壹方城B2层 捣谷岛谷街区内”；2026-12-30 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”（含补充包、构筑卡组、礼盒套装、周边道具），适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-30 核对。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "accessed_at": "2026-12-30",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "note": "官方线下门店目录（Last-Modified 2026-12-22）同商场“深圳壹方城店”地址“深圳市宝安区新湖路99号壹方城B2层056号”；2026-12-30 核对；仅用于核对同商场门牌，不证明宝可梦分店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 535309689 前海壹方城 Uniwalk",
+      "url": "https://www.openstreetmap.org/way/535309689",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 535309689（前海壹方城 Uniwalk，shop=mall，addr:street=新湖路、addr:housenumber=99）中心点 WGS-84 22.5553627,113.8829494，按标准公式换算 GCJ-02 22.5523179,113.8878368；与基线同商场锚点 store-sz-004 一致；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页整理（2026-12-30 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，该公开零售规则适用于全部官方卡牌道馆，本店无单独开业/消费公告。官方目录地址原文“广东省深圳市宝安区前海壹方城B2层 捣谷岛谷街区内”；门牌“宝安区新湖路99号”参考 OSM way 535309689 地址标签与同商场三丽鸥官方目录。与 store-sz-004 同商场不同门店，与 store-sz-001 相距约 76m 且名称不同。位置为商场建筑级参考，非铺位级；到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 535309689（前海壹方城 Uniwalk），© OpenStreetMap contributors（ODbL）。"
+}
