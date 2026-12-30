@@ -1,0 +1,49 @@
+{
+  "id": "store-sz-002",
+  "name": "三月兽深圳大中华店",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "大中华国际交易广场",
+  "floor": "GF",
+  "address": "广东省深圳福田街道福华一路1号大中华国际交易广场GF",
+  "latitude": 22.535865,
+  "longitude": 114.062076,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "accessed_at": "2026-12-30",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "note": "官网“线下门店”页列出该店名称、地址与导航链接；核对日期 2026-12-30。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（官网“点击导航”链接）",
+      "url": "https://j.map.baidu.com/cd/rk",
+      "accessed_at": "2026-12-30",
+      "author": "百度地图",
+      "note": "官网导航短链对应的商场级 POI“大中华国际交易广场”，地址“深圳市福田区福华一路1号”；BD09MC 坐标换算为 GCJ-02；核对日期 2026-12-30。"
+    },
+    {
+      "type": "news_article",
+      "title": "《永劫无间》×三月兽「劫日派对」｜深圳大中华店",
+      "url": "https://acgland.cn/events/a0babaa3-799e-4e34-b876-e9b95c83f4fc",
+      "accessed_at": "2026-12-30",
+      "author": "acgland.cn（第三方活动索引）",
+      "published_at": "2026-06-05",
+      "note": "第三方活动索引记该店位于大中华·BitCity次元小镇1楼，与官网 GF 表述楼层口径不同。"
+    }
+  ],
+  "notes": "据翻翻动漫官网线下门店索引与官方导航点整理（2026-12-30 核对），未实地到店。官网楼层写作 GF（地面层），第三方索引写 1楼。位置为商场级参考，到店前请确认营业情况。"
+}
