@@ -1,0 +1,47 @@
+{
+  "id": "store-bj-001",
+  "name": "三月兽（北京西单华威大厦店）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "西单华威大厦",
+  "floor": "1F",
+  "address": "北京市西城区西单北大街130号1楼",
+  "latitude": 39.911708,
+  "longitude": 116.374308,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T06:43:04Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "Issue #10: [新增门店] 三月兽（北京西单华威大厦店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/10",
+      "author": "shendeguize",
+      "published_at": "2026-12-30",
+      "accessed_at": "2026-12-30",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload cae5534b4ccb"
+    },
+    {
+      "type": "official_account",
+      "title": "三月兽（北京西单华威大厦店） 公开来源",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "accessed_at": "2026-12-30",
+      "note": "投稿表单提供的公开来源链接，未实地核实。"
+    }
+  ],
+  "review": {
+    "source_issue": 10,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "cae5534b4ccbcdab82d68bf81cd09e528daa63f8bd12db4ca46256791c306dca",
+    "published_version": null,
+    "published_at": "2026-12-30T06:43:04Z"
+  },
+  "notes": "据翻翻动漫官网线下门店目录整理，非实地探访。到店前请确认营业情况。\n由 Issue #10 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}
