@@ -1,0 +1,57 @@
+{
+  "id": "store-bj-013",
+  "name": "宝可梦官方卡牌道馆-北京 朝阳（朝北鼻）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "朝阳大悦城",
+  "floor": "B1",
+  "address": "北京市朝阳区朝阳北路101号朝阳大悦城B1",
+  "latitude": 39.9245493,
+  "longitude": 116.5188583,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-北京 朝阳（朝北鼻） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%8c%97%e4%ba%ac-%e6%9c%9d%e9%98%b3%ef%bc%88%e6%9c%9d%e5%8c%97%e9%bc%bb%ef%bc%89",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-09-21",
+      "note": "该分店官方详情页（页面发布 2026-09-21，修改 2026-09-21；2026-12-30 核对 HTTP 200），标题与官方店铺索引分店名称一致；页面正文为空，仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-北京 朝阳（朝北鼻）”，营业时间、地址原文：“营业时间：周一至周日 10:00~22:00…地址：北京市朝阳区朝阳北路101号朝阳大悦城B1”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2026-12-30 HTTP 200；页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类；2026-12-30 核对页面 41 条商品，40 条“购买渠道”为“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，另 1 条为“全国范围内的宝可梦官方卡牌道馆和部分宝可梦官方慢闪店&快闪店开启预售”，均列官方卡牌道馆；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 220911627 朝阳大悦城",
+      "url": "https://www.openstreetmap.org/way/220911627",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 220911627（朝阳大悦城，shop=mall，name:en=Chaoyang Joy City）中心点 WGS-84 39.9233656,116.5128983 换算 GCJ-02 39.9245493,116.5188583；精度 mall；OSM way 无 addr 标签；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2026-12-30 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道，具体商品与库存以门店现场为准。地址与门牌“朝阳区朝阳北路101号朝阳大悦城B1”为官方目录原文；未找到可核对的商场官网项目页，OSM way 未标地址标签，门牌未作额外推断。同商场无已收录门店。位置为商场建筑级 GCJ-02 参考（OSM way 220911627，WGS-84→GCJ-02 换算，precision=mall），非铺位级；明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 220911627（朝阳大悦城），© OpenStreetMap contributors（ODbL 1.0）。"
+}

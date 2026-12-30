@@ -1,0 +1,65 @@
+{
+  "id": "store-bj-011",
+  "name": "宝可梦官方卡牌道馆-北京 西红门（大岩蛇）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "北京荟聚中心",
+  "floor": "2层",
+  "address": "北京市大兴区欣宁街15号北京荟聚中心2层",
+  "latitude": 39.7877122,
+  "longitude": 116.3266254,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-北京 西红门（大岩蛇） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%8c%97%e4%ba%ac-%e8%a5%bf%e7%ba%a2%e9%97%a8%ef%bc%88%e5%a4%a7%e5%b2%a9%e8%9b%87%ef%bc%89",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-05-06",
+      "note": "该分店官方详情页（页面发布 2026-05-06，修改 2026-07-06；2026-12-30 核对 HTTP 200），标题与官方店铺索引分店名称一致；页面正文为空，仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-北京 西红门（大岩蛇）”，营业时间、地址原文：“营业时间：周一至周日 10:00～22:00…地址：北京市大兴区荟聚中心2层”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2026-12-30 HTTP 200；页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2026-12-30",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类；2026-12-30 核对页面 41 条商品，40 条“购买渠道”为“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，另 1 条为“全国范围内的宝可梦官方卡牌道馆和部分宝可梦官方慢闪店&快闪店开启预售”，均列官方卡牌道馆；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "official_site",
+      "title": "荟聚官网 北京荟聚项目页",
+      "url": "https://www.livat.cn/zh-cn/beijing",
+      "accessed_at": "2026-12-30",
+      "author": "荟聚（www.livat.cn）",
+      "note": "官方项目页载“北京荟聚（北京英格卡购物中心有限公司），位于大兴区西红门”“地址：北京市大兴区欣宁街15号北京荟聚”；2026-12-30 核对；仅用于核对商场名称与门牌，不证明分店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 396990805 荟聚中心西红门店",
+      "url": "https://www.openstreetmap.org/way/396990805",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 396990805（荟聚中心西红门店，shop=mall）中心点 WGS-84 39.7864227,116.3205238 换算 GCJ-02 39.7877122,116.3266254；精度 mall；与既有 store-bj-005/store-bj-010 同商场锚点一致；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2026-12-30 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道，具体商品与库存以门店现场为准。官方目录地址原文“北京市大兴区荟聚中心2层”；门牌“欣宁街15号”参考荟聚官网北京项目页，楼层以官方目录为准。与既有 store-bj-005、store-bj-010 同商场不同门店（不同品牌/不同名）。位置为商场建筑级 GCJ-02 参考（OSM way 396990805，WGS-84→GCJ-02 换算，precision=mall），非铺位级；明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 396990805（荟聚中心西红门店），© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -1,0 +1,65 @@
+{
+  "id": "store-bj-014",
+  "name": "THE GUNDAM BASE 高达基地（北京王府井银泰in88店）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "北京王府井银泰in88",
+  "floor": "1F",
+  "address": "北京市东城区王府井大街88号1幢一层L1014、L1015号",
+  "latitude": 39.9162647,
+  "longitude": 116.4120246,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-30",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Beijing 1st Floor, Building 1, No. 88 Wangfujing Street, Dongcheng District, Beijing”；页面无发布日期，2026-12-30 核对在线；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-30",
+      "note": "现行中文店铺列表原文：“北京王府井银泰in88店 2024年5月开业”，条目链接 ./beijing；2026-12-30 核对在线。"
+    },
+    {
+      "type": "official_site",
+      "title": "北京高达基地 · 王府井银泰in88店",
+      "url": "https://bandaihobbysite.cn/gbase/beijing",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-30",
+      "note": "官方门店页原文：“THE GUNDAM BASE BEIJING（北京王府井银泰in88店） 北京市东城区王府井大街88号1幢一层L1014、L1015号 10:00-22:00全年无休”；并述“以高达历代动画作品为概念的综合型旗舰店…购买到高达基地限定款的高达拼装模型”。"
+    },
+    {
+      "type": "official_site",
+      "title": "北京高达基地旗舰店于5月17日正式开业",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/%e5%8c%97%e4%ba%ac%e9%ab%98%e8%be%be%e5%9f%ba%e5%9c%b0%e6%97%97%e8%88%b0%e5%ba%97%e4%ba%8e5%e6%9c%8817%e6%97%a5%e6%ad%a3%e5%bc%8f%e5%bc%80%e4%b8%9a/",
+      "author": "万代南梦宫（中国）官网",
+      "published_at": "2024-05-15",
+      "accessed_at": "2026-12-30",
+      "note": "官方新闻原文：“北京高达基地旗舰店‘THE GUNDAM BASE BEIJING’（高达基地北京店）于2024年5月17日正式开业，店铺位于北京市东城区王府井大街88号北京王府井银泰in88，由万代南梦宫（上海）娱乐有限公司运营。”并述“高达基地是以高达模型（GUNPLA）为基础，让大家全方位感受高达模型并支持购买的官方旗舰店”。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 476128739 王府井银泰in88",
+      "url": "https://www.openstreetmap.org/way/476128739",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 476128739（王府井银泰in88，shop=mall）中心点 WGS-84 39.9148606,116.4057805 换算 GCJ-02 39.9162647,116.4120246；精度 mall；OSM 无门牌标签，门牌 88 号取自官方门店页与官方新闻；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据万代拼装模型官网 THE GUNDAM BASE 现行分店目录（INLAND CHINA）、Inland China 中文店铺列表与门店页、万代南梦宫（中国）官方开业新闻整理（2026-12-30 核对），未实地到店。上述来源多同属万代集团（官方分店目录、官方门店页与集团官方新闻），按单一官方证据口径记为 reviewed（不记为 corroborated）。楼层 1F 与铺位 L1014、L1015 见中文官方门店页；英文分店目录仅写“1st Floor, Building 1, No. 88 Wangfujing Street”，中文门店页写“1幢一层L1014、L1015号”，差异照录、待现场核实。官方目录未提明日方舟，arknights_level 保持 unknown。坐标为王府井银泰in88 商场建筑级 GCJ-02 参考（OSM way 476128739，WGS-84→GCJ-02 换算，precision=mall），未伪造铺位坐标；in88 商场官网未取得，无商场侧第二来源。位置参考 OpenStreetMap way 476128739，© OpenStreetMap contributors（ODbL 1.0）。"
+}
