@@ -22,3 +22,15 @@
 | 三丽鸥 北京apm店 | 北京市东城区王府井大街138号B1-148 | B1 | OpenStreetMap way 216729654（北京apm） |
 
 - 以上楼层与地址以官方目录页面为准；位置为商场/建筑级参考，非铺位级坐标；到店前请以现场与官方信息为准。
+
+## 阅文好物（2026-12-30 补充）
+
+- 来源：阅文好物官网“阅文好物官方线下购买渠道”门店列表：https://www.yuewen.com/ip/surrounding （无发布日期，2026-12-30 核对，仅证明官网现行列示）。
+- 位置参考 OpenStreetMap，数据 © OpenStreetMap contributors，ODbL 1.0，署名与版权说明见 https://www.openstreetmap.org/copyright 与 https://opendatacommons.org/licenses/odbl/ 。
+
+| 门店 | 地址（官网原文） | 楼层 | 位置参考 |
+|---|---|---|---|
+| 阅文好物（北京华威大厦店） | 北京市西城区西单北大街130号华威大厦3楼 | 3楼 | OpenStreetMap way 257209914（华威大厦） |
+| 阅文好物（北京荟聚店） | 北京市大兴区欣宁街15号北京荟聚购物中心2楼 | 2楼 | OpenStreetMap way 396990805（荟聚中心西红门店） |
+
+- 官网原文“北京市 华威大厦3楼”“北京市 荟聚2楼”；门牌参考同大厦/同商场公开目录与 OpenStreetMap 地址标签。未实地到店，方舟相关度未知。

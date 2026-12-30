@@ -1,0 +1,48 @@
+{
+  "id": "store-bj-009",
+  "name": "阅文好物（北京华威大厦店）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "西单华威大厦",
+  "floor": "3楼",
+  "address": "北京市西城区西单北大街130号华威大厦3楼",
+  "latitude": 39.9115066,
+  "longitude": 116.3746926,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-30",
+      "note": "官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“北京市 华威大厦3楼”；页面无发布日期，2026-12-30 核对，仅证明官网现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "accessed_at": "2026-12-30",
+      "note": "仅用于核对“华威大厦”街道门牌：该官方目录中同大厦另一品牌门店“三月兽北京西单华威大厦店”地址为北京市西城区西单北大街130号1楼；不证明阅文好物门店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 257209914 华威大厦",
+      "url": "https://www.openstreetmap.org/way/257209914",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 257209914（华威大厦）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店”现行目录整理（2026-12-30 核对），未实地到店。官网原文“华威大厦3楼”；门牌“西城区西单北大街130号”参考同大厦公开目录及 OpenStreetMap，仅作大厦地址核对。位置为华威大厦建筑级参考，到店前请以现场与官方信息为准。位置参考 OpenStreetMap way 257209914（华威大厦），© OpenStreetMap contributors（ODbL）。"
+}
