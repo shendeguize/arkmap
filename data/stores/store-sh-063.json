@@ -1,0 +1,40 @@
+{
+  "id": "store-sh-063",
+  "name": "阅文好物（上海静安大悦城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（南座）",
+  "floor": "4楼",
+  "address": "上海市静安区西藏北路166号静安大悦城南座4楼",
+  "latitude": 31.2430357,
+  "longitude": 121.4722295,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-30",
+      "note": "官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“上海市 静安大悦城南座4楼”；页面无发布日期，2026-12-30 核对，仅证明官网现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 434312440 静安大悦城南座",
+      "url": "https://www.openstreetmap.org/way/434312440",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 434312440（静安大悦城南座）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店”现行目录整理（2026-12-30 核对），未实地到店。官网原文“静安大悦城南座4楼”；门牌“西藏北路166号”参考 OpenStreetMap 南座建筑地址标签，仅作地址核对。位置为静安大悦城南座建筑级参考，到店前请以现场与官方信息为准。位置参考 OpenStreetMap way 434312440（静安大悦城南座），© OpenStreetMap contributors（ODbL）。"
+}

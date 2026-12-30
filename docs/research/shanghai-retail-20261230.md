@@ -19,3 +19,14 @@
 
 - 以上楼层与地址以官方目录页面为准；未写楼层者记为“待确认”。
 - 位置为商场/建筑级参考，非铺位级坐标；到店前请以现场与官方信息为准。
+
+## 阅文好物（2026-12-30 补充）
+
+- 来源：阅文好物官网“阅文好物官方线下购买渠道”门店列表：https://www.yuewen.com/ip/surrounding （无发布日期，2026-12-30 核对，仅证明官网现行列示）。
+- 位置参考 OpenStreetMap，数据 © OpenStreetMap contributors，ODbL 1.0，署名与版权说明见 https://www.openstreetmap.org/copyright 与 https://opendatacommons.org/licenses/odbl/ 。
+
+| 门店 | 地址（官网原文） | 楼层 | 位置参考 |
+|---|---|---|---|
+| 阅文好物（上海静安大悦城店） | 上海市静安区西藏北路166号静安大悦城南座4楼 | 4楼 | OpenStreetMap way 434312440（静安大悦城南座） |
+
+- 官网原文“上海市 静安大悦城南座4楼”；门牌参考 OpenStreetMap 建筑地址标签。未实地到店，方舟相关度未知。

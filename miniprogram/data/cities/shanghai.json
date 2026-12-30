@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.30-e7895eae",
-  "generated_at": "2026-12-30T08:36:29Z",
+  "version": "2026.12.30-fa74e9ba",
+  "generated_at": "2026-12-30T08:52:34Z",
   "updated_at": "2026-12-30T06:52:56Z",
-  "store_count": 44,
+  "store_count": 45,
   "observation_count": 19,
   "stores": [
     {
@@ -1063,6 +1063,29 @@
       "address": "上海市徐汇区淮海中路999号上海环贸广场LG2-211-213室",
       "latitude": 31.2156905,
       "longitude": 121.4580581,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-063",
+      "name": "阅文好物（上海静安大悦城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "4楼",
+      "address": "上海市静安区西藏北路166号静安大悦城南座4楼",
+      "latitude": 31.2430357,
+      "longitude": 121.4722295,
       "coordinate_precision": "mall",
       "status": "open",
       "arknights_level": "unknown",
