@@ -18,3 +18,14 @@
 | 三丽鸥 深圳壹方天地店 | 深圳市龙华区壹方天地C区LG层LG-028号 | LG | OpenStreetMap way 1148873606（壹方天地C区） |
 
 - 以上楼层与地址以官方目录页面为准；位置为商场/建筑级参考，非铺位级坐标；到店前请以现场与官方信息为准。
+
+## 阅文好物（2026-12-30 补充）
+
+- 来源：阅文好物官网“阅文好物官方线下购买渠道”门店列表：https://www.yuewen.com/ip/surrounding （无发布日期，2026-12-30 核对，仅证明官网现行列示）。
+- 位置参考 OpenStreetMap，数据 © OpenStreetMap contributors，ODbL 1.0，署名与版权说明见 https://www.openstreetmap.org/copyright 与 https://opendatacommons.org/licenses/odbl/ 。
+
+| 门店 | 地址（官网原文） | 楼层 | 位置参考 |
+|---|---|---|---|
+| 阅文好物（深圳BitCity次元小镇店） | 广东省深圳市福田区福华一路1号大中华国际交易广场BitCity次元小镇负一楼 | 负一楼 | OpenStreetMap way 193921213（大中华国际交易广场）、way 776141680（Bit City 次元小镇） |
+
+- 官网原文“深圳市 BitCity次元小镇负一楼”；门牌参考 OpenStreetMap 地址标签并与第三方活动索引同址表述交叉核对；第三方索引写 1 楼，楼层以官网为准，待现场确认。未实地到店，方舟相关度未知。

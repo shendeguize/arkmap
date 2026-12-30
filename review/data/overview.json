@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T09:02:02Z",
+  "generated_at": "2026-12-30T09:06:00Z",
   "version": "2026.12.30-fa74e9ba",
   "counts": {
     "stores": 63,
@@ -12,7 +12,7 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "0115307b4a85e2b018f35855e987a9278cb4340497b49d8633b876fda63c4f4a",
+      "sha256": "a9bb4d9dc9756ad805c6b734ba817085f8888bf7a2ebfa84b4ee236b97e5e86e",
       "size": 45816,
       "store_count": 45,
       "updated_at": "2026-12-30T06:52:56Z",

@@ -1,0 +1,57 @@
+{
+  "id": "store-sz-007",
+  "name": "阅文好物（深圳BitCity次元小镇店）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "BitCity次元小镇（大中华国际交易广场）",
+  "floor": "负一楼",
+  "address": "广东省深圳市福田区福华一路1号大中华国际交易广场BitCity次元小镇负一楼",
+  "latitude": 22.5359667,
+  "longitude": 114.0620453,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-30",
+      "note": "官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“深圳市 BitCity次元小镇负一楼”；页面无发布日期，2026-12-30 核对，仅证明官网现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 193921213 大中华国际交易广场",
+      "url": "https://www.openstreetmap.org/way/193921213",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 193921213（大中华国际交易广场）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 776141680 Bit City 次元小镇",
+      "url": "https://www.openstreetmap.org/way/776141680",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 776141680（Bit City 次元小镇）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    },
+    {
+      "type": "other",
+      "title": "《永劫无间》×三月兽「劫日派对」｜深圳大中华店",
+      "url": "https://acgland.cn/events/a0babaa3-799e-4e34-b876-e9b95c83f4fc",
+      "author": "acgland.cn（第三方活动索引）",
+      "published_at": "2026-06-05",
+      "accessed_at": "2026-12-30",
+      "note": "仅用于核对同址表述与门牌：活动地点写“大中华·BitCity次元小镇 1楼 三月兽深圳大中华店，广东省深圳市福田区福华一路1号大中华·BitCity次元小镇”；楼层“1楼”与阅文官网“负一楼”口径不同；不证明阅文好物门店存在。"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店”现行目录整理（2026-12-30 核对），未实地到店。官网原文“深圳市 BitCity次元小镇负一楼”；门牌“福田区福华一路1号”参考 OpenStreetMap 大中华国际交易广场地址标签，并与第三方活动索引“大中华·BitCity次元小镇”同址表述交叉核对。位置为大中华国际交易广场建筑级参考；第三方索引写该处 1 楼、官网写负一楼，楼层以官网原文为准，待现场确认，到店前请以现场与官方信息为准。位置参考 OpenStreetMap way 193921213（大中华国际交易广场），© OpenStreetMap contributors（ODbL）。"
+}
