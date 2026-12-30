@@ -112,15 +112,23 @@ function syntheticDetail(summary) {
   };
 }
 
-const SYNTHETIC_IDS = new Set(['store-sh-057', 'store-bj-001', 'store-sz-001', 'store-sh-901', 'store-bj-901', 'store-sz-901']);
+const SYNTHETIC_SH = 'store-sh-990';
+const SYNTHETIC_BJ = 'store-bj-990';
+const SYNTHETIC_SZ = 'store-sz-990';
+const SYNTHETIC_IDS = new Set([SYNTHETIC_SH, SYNTHETIC_BJ, SYNTHETIC_SZ]);
+const SYNTHETIC_BOX = 'box-pass-990';
+const SYNTHETIC_OBS = 'obs-bj-990';
 
 function copyBaseDataStores(root) {
   fs.mkdirSync(path.join(root, 'data/stores'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(root, 'data/cities.json'));
-  for (const name of fs.readdirSync(path.join(ROOT, 'data/stores'))) {
-    if (!name.endsWith('.json')) continue;
-    if (SYNTHETIC_IDS.has(name.replace(/\.json$/, ''))) continue;
-    fs.copyFileSync(path.join(ROOT, 'data/stores', name), path.join(root, 'data/stores', name));
+  // 完全隔离的 fixture：只复制上海公开快照门店，不引用真实其它城市数据，避免未来真实 ID/数量干扰。
+  const snapshotCity = readJson(path.join(SNAPSHOT, 'cities/shanghai.json'));
+  for (const store of snapshotCity.stores) {
+    if (SYNTHETIC_IDS.has(store.id)) continue;
+    const src = path.join(SNAPSHOT, 'stores', `${store.id}.json`);
+    assert.ok(fs.existsSync(src), `fixture 缺少快照门店详情: ${store.id}`);
+    fs.copyFileSync(src, path.join(root, 'data/stores', `${store.id}.json`));
   }
 }
 
@@ -128,9 +136,9 @@ function copyBaseDataStores(root) {
 function buildFixtureData(root) {
   copyBaseDataStores(root);
   const synthetic = [
-    syntheticSummary('store-sh-057', 'shanghai', '上海', '上海合成测试店', 31.24, 121.48),
-    syntheticSummary('store-bj-001', 'beijing', '北京', '北京合成测试店', 39.9, 116.4),
-    syntheticSummary('store-sz-001', 'shenzhen', '深圳', '深圳合成测试店', 22.54, 114.05),
+    syntheticSummary(SYNTHETIC_SH, 'shanghai', '上海', '上海合成测试店', 31.24, 121.48),
+    syntheticSummary(SYNTHETIC_BJ, 'beijing', '北京', '北京合成测试店', 39.9, 116.4),
+    syntheticSummary(SYNTHETIC_SZ, 'shenzhen', '深圳', '深圳合成测试店', 22.54, 114.05),
   ];
   for (const summary of synthetic) {
     writeJson(path.join(root, 'data/stores', `${summary.id}.json`), {
@@ -148,9 +156,9 @@ function buildFixtureData(root) {
 }
 
 const SYNTHETIC_BY_CITY = () => ({
-  shanghai: syntheticSummary('store-sh-057', 'shanghai', '上海', '上海合成测试店', 31.24, 121.48),
-  beijing: syntheticSummary('store-bj-001', 'beijing', '北京', '北京合成测试店', 39.9, 116.4),
-  shenzhen: syntheticSummary('store-sz-001', 'shenzhen', '深圳', '深圳合成测试店', 22.54, 114.05),
+  shanghai: syntheticSummary(SYNTHETIC_SH, 'shanghai', '上海', '上海合成测试店', 31.24, 121.48),
+  beijing: syntheticSummary(SYNTHETIC_BJ, 'beijing', '北京', '北京合成测试店', 39.9, 116.4),
+  shenzhen: syntheticSummary(SYNTHETIC_SZ, 'shenzhen', '深圳', '深圳合成测试店', 22.54, 114.05),
 });
 
 function makeChannel(source, cityIds, version, { synthetic, extraWebBox = false }) {
@@ -164,7 +172,7 @@ function makeChannel(source, cityIds, version, { synthetic, extraWebBox = false 
   const baseCatalog = readJson(path.join(SNAPSHOT, 'catalog/boxes.json'));
   const syntheticByCity = SYNTHETIC_BY_CITY();
   const extraBox = {
-    id: 'box-pass-900',
+    id: SYNTHETIC_BOX,
     series: '合成系列',
     box_no: '90.0',
     name: '合成北京临时商品',
@@ -176,7 +184,7 @@ function makeChannel(source, cityIds, version, { synthetic, extraWebBox = false 
       {
         type: 'web_note',
         title: '合成盒号来源',
-        url: 'https://example.com/synthetic/box-pass-900',
+        url: `https://example.com/synthetic/${SYNTHETIC_BOX}`,
         author: 'synthetic-tester',
         accessed_at: '2026-12-20',
         note: '仅用于隔离审核。',
@@ -184,14 +192,14 @@ function makeChannel(source, cityIds, version, { synthetic, extraWebBox = false 
     ],
   };
   const extraObs = {
-    id: 'obs-bj-001',
-    store_id: 'store-bj-001',
-    box_ids: ['box-pass-900'],
+    id: SYNTHETIC_OBS,
+    store_id: SYNTHETIC_BJ,
+    box_ids: [SYNTHETIC_BOX],
     product_types: ['pass'],
     observed_at: '2026-12-20',
     source_type: 'web_note',
     source_title: '合成目击来源',
-    source_url: 'https://example.com/synthetic/obs-bj-001',
+    source_url: `https://example.com/synthetic/${SYNTHETIC_OBS}`,
     source_author: 'synthetic-tester',
     verification: 'reviewed',
     freshness: 'historical',
@@ -242,7 +250,7 @@ function makeChannel(source, cityIds, version, { synthetic, extraWebBox = false 
       version,
     };
     for (const store of stores) {
-      if (store.id.startsWith('store-sh-') && !store.id.endsWith('-057')) {
+      if (store.id.startsWith('store-sh-') && !SYNTHETIC_IDS.has(store.id)) {
         const detail = readJson(path.join(SNAPSHOT, 'stores', `${store.id}.json`));
         writeJson(path.join(source, 'stores', `${store.id}.json`), detail);
       } else {
@@ -467,7 +475,7 @@ test('--verify 校验双路：篡改索引/覆盖/双路内容/额外文件均�
       writeJson(file, city);
     }, /城市包校验和不匹配/],
     ['web detail privacy tamper', (f) => {
-      const file = path.join(f.out, WEB_DATA_DIR, 'stores/store-bj-001.json');
+      const file = path.join(f.out, WEB_DATA_DIR, `stores/${SYNTHETIC_BJ}.json`);
       const detail = readJson(file);
       detail.notes = '电话 13800138000';
       writeJson(file, detail);
@@ -592,7 +600,7 @@ test('双路内容校验：上海公开门店/目击/详情/盒号不一致与�
   // 9) 网页通道隐私与可见性
   {
     const { source, webSource, hub, out, dataRoot } = makeDualFixture(t);
-    const detailFile = path.join(webSource, 'stores/store-bj-001.json');
+    const detailFile = path.join(webSource, `stores/${SYNTHETIC_BJ}.json`);
     const detail = readJson(detailFile);
     detail.notes = '联系电话 13800138000';
     writeJson(detailFile, detail);
@@ -601,7 +609,7 @@ test('双路内容校验：上海公开门店/目击/详情/盒号不一致与�
   }
   {
     const { source, webSource, hub, out, dataRoot } = makeDualFixture(t);
-    const detailFile = path.join(webSource, 'stores/store-bj-001.json');
+    const detailFile = path.join(webSource, `stores/${SYNTHETIC_BJ}.json`);
     const detail = readJson(detailFile);
     detail.verification = 'community-reported';
     writeJson(detailFile, detail);
@@ -617,7 +625,7 @@ test('双路内容校验：上海公开门店/目击/详情/盒号不一致与�
   // 11) 覆盖汇总 visible 与全国索引 count 不一致时拒绝（data 根缺合成北京店）
   {
     const { source, webSource, hub, out, dataRoot } = makeDualFixture(t);
-    fs.rmSync(path.join(dataRoot, 'data/stores/store-bj-001.json'));
+    fs.rmSync(path.join(dataRoot, `data/stores/${SYNTHETIC_BJ}.json`));
     assert.throws(
       () => writeStagedSite({ source, hub, webSource, out, coverageRoot: dataRoot, now: NOW }),
       /覆盖汇总 beijing visible 与全国索引 count 不一致/
@@ -738,8 +746,8 @@ test('盒号隔离回归：上海 8 盒 + 全国 9 盒（全国多北京独有�
   const webSrc = readJson(path.join(webSource, 'catalog/boxes.json'));
   assert.equal(mapSrc.boxes.length, 8);
   assert.equal(webSrc.boxes.length, 9);
-  assert.ok(!mapSrc.boxes.some((b) => b.id === 'box-pass-900'), '旧通道源不得含北京独有盒号');
-  assert.ok(webSrc.boxes.some((b) => b.id === 'box-pass-900'));
+  assert.ok(!mapSrc.boxes.some((b) => b.id === SYNTHETIC_BOX), '旧通道源不得含北京独有盒号');
+  assert.ok(webSrc.boxes.some((b) => b.id === SYNTHETIC_BOX));
 
   const result = writeStagedSite({ source, hub, webSource, out, coverageRoot: dataRoot, now: NOW });
   assert.equal(result.boxes, 8);
@@ -748,8 +756,8 @@ test('盒号隔离回归：上海 8 盒 + 全国 9 盒（全国多北京独有�
   const webCatalog = readJson(path.join(out, WEB_DATA_DIR, 'catalog/boxes.json'));
   assert.equal(mapCatalog.boxes.length, 8);
   assert.equal(webCatalog.boxes.length, 9);
-  assert.ok(!mapCatalog.boxes.some((b) => b.id === 'box-pass-900'), 'map-data 不得泄漏北京独有盒号');
-  assert.ok(webCatalog.boxes.some((b) => b.id === 'box-pass-900'));
+  assert.ok(!mapCatalog.boxes.some((b) => b.id === SYNTHETIC_BOX), 'map-data 不得泄漏北京独有盒号');
+  assert.ok(webCatalog.boxes.some((b) => b.id === SYNTHETIC_BOX));
   const webById = new Map(webCatalog.boxes.map((b) => [b.id, b]));
   for (const box of mapCatalog.boxes) assert.deepEqual(box, webById.get(box.id), `上海盒号 ${box.id} 须与全国对应项一致`);
   assert.deepEqual(verifyStagedSite(out).web, result.web);

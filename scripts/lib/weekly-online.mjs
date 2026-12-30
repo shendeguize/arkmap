@@ -58,13 +58,21 @@ function buildStoreUrlIndex(knownStores, rules) {
   return index;
 }
 
+/** 关联门店过多时只展示计数与少量示例，避免说明被截断丢掉“不自动认定闭店”提示；完整 ID 列表仍保留在 linked_store_ids。 */
+function formatLinkedStoreIds(ids) {
+  const list = Array.isArray(ids) ? ids : [];
+  const joined = list.join('、');
+  if (list.length <= 3 && joined.length <= 40) return joined;
+  return `${list.length} 家（${list.slice(0, 2).join('、')} 等）`;
+}
+
 /** 区分批量目录与单店分店页，并仅输出真实 URL 匹配到的已收录门店。 */
 function attachAssociations(entry, storeUrlIndex) {
   const linked = storeUrlIndex && entry.url ? storeUrlIndex.get(entry.url) : null;
   const linkedStoreIds = linked ? [...linked].sort() : [];
   entry.linked_store_ids = linkedStoreIds;
   if (linkedStoreIds.length > 0) {
-    entry.association_note = `单店关联：与已收录门店 ${linkedStoreIds.join('、')} 的公开来源 URL 一致，请人工核查该店信息与公告`;
+    entry.association_note = `单店关联：与已收录门店 ${formatLinkedStoreIds(linkedStoreIds)} 的公开来源 URL 一致，请人工核查该店信息与公告`;
     return;
   }
   if (entry.page_role === 'branch') {
@@ -77,7 +85,7 @@ export function keywordReviewNote(entry) {
   if (!entry || entry.check_status !== 'ok') return null;
   if (!Array.isArray(entry.closure_keywords) || entry.closure_keywords.length === 0) return null;
   const linked = Array.isArray(entry.linked_store_ids) && entry.linked_store_ids.length > 0
-    ? `；单店关联：已收录门店 ${entry.linked_store_ids.join('、')}，请优先人工核查该店`
+    ? `；单店关联：已收录门店 ${formatLinkedStoreIds(entry.linked_store_ids)}，请优先人工核查该店`
     : '';
   return `命中闭店/搬迁关键词：请人工打开官方页面核对公告原文与适用范围${linked}；不自动认定闭店/搬迁、不自动撤店/下架/发布`;
 }
@@ -307,8 +315,8 @@ export function renderOnlineSection(online) {
     const detail = e.reason
       ? `${sanitizeInline(String(e.reason), 60)}${e.manual_review_hint ? `；${sanitizeInline(e.manual_review_hint, 80)}` : ''}`
       : [
-          e.review_note ? sanitizeInline(e.review_note, 110) : null,
-          e.association_note ? sanitizeInline(e.association_note, 110) : null,
+          e.review_note ? sanitizeInline(e.review_note, 140) : null,
+          e.association_note ? sanitizeInline(e.association_note, 140) : null,
           (e.redirects && e.redirects.length) ? `跳转 ${e.redirects.length} 次（仍在白名单内）` : null,
         ].filter(Boolean).join('；') || '-';
     lines.push(`| ${escapeMarkdownCell(e.url, 90)} | ${role} | ${status} | ${title} | ${kws} | ${detail} |`);

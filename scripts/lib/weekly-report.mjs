@@ -336,9 +336,14 @@ export function renderMarkdown(report, options = {}) {
       lines.push('- 无关键词命中。');
     } else {
       for (const e of hitEntries) {
-        const linked = Array.isArray(e.linked_store_ids) && e.linked_store_ids.length > 0
-          ? `；单店关联：已收录门店 ${mdCell(e.linked_store_ids.join('、'), 60)}`
-          : '';
+        const linkedIds = Array.isArray(e.linked_store_ids) ? e.linked_store_ids : [];
+        let linked = '';
+        if (linkedIds.length > 0) {
+          const compact = linkedIds.length > 3 || linkedIds.join('、').length > 40
+            ? `${linkedIds.length} 家（${linkedIds.slice(0, 2).join('、')} 等）`
+            : linkedIds.join('、');
+          linked = `；单店关联：已收录门店 ${mdCell(compact, 60)}`;
+        }
         lines.push(`- ${mdCell(e.url, 90)}（${e.page_role === 'directory' ? '目录/批量' : '单店分店'}）：命中「${mdCell((e.closure_keywords || []).join('、'), 60)}」${linked}；${mdCell(e.review_note || '请人工打开官方页面核对公告原文与适用范围', 140)}`);
       }
       lines.push('- 以上仅为关键词提示，不自动认定闭店/搬迁，不自动撤店/下架/发布；请人工核对官方公告原文与适用范围。');

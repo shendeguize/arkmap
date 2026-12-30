@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -666,6 +667,87 @@ test('新增官方公开目录：翻翻动漫（三月兽）与三丽鸥中国�
   assert.ok(hitResult.markdown.includes('https://www.sanrio.com.cn/store.html'));
   assert.ok(!hitResult.markdown.includes('旧地址停止营业'));
   assert.ok(!JSON.stringify(hitReport).includes('旧地址停止营业'));
+});
+
+test('多分店同官方来源：关联门店较多时说明不截断“不自动认定闭店”，保留完整 linked_store_ids 与结构字段', async () => {
+  const hitApi = (url) => {
+    if (url.endsWith('/robots.txt')) return response(200, { body: ROBOTS_ALLOW_ALL, contentType: 'text/plain' });
+    if (url === 'https://www.sanrio.com.cn/store.html') return response(200, { body: '<h1>线下门店</h1><p>上海店 闭店公告：本店已搬迁至新址，旧地址停止营业。</p>' });
+    return response(404);
+  };
+  const linkedIds = Array.from({ length: 6 }, (_, i) => `store-sh-${String(58 + i).padStart(3, '0')}`).sort();
+  const knownStores = linkedIds.map((id) => ({ id, source_urls: ['https://www.sanrio.com.cn/store.html'] }));
+  const online = await runOnlineChecks({
+    rules: ALLOWLIST.filter((r) => r.id === 'sanrio-cn-stores'),
+    fetchImpl: makeFetch(hitApi),
+    sleep: async () => {},
+    minIntervalMs: 0,
+    maxRequests: 10,
+    knownStores,
+  });
+  const entry = online.entries[0];
+  assert.equal(entry.check_status, 'ok');
+  assert.deepEqual(entry.linked_store_ids, linkedIds);
+  assert.equal(entry.linked_store_ids.length, 6);
+  // 说明不再被截断掉“不自动认定闭店/不自动撤店”提示。
+  assert.ok(entry.review_note.includes('不自动认定闭店/搬迁'));
+  assert.ok(entry.review_note.includes('不自动撤店/下架/发布'));
+  assert.ok(entry.review_note.includes('6 家'));
+  assert.ok(entry.review_note.includes(linkedIds[0]) && entry.review_note.includes(linkedIds[1]));
+  assert.ok(entry.review_note.length <= 140, 'review_note 应不超过报告截断上限');
+  assert.ok(entry.association_note.includes('6 家'));
+  assert.ok(entry.association_note.includes(linkedIds[0]) && entry.association_note.includes(linkedIds[1]));
+  assert.ok(entry.association_note.length <= 140);
+  // 报告 JSON 与 Markdown 均保留完整 ID 列表与提示，不输出页面正文。
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-weekly-multi-'));
+  try {
+    fs.mkdirSync(path.join(tmpRoot, 'data/stores'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(tmpRoot, 'data/cities.json'));
+    for (const id of linkedIds) {
+      fs.writeFileSync(path.join(tmpRoot, 'data/stores', `${id}.json`), JSON.stringify({
+        id,
+        name: `测试门店${id}`,
+        city: 'shanghai',
+        city_name: '上海',
+        mall: '测试商场',
+        address: '上海市测试路 1 号',
+        latitude: 31.23,
+        longitude: 121.47,
+        coordinate_system: 'GCJ-02',
+        coordinate_precision: 'mall',
+        status: 'open',
+        arknights_level: 'some',
+        product_types: ['official_goods'],
+        verification: 'corroborated',
+        last_verified_at: '2026-12-20',
+        updated_at: '2026-12-20T00:00:00Z',
+        sources: [{ type: 'official_site', title: '官方门店页', url: 'https://www.sanrio.com.cn/store.html', published_at: '2026-12-01' }],
+      }, null, 2));
+    }
+    const result = await runWeeklyReview({
+      root: tmpRoot,
+      online: true,
+      now: '2026-12-30T01:00:00Z',
+      today: '2026-12-30',
+      fetchImpl: makeFetch(hitApi),
+      sleep: async () => {},
+      minIntervalMs: 0,
+      maxRequests: 16,
+    });
+    const reportEntry = result.report.online.entries.find((e) => e.url === 'https://www.sanrio.com.cn/store.html');
+    assert.equal(reportEntry.check_status, 'ok');
+    assert.ok(reportEntry.review_note.includes('不自动认定闭店'));
+    assert.ok(reportEntry.review_note.includes('不自动撤店'));
+    assert.ok(reportEntry.review_note.length <= 140);
+    assert.ok(reportEntry.association_note.includes('6 家'));
+    assert.deepEqual(reportEntry.linked_store_ids, linkedIds);
+    assert.ok(result.markdown.includes('不自动认定闭店'));
+    assert.ok(result.markdown.includes('闭店/搬迁关键词命中复核说明'));
+    assert.ok(!result.markdown.includes('旧地址停止营业'));
+    assert.ok(!JSON.stringify(result.report).includes('旧地址停止营业'));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test('跨规则跳转/跨主机跳转一律拒绝（不得从一个白名单站点跳到另一个白名单站点）', async () => {
