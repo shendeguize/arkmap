@@ -1,7 +1,7 @@
 /**
  * 每周门店证据复核：在线检查（仅 --online 且 CI/本地显式开启）。
  *
- * - 仅访问固定白名单（Animate 官方门店目录/分店页；翻翻动漫、三丽鸥中国官网固定门店目录页）；不接受任意 URL 输入；
+ * - 仅访问固定白名单（Animate 官方门店目录/分店页；翻翻动漫、三丽鸥中国、阅文好物官网固定门店目录页）；不接受任意 URL 输入；
  * - 抓取失败/超时/跳转越界/robots 拒绝/来源消失 一律标记“待查”并只提示人工复核，绝不自动撤店、改数据或发布；
  * - 单个品牌目录页（kind=official_brand_store_catalog）只核对整页标题与关键词，不抓站内其他商品/外链；
  * - 结果仅作为只读报告内容，不写 data/、不自动改审核、不自动上图、不建 Issue。
@@ -282,7 +282,7 @@ export async function runOnlineChecks(options = {}) {
 /** 生成在线检查的 Markdown 段（只输出安全字段与关键词计数，不输出页面正文）。 */
 export function renderOnlineSection(online) {
   const lines = [];
-  lines.push('## 在线核对（仅官方固定白名单：Animate、翻翻动漫三月兽、三丽鸥中国官网分店目录）');
+  lines.push('## 在线核对（仅官方固定白名单：Animate、翻翻动漫三月兽、三丽鸥中国、阅文好物官网分店目录）');
   lines.push('');
   if (!online || typeof online !== 'object') {
     lines.push('- 状态：未执行在线核对（默认离线）。');

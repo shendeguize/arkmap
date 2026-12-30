@@ -76,6 +76,19 @@ export const ALLOWLIST = Object.freeze([
     timeoutMs: 8000,
     kind: 'official_brand_store_catalog',
   }),
+  Object.freeze({
+    id: 'yuewen-haowu-stores',
+    description: '阅文好物官网 STORE 线下门店目录页（固定单页）',
+    host: 'www.yuewen.com',
+    pathPattern: /^\/ip\/surrounding$/,
+    exactPaths: Object.freeze(['/ip/surrounding']),
+    pathPrefixes: Object.freeze([]),
+    directoryUrl: 'https://www.yuewen.com/ip/surrounding',
+    robotsUrl: 'https://www.yuewen.com/robots.txt',
+    maxBytes: 512 * 1024,
+    timeoutMs: 8000,
+    kind: 'official_brand_store_catalog',
+  }),
 ]);
 
 // 明确禁止自动抓取的人工平台（即使被误加入白名单也拒绝）。

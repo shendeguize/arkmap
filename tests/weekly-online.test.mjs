@@ -120,6 +120,16 @@ test('白名单校验：仅固定 HTTPS 官方目录（Animate 简体中文大�
   assert.equal(validateAllowlistedUrl('https://www.animate.co.jp/zh-sc/shop/').ok, true);
   assert.equal(validateAllowlistedUrl('https://www.fanfannet.com/portal/offline_stores/index/id/11.html').ok, true);
   assert.equal(validateAllowlistedUrl('https://www.sanrio.com.cn/store.html').ok, true);
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com/ip/surrounding').ok, true);
+  assert.equal(ALLOWLIST.some((r) => r.id === 'yuewen-haowu-stores' && r.directoryUrl === 'https://www.yuewen.com/ip/surrounding'), true);
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com/ip/surrounding/').reason, 'path_not_allowlisted');
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com/ip/surrounding?x=1').reason, 'query_rejected');
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com/ip/other').reason, 'path_not_allowlisted');
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com/zh-sc/shop/x/').reason, 'path_not_allowlisted');
+  assert.equal(validateAllowlistedUrl('https://m.yuewen.com/ip/surrounding').reason, 'host_not_allowlisted');
+  assert.equal(validateAllowlistedUrl('https://www.yuewen.com:8443/ip/surrounding').reason, 'nonstandard_port');
+  assert.equal(validateAllowlistedUrl('http://www.yuewen.com/ip/surrounding').reason, 'insecure_protocol');
+  assert.equal(validateRobotsUrl('https://www.yuewen.com/robots.txt').ok, true);
   assert.equal(validateAllowlistedUrl('https://www.fanfannet.com/portal/offline_stores/index/id/12.html').reason, 'path_not_allowlisted');
   assert.equal(validateAllowlistedUrl('https://www.sanrio.com.cn/other.html').reason, 'path_not_allowlisted');
   assert.equal(validateAllowlistedUrl('https://www.sanrio.com.cn/store.html?x=1').reason, 'query_rejected');
@@ -526,8 +536,9 @@ test('禁抓站点与任意来源防护：输入非白名单 URL 不发请求；
   });
   assert.equal(result.report.mode, 'online');
   // 目录页 + 上海（成功）+ 其余 4 个大陆分店在预算内待查；超出分店上限的 3 个大陆分店也标待查；另 2 个品牌目录网络失败。
+  // 新增阅文规则后：目录页 Animate+上海（成功 2）+ 其余 4 个大陆分店在预算内待查 + 超出分店上限的 3 个大陆分店待查 + 另 3 个品牌目录（翻翻/三丽鸥/阅文）网络失败。
   assert.equal(result.report.online.checked_count, 2);
-  assert.equal(result.report.online.pending_count, 9);
+  assert.equal(result.report.online.pending_count, 10);
   const shanghai = result.report.online.entries.find((e) => e.url === 'https://www.animate.co.jp/zh-sc/shop/shanghai/');
   assert.equal(shanghai.check_status, 'ok');
   // 真实仓库中与 animate 上海分店页来源 URL 精确匹配的门店集合（随数据增减自洽，不写死数量）。
@@ -549,7 +560,7 @@ test('禁抓站点与任意来源防护：输入非白名单 URL 不发请求；
   const beijing = result.report.online.entries.find((e) => e.url === 'https://www.animate.co.jp/zh-sc/shop/beijing/');
   assert.equal(beijing.check_status, 'pending');
   assert.equal(beijing.reason, 'timeout');
-  assert.deepEqual(result.report.online.allowed_hosts, ['www.animate.co.jp', 'www.fanfannet.com', 'www.sanrio.com.cn']);
+  assert.deepEqual(result.report.online.allowed_hosts, ['www.animate.co.jp', 'www.fanfannet.com', 'www.sanrio.com.cn', 'www.yuewen.com']);
   assert.ok(result.markdown.includes('待查'));
   assert.ok(result.markdown.includes('animate上海旗舰店'));
   assert.ok(!result.markdown.includes('正文不应输出'));
@@ -558,7 +569,7 @@ test('禁抓站点与任意来源防护：输入非白名单 URL 不发请求；
   assert.equal(result.report.online.entries.some((e) => /\/shop\/(?:umeda|ikebukuro|hongkong)\//.test(e.url)), false);
   assert.equal(failing.calls.some((c) => /\/shop\/(?:umeda|ikebukuro|hongkong)\//.test(c.url)), false);
   assert.equal(fs.readFileSync(path.join(ROOT, 'data/stores/store-sh-001.json'), 'utf8'), before);
-  assert.ok(failing.calls.every((c) => /^https:\/\/(www\.animate\.co\.jp|www\.fanfannet\.com|www\.sanrio\.com\.cn)\//.test(c.url)));
+  assert.ok(failing.calls.every((c) => /^https:\/\/(www\.animate\.co\.jp|www\.fanfannet\.com|www\.sanrio\.com\.cn|www\.yuewen\.com)\//.test(c.url)));
   // 混合入口（日文日本分店 + 中文大陆分店链接）只访问白名单内大陆分店。
   const called = failing.calls.map((c) => c.url);
   assert.equal(called.includes('https://www.animate.co.jp/zh-sc/shop/shanghai/'), true);
@@ -575,6 +586,8 @@ test('新增官方公开目录：翻翻动漫（三月兽）与三丽鸥中国�
     ['https://www.animate.co.jp/robots.txt', [200, { body: ROBOTS_ALLOW_ALL, contentType: 'text/plain' }]],
     ['https://www.animate.co.jp/zh-sc/shop/', [200, { body: DIRECTORY_HTML }]],
     ...ANIMATE_BRANCH_URLS.map((url) => [url, [200, { body: '<h1>animate 大陆分店</h1>' }]]),
+    ['https://www.yuewen.com/robots.txt', [404, { body: 'not found', contentType: 'text/plain' }]],
+    ['https://www.yuewen.com/ip/surrounding', [200, { body: '<title>阅文集团_周边</title><h1>STORE 线下门店</h1>' }]],
   ]);
   const fetchImpl = makeFetch((url) => {
     const entry = pages.get(url);
@@ -582,8 +595,8 @@ test('新增官方公开目录：翻翻动漫（三月兽）与三丽鸥中国�
   });
   const online = await runOnlineChecks({ fetchImpl, sleep: async () => {}, minIntervalMs: 0, maxBranchPages: 10, maxRequests: 20 });
   assert.equal(online.pending_count, 0);
-  // 目录 3 页 + Animate 8 个固定大陆分店。
-  assert.equal(online.checked_count, 11);
+  // 目录 4 页 + Animate 8 个固定大陆分店。
+  assert.equal(online.checked_count, 12);
   const fanfan = online.entries.find((e) => e.url === 'https://www.fanfannet.com/portal/offline_stores/index/id/11.html');
   assert.equal(fanfan.check_status, 'ok');
   assert.equal(fanfan.catalog_only, true);
@@ -601,7 +614,9 @@ test('新增官方公开目录：翻翻动漫（三月兽）与三丽鸥中国�
     c.url === 'https://www.fanfannet.com/portal/offline_stores/index/id/11.html' ||
     c.url === 'https://www.fanfannet.com/robots.txt' ||
     c.url === 'https://www.sanrio.com.cn/store.html' ||
-    c.url === 'https://www.sanrio.com.cn/robots.txt'));
+    c.url === 'https://www.sanrio.com.cn/robots.txt' ||
+    c.url === 'https://www.yuewen.com/ip/surrounding' ||
+    c.url === 'https://www.yuewen.com/robots.txt'));
   assert.ok(!JSON.stringify(online).includes('三月兽上海美罗城店'));
 
   // 无权/来源消失：只标待查并给出人工复核提示，不推断闭店、不撤店/发布。
@@ -612,7 +627,7 @@ test('新增官方公开目录：翻翻动漫（三月兽）与三丽鸥中国�
     return response(200, { body: '<a href="/zh-sc/shop/shanghai/">x</a>' });
   });
   const denied = await runOnlineChecks({
-    rules: ALLOWLIST.filter((r) => r.id !== 'animate-shop'),
+    rules: ALLOWLIST.filter((r) => ['fanfan-offline-stores', 'sanrio-cn-stores'].includes(r.id)),
     fetchImpl: deniedFetch,
     sleep: async () => {},
     minIntervalMs: 0,
@@ -748,6 +763,131 @@ test('多分店同官方来源：关联门店较多时说明不截断“不自�
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('新增官方目录：阅文好物固定单页只核对整页，精确关联 4 家已收录门店；拒绝失效/越界 URL；robots 不可用时人工提示', async () => {
+  const yuewenRule = ALLOWLIST.filter((r) => r.id === 'yuewen-haowu-stores');
+  assert.equal(yuewenRule.length, 1);
+  const yuewenUrl = 'https://www.yuewen.com/ip/surrounding';
+  // 真实数据中的 4 家阅文好物门店（来源 URL 与该固定页完全一致）均应精确关联。
+  const expectedIds = [];
+  for (const name of fs.readdirSync(path.join(ROOT, 'data/stores'))) {
+    if (!name.endsWith('.json')) continue;
+    const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/stores', name), 'utf8'));
+    for (const source of store.sources || []) {
+      if (source && source.url === yuewenUrl) {
+        expectedIds.push(store.id);
+        break;
+      }
+    }
+  }
+  assert.equal(expectedIds.length, 4);
+  const knownStores = expectedIds.map((id) => ({ id, source_urls: [yuewenUrl] }));
+  const fetchImpl = makeFetch((url) => {
+    if (url === 'https://www.yuewen.com/robots.txt') return response(404, { body: 'not found', contentType: 'text/plain' });
+    if (url === yuewenUrl) return response(200, { body: '<title>阅文集团_周边 | 阅文好物 | 正版周边| 衍生品</title><h1>STORE 线下门店</h1><p>华威大厦3楼 荟聚2楼</p><a href="/ip/other">其他</a>' });
+    return response(404);
+  });
+  const online = await runOnlineChecks({
+    rules: yuewenRule,
+    fetchImpl,
+    sleep: async () => {},
+    minIntervalMs: 0,
+    maxRequests: 16,
+    knownStores,
+  });
+  assert.equal(online.checked_count, 1);
+  assert.equal(online.pending_count, 0);
+  const entry = online.entries[0];
+  assert.equal(entry.url, yuewenUrl);
+  assert.equal(entry.page_role, 'directory');
+  assert.equal(entry.kind, 'official_brand_store_catalog');
+  assert.equal(entry.catalog_only, true);
+  assert.equal(entry.branch_links, undefined);
+  assert.deepEqual(entry.linked_store_ids, [...expectedIds].sort());
+  assert.equal(entry.linked_store_ids.length, 4);
+  assert.ok(entry.association_note.includes('4 家'));
+  // 单页不扩散站内链接；仅 robots + 固定单页 2 次请求。
+  assert.equal(online.stats.requests, 2);
+  assert.ok(fetchImpl.calls.every((c) => c.url === yuewenUrl || c.url === 'https://www.yuewen.com/robots.txt'));
+
+  // 拒绝越界/失效 URL：不发起请求。
+  const noCalls = makeFetch(async () => response(200, { body: '' }));
+  for (const bad of [
+    'https://www.yuewen.com/ip/surrounding/',
+    'https://www.yuewen.com/ip/other',
+    'https://www.yuewen.com/ip/surrounding?x=1',
+    'https://m.yuewen.com/ip/surrounding',
+    'https://www.yuewen.com.evil.example/ip/surrounding',
+    'https://www.yuewen.com:8443/ip/surrounding',
+    'http://www.yuewen.com/ip/surrounding',
+  ]) {
+    assert.equal(validateAllowlistedUrl(bad).ok, false, bad);
+    const r = await createBoundedFetcher({ rules: yuewenRule, fetchImpl: noCalls, minIntervalMs: 0, sleep: async () => {} }).fetchPage(bad);
+    assert.equal(r.ok, false, bad);
+  }
+  assert.equal(noCalls.calls.length, 0);
+
+  // robots 不可用（500）时保守不抓取，页面请求不发出，标记待查并给出人工提示。
+  const robotsDown = makeFetch((url) => {
+    if (url === 'https://www.yuewen.com/robots.txt') return response(500, { body: 'err', contentType: 'text/plain' });
+    return response(200, { body: '<h1>STORE 线下门店</h1>' });
+  });
+  const down = await runOnlineChecks({ rules: yuewenRule, fetchImpl: robotsDown, sleep: async () => {}, minIntervalMs: 0, maxRequests: 16, knownStores });
+  assert.equal(down.checked_count, 0);
+  assert.equal(down.pending_count, 1);
+  assert.equal(down.entries[0].reason, 'robots_unavailable');
+  assert.ok(down.entries[0].manual_review_hint.includes('robots 拒绝或不可用'));
+  assert.ok(down.entries[0].manual_review_hint.includes('不自动撤店'));
+  assert.equal(robotsDown.calls.some((c) => c.url === yuewenUrl), false);
+
+  // robots 明确 Disallow 时拒绝，不访问页面。
+  const robotsDeny = makeFetch((url) => {
+    if (url === 'https://www.yuewen.com/robots.txt') return response(200, { body: 'User-agent: *\nDisallow: /ip/surrounding\n', contentType: 'text/plain' });
+    return response(200, { body: '<h1>STORE 线下门店</h1>' });
+  });
+  const denied = await runOnlineChecks({ rules: yuewenRule, fetchImpl: robotsDeny, sleep: async () => {}, minIntervalMs: 0, maxRequests: 16, knownStores });
+  assert.equal(denied.checked_count, 0);
+  assert.equal(denied.entries[0].reason, 'robots_disallowed');
+  assert.equal(robotsDeny.calls.some((c) => c.url === yuewenUrl), false);
+
+  // 完整白名单（4 规则）仍不超过 16 次请求预算；原 3 规则与 8 分店全部保留。
+  const fullPages = new Map([
+    ['https://www.animate.co.jp/robots.txt', [200, { body: ROBOTS_ALLOW_ALL, contentType: 'text/plain' }]],
+    ['https://www.animate.co.jp/zh-sc/shop/', [200, { body: DIRECTORY_HTML }]],
+    ...ANIMATE_BRANCH_URLS.map((url) => [url, [200, { body: '<h1>animate 大陆分店</h1>' }]]),
+    ['https://www.fanfannet.com/robots.txt', [200, { body: ROBOTS_ALLOW_ALL, contentType: 'text/plain' }]],
+    ['https://www.fanfannet.com/portal/offline_stores/index/id/11.html', [200, { body: '<h1>线下门店</h1>' }]],
+    ['https://www.sanrio.com.cn/robots.txt', [404, { body: 'not found', contentType: 'text/plain' }]],
+    ['https://www.sanrio.com.cn/store.html', [200, { body: '<h1>线下门店</h1>' }]],
+    ['https://www.yuewen.com/robots.txt', [404, { body: 'not found', contentType: 'text/plain' }]],
+    [yuewenUrl, [200, { body: '<title>阅文集团_周边</title><h1>STORE 线下门店</h1>' }]],
+  ]);
+  const fullFetch = makeFetch((url) => {
+    const entry = fullPages.get(url);
+    return entry ? response(entry[0], entry[1]) : response(404);
+  });
+  const full = await runOnlineChecks({
+    fetchImpl: fullFetch,
+    sleep: async () => {},
+    minIntervalMs: 0,
+    maxBranchPages: 8,
+    maxRequests: FETCH_LIMITS.maxRequests,
+    knownStores: expectedIds.map((id) => ({ id, source_urls: [yuewenUrl] })),
+  });
+  assert.equal(ALLOWLIST.length, 4);
+  assert.equal(ALLOWLIST.map((r) => r.id).join(','), 'animate-shop,fanfan-offline-stores,sanrio-cn-stores,yuewen-haowu-stores');
+  assert.equal(full.checked_count, 12);
+  assert.equal(full.pending_count, 0);
+  assert.equal(full.branch_pages, 8);
+  assert.equal(full.directory_pages, 4);
+  assert.equal(full.linked_store_entries, 1);
+  const yuewenEntry = full.entries.find((e) => e.url === yuewenUrl);
+  assert.deepEqual(yuewenEntry.linked_store_ids, [...expectedIds].sort());
+  assert.ok(full.stats.requests <= FETCH_LIMITS.maxRequests);
+  assert.equal(full.stats.requests, 16);
+  const hosts = [...new Set(full.entries.map((e) => new URL(e.url).hostname))].sort();
+  assert.deepEqual(hosts, ['www.animate.co.jp', 'www.fanfannet.com', 'www.sanrio.com.cn', 'www.yuewen.com']);
 });
 
 test('跨规则跳转/跨主机跳转一律拒绝（不得从一个白名单站点跳到另一个白名单站点）', async () => {

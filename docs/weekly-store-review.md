@@ -26,6 +26,7 @@
 | `animate-shop` | `https://www.animate.co.jp/zh-sc/shop/` | 仅 `/zh-sc/shop/` 与固定 8 个大陆分店页 | Animate 官方简体中文门店目录与已收录中国大陆分店（上海/五角场/北京/广州/广州 Gratte/成都/杭州/厦门）；不含日本本土与香港分店，不从目录页动态扩散链接 |
 | `fanfan-offline-stores` | `https://www.fanfannet.com/portal/offline_stores/index/id/11.html` | 仅该固定单页 | 翻翻动漫（三月兽）官网线下门店目录，整页核对，不抓其他站内页 |
 | `sanrio-cn-stores` | `https://www.sanrio.com.cn/store.html` | 仅该固定单页 | 三丽鸥中国官网线下门店目录，整页核对，不抓其他站内页 |
+| `yuewen-haowu-stores` | `https://www.yuewen.com/ip/surrounding` | 仅该固定单页（`/ip/surrounding`） | 阅文好物官网 STORE 线下门店目录，整页核对，不抓其他站内页；与已收录 4 家阅文好物门店来源 URL 精确关联 |
 
 Animate 固定分店名单（`MAINLAND_ANIMATE_BRANCH_PATHS`）严格来源于官方简体中文目录与地区列表页（2026-12-30 核对），只取本项目城市契约内的大陆分店；`/zh-sc/shop/` 之外的日本本土路径（如 `/shop/umeda/`、`/shop/lachic_fukuokatenjin/`）、香港分店（`/zh-sc/shop/hongkong/`）、搜索/新闻路径一律拒绝。
 
@@ -34,7 +35,7 @@ Animate 固定分店名单（`MAINLAND_ANIMATE_BRANCH_PATHS`）严格来源于�
 - 仅 `https`；拒绝凭据、非标准端口、查询串/片段、百分号编码、路径穿越、IP 字面量、私网/本地域名。
 - 自动抓取平台黑名单：小红书、微信、微博、B 站等；不作为白名单候选。
 - 跳转逐跳手工处理并重新校验，且不得跨规则/换主机；默认最多 2 次跳转。
-- `robots.txt` 按 `arkmap-weekly-review` / `*` 解析（最长匹配、同长 Allow 优先）；robots 不可用/5xx/403/重定向/明确 Disallow 时保守不抓取、标“待查”。
+- `robots.txt` 按 `arkmap-weekly-review` / `*` 解析（最长匹配、同长 Allow 优先）；robots 不可用/5xx/403/重定向/明确 Disallow 时保守不抓取、标“待查”；404/410 视为无 robots 限制（2026-12-30 实测 `www.yuewen.com/robots.txt` 返回 404）。
 - 串行限速（默认最少间隔 1500ms）、单次超时 8s、单页上限 512KB、请求总数上限 16、分店页上限 5；仅文本页面，拒绝图片/二进制。
 - CLI 不接受任何 URL 参数；可疑参数（控制字符、超长、未知参数、越界数字）直接拒绝；输出路径不得落在 `data/` 或 `.git/`。
 
@@ -78,5 +79,5 @@ git clone --no-hardlinks . "$tmp/arkmap"
 ## 真实能力与限制
 
 - 离线：已在本仓库 `data/`（56 家上海门店、20 城契约）上实跑通过；不触网。
-- 在线：仅对上述 3 个官方公开目录（Animate 仅简体中文大陆分店）做只读核对；已用合成 fixture 覆盖正常、robots 拒绝/不可用、跳转越界/跨规则、超时、403/410、响应过大/二进制、请求预算、日文/中文分店链接混合入口、目录/单店区分与单店关联提示等场景。
+- 在线：仅对上述 4 个官方公开目录（Animate 仅简体中文大陆分店；阅文好物仅固定单页）做只读核对；已用合成 fixture 覆盖正常、robots 拒绝/不可用、跳转越界/跨规则、超时、403/410、响应过大/二进制、请求预算、日文/中文分店链接混合入口、目录/单店区分与单店关联提示等场景。
 - 不覆盖：小红书/微博/微信等禁止自动抓取平台；不推断分店商品、楼层、坐标或实地营业状态；页面结构变化时仅退化为“待查”并提示人工核对。
