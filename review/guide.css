@@ -1347,11 +1347,10 @@ ul {
     max-width: 100%;
   }
 
+  /* 手机顶部只展示品牌 arkmap，避免“上海谷…”被截断；桌面端仍显示完整“arkmap / 城市谷店地图”。 */
+  .brand-sep,
   .brand-city {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
 
   .header-right {
