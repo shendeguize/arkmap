@@ -1,0 +1,35 @@
+{
+  "id": "store-sh-059",
+  "name": "三丽鸥 上海美罗城店",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "美罗城",
+  "floor": "待确认",
+  "address": "上海市徐汇区肇嘉浜路1111号美罗城A段B-15",
+  "latitude": 31.19351,
+  "longitude": 121.43966,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-30",
+      "note": "官方现行“线下门店”目录中的分店条目；核对日期 2026-12-30。"
+    }
+  ],
+  "notes": "据三丽鸥官网线下门店目录整理（2026-12-30 核对），未实地到店。官方目录未写楼层，楼层待确认。位置为商场级参考，到店前请确认营业情况。",
+  "observations": [],
+  "boxes": []
+}

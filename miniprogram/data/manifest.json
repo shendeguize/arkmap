@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.30-62ee273b",
-  "generated_at": "2026-12-30T06:52:56Z",
+  "version": "2026.12.30-e7895eae",
+  "generated_at": "2026-12-30T08:15:34Z",
   "counts": {
-    "stores": 57,
-    "visible_stores": 39,
+    "stores": 62,
+    "visible_stores": 44,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,16 +12,16 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "085ec04ad02eea4a026f6fbcad7f4ceb9f7e0303a127c832d04dc07e81997334",
-      "size": 41618,
-      "store_count": 39,
+      "sha256": "fdaf6e02cc4c4e70b4a1b582db9bb2383c988ff4b11405e7db46d5130641887b",
+      "size": 45098,
+      "store_count": 44,
       "updated_at": "2026-12-30T06:52:56Z",
-      "version": "2026.12.30-62ee273b"
+      "version": "2026.12.30-e7895eae"
     }
   },
   "catalog": {
     "file": "catalog/boxes.json",
-    "sha256": "78a624be822ebd869ee93703909650a8517b8edda14256aba731eb9f1d450f61",
+    "sha256": "af58a38ec2af526292f98ba7a08f08aa27c525e2d045ad7e4397646e2e9c7dbe",
     "box_count": 8
   }
 }

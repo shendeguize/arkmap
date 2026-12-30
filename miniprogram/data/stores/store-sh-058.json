@@ -1,0 +1,35 @@
+{
+  "id": "store-sh-058",
+  "name": "三丽鸥 上海静安大悦城店",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（北座）",
+  "floor": "6F",
+  "address": "上海市静安区西藏北路166号北座6楼",
+  "latitude": 31.2429229,
+  "longitude": 121.4722694,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-30",
+      "note": "官方现行“线下门店”目录中的分店条目；核对日期 2026-12-30。"
+    }
+  ],
+  "notes": "据三丽鸥官网线下门店目录整理（2026-12-30 核对），未实地到店。官方目录地址写西藏北路166号北座6楼，门牌以官方目录为准。位置为商场级参考，到店前请确认营业情况。",
+  "observations": [],
+  "boxes": []
+}
