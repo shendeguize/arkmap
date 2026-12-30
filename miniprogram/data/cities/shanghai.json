@@ -1,11 +1,11 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.30-d8e937f5",
-  "generated_at": "2026-12-30T10:29:35Z",
+  "version": "2026.12.30-ccb4dee8",
+  "generated_at": "2026-12-30T10:46:49Z",
   "updated_at": "2026-12-30T06:52:56Z",
-  "store_count": 49,
-  "observation_count": 19,
+  "store_count": 48,
+  "observation_count": 18,
   "stores": [
     {
       "id": "store-sh-001",
@@ -203,29 +203,6 @@
       "last_verified_at": "2026-12-26",
       "updated_at": "2026-12-26T00:00:00Z",
       "source_count": 5,
-      "observation_count": 1,
-      "box_ids": []
-    },
-    {
-      "id": "store-sh-011",
-      "name": "潮玩星球主题餐厅",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "新世界城",
-      "floor": "4F",
-      "address": "上海市黄浦区南京西路2-68号新世界城4F FUN肆街区",
-      "latitude": 31.235026,
-      "longitude": 121.473636,
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "some",
-      "product_types": [
-        "other"
-      ],
-      "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "source_count": 2,
       "observation_count": 1,
       "box_ids": []
     },
@@ -1314,23 +1291,6 @@
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
       "notes": "称新世界城4F谷子店产品包括明日方舟、原神、初音未来等；潮玩星球有周边店与主题餐厅。"
-    },
-    {
-      "id": "obs-sh-008",
-      "store_id": "store-sh-011",
-      "box_ids": [],
-      "product_types": [
-        "other"
-      ],
-      "observed_at": "2024-11-19",
-      "source_type": "web_note",
-      "source_title": "国庆上海新世界城谷子探店指南",
-      "source_url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4669962837005747064",
-      "source_author": "锐目视界",
-      "verification": "community-reported",
-      "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "称潮玩星球餐厅有柯南主题和舟主题。"
     },
     {
       "id": "obs-sh-009",

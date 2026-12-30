@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T10:29:35Z",
-  "version": "2026.12.30-d8e937f5",
+  "generated_at": "2026-12-30T10:46:49Z",
+  "version": "2026.12.30-ccb4dee8",
   "counts": {
     "stores": 67,
-    "visible_stores": 49,
+    "visible_stores": 48,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "73100a7e0cb2555ffd7601e74a0def7feb26f10758bfe9a49437c6ef0a1b4607",
-      "size": 49105,
-      "store_count": 49,
+      "sha256": "7d8024dd3caa3bf8edab079bacb8da642fadf1e273539a9d0b2592fd009d0eba",
+      "size": 47815,
+      "store_count": 48,
       "updated_at": "2026-12-30T06:52:56Z",
-      "version": "2026.12.30-d8e937f5"
+      "version": "2026.12.30-ccb4dee8"
     }
   },
   "visible_stores": [
@@ -216,29 +216,6 @@
       "last_verified_at": "2026-12-26",
       "updated_at": "2026-12-26T00:00:00Z",
       "source_count": 5,
-      "observation_count": 1,
-      "box_ids": []
-    },
-    {
-      "id": "store-sh-011",
-      "name": "潮玩星球主题餐厅",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "新世界城",
-      "floor": "4F",
-      "address": "上海市黄浦区南京西路2-68号新世界城4F FUN肆街区",
-      "latitude": 31.235026,
-      "longitude": 121.473636,
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "some",
-      "product_types": [
-        "other"
-      ],
-      "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "source_count": 2,
       "observation_count": 1,
       "box_ids": []
     },
@@ -1203,7 +1180,7 @@
       "box_ids": []
     }
   ],
-  "pending_store_count": 18,
+  "pending_store_count": 19,
   "freshness": {
     "confirm-before-visit": 3,
     "historical": 17,

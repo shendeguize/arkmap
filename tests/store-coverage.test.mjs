@@ -227,6 +227,21 @@ test('可见与合格分开：单来源、dormant、闭店/搬迁、未知方舟
   assert.equal(privacy.eligible, false);
   const dup = analyzeStore(base, { city: SHANGHAI, now, duplicate: true });
   assert.equal(dup.eligible, false);
+
+  // 业态范围待核（如仅主题餐厅、非周边专门零售）：用 disputed 保留营业事实、来源与 ID，但不进地图、不计达标。
+  const nonRetail = analyzeStore(
+    store({ verification: 'disputed', product_types: ['other'] }),
+    { city: SHANGHAI, now }
+  );
+  assert.equal(nonRetail.visible, false);
+  assert.equal(nonRetail.eligible, false);
+  assert.equal(nonRetail.closed, false);
+  assert.equal(nonRetail.stale, false);
+  assert.equal(nonRetail.currently_open, true);
+  assert.equal(nonRetail.missing_evidence, false);
+  assert.equal(nonRetail.arknights_confirmed, true);
+  assert.ok(nonRetail.reasons.includes('verification_disputed'));
+  assert.equal(nonRetail.category, 'questionable');
 });
 
 test('单官方强证据：官方账号/官网公开链接可单来源计入，Issue 链接和普通来源不可', () => {
@@ -511,6 +526,35 @@ test('方舟未知不进入 pending；缺证据/闭店才剔除，pending 与可
   assert.equal(dupReport.data_duplicate_alerts.length, 1);
   assert.equal(dupReport.duplicate_alerts.length, 1);
   assert.equal(dupReport.metrics.find((c) => c.id === 'shanghai').duplicates, 1);
+});
+
+test('非零售业态范围待核（disputed）：保留营业/来源/ID，不计达标与地图，计入 pending', () => {
+  const now = '2026-12-30';
+  const restaurant = store({
+    id: 'store-sh-941',
+    name: '示例主题餐厅',
+    product_types: ['other'],
+    verification: 'disputed',
+    status: 'open',
+    notes: '独立主题餐厅，非常设动漫/游戏 IP 周边专门零售；营业事实、来源与 ID 保留。',
+  });
+  const retail = store({ id: 'store-sh-942', name: '示例周边专门店', latitude: 31.234, longitude: 121.475 });
+  const report = analyzeCoverage({ root: ROOT, stores: [restaurant, retail], cities: CITIES, now });
+  const sh = report.metrics.find((c) => c.id === 'shanghai');
+  assert.equal(sh.visible, 1);
+  assert.equal(sh.eligible, 1);
+  assert.equal(sh.pending, 1);
+  assert.equal(sh.closed, 0);
+  const analyzed = report.cities.find((c) => c.city.id === 'shanghai').stores.find((s) => s.id === 'store-sh-941');
+  assert.equal(analyzed.status, 'open');
+  assert.equal(analyzed.verification, 'disputed');
+  assert.equal(analyzed.product_types.includes('other'), true);
+  assert.equal(analyzed.flags.eligible, false);
+  assert.equal(analyzed.flags.visible, false);
+  assert.equal(analyzed.flags.closed, false);
+  assert.equal(analyzed.flags.missing_evidence, false);
+  assert.equal(analyzed.sources.length, 2);
+  assert.ok(analyzed.flags.reasons.includes('verification_disputed'));
 });
 
 test('新三城合成样例：格式与 data/cities.json 一致，20 城保留零值，unknown/none 不排除', () => {

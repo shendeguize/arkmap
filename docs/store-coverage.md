@@ -30,6 +30,7 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --details /tmp/coverage
 - **eligible（合格）**：同时满足 `city`/`id` 前缀/`bounds` 合规、`verification` ∈ `corroborated/reviewed/published`（不含 dormant）、`status=open`、`last_verified_at` 有效且 ≤90 天、来源证据充分、无隐私风险、无重复告警。目标口径为**已核实营业的常设动漫游戏周边实体店总数**，`arknights_level` 的 `unknown/none/formerly` 仅作信息标记，**不导致 `eligible=false` 或 `pending=true`**。
 - **证据**：`corroborated` 需 ≥2 个规范化有效 URL，或 1 个官方强证据（`official_account`/`official_site` 且非 GitHub Issue 链接）；`reviewed` 单条现行官方/品牌目录（`official_site` 等有效来源）即可；`published` 至少 1 个有效 URL。
 - **未核/闭店/休眠不计**：`community-reported` 不可见也不合格；`closed/moved/unknown` 不合格；`dormant`、超 90 天、未来日期不误计。方舟相关度不参与剔除。
+- **非周边专门零售（业态范围待核）**：主题餐厅等不属于常设动漫/游戏 IP 周边专门零售的记录，以 `verification=disputed` 保留真实 ID、营业事实（`status=open`）与全部来源，不进入正式地图、不计达标，计入 `pending`（`questionable`）；不标闭店/迁址、不伪造缺来源、不删除历史目击（目击仍按原 `store_id` 留存社区待核数据）。
 - **arknights 独立统计**：只统计达标门店中有分店正向依据（`main/many/some`）的数量，不等同当前库存，不参与目标口径。
 - **同址不同店不判重**：仅同城 80m 内且名称相似（或同商场同名）才报警；不同店名即使坐标相同也不合并。
 - **重复**：同城 80m 内近名相似（`near_80m_similar_name`）或同商场同名（`same_mall_same_name`）报警，不自动合并；命中重复的门店不计合格。
