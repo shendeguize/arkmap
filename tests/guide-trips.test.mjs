@@ -912,3 +912,54 @@ test('页面结构：面板具备 dialog/aria 语义，图标为本地描边 SVG
   assert.match(summary.textContent, /百联ZX创趣场/);
   assert.match(summary.textContent, /1F/);
 });
+
+// ---------- 已迁址旧门店：保留收藏/路线、不泄露导航、联网恢复 ----------
+test('已迁址旧门店：离线屏蔽期间保留收藏/路线条目但无导航/详情，移除可用，联网恢复后又可导航', () => {
+  const storage = makeStorage({
+    'arkmap.trips.v1': JSON.stringify({
+      version: 1,
+      cities: { shanghai: { favorites: ['store-sh-049', 'store-sh-001'], route: ['store-sh-049', 'store-sh-002'] } },
+    }),
+  });
+  const { instance, root, storage: store } = loadTrips({ storage });
+  instance.update('shanghai', STORES_SH, { staleIds: ['store-sh-049'] });
+  assert.equal(instance.hasFavorite('store-sh-049'), true);
+  assert.equal(instance.hasStop('store-sh-049'), true);
+  instance.open('favorites');
+  assert.equal(findFocus(root, 'fav-nav:store-sh-049'), null, '失效旧址不得有高德导航');
+  assert.equal(findFocus(root, 'fav-open:store-sh-049'), null, '失效旧址不得打开详情');
+  assert.ok(root.querySelector('.trips-group-stale').textContent.includes('有门店已迁址，请联网更新'));
+  assert.equal(findFocus(root, 'fav-nav:store-sh-001') !== null, true, '其他收藏仍可导航');
+  // 收藏与路线 ID 未被删除
+  const saved = JSON.parse(store.map.get('arkmap.trips.v1'));
+  assert.deepEqual(saved.cities.shanghai.favorites, ['store-sh-049', 'store-sh-001']);
+  assert.deepEqual(saved.cities.shanghai.route, ['store-sh-049', 'store-sh-002']);
+  // 路线视图同样不渲染旧址导航，可移除
+  instance.open('route');
+  assert.equal(findFocus(root, 'stop-nav:store-sh-049'), null);
+  assert.ok(root.querySelector('.trips-list-stale').textContent.includes('有门店已迁址，请联网更新'));
+  clickFocus(root, 'stop-remove:store-sh-049');
+  assert.equal(instance.hasStop('store-sh-049'), false);
+  assert.deepEqual(JSON.parse(store.map.get('arkmap.trips.v1')).cities.shanghai.route, ['store-sh-002']);
+
+  // 联网恢复：同 ID 新址可正常加入/导航，既有收藏保留
+  const online = STORES_SH.concat([
+    { id: 'store-sh-049', name: 'Animate 上海五角场（百联ZX造趣场店）', mall: '百联ZX造趣场', floor: '1F', address: '上海市杨浦区四平路2500号百联ZX造趣场1F', latitude: 31.298377, longitude: 121.516038 },
+  ]);
+  const b = loadTrips({ storage });
+  b.instance.update('shanghai', online, { staleIds: [] });
+  assert.equal(b.instance.hasFavorite('store-sh-049'), true, '联网刷新后收藏仍在');
+  b.instance.open('favorites');
+  const nav = findFocus(b.root, 'fav-nav:store-sh-049');
+  assert.ok(nav && nav.href.includes('position=121.516038%2C31.298377'), '恢复后导航现址');
+  assert.ok(!decodeURIComponent(nav.href).includes('大学路'));
+});
+
+test('已迁址旧门店：新 update 未传 staleIds 时不保留失效标记，且不能重新加入不存在的旧店', () => {
+  const { instance } = loadTrips();
+  instance.update('shanghai', STORES_SH, { staleIds: ['store-sh-049'] });
+  assert.equal(instance.toggleFavorite('store-sh-049'), false);
+  assert.equal(instance.toggleStop('store-sh-049'), false);
+  instance.update('shanghai', STORES_SH);
+  assert.equal(instance.hasFavorite('store-sh-049'), false);
+});

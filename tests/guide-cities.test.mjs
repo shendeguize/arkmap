@@ -537,3 +537,137 @@ test('guide-data：迁址旧名搜索命中现店，且仅限匹配 ID+新址商
   assert.equal(ArkData.isLegacyObservation({ ...RELOCATED_049, mall: '其他商场' }, legacyObs), false);
   assert.equal(ArkData.isLegacyObservation(RELOCATED_049, { ...legacyObs, store_id: 'store-sh-048' }), false);
 });
+
+// ---- 迁址店离线旧缓存：同ID+旧址特征匹配才屏蔽；不误杀现址/其他店 ----
+const OLD_049_8209254 = {
+  id: 'store-sh-049',
+  name: 'Animate（大学路店）',
+  city: 'shanghai',
+  city_name: '上海',
+  mall: '大学路',
+  floor: '待确认',
+  address: '上海市杨浦区大学路（具体门牌待确认）',
+  latitude: 31.3022415,
+  longitude: 121.5065611,
+  coordinate_precision: 'area',
+  status: 'open',
+  arknights_level: 'some',
+  product_types: ['pass', 'official_goods', 'blind_box'],
+  verification: 'corroborated',
+  last_verified_at: '2026-12-26',
+  updated_at: '2026-12-27T18:22:09Z',
+  source_count: 2,
+  observation_count: 1,
+  box_ids: [],
+};
+const OLD_OBS_049 = {
+  id: 'obs-sh-010',
+  store_id: 'store-sh-049',
+  box_ids: [],
+  product_types: ['official_goods', 'pass'],
+  observed_at: '2024-09-12',
+  freshness: 'historical',
+};
+
+function oldSnapshotFor(national, extraStores = []) {
+  const stores = [OLD_049_8209254, ...extraStores];
+  return {
+    version: VERSION,
+    updatedAt: '2026-12-29',
+    cityId: 'shanghai',
+    cityName: '上海',
+    cityMeta: CITIES[0],
+    stores,
+    observations: [OLD_OBS_049],
+    boxes: [],
+  };
+}
+
+test('guide-data：离线旧缓存中的失效迁址店被单店屏蔽，其他店保留并提示计数', async () => {
+  const snap = oldSnapshotFor(true, SH_STORES);
+  const storage = makeStorage({ 'arkmap.guide.snapshot.v2.shanghai': JSON.stringify(snap) });
+  const { ArkData } = loadGuide({ national: { 'index.json': { version: VERSION, cities: clone(CITIES) } }, storage });
+  const data = await ArkData.load({ city: 'shanghai' });
+  assert.equal(data.cached, true);
+  assert.ok(!data.stores.some((s) => s.id === 'store-sh-049'), '失效旧址不得出现在离线列表/地图数据');
+  assert.ok(data.stores.some((s) => s.id === 'store-sh-001'), '其他店离线仍可用');
+  assert.deepEqual(data.staleRelocationIds, ['store-sh-049']);
+  assert.equal(data.staleRelocationCount, 1);
+  assert.ok(!data.observations.some((o) => o.store_id === 'store-sh-049'));
+  assert.ok(Array.isArray(data.boxes) === true);
+  assert.equal(ArkData.isStaleRelocationStore(OLD_049_8209254), true);
+  // 详情请求/缓存边界也不得泄露旧址导航
+  await assert.rejects(ArkData.detail(OLD_049_8209254, data), /已迁址/);
+});
+
+test('guide-data：旧版兼容缓存同样屏蔽失效迁址店且不误杀新址/未来新店', async () => {
+  const legacySnap = {
+    version: VERSION,
+    updatedAt: '2026-12-29',
+    stores: [OLD_049_8209254, SH_STORES[0]],
+    observations: [OLD_OBS_049],
+    boxes: [],
+  };
+  const storage = makeStorage({ 'arkmap.guide.snapshot.v1': JSON.stringify(legacySnap) });
+  const { ArkData } = loadGuide({ legacy: {}, national: {}, storage });
+  const data = await ArkData.load();
+  assert.equal(data.cached, true);
+  assert.deepEqual(data.stores.map((s) => s.id), ['store-sh-001']);
+  assert.deepEqual(data.staleRelocationIds, ['store-sh-049']);
+
+  // 正例：正确新址不判失效
+  assert.equal(ArkData.isStaleRelocationStore(RELOCATED_049), false);
+  // 反例：同ID但已是新址、或同ID不同商场/地址/名字的未来新店，均不应被误杀
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, mall: '百联ZX造趣场', address: '上海市杨浦区四平路2500号百联ZX造趣场1F', name: 'Animate 上海五角场（百联ZX造趣场店）', status: 'closed' }), false);
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, id: 'store-sh-050' }), false);
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, name: '某新店', mall: '其他商场', address: '上海市杨浦区某路1号' }), false);
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, city: 'beijing' }), false);
+  // 匹配任一旧址特征（旧名/旧商场/旧路地址）均识别
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, mall: '其他', address: '其他' }), true);
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, name: '其他店', address: '其他' }), true);
+  assert.equal(ArkData.isStaleRelocationStore({ ...OLD_049_8209254, name: '其他店', mall: '其他' }), true);
+});
+
+test('guide-data：历史详情缓存与全国搜索不泄露旧址，在线新址与联网刷新正常', async () => {
+  // 历史详情缓存（legacy 与全国分键）均应拒读失效旧址
+  const detailCache = {
+    'store-sh-049': { version: VERSION, detail: { ...OLD_049_8209254, coordinate_system: 'GCJ-02', sources: [], notes: '', observations: [], boxes: [] } },
+    'store-sh-001': { version: VERSION, detail: { ...SH_STORES[0], coordinate_system: 'GCJ-02', sources: [], notes: '', observations: [], boxes: [] } },
+  };
+  const storage = makeStorage({
+    'arkmap.guide.details.v1': JSON.stringify(detailCache),
+    'arkmap.guide.details.v2.shanghai': JSON.stringify(detailCache),
+    'arkmap.guide.snapshot.v2.shanghai': JSON.stringify(oldSnapshotFor(true, SH_STORES)),
+  });
+  // 全国索引离线但缓存可读：全国搜索结果不含旧址
+  const offline = loadGuide({ national: { 'index.json': { version: VERSION, cities: clone(CITIES) } }, storage });
+  const nationalRes = await offline.ArkData.national('大学路');
+  assert.ok(!nationalRes.results.some((r) => r.store.id === 'store-sh-049'));
+
+  // 离线详情：旧店被拒绝，其他店历史详情缓存仍可用
+  const sh = await offline.ArkData.load({ city: 'shanghai' });
+  await assert.rejects(offline.ArkData.detail(OLD_049_8209254, sh), /已迁址/);
+  const other = await offline.ArkData.detail(SH_STORES[0], sh);
+  assert.equal(other.id, 'store-sh-001');
+  // 全国缓存详情也不泄露
+  const offlineNational = loadGuide({
+    national: { 'index.json': { version: VERSION, cities: clone(CITIES) } },
+    storage: makeStorage({
+      'arkmap.guide.snapshot.v2.shanghai': JSON.stringify({ ...oldSnapshotFor(true, SH_STORES), cached: true }),
+      'arkmap.guide.details.v2.shanghai': JSON.stringify(detailCache),
+    }),
+  });
+  const shN = await offlineNational.ArkData.load({ city: 'shanghai' });
+  await assert.rejects(offlineNational.ArkData.detail(OLD_049_8209254, shN), /已迁址|不属于当前城市/);
+
+  // 联网刷新：新址正常显示且不标失效
+  const freshRoutes = nationalRoutes({
+    'cities/shanghai.json': cityPackage('shanghai', '上海', [...SH_STORES, RELOCATED_049], SH_OBS),
+  });
+  const online = loadGuide({ national: freshRoutes, storage: makeStorage({ 'arkmap.guide.snapshot.v2.shanghai': JSON.stringify(oldSnapshotFor(true, SH_STORES)) }) });
+  const fresh = await online.ArkData.load({ city: 'shanghai' });
+  assert.equal(fresh.cached, false);
+  assert.ok(fresh.stores.some((s) => s.id === 'store-sh-049'));
+  assert.deepEqual(fresh.staleRelocationIds || [], []);
+  assert.ok(online.ArkData.relocation(fresh.stores.find((s) => s.id === 'store-sh-049')));
+});

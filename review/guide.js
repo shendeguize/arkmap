@@ -1642,7 +1642,12 @@
 
   function openDetail(id, pushHash) {
     var store = storeById(id);
-    if (!store) return;
+    if (!store) {
+      if (state.data && Array.isArray(state.data.staleRelocationIds) && state.data.staleRelocationIds.indexOf(id) !== -1) {
+        toast('有门店已迁址，请联网更新');
+      }
+      return;
+    }
     setMenuOpen(false);
     var alreadyOpen = !detail.hidden;
     if (!alreadyOpen) {
@@ -1745,6 +1750,15 @@
     } else if (OLD_ANCHORS[location.hash]) {
       location.replace('./hub.html' + location.hash);
     } else {
+      var staleHash = /^#store=([a-z0-9-]{1,80})$/.exec(location.hash || '');
+      if (
+        staleHash &&
+        state.data &&
+        Array.isArray(state.data.staleRelocationIds) &&
+        state.data.staleRelocationIds.indexOf(staleHash[1]) !== -1
+      ) {
+        toast('有门店已迁址，请联网更新');
+      }
       closeDetail({ keepHash: true, skipRestore: Boolean(opts.skipRestore) });
     }
   }
@@ -1895,12 +1909,15 @@
     var cached = Boolean(data && data.cached);
     cacheBadge.hidden = !cached;
     cacheBadge.title = '当前显示的是浏览器本地缓存资料，可能不是最新。';
+    var staleIds = data && Array.isArray(data.staleRelocationIds) ? data.staleRelocationIds : [];
+    var staleNote = staleIds.length ? '有门店已迁址，请联网更新（已隐藏旧址记录，收藏与路线保留）。' : '';
     var msg = '';
     if (cached) {
       msg = '当前为离线缓存' + (date ? '（资料日期 ' + date + '）' : '') + '，可能不是最新；请重新加载。';
     } else if (age === '历史') {
       msg = '资料日期已超过 30 天，记录仅供历史参考，到店前请先确认。';
     }
+    if (staleNote) msg = msg ? msg + staleNote : staleNote;
     if (msg) {
       dataWarningText.textContent = msg;
       dataWarning.hidden = false;
@@ -1955,6 +1972,7 @@
       version: data.version,
       updatedAt: data.updatedAt,
       cached: Boolean(data.cached),
+      staleRelocationIds: Array.isArray(data.staleRelocationIds) ? data.staleRelocationIds.slice() : [],
       cityId: data.cityId || requestedCity,
       cityName: data.cityName || '',
       cityMeta: data.cityMeta || null,
@@ -1981,7 +1999,11 @@
     if (initialView === 'map' && state.mapOk) state.view = 'map';
     initialView = 'list';
     applyView();
-    if (state.trips) state.trips.update(state.cityId, data.stores);
+    if (state.trips) {
+      state.trips.update(state.cityId, data.stores, {
+        staleIds: Array.isArray(data.staleRelocationIds) ? data.staleRelocationIds : [],
+      });
+    }
     syncTripMarkers();
     writeUrlState();
     var pending = state.pendingOpenId;

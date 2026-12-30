@@ -427,7 +427,9 @@
     var map = readDetailMap();
     var entry = map[id];
     if (!isPlainObject(entry) || entry.version !== version) return null;
-    return isValidDetail(entry.detail, id) ? entry.detail : null;
+    if (!isValidDetail(entry.detail, id)) return null;
+    if (isStaleRelocationStore(entry.detail)) return null;
+    return entry.detail;
   }
 
   function writeCachedDetail(id, version, detail) {
@@ -591,7 +593,11 @@
     var map = readDetailMapByKey(detailStorageKey(cityId));
     var entry = map[id];
     if (!isPlainObject(entry) || entry.version !== version) return null;
-    return isValidDetail(entry.detail, id) ? entry.detail : null;
+    if (!isValidDetail(entry.detail, id)) return null;
+    var detail = entry.detail;
+    if (String(detail.city || '').toLowerCase() !== cityId) return null;
+    if (isStaleRelocationStore(detail)) return null;
+    return detail;
   }
 
   function writeCachedNationalDetail(cityId, id, version, detail) {
@@ -761,13 +767,16 @@
           var manifestCityEntry = manifest.cities[cityId];
           if (!manifestCityEntry && meta.count > 0) throw mismatchError('全国清单缺少公开店城市');
         }
+        var staleNational = filterStaleRelocationData(cachedCity.stores, cachedCity.observations);
         return {
           version: cachedCity.version,
           updatedAt: cachedCity.updatedAt,
-          stores: cachedCity.stores,
-          observations: cachedCity.observations,
+          stores: staleNational.stores,
+          observations: staleNational.observations,
           boxes: cachedCity.boxes,
           cached: true,
+          staleRelocationIds: staleNational.hiddenIds,
+          staleRelocationCount: staleNational.hiddenIds.length,
           cityMeta: meta,
           cityName: meta.name,
         };
@@ -838,6 +847,8 @@
       observations: result.observations,
       boxes: result.boxes,
       cached: Boolean(cached),
+      staleRelocationIds: Array.isArray(result.staleRelocationIds) ? result.staleRelocationIds.slice() : [],
+      staleRelocationCount: isNonNegInt(result.staleRelocationCount) ? result.staleRelocationCount : 0,
       cityId: cityId,
       cityName: meta.name,
       cityMeta: cloneCityMeta(meta),
@@ -1000,13 +1011,16 @@
     var cached = readSnapshot();
     if (cached) {
       latestVersion = cached.version;
+      var staleLegacy = filterStaleRelocationData(cached.stores, cached.observations);
       var data = {
         version: cached.version,
         updatedAt: cached.updatedAt,
-        stores: cached.stores,
-        observations: cached.observations,
+        stores: staleLegacy.stores,
+        observations: staleLegacy.observations,
         boxes: cached.boxes,
         cached: true,
+        staleRelocationIds: staleLegacy.hiddenIds,
+        staleRelocationCount: staleLegacy.hiddenIds.length,
       };
       setDataContext(data, { channel: CHANNEL_LEGACY, cityId: CITY_KEY, version: cached.version });
       return data;
@@ -1159,6 +1173,11 @@
     return Promise.resolve().then(function () {
       if (!isPlainObject(store) || !safeId(store.id)) throw new Error('门店 id 无效');
       var id = store.id;
+      if (isStaleRelocationStore(store)) {
+        var staleErr = new Error('门店已迁址，请联网更新');
+        staleErr.code = 'ARKMAP_STALE_MOVE';
+        throw staleErr;
+      }
       if (!isPlainObject(data)) throw new Error('数据对象无效');
       var context = getDataContext(data, store);
       var channel = context && context.channel === CHANNEL_NATIONAL ? CHANNEL_NATIONAL : CHANNEL_LEGACY;
@@ -1304,7 +1323,9 @@
       city: 'shanghai',
       from_label: '大学路旧店',
       from_names: ['Animate（大学路店）', 'Animate 上海大学路店', 'animate 大学路店', '大学路店', '大学路旧店'],
+      from_mall: '大学路',
       from_address: '上海市杨浦区大学路288号',
+      from_address_prefix: '上海市杨浦区大学路',
       to_area: '五角场',
       to_mall: '百联ZX造趣场',
       to_floor: '1F',
@@ -1569,7 +1590,7 @@
   function validRelocationRule(rule) {
     if (!isPlainObject(rule)) return false;
     if (!isoDateValid(rule.moved_on)) return false;
-    var fields = ['city', 'from_label', 'from_address', 'to_area', 'to_mall', 'to_floor', 'to_address'];
+    var fields = ['city', 'from_label', 'from_mall', 'from_address', 'from_address_prefix', 'to_area', 'to_mall', 'to_floor', 'to_address'];
     for (var i = 0; i < fields.length; i++) {
       if (!nonEmptyString(rule[fields[i]])) return false;
     }
@@ -1614,6 +1635,44 @@
     var observed = String(obs.observed_at || '').slice(0, 10);
     if (!isoDateValid(observed)) return false;
     return observed < rel.movedOn;
+  }
+
+  // 已核定迁址门店的“失效旧址记录”判定：必须同 ID + 同城，且明确匹配旧址商场/路名/旧名；
+  // 已符合现址条件的新记录或未来同名 ID 的新店不会被误判为失效缓存。
+  function isStaleRelocationStore(store) {
+    if (!isPlainObject(store) || !safeId(store.id)) return false;
+    if (!Object.prototype.hasOwnProperty.call(STORE_RELOCATIONS, store.id)) return false;
+    var rule = STORE_RELOCATIONS[store.id];
+    if (!validRelocationRule(rule)) return false;
+    if (String(store.city || '').toLowerCase() !== rule.city) return false;
+    if (relocationFor(store)) return false;
+    var name = String(store.name || '').trim();
+    var mall = String(store.mall || '').trim();
+    var address = String(store.address || '').trim();
+    var oldName = rule.from_names.indexOf(name) !== -1 || name === rule.from_label;
+    var oldMall = mall === rule.from_mall;
+    var oldAddr = address.indexOf(rule.from_address_prefix) !== -1 || address === rule.from_address;
+    if (!oldName && !oldMall && !oldAddr) return false;
+    if (mall === rule.to_mall && address === rule.to_address) return false;
+    return true;
+  }
+
+  function filterStaleRelocationData(stores, observations) {
+    var hidden = [];
+    var hiddenSet = Object.create(null);
+    var keptStores = [];
+    (Array.isArray(stores) ? stores : []).forEach(function (store) {
+      if (isStaleRelocationStore(store)) {
+        hidden.push(store.id);
+        hiddenSet[store.id] = true;
+        return;
+      }
+      keptStores.push(store);
+    });
+    var keptObs = (Array.isArray(observations) ? observations : []).filter(function (obs) {
+      return !(isPlainObject(obs) && hiddenSet[String(obs.store_id || '')]);
+    });
+    return { stores: keptStores, observations: keptObs, hiddenIds: hidden };
   }
 
   function storeIndex(store) {
@@ -1690,5 +1749,6 @@
     national: national,
     relocation: relocationFor,
     isLegacyObservation: isLegacyObservation,
+    isStaleRelocationStore: isStaleRelocationStore,
   };
 })(typeof window !== 'undefined' ? window : this);

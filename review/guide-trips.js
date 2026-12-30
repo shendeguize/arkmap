@@ -323,6 +323,7 @@
       cityId: '',
       stores: {},
       storeIds: [],
+      staleIds: {},
       favorites: [],
       route: [],
       cities: {},
@@ -401,12 +402,16 @@
       }
     }
 
+    function isStaleId(id) {
+      return Boolean(validId(id) && state.staleIds && state.staleIds[id]);
+    }
+
     function sanitizeCurrentLists() {
       var fav = state.favorites.filter(function (id) {
-        return Boolean(state.stores[id]);
+        return Boolean(state.stores[id]) || isStaleId(id);
       });
       var route = state.route.filter(function (id) {
-        return Boolean(state.stores[id]);
+        return Boolean(state.stores[id]) || isStaleId(id);
       });
       var changed = fav.length !== state.favorites.length || route.length !== state.route.length;
       state.favorites = fav;
@@ -455,15 +460,16 @@
     }
 
     function hasFavorite(id) {
-      return validId(id) && Boolean(state.stores[id]) && state.favorites.indexOf(id) !== -1;
+      return validId(id) && (Boolean(state.stores[id]) || isStaleId(id)) && state.favorites.indexOf(id) !== -1;
     }
     function hasStop(id) {
-      return validId(id) && Boolean(state.stores[id]) && state.route.indexOf(id) !== -1;
+      return validId(id) && (Boolean(state.stores[id]) || isStaleId(id)) && state.route.indexOf(id) !== -1;
     }
     function toggleFavorite(id) {
-      if (!validId(id) || !state.stores[id]) return false;
+      if (!validId(id)) return false;
       var idx = state.favorites.indexOf(id);
       if (idx === -1) {
+        if (!state.stores[id]) return false;
         if (state.favorites.length >= MAX_ITEMS) return false;
         state.favorites.push(id);
         state.notice = '已收藏。';
@@ -477,9 +483,10 @@
       return true;
     }
     function toggleStop(id) {
-      if (!validId(id) || !state.stores[id]) return false;
+      if (!validId(id)) return false;
       var idx = state.route.indexOf(id);
       if (idx === -1) {
+        if (!state.stores[id]) return false;
         if (state.route.length >= MAX_ITEMS) return false;
         state.route.push(id);
         state.notice = '已加入路线。';
@@ -671,6 +678,57 @@
     }
 
     // ---- 行渲染 ----
+    // 已核定迁址但当前离线数据已屏蔽的旧门店：保留收藏/路线条目，禁止导航与打开详情。
+    function staleRow(id, opts) {
+      var row = el('li', 'trips-row trips-row-stale');
+      row.setAttribute('data-store-id', id);
+      if (opts && opts.index !== undefined) {
+        var badge = el('span', 'trips-index', String(opts.index + 1));
+        badge.setAttribute('aria-hidden', 'true');
+        row.appendChild(badge);
+      }
+      var main = el('div', 'trips-row-main');
+      main.appendChild(el('p', 'trips-row-name', '已迁址门店'));
+      main.appendChild(el('p', 'trips-row-loc', '有门店已迁址，请联网更新'));
+      row.appendChild(main);
+      var actions = el('div', 'trips-row-actions');
+      if (opts && opts.kind === 'stop') {
+        actions.appendChild(
+          button({
+            className: 'trips-icon-btn',
+            icon: 'trash',
+            label: '从路线移除该已迁址门店',
+            title: '移除',
+            focusKey: 'stop-remove:' + id,
+            onClick: function () {
+              toggleStop(id);
+            },
+          })
+        );
+      } else {
+        actions.appendChild(
+          button({
+            className: 'trips-icon-btn',
+            icon: 'star',
+            label: '取消收藏该已迁址门店',
+            title: '取消收藏',
+            focusKey: 'fav-remove:' + id,
+            onClick: function () {
+              toggleFavorite(id);
+            },
+          })
+        );
+      }
+      row.appendChild(actions);
+      return row;
+    }
+
+    function staleIdsIn(ids) {
+      return ids.filter(function (id) {
+        return isStaleId(id) && !state.stores[id];
+      });
+    }
+
     function storeRow(store, opts) {
       var row = el('li', 'trips-row');
       row.setAttribute('data-store-id', store.id);
@@ -1282,6 +1340,17 @@
           if (typeof opts.onOpen === 'function') opts.onOpen(id);
         })
       );
+      var staleFav = staleIdsIn(state.favorites);
+      if (staleFav.length) {
+        var staleWrap = el('section', 'trips-group trips-group-stale');
+        staleWrap.appendChild(el('h3', 'trips-group-title', '已迁址门店（请联网更新）'));
+        var staleList = el('ul', 'trips-list trips-list-stale');
+        staleFav.forEach(function (id) {
+          staleList.appendChild(staleRow(id, { kind: 'favorite' }));
+        });
+        staleWrap.appendChild(staleList);
+        body.appendChild(staleWrap);
+      }
       return body;
     }
 
@@ -1298,6 +1367,14 @@
       body.appendChild(renderRouteOrdered(function (id) {
         if (typeof opts.onOpen === 'function') opts.onOpen(id);
       }));
+      var staleRoute = staleIdsIn(state.route);
+      if (staleRoute.length) {
+        var staleList = el('ul', 'trips-list trips-list-stale');
+        staleRoute.forEach(function (id) {
+          staleList.appendChild(staleRow(id, { kind: 'stop', index: state.route.indexOf(id), total: state.route.length }));
+        });
+        body.appendChild(staleList);
+      }
       var groups = groupByMallFloor(state.route, state.stores);
       if (groups.length) {
         var summary = el('section', 'trips-summary');
@@ -1491,12 +1568,14 @@
     loadStorage();
     render();
 
-    function update(cityId, stores) {
+    function update(cityId, stores, options) {
+      var opts = isPlainObject(options) ? options : {};
       var cid = validCity(cityId) ? cityId : '';
       var cityChanged = cid !== state.cityId;
       state.cityId = cid;
       state.stores = {};
       state.storeIds = [];
+      state.staleIds = {};
       if (Array.isArray(stores)) {
         for (var i = 0; i < stores.length; i++) {
           var s = sanitizeStore(stores[i]);
@@ -1506,6 +1585,9 @@
           }
         }
       }
+      (Array.isArray(opts.staleIds) ? opts.staleIds : []).forEach(function (id) {
+        if (validId(id) && !state.stores[id]) state.staleIds[id] = true;
+      });
       if (cityChanged) {
         state.pendingShare = null;
         state.handledShareRaw = null;
