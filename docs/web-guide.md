@@ -74,6 +74,8 @@ node scripts/store-coverage.mjs --out data/coverage.json --pretty
 建议在独立临时副本中执行会生成产物的命令，避免污染工作树：
 
 ```bash
+# 0) 已提交小程序快照预检（直接读取 Git HEAD 的 miniprogram/data/，不依赖构建产物）
+node scripts/check-bundled-data.mjs
 # 1) 默认（上海兼容）构建：dist/、miniprogram/data/、review/data/、data/manifest/
 go run ./cmd/arkmap build
 # 2) 网页全国构建：仅 dist-web/
@@ -85,7 +87,7 @@ node scripts/pages-data.mjs --source dist --web-source dist-web --hub review --o
 node scripts/pages-data.mjs --verify .pages-site
 ```
 
-说明：`scripts/pages-data.mjs` 已支持 `--source`、`--web-source`、`--hub`、`--out`、`--verify`、`--hub-only`，并将 `web-map-data/`、`data/coverage.json`、`contribute.*`、`guide-trips.*` 纳入站点白名单；不传 `--web-source` 时保持旧版仅 `map-data/` 的兼容输出。完整部署由 GitHub Actions（`.github/workflows/pages.yml`）完成，本地不部署、不推送；线上是否已更新以 Actions 运行结果为准。
+说明：`scripts/check-bundled-data.mjs` 直接读取 Git HEAD 的 `miniprogram/data/`，确认 manifest 声明的城市包及所引用门店详情均已提交（不依赖构建产物），CI 与 Pages 均在构建前执行该预检；`npm run check` 也会首先运行 `npm run check:bundled`。`scripts/pages-data.mjs` 已支持 `--source`、`--web-source`、`--hub`、`--out`、`--verify`、`--hub-only`，并将 `web-map-data/`、`data/coverage.json`、`contribute.*`、`guide-trips.*` 纳入站点白名单；不传 `--web-source` 时保持旧版仅 `map-data/` 的兼容输出。完整部署由 GitHub Actions（`.github/workflows/pages.yml`）完成，本地不部署、不推送；线上是否已更新以 Actions 运行结果为准。
 
 网页预览：可使用 `go run ./cmd/arkmap serve --addr 127.0.0.1:8787`（提供 `review/` 与 `/dist/` 模拟；不自动生成 `web-map-data/`，注意 `review/web-map-data/` 仅作本地临时预览，不应提交）。
 

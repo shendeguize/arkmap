@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check committed miniprogram snapshot before build
+        run: node scripts/check-bundled-data.mjs
       - name: Build Shanghai-compatible data (WeChat / map-data)
         run: go run ./cmd/arkmap build
       - name: Build national web data (web-map-data)
