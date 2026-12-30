@@ -1,0 +1,69 @@
+{
+  "id": "store-sh-066",
+  "name": "宝可梦官方卡牌道馆-上海 中山公园（古月鸟）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "上海龙之梦购物中心（龙之梦城市生活中心）",
+  "floor": "3F（三楼红中庭）",
+  "address": "上海市长宁区长宁路1018号（上海龙之梦购物中心三楼红中庭）",
+  "latitude": 31.2190902,
+  "longitude": 121.4166747,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company / 宝可梦（上海）玩具有限公司",
+      "accessed_at": "2026-12-30",
+      "note": "现行“官方卡牌道馆”目录列示：“宝可梦官方卡牌道馆-上海 中山公园（古月鸟）”，营业时间“周一至周日 10:00～22:00”，地址“上海市长宁区长宁路1018号（上海龙之梦购物中心三楼红中庭）”。2026-12-30 核对，页面无发布日期，仅证明现行列示。"
+    },
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-上海 中山公园（古月鸟） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e4%b8%8a%e6%b5%b7-%e4%b8%ad%e5%b1%b1%e5%85%ac%e5%9b%ad%ef%bc%88%e5%8f%a4%e6%9c%88%e9%b8%9f%ef%bc%89",
+      "author": "The Pokémon Company / 宝可梦（上海）玩具有限公司",
+      "published_at": "2026-05-06",
+      "accessed_at": "2026-12-30",
+      "note": "官方独立店铺详情页，2026-12-30 HTTP 200，标题与目录名称一致；JSON-LD datePublished 2026-05-06、dateModified 2026-07-06。正文为空，地址与营业时间以目录及公告为准。"
+    },
+    {
+      "type": "official_site",
+      "title": "“宝可梦官方卡牌道馆-上海 中山公园（古月鸟）”焕新登场",
+      "url": "https://www.pokemon.cn/tcg/campaign/20479.html",
+      "author": "宝可梦（上海）玩具有限公司",
+      "published_at": "2026-01-24",
+      "accessed_at": "2026-12-30",
+      "note": "“将于2026年1月25日（周日）开始试营业”；“在上海道馆（古月鸟）内消费满99元…特典卡‘古月鸟’1张”；地址与营业时间同目录。活动为限期，不代表当前库存。"
+    },
+    {
+      "type": "official_site",
+      "title": "“宝可梦官方卡牌道馆-上海 中山公园（古月鸟）”翻新&“收集啦151”主题快闪预告",
+      "url": "https://www.pokemon.cn/tcg/campaign/19156.html",
+      "author": "宝可梦（上海）玩具有限公司",
+      "published_at": "2025-11-26",
+      "accessed_at": "2026-12-30",
+      "note": "“将于2025年11月30日…对道馆进行全面的翻新改造升级”；“在翻新期间，您将无法在该道馆购物或参与活动”。证明其为常设可购物门店，翻新期为临时停业；公告中的快闪与B2临时活动会场不计入本店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 45711546 龙之梦购物中心",
+      "url": "https://www.openstreetmap.org/way/45711546",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OSM way 45711546（龙之梦购物中心 / Cloud Nine Shopping Mall，building=retail, shop=mall）中心点 WGS-84 31.2209318,121.4120267，标准 WGS-84→公开地图坐标换算 31.2190902,121.4166747；precision=mall。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；署名 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦中国官网现行“官方卡牌道馆”目录、独立详情页及官方公告整理（2026-12-30 核对），未实地到店。官方公告显示店内消费满99元可获特典卡（实体商品零售），活动为限期，不代表当前库存；明日方舟/通行认证商品在售未知，保持 unknown，不推断具体SKU。2025-11-30 起翻新停业，2026-01-25 起试营业，现行目录仍列示；首次开业日期未取得，保留未决。位置为 OSM way 45711546 商场建筑级公开地图坐标参考，非铺位级；到店请以现场与官方信息为准。",
+  "observations": [],
+  "boxes": []
+}

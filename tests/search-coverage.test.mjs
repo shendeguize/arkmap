@@ -181,7 +181,7 @@ test('数字查询避免误匹配，地址搜索保留且精确盒号优先', ()
     'store-sh-006',
     'store-sh-008',
   ]);
-  assert.deepEqual(storeIds('5F'), ['store-sh-003']);
+  assert.deepEqual(storeIds('5F'), ['store-sh-003', 'store-sh-064']);
   // 精确盒号优先于地址/门店名称中的数字
   assert.deepEqual(storeIds('三月兽 52.0'), BOX52_STORE_IDS);
   assert.deepEqual(storeIds('52.0 三月兽'), BOX52_STORE_IDS);

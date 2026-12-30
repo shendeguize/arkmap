@@ -1,0 +1,59 @@
+{
+  "id": "store-sh-064",
+  "name": "THE GUNDAM BASE 高达基地（上海正大广场店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "正大广场（Super Brand Mall）",
+  "floor": "5F",
+  "address": "上海市浦东新区陆家嘴西路168号正大广场5F（5F48A-F）",
+  "latitude": 31.2366816,
+  "longitude": 121.4991713,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-30",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Shanghai / 5F, Zhengda Square, 168 Lujiazui West Road, Pudong New Area, Shanghai”；页面无发布日期，2026-12-30 核对在线；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "Super Brand Mall 商户目录（THEGUNDAMBASE）",
+      "url": "https://www.superbrandmall.com/en/shopping",
+      "author": "正大广场官网",
+      "accessed_at": "2026-12-30",
+      "note": "商场现行商户数据：name=THEGUNDAMBASE、floor=[5F]、position=5F48A-F、isActive=true、type=retail、updatedAt=2025-05-14T09:29:08.552Z；描述为万代南梦宫旗下高达模型品牌；楼层 5F 与官方分店目录一致。"
+    },
+    {
+      "type": "official_site",
+      "title": "北京高达基地旗舰店于5月17日正式开业",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/%e5%8c%97%e4%ba%ac%e9%ab%98%e8%be%be%e5%9f%ba%e5%9c%b0%e6%97%97%e8%88%b0%e5%ba%97%e4%ba%8e5%e6%9c%8817%e6%97%a5%e6%ad%a3%e5%bc%8f%e5%bc%80%e4%b8%9a/",
+      "author": "万代南梦宫（中国）官网",
+      "published_at": "2024-05-15",
+      "accessed_at": "2026-12-30",
+      "note": "官方新闻原文：“这是继高达基地上海正大广场店、高达基地上海啦啦宝都店、高达基地深圳假日广场店之后，中国大陆的第四家高达基地旗舰店。”"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 40779113 正大广场",
+      "url": "https://www.openstreetmap.org/way/40779113",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 40779113（正大广场 / Super Brand Mall，addr:housenumber=168、addr:street=陆家嘴西路）中心点 WGS-84 31.2386808,121.4947203 按标准公式由 WGS-84 换算为国内地图坐标 31.2366816,121.4991713；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据万代拼装模型官网 THE GUNDAM BASE 现行分店目录（INLAND CHINA）与正大广场官网现行商户目录整理（2026-12-30 核对），官方新闻称“高达基地上海正大广场店”。楼层 5F 见官方分店目录，铺位号 5F48A-F 与商场名 THEGUNDAMBASE 见正大广场官网英文站商户数据（https://www.superbrandmall.com/en/shopping，isActive=true，updatedAt=2025-05-14T09:29:08.552Z）；2026-12-30 核对中文站 /cn、/cn/shopping 未列该商户，仅英文站可查。官方目录未提明日方舟，arknights_level 保持 unknown；未实地到店。坐标为正大广场建筑级参考坐标（OSM way 40779113，WGS-84 换算国内地图坐标，precision=mall），未伪造铺位坐标。位置参考 OpenStreetMap way 40779113，© OpenStreetMap contributors（ODbL 1.0）。",
+  "observations": [],
+  "boxes": []
+}

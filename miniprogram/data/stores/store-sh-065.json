@@ -1,0 +1,68 @@
+{
+  "id": "store-sh-065",
+  "name": "THE GUNDAM BASE 高达基地（上海啦啦宝都店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "金桥 LaLaport（Mitsui Shopping Park LaLaport 上海金桥）",
+  "floor": "4F",
+  "address": "上海市浦东新区新金桥路738号LaLaport 4F",
+  "latitude": 31.2527005,
+  "longitude": 121.6037195,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-30",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE for LaLaport / 4F, 738 Xinjinqiao Road, Pudong New Area, Shanghai”；页面无发布日期，2026-12-30 核对在线；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "北京高达基地旗舰店于5月17日正式开业",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/%e5%8c%97%e4%ba%ac%e9%ab%98%e8%be%be%e5%9f%ba%e5%9c%b0%e6%97%97%e8%88%b0%e5%ba%97%e4%ba%8e5%e6%9c%8817%e6%97%a5%e6%ad%a3%e5%bc%8f%e5%bc%80%e4%b8%9a/",
+      "author": "万代南梦宫（中国）官网",
+      "published_at": "2024-05-15",
+      "accessed_at": "2026-12-30",
+      "note": "官方新闻原文：“这是继高达基地上海正大广场店、高达基地上海啦啦宝都店、高达基地深圳假日广场店之后，中国大陆的第四家高达基地旗舰店。”点名该店为既有门店；历史新闻，不单独证明现行营业。"
+    },
+    {
+      "type": "official_site",
+      "title": "华南地区首家高达基地旗舰店将于10月29日正式开业",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/%e5%8d%8e%e5%8d%97%e5%9c%b0%e5%8c%ba%e9%a6%96%e5%ae%b6%e9%ab%98%e8%be%be%e5%9f%ba%e5%9c%b0%e6%97%97%e8%88%b0%e5%ba%97%e5%b0%86%e4%ba%8e10%e6%9c%8829%e6%97%a5%e6%ad%a3%e5%bc%8f%e5%bc%80%e4%b8%9a/",
+      "author": "万代南梦宫（中国）官网",
+      "published_at": "2022-10-26",
+      "accessed_at": "2026-12-30",
+      "note": "官方新闻原文：“这是继高达基地上海正大广场店、高达基地上海啦啦宝都店之后，中国大陆第三家高达基地。”历史新闻，不单独证明现行营业。"
+    },
+    {
+      "type": "official_site",
+      "title": "三井购物公园 LaLaport 官方设施列表（ららぽーと上海金橋）",
+      "url": "https://mitsui-shopping-park.com/lalaport/",
+      "author": "三井不动产（Mitsui Shopping Park LaLaport 官网）",
+      "accessed_at": "2026-12-30",
+      "note": "官方设施列表原文：“ららぽーと上海金橋”“上海市浦東新区新金橋路738号”；用于核对 LaLaport 商场名称与门牌 738 号的对应关系，不证明高达基地门店。页面无发布日期，2026-12-30 核对在线。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1243220117 金桥Lalaport",
+      "url": "https://www.openstreetmap.org/way/1243220117",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OpenStreetMap way 1243220117（金桥Lalaport / Lalaport Shanghai Jinqiao，shop=mall，building=yes，无 addr 标签）中心点 WGS-84 31.2548919,121.5995164 按标准公式由 WGS-84 换算为国内地图坐标 31.2527005,121.6037195；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据万代拼装模型官网 THE GUNDAM BASE 现行分店目录（INLAND CHINA）整理（2026-12-30 核对），官方新闻称“高达基地上海啦啦宝都店”。楼层 4F 与门牌新金桥路738号取自官方分店目录；三井 LaLaport 官网设施列表列明“ららぽーと上海金橋 上海市浦東新区新金橋路738号”，OSM way 1243220117（金桥Lalaport / Lalaport Shanghai Jinqiao，shop=mall，无 addr 标签）为同址商场建筑，2026-12-30 Overpass 核对 1000m 内无其他 Lalaport/啦啦宝都命名要素、600m 内无 738 号门牌要素，未发现同址其他 Lalaport 建筑。未取得 LaLaport 商场侧现行商户目录，仅官方现行分店目录单证，verification=reviewed。官方目录未提明日方舟，arknights_level 保持 unknown；未实地到店。坐标为该商场建筑级参考坐标（OSM way 1243220117，WGS-84 换算国内地图坐标，precision=mall），未伪造铺位坐标。位置参考 OpenStreetMap way 1243220117，© OpenStreetMap contributors（ODbL 1.0）。",
+  "observations": [],
+  "boxes": []
+}

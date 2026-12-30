@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T09:47:26Z",
-  "version": "2026.12.30-20a4a97e",
+  "generated_at": "2026-12-30T10:29:35Z",
+  "version": "2026.12.30-d8e937f5",
   "counts": {
-    "stores": 63,
-    "visible_stores": 45,
+    "stores": 67,
+    "visible_stores": 49,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "21785ec9fc1edef60f4e22bb1f4bdd2c4ec8b2dc3fbdc8aa9ace87d4ef965ce9",
-      "size": 46056,
-      "store_count": 45,
+      "sha256": "73100a7e0cb2555ffd7601e74a0def7feb26f10758bfe9a49437c6ef0a1b4607",
+      "size": 49105,
+      "store_count": 49,
       "updated_at": "2026-12-30T06:52:56Z",
-      "version": "2026.12.30-20a4a97e"
+      "version": "2026.12.30-d8e937f5"
     }
   },
   "visible_stores": [
@@ -1107,6 +1107,98 @@
       "last_verified_at": "2026-12-30",
       "updated_at": "2026-12-30T00:00:00Z",
       "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-064",
+      "name": "THE GUNDAM BASE 高达基地（上海正大广场店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "正大广场（Super Brand Mall）",
+      "floor": "5F",
+      "address": "上海市浦东新区陆家嘴西路168号正大广场5F（5F48A-F）",
+      "latitude": 31.2366816,
+      "longitude": 121.4991713,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 4,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-065",
+      "name": "THE GUNDAM BASE 高达基地（上海啦啦宝都店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "金桥 LaLaport（Mitsui Shopping Park LaLaport 上海金桥）",
+      "floor": "4F",
+      "address": "上海市浦东新区新金桥路738号LaLaport 4F",
+      "latitude": 31.2527005,
+      "longitude": 121.6037195,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 5,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-066",
+      "name": "宝可梦官方卡牌道馆-上海 中山公园（古月鸟）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "上海龙之梦购物中心（龙之梦城市生活中心）",
+      "floor": "3F（三楼红中庭）",
+      "address": "上海市长宁区长宁路1018号（上海龙之梦购物中心三楼红中庭）",
+      "latitude": 31.2190902,
+      "longitude": 121.4166747,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 5,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-067",
+      "name": "宝可梦官方卡牌道馆-上海 南翔（蚊香君）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "上海南翔印象城MEGA",
+      "floor": "2层",
+      "address": "上海市嘉定区陈翔公路2299号上海南翔印象城MEGA 2层",
+      "latitude": 31.3049694,
+      "longitude": 121.3060388,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 4,
       "observation_count": 0,
       "box_ids": []
     }
