@@ -1297,6 +1297,22 @@
     通行认证: ['通行证', '通行认证', '通行证盲盒', '通行认证盲盒'],
   };
 
+  // 经核定的迁址元数据（与搜索别名同处数据层）：仅在门店 ID、城市、新址商场/楼层/地址
+  // 与核对日期（不早于迁址日）全部匹配时生效；未匹配或未迁址的记录不产生任何作用。
+  var STORE_RELOCATIONS = {
+    'store-sh-049': {
+      city: 'shanghai',
+      from_label: '大学路旧店',
+      from_names: ['Animate（大学路店）', 'Animate 上海大学路店', 'animate 大学路店', '大学路店', '大学路旧店'],
+      from_address: '上海市杨浦区大学路288号',
+      to_area: '五角场',
+      to_mall: '百联ZX造趣场',
+      to_floor: '1F',
+      to_address: '上海市杨浦区四平路2500号百联ZX造趣场1F',
+      moved_on: '2025-05-01',
+    },
+  };
+
   var DISTRICT_RULES = [
     {
       places: ['人民广场', '华盛小亭', '华盛街', '百米香榭', '迪美购物中心', '新世界城', '第一百货'],
@@ -1538,6 +1554,68 @@
       .filter(Boolean);
   }
 
+  function isoDateValid(value) {
+    var text = String(value || '');
+    if (!DATE_RE.test(text)) return false;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!m) return false;
+    var y = Number(m[1]);
+    var mo = Number(m[2]);
+    var d = Number(m[3]);
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+
+  function validRelocationRule(rule) {
+    if (!isPlainObject(rule)) return false;
+    if (!isoDateValid(rule.moved_on)) return false;
+    var fields = ['city', 'from_label', 'from_address', 'to_area', 'to_mall', 'to_floor', 'to_address'];
+    for (var i = 0; i < fields.length; i++) {
+      if (!nonEmptyString(rule[fields[i]])) return false;
+    }
+    if (!Array.isArray(rule.from_names) || !rule.from_names.length) return false;
+    for (var j = 0; j < rule.from_names.length; j++) {
+      if (!nonEmptyString(rule.from_names[j])) return false;
+    }
+    return true;
+  }
+
+  function relocationFor(store) {
+    if (!isPlainObject(store) || !safeId(store.id)) return null;
+    if (!Object.prototype.hasOwnProperty.call(STORE_RELOCATIONS, store.id)) return null;
+    var rule = STORE_RELOCATIONS[store.id];
+    if (!validRelocationRule(rule)) return null;
+    if (String(store.city || '') !== rule.city) return null;
+    if (String(store.mall || '') !== rule.to_mall) return null;
+    if (String(store.floor || '') !== rule.to_floor) return null;
+    if (String(store.address || '') !== rule.to_address) return null;
+    if (store.status !== 'open') return null;
+    var verified = String(store.last_verified_at || '').slice(0, 10);
+    if (!isoDateValid(verified) || verified < rule.moved_on) return null;
+    return {
+      storeId: store.id,
+      movedOn: rule.moved_on,
+      fromLabel: rule.from_label,
+      oldNames: rule.from_names.slice(),
+      oldAddress: rule.from_address,
+      toArea: rule.to_area,
+      toMall: rule.to_mall,
+      toFloor: rule.to_floor,
+      toAddress: rule.to_address,
+      notice:
+        rule.from_label + '于 ' + rule.moved_on + ' 迁至' + rule.to_area + '（' + rule.to_mall + ' ' + rule.to_floor + '）；历史目击仅限旧址，不代表现址。来源见下方公开来源。',
+    };
+  }
+
+  function isLegacyObservation(store, obs) {
+    var rel = relocationFor(store);
+    if (!rel) return false;
+    if (!isPlainObject(obs) || obs.store_id !== store.id) return false;
+    var observed = String(obs.observed_at || '').slice(0, 10);
+    if (!isoDateValid(observed)) return false;
+    return observed < rel.movedOn;
+  }
+
   function storeIndex(store) {
     var boxVariants = [];
     (store.box_ids || []).forEach(function (id) {
@@ -1545,11 +1623,15 @@
     });
     var types = Array.isArray(store.product_types) ? store.product_types : [];
     var level = LEVEL_LABELS[store.arknights_level];
+    var relocation = relocationFor(store);
+    var relocationParts = relocation ? relocation.oldNames : [];
     return buildIndex(
       [
         store.name,
         store.mall,
       ]
+        .concat(relocationParts)
+        .concat(relocation ? [relocation.oldAddress, relocation.fromLabel] : [])
         .concat(districtAliases(store.mall, store.address))
         .concat([
           store.floor,
@@ -1606,5 +1688,7 @@
     detail: detail,
     cities: cities,
     national: national,
+    relocation: relocationFor,
+    isLegacyObservation: isLegacyObservation,
   };
 })(typeof window !== 'undefined' ? window : this);

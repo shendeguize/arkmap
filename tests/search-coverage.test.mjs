@@ -202,7 +202,7 @@ test('批量样例覆盖（≥50 条）', () => {
     ['静安大悦城', 'store-sh-021'], ['樱漫书店', 'store-sh-022'], ['摩多摩多', 'store-sh-024'],
     ['八吉岛', 'store-sh-030'], ['TPY中心', 'store-sh-044'], ['大胶布', 'store-sh-045'],
     ['谷GO', 'store-sh-046'], ['howo', 'store-sh-047'], ['五角场万达', 'store-sh-048'],
-    ['大学路', 'store-sh-049'], ['迪美', 'store-sh-050'], ['m3', 'store-sh-050'],
+    ['百联ZX造趣场', 'store-sh-049'], ['上海五角场', 'store-sh-049'], ['迪美', 'store-sh-050'], ['m3', 'store-sh-050'],
     ['中古', 'store-sh-017'], ['二手', 'store-sh-050'], ['盲盒', 'store-sh-001'],
     ['黄浦区', 'store-sh-001'], ['徐汇区', 'store-sh-044'], ['杨浦区', 'store-sh-048'],
     ['普陀区', 'store-sh-050'], ['上海市', 'store-sh-001'], ['5F', 'store-sh-003'],
@@ -224,4 +224,45 @@ test('批量样例覆盖（≥50 条）', () => {
     assert.ok(boxIds(q).includes(id), '盒号 ' + q + ' 应命中 ' + id);
   }
   assert.ok(storeCases.length + boxCases.length >= 50);
+});
+
+test('迁址后真实数据：旧路名不命中现址，百联ZX造趣场 1F 命中 store-sh-049', () => {
+  // 真实公开数据中 store-sh-049 已迁至百联ZX造趣场 1F；旧址路名不应再引导用户前往旧址。
+  assert.ok(!storeIds('大学路').includes('store-sh-049'));
+  assert.ok(storeIds('百联ZX造趣场').includes('store-sh-049'));
+  assert.ok(storeIds('上海五角场').includes('store-sh-049'));
+  assert.ok(storeIds('1F Animate').includes('store-sh-049'));
+  const store = stores.find((x) => x.id === 'store-sh-049');
+  assert.equal(store.name, 'Animate 上海五角场（百联ZX造趣场店）');
+  assert.equal(store.mall, '百联ZX造趣场');
+  assert.equal(store.floor, '1F');
+  assert.equal(store.address, '上海市杨浦区四平路2500号百联ZX造趣场1F');
+  assert.equal(store.arknights_level, 'unknown');
+  assert.deepEqual(store.product_types, ['official_goods']);
+  assert.equal(store.verification, 'reviewed');
+
+  // 旧“大学路”业务历史检索能力保留在合成 fixture，不改变真实现址数据。
+  const synthetic = [{
+    id: 'store-sh-999',
+    name: 'Animate（大学路店）',
+    city: 'shanghai',
+    city_name: '上海',
+    mall: '大学路',
+    floor: '待确认',
+    address: '上海市杨浦区大学路（旧址）',
+    latitude: 31.3022415,
+    longitude: 121.5065611,
+    coordinate_system: 'GCJ-02',
+    coordinate_precision: 'area',
+    status: 'moved',
+    arknights_level: 'unknown',
+    product_types: ['official_goods'],
+    verification: 'reviewed',
+    last_verified_at: '2026-12-30',
+    updated_at: '2026-12-30T00:00:00Z',
+    sources: [{ type: 'official_site', title: 'animate 迁址公告', url: 'https://www.animate.co.jp/zh-sc/news/23025/', accessed_at: '2026-12-30' }],
+    notes: '旧址记录，已迁至百联ZX造趣场 1F，不代表现址。',
+  }];
+  assert.deepEqual(search.searchStores(synthetic, '大学路').map((x) => x.id), ['store-sh-999']);
+  assert.deepEqual(search.searchStores(synthetic, '大学路旧址').map((x) => x.id), ['store-sh-999']);
 });

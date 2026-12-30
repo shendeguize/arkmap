@@ -18,8 +18,8 @@
     "blind_box"
   ],
   "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "web_note",
@@ -47,6 +47,31 @@
       "published_at": "2025-12-15",
       "accessed_at": "2026-12-26",
       "note": "什么值得买页面含 AI 摘要；仅作辅助线索，关键信息以现场/官方为准。"
+    },
+    {
+      "type": "official_site",
+      "title": "animate上海旗舰店 - 上海的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/shanghai/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-30",
+      "note": "官方门店页：animate上海旗舰店，百联ZX创趣场F05层（5F），营业时间10:00-22:00；官方Google Maps链接解析点约31.2373282,121.483388（距基准商场点30.3m，未替换）。"
+    },
+    {
+      "type": "official_site",
+      "title": "上海的店铺信息（animate 店铺索引）",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:66/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-30",
+      "note": "官方上海分店列表共2家：animate上海旗舰店（百联ZX创趣场F05层）、animate 上海五角场（百联ZX造趣场1F）；均无闭店/休业标注。"
+    },
+    {
+      "type": "official_site",
+      "title": "「アニメイト上海旗艦店」2023年9月8日に移転リニューアルオープン！",
+      "url": "https://www.animate.co.jp/zh-sc/news/1272/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "published_at": "2023-09-01",
+      "accessed_at": "2026-12-30",
+      "note": "官方公告：2023-09-08搬迁至百联ZX创趣场F05层重开；旧址（福州路390号外文书店4F，据2022-06-29良笑塑美渠道公告）已失效，早于本条现有社区来源日期。"
     }
   ],
   "notes": "称5F animate； 摘要也提到L5 animate。",

@@ -175,6 +175,26 @@
     return VERIFY_LABELS[store.verification] || '';
   }
 
+  function relocationOf(store) {
+    if (window.ArkData && typeof window.ArkData.relocation === 'function') {
+      var rel = window.ArkData.relocation(store);
+      if (rel && typeof rel === 'object') return rel;
+    }
+    return null;
+  }
+
+  function isLegacyObservation(store, obs) {
+    if (window.ArkData && typeof window.ArkData.isLegacyObservation === 'function') {
+      return window.ArkData.isLegacyObservation(store, obs) === true;
+    }
+    return false;
+  }
+
+  function oldNamesText(rel) {
+    if (!rel || !Array.isArray(rel.oldNames)) return '';
+    return rel.oldNames.map(safeText).filter(Boolean).join('、');
+  }
+
   function navUrl(store) {
     var lat = Number(store.latitude);
     var lng = Number(store.longitude);
@@ -542,7 +562,9 @@
     var needle = rawQuery.toLowerCase().replace(/\s+/g, '');
     if (!needle) return state.data.stores.slice();
     return state.data.stores.filter(function (s) {
-      var hay = [s.name, s.mall, s.floor, s.address, s.mall && districtOf(s)].join(' ').toLowerCase().replace(/\s+/g, '');
+      var rel = relocationOf(s);
+      var oldParts = rel ? rel.oldNames.concat([rel.oldAddress, rel.fromLabel]).join(' ') : '';
+      var hay = [s.name, s.mall, s.floor, s.address, s.mall && districtOf(s), oldParts].join(' ').toLowerCase().replace(/\s+/g, '');
       return hay.indexOf(needle) !== -1;
     });
   }
@@ -666,6 +688,14 @@
     top.appendChild(levelTag);
     card.appendChild(top);
 
+    var rel = relocationOf(store);
+    if (rel) {
+      var relNote = el('p', 'relocation-note card-relocation');
+      relNote.appendChild(el('strong', '', '迁址提示：'));
+      relNote.appendChild(document.createTextNode('已由' + safeText(rel.fromLabel) + '于 ' + safeText(rel.movedOn) + ' 迁至' + safeText(rel.toArea) + '（' + safeText(rel.toMall) + ' ' + safeText(rel.toFloor) + '），旧址记录不代表现址。'));
+      card.appendChild(relNote);
+    }
+
     card.appendChild(el('p', 'store-loc', locationText(store)));
     if (safeText(store.address)) card.appendChild(el('p', 'store-addr', safeText(store.address)));
 
@@ -698,10 +728,22 @@
     if (obs.length) {
       var latest = latestObservationDate(obs);
       var when = latest ? freshnessLabel(latest, '') : '';
+      var legacyCount = 0;
+      obs.forEach(function (o) {
+        if (isLegacyObservation(store, o)) legacyCount += 1;
+      });
       var obsText = latest
         ? '最近目击 ' + latest + (when ? '（' + when + '）' : '') + ' · ' + obs.length + ' 条记录'
         : obs.length + ' 条记录';
-      card.appendChild(el('p', 'card-obs', obsText));
+      if (legacyCount > 0) {
+        obsText =
+          (legacyCount === obs.length
+            ? '旧址历史目击（仅限旧址，不代表现址）'
+            : '含 ' + legacyCount + ' 条旧址历史目击（仅限旧址，不代表现址）') +
+          (latest ? ' · 最近 ' + latest + (when ? '（' + when + '）' : '') : '') +
+          ' · ' + obs.length + ' 条记录';
+      }
+      card.appendChild(el('p', 'card-obs' + (legacyCount > 0 ? ' legacy-obs' : ''), obsText));
     } else {
       card.appendChild(el('p', 'card-obs muted', '暂无公开目击记录'));
     }
@@ -1050,6 +1092,10 @@
       top.appendChild(el('span', 'tag soft', item.cityName));
       btn.appendChild(top);
       btn.appendChild(el('p', 'store-loc', locationText(store)));
+      var relNational = relocationOf(store);
+      if (relNational) {
+        btn.appendChild(el('p', 'relocation-note', '迁址提示：' + safeText(relNational.notice)));
+      }
       var meta = el('div', 'card-meta');
       meta.appendChild(el('span', 'meta-status', statusLabel(store)));
       var verified = safeDate(store.last_verified_at);
@@ -1188,14 +1234,22 @@
     return '导航到商场后请按楼层查找，到店以现场为准。';
   }
 
-  function renderObservation(obs, detailBoxes) {
+  function renderObservation(obs, detailBoxes, store) {
     var item = el('article', 'obs-item');
+    var legacy = store ? isLegacyObservation(store, obs) : false;
+    if (legacy) item.classList.add('is-legacy-obs');
     var head = el('div', 'obs-head');
     var date = safeDate(obs.observed_at);
     head.appendChild(el('span', 'obs-date', '记录日期 ' + (date || '未知')));
     var when = freshnessLabel(date, obs.freshness);
     if (when) head.appendChild(el('span', 'tag ' + (when === '历史' ? 'soft' : 'warn'), when));
+    if (legacy) head.appendChild(el('span', 'tag legacy-tag', '仅限旧址'));
     item.appendChild(head);
+    if (legacy) {
+      item.appendChild(
+        el('p', 'obs-legacy-note', '旧址历史目击：发生于迁址前的旧址，仅限旧址记录，不代表现址或当前库存。')
+      );
+    }
 
     var parts = [];
     (Array.isArray(obs.product_types) ? obs.product_types : []).forEach(function (p) {
@@ -1235,6 +1289,7 @@
   function renderDetailSummary(store) {
     clear(detailTags);
     detailTitle.textContent = safeText(store.name) || '未命名门店';
+    var rel = relocationOf(store);
 
     var level = levelLabel(store);
     detailTags.appendChild(el('span', 'tag level-' + (store.arknights_level || 'unknown'), level));
@@ -1249,6 +1304,16 @@
     var addr = safeText(store.address);
     locSec.appendChild(el('p', 'detail-loc', locationText(store)));
     locSec.appendChild(el('p', 'detail-addr', addr || '暂无地址'));
+    if (rel) {
+      var relBox = el('div', 'relocation-note detail-relocation');
+      relBox.appendChild(el('p', 'relocation-title', '迁址提示'));
+      relBox.appendChild(el('p', 'relocation-text', safeText(rel.notice)));
+      relBox.appendChild(el('p', 'relocation-meta', '旧名：' + oldNamesText(rel)));
+      relBox.appendChild(el('p', 'relocation-meta', '旧址：' + safeText(rel.oldAddress) + '（已失效，请勿前往）'));
+      relBox.appendChild(el('p', 'relocation-meta', '现址导航：' + safeText(rel.toAddress) + '（仅导航至现址）'));
+      relBox.appendChild(el('p', 'relocation-meta', '迁址公告见下方公开来源。'));
+      locSec.appendChild(relBox);
+    }
     var nav = navUrl(store);
     detailNav.hidden = !nav;
     if (nav) detailNav.href = nav;
@@ -1269,6 +1334,9 @@
     var verified = safeDate(store.last_verified_at);
     infoSec.appendChild(metaRow('最近核对', verified ? verified + '（' + freshnessLabel(verified, '') + '）' : '未知'));
     infoSec.appendChild(metaRow('门店状态', statusLabel(store)));
+    if (rel) {
+      infoSec.appendChild(metaRow('迁址', rel.movedOn + ' 迁至' + rel.toArea + '（' + rel.toMall + ' ' + rel.toFloor + '）'));
+    }
     infoSec.appendChild(metaRow('方舟相关度', level));
     var products = (Array.isArray(store.product_types) ? store.product_types : [])
       .map(function (p) {
@@ -1285,11 +1353,22 @@
     if (!obs.length) {
       obsSec.appendChild(el('p', 'note', '暂无公开目击或相关记录。'));
     } else {
-      obsSec.appendChild(el('p', 'note', '记录按日期展示，只代表当时的情况，不代表当前库存。'));
+      var hasLegacyObs = obs.some(function (o) {
+        return isLegacyObservation(store, o);
+      });
+      obsSec.appendChild(
+        el(
+          'p',
+          'note',
+          hasLegacyObs
+            ? '迁址前的目击发生在旧址，以下旧址历史目击仅限旧址，不代表现址或当前库存。'
+            : '记录按日期展示，只代表当时的情况，不代表当前库存。'
+        )
+      );
       obs.slice().sort(function (a, b) {
         return String(b.observed_at || '').localeCompare(String(a.observed_at || ''));
       }).forEach(function (o) {
-        obsSec.appendChild(renderObservation(o, []));
+        obsSec.appendChild(renderObservation(o, [], store));
       });
     }
     detailBody.appendChild(obsSec);
@@ -1377,11 +1456,22 @@
     var detailBoxes = Array.isArray(detailData.boxes) ? detailData.boxes : [];
     while (obsSec.firstChild) obsSec.removeChild(obsSec.firstChild);
     obsSec.appendChild(el('h3', 'section-title', '公开记录（' + obs.length + '）'));
-    obsSec.appendChild(el('p', 'note', '记录按日期展示，只代表当时的情况，不代表当前库存。'));
+    var hasLegacyObs = obs.some(function (o) {
+      return isLegacyObservation(store, o);
+    });
+    obsSec.appendChild(
+      el(
+        'p',
+        'note',
+        hasLegacyObs
+          ? '迁址前的目击发生在旧址，以下旧址历史目击仅限旧址，不代表现址或当前库存。'
+          : '记录按日期展示，只代表当时的情况，不代表当前库存。'
+      )
+    );
     obs.slice().sort(function (a, b) {
       return String(b.observed_at || '').localeCompare(String(a.observed_at || ''));
     }).forEach(function (o) {
-      obsSec.appendChild(renderObservation(o, detailBoxes));
+      obsSec.appendChild(renderObservation(o, detailBoxes, store));
     });
   }
 

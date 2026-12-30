@@ -457,3 +457,83 @@ test('guide-data：无全国 index 时 cities() 与 national() 明确失败，�
   const sh = await ArkData.load({ city: 'shanghai' });
   assert.equal(sh.stores.length, REAL_CITY.stores.length);
 });
+
+// ---- 经核定迁址元数据（store-sh-049：大学路旧店 → 五角场）----
+const RELOCATED_049 = store('store-sh-049', 'shanghai', '上海', {
+  name: 'Animate 上海五角场（百联ZX造趣场店）',
+  mall: '百联ZX造趣场',
+  floor: '1F',
+  address: '上海市杨浦区四平路2500号百联ZX造趣场1F',
+  latitude: 31.298377,
+  longitude: 121.516038,
+  status: 'open',
+  last_verified_at: '2026-12-30',
+});
+const UNMOVED = store('store-sh-048', 'shanghai', '上海', {
+  name: '五角场万达广场某店',
+  mall: '五角场万达广场',
+  address: '上海市杨浦区邯郸路600号',
+});
+const OLD_ADDRESS_ONLY = store('store-sh-098', 'shanghai', '上海', {
+  name: '大学路某其他店',
+  mall: '大学路',
+  address: '上海市杨浦区大学路100号',
+});
+
+test('guide-data：迁址旧名搜索命中现店，且仅限匹配 ID+新址商场/楼层/地址+日期', () => {
+  const { ArkData } = loadGuide({ national: nationalRoutes() });
+  const data = { stores: [RELOCATED_049, UNMOVED, OLD_ADDRESS_ONLY], observations: [] };
+  assert.deepEqual(ArkData.search(data, '大学路旧店').map((s) => s.id), ['store-sh-049']);
+  assert.ok(ArkData.search(data, '大学路').some((s) => s.id === 'store-sh-049'), '旧路名可达现店');
+  for (const q of ['大学路旧店', '大学路店', 'Animate（大学路店）', '大学路288号', '百联ZX造趣场']) {
+    assert.deepEqual(
+      ArkData.search(data, q).map((s) => s.id),
+      ['store-sh-049'],
+      '旧名/现址查询 ' + q
+    );
+  }
+  // 未迁址记录不触发迁址元数据；同路名但无核定规则的记录不被当作迁址旧名命中。
+  assert.equal(ArkData.relocation(UNMOVED), null);
+  assert.equal(ArkData.relocation(OLD_ADDRESS_ONLY), null);
+  assert.deepEqual(ArkData.search({ stores: [UNMOVED, OLD_ADDRESS_ONLY] }, '大学路旧店'), []);
+  assert.deepEqual(ArkData.search({ stores: [UNMOVED, OLD_ADDRESS_ONLY] }, '旧店'), []);
+  assert.deepEqual(ArkData.search({ stores: [UNMOVED] }, '五角场万达').map((s) => s.id), ['store-sh-048']);
+
+  const rel = ArkData.relocation(RELOCATED_049);
+  assert.ok(rel, '迁址记录应返回核定元数据');
+  assert.equal(rel.movedOn, '2025-05-01');
+  assert.equal(rel.sourceUrl, undefined, '不在脚本内组装/硬编码外链，来源由公开来源列表展示');
+  assert.match(rel.notice, /2025-05-01 迁至五角场/);
+  assert.match(rel.notice, /历史目击仅限旧址/);
+  assert.match(rel.notice, /来源见下方公开来源/);
+
+  // ID 或新址信息不匹配时完全不生效（不回退到名称猜测）。
+  const mismatches = [
+    { ...RELOCATED_049, id: 'store-sh-047' },
+    { ...RELOCATED_049, mall: '其他商场' },
+    { ...RELOCATED_049, floor: '2F' },
+    { ...RELOCATED_049, address: '上海市杨浦区四平路2500号' },
+    { ...RELOCATED_049, city: 'beijing' },
+    { ...RELOCATED_049, status: 'moved' },
+    { ...RELOCATED_049, last_verified_at: '2025-04-30' },
+    { ...RELOCATED_049, last_verified_at: '2025-02-30' },
+    { ...RELOCATED_049, last_verified_at: '' },
+  ];
+  for (const bad of mismatches) {
+    assert.equal(ArkData.relocation(bad), null, '不匹配记录不得触发迁址：' + JSON.stringify([bad.id, bad.mall, bad.floor, bad.status, bad.last_verified_at]));
+    assert.deepEqual(ArkData.search({ stores: [bad] }, '大学路旧店'), [], '不匹配记录不得被旧名命中');
+  }
+
+  // 日期边界：moved_on 当日及之后生效，前一日不生效。
+  assert.ok(ArkData.relocation({ ...RELOCATED_049, last_verified_at: '2025-05-01' }));
+  assert.equal(ArkData.relocation({ ...RELOCATED_049, last_verified_at: '2025-04-30' }), null);
+
+  // 旧目击边界：moved_on 之前的目击为旧址历史目击，当日及之后不是。
+  const legacyObs = { id: 'obs-sh-010', store_id: 'store-sh-049', observed_at: '2024-09-12', box_ids: [] };
+  assert.equal(ArkData.isLegacyObservation(RELOCATED_049, legacyObs), true);
+  assert.equal(ArkData.isLegacyObservation(RELOCATED_049, { ...legacyObs, observed_at: '2025-04-30' }), true);
+  assert.equal(ArkData.isLegacyObservation(RELOCATED_049, { ...legacyObs, observed_at: '2025-05-01' }), false);
+  assert.equal(ArkData.isLegacyObservation(UNMOVED, { ...legacyObs, store_id: 'store-sh-048' }), false);
+  assert.equal(ArkData.isLegacyObservation({ ...RELOCATED_049, mall: '其他商场' }, legacyObs), false);
+  assert.equal(ArkData.isLegacyObservation(RELOCATED_049, { ...legacyObs, store_id: 'store-sh-048' }), false);
+});

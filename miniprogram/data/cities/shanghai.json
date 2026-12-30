@@ -1,8 +1,8 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.30-fa74e9ba",
-  "generated_at": "2026-12-30T09:06:00Z",
+  "version": "2026.12.30-20a4a97e",
+  "generated_at": "2026-12-30T09:47:26Z",
   "updated_at": "2026-12-30T06:52:56Z",
   "store_count": 45,
   "observation_count": 19,
@@ -78,9 +78,9 @@
         "blind_box"
       ],
       "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "source_count": 3,
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 6,
       "observation_count": 1,
       "box_ids": []
     },
@@ -151,9 +151,9 @@
         "other"
       ],
       "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-27T18:22:09Z",
-      "source_count": 2,
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 5,
       "observation_count": 0,
       "box_ids": []
     },
@@ -745,26 +745,24 @@
     },
     {
       "id": "store-sh-049",
-      "name": "Animate（大学路店）",
+      "name": "Animate 上海五角场（百联ZX造趣场店）",
       "city": "shanghai",
       "city_name": "上海",
-      "mall": "大学路",
-      "floor": "待确认",
-      "address": "上海市杨浦区大学路（具体门牌待确认）",
-      "latitude": 31.3022415,
-      "longitude": 121.5065611,
-      "coordinate_precision": "area",
+      "mall": "百联ZX造趣场",
+      "floor": "1F",
+      "address": "上海市杨浦区四平路2500号百联ZX造趣场1F",
+      "latitude": 31.298377,
+      "longitude": 121.516038,
+      "coordinate_precision": "mall",
       "status": "open",
-      "arknights_level": "some",
+      "arknights_level": "unknown",
       "product_types": [
-        "pass",
-        "official_goods",
-        "blind_box"
+        "official_goods"
       ],
-      "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-27T18:22:09Z",
-      "source_count": 2,
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 5,
       "observation_count": 1,
       "box_ids": []
     },
@@ -1276,7 +1274,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "称大学路有Animate。"
+      "notes": "称大学路有Animate。\n2026-12-30 复核：该目击（2024-09-12）发生于大学路旧址（官方公告旧址大学路288号）；该店已于2025-05-01迁至百联ZX造趣场1F。本条仅属旧址历史，不代表现址，不得作为现址或当前方舟库存证据。"
     },
     {
       "id": "obs-sh-011",

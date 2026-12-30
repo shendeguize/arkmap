@@ -1,25 +1,23 @@
 {
   "id": "store-sh-049",
-  "name": "Animate（大学路店）",
+  "name": "Animate 上海五角场（百联ZX造趣场店）",
   "city": "shanghai",
   "city_name": "上海",
-  "mall": "大学路",
-  "floor": "待确认",
-  "address": "上海市杨浦区大学路（具体门牌待确认）",
-  "latitude": 31.3022415,
-  "longitude": 121.5065611,
+  "mall": "百联ZX造趣场",
+  "floor": "1F",
+  "address": "上海市杨浦区四平路2500号百联ZX造趣场1F",
+  "latitude": 31.298377,
+  "longitude": 121.516038,
   "coordinate_system": "GCJ-02",
-  "coordinate_precision": "area",
+  "coordinate_precision": "mall",
   "status": "open",
-  "arknights_level": "some",
+  "arknights_level": "unknown",
   "product_types": [
-    "pass",
-    "official_goods",
-    "blind_box"
+    "official_goods"
   ],
-  "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-27T18:22:09Z",
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "news_article",
@@ -38,9 +36,34 @@
       "published_at": "2024-09-12",
       "accessed_at": "2026-12-26",
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "official_site",
+      "title": "animate 上海五角场 - 上海的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/wujiaochang/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-30",
+      "note": "官方门店页：animate 上海五角场，上海市杨浦区四平路2500号 百联ZX造趣场1F，营业时间10:00-22:00；官方Google Maps链接解析点约31.298337,121.51596（距同商场已核实点8.6m）。"
+    },
+    {
+      "type": "official_site",
+      "title": "上海的店铺信息（animate 店铺索引）",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:66/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-30",
+      "note": "官方上海分店列表共2家：animate上海旗舰店（百联ZX创趣场F05层）、animate 上海五角场（百联ZX造趣场1F）；均无闭店/休业标注。"
+    },
+    {
+      "type": "official_site",
+      "title": "「アニメイト上海五角場店」2025年5月1日に移転リニューアルオープン！",
+      "url": "https://www.animate.co.jp/zh-sc/news/23025/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "published_at": "2025-04-21",
+      "accessed_at": "2026-12-30",
+      "note": "官方公告：原アニメイト上海大学路店搬迁，2025-05-01改名「animate 上海五角場」于百联ZX造趣场1F重开，地址四平路2500号；旧址大学路失效。"
     }
   ],
-  "notes": "称大学路的animate；位置为大学路大致区域，到店以现场为准。",
+  "notes": "旧址记录（已失效）： 称大学路的animate；原坐标仅定位到大学路大致区域，现址不在此处。\n原「Animate（大学路店）」记录：S1/S3（2024-09/2025-01）指向大学路旧址（官方公告旧址为杨浦区大学路288号），旧址已失效。官方公告 news/23025（2025-04-21）载明原アニメイト上海大学路店于2025-05-01迁至百联ZX造趣场1F并改名「animate 上海五角场」；官方门店页现行地址：上海市杨浦区四平路2500号 百联ZX造趣场1F，营业10:00-22:00。坐标参考同商场已核实公开坐标31.298377,121.516038（商场/建筑精度；官方地图链接解析点31.298337,121.51596距8.6m，未单独验证铺位级）。obs-sh-010（2024-09-12大学路）属旧址历史目击，不代表现址或当前库存。官方页未提明日方舟，arknights保持unknown；与053萌购（L2，同商场）不同品牌/楼层，非重复。",
   "observations": [
     {
       "id": "obs-sh-010",
@@ -58,7 +81,7 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "称大学路有Animate。"
+      "notes": "称大学路有Animate。\n2026-12-30 复核：该目击（2024-09-12）发生于大学路旧址（官方公告旧址大学路288号）；该店已于2025-05-01迁至百联ZX造趣场1F。本条仅属旧址历史，不代表现址，不得作为现址或当前方舟库存证据。"
     }
   ],
   "boxes": []

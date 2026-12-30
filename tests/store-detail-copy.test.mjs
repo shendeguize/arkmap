@@ -95,7 +95,21 @@ test('门店详情：store-sh-006 不展示未经整理的采集备注，保留�
   assert.equal(page.data.store.address, '上海市黄浦区南京东路340-372号百联ZX创趣场');
   assert.equal(page.data.notesText, '', '含“称…/摘要称…”的采集备注不得展示');
   assert.doesNotMatch(JSON.stringify(renderedTexts(page)), /称万代魂海外首家旗舰店|摘要称L1/);
-  assert.equal(page.data.sources.length, 2, '来源保持可查');
+  assert.equal(page.data.sources.length, 5, '原有 2 条与官方 3 条来源均保持可查');
+  // 原有 2 条来源保留。
+  const sourceUrls = page.data.sources.map((s) => s.url);
+  assert.ok(sourceUrls.includes('https://www.jiemian.com/article/11984362.html'));
+  assert.ok(sourceUrls.includes('https://post.smzdm.com/zz/p/apwgd9gw/'));
+  // 官方 3 条来源完整且去重：2022 公告、2023 开业公告、魂ウェブ现行门店页；同一 URL 只出现一次。
+  const officialUrls = [
+    'https://www.bandainamcochina.cn/zh-cn/news/tamashii-nations%E6%97%A5%E6%9C%AC%E6%B5%B7%E5%A4%96%E9%A6%96%E5%AE%B6%E5%BA%97%E9%93%BA%E5%8D%B3%E5%B0%86%E4%BA%8E%E4%B8%AD%E5%9B%BD%E4%B8%8A%E6%B5%B7%E5%BC%80%E4%B8%9A%EF%BC%81/',
+    'https://www.bandainamcochina.cn/zh-cn/news/%E4%B8%87%E4%BB%A3%E9%AD%82%E6%B5%B7%E5%A4%96%E9%A6%96%E5%AE%B6%E6%97%97%E8%88%B0%E5%BA%97%E3%80%8Etamashii-nations-store-shanghai%E3%80%8F%E5%B0%86%E4%BA%8E1%E6%9C%8815%E6%97%A5%E5%BC%80%E4%B8%9A/',
+    'https://tamashiiweb.com/store/shanghai/',
+  ];
+  for (const url of officialUrls) {
+    assert.equal(sourceUrls.filter((u) => u === url).length, 1, '官方来源应完整且去重: ' + url);
+  }
+  assert.equal(new Set(sourceUrls).size, sourceUrls.length, '来源 URL 不得重复');
   assert.ok(page.data.sources.every((s) => s.url && /^\d{4}-\d{2}-\d{2}$/.test(s.accessedText)));
   assert.ok(page.data.sources.every((s) => !/主干来源|AI\s*摘要|辅助线索/.test(s.noteText || '')));
   assert.equal(page.data.levelLabel, '待核实', '不再重复“方舟相关度”前缀');

@@ -17,8 +17,8 @@
     "other"
   ],
   "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-27T18:22:09Z",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "news_article",
@@ -37,7 +37,33 @@
       "published_at": "2025-12-15",
       "accessed_at": "2026-12-26",
       "note": "什么值得买页面含 AI 摘要；仅作辅助线索，关键信息以现场/官方为准。"
+    },
+    {
+      "type": "official_site",
+      "title": "TAMASHII NATIONS日本海外首家店铺即将于中国上海开业！",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/tamashii-nations%E6%97%A5%E6%9C%AC%E6%B5%B7%E5%A4%96%E9%A6%96%E5%AE%B6%E5%BA%97%E9%93%BA%E5%8D%B3%E5%B0%86%E4%BA%8E%E4%B8%AD%E5%9B%BD%E4%B8%8A%E6%B5%B7%E5%BC%80%E4%B8%9A%EF%BC%81/",
+      "accessed_at": "2026-12-30",
+      "author": "万代南梦宫（中国）官网",
+      "published_at": "2022-11-17",
+      "note": "官方公告：TAMASHII NATIONS STORE SHANGHAI（万代魂TAMASHII NATIONS STORE 上海），地址上海市黄浦区南京东路340号百联ZX创趣场1F。"
+    },
+    {
+      "type": "official_site",
+      "title": "万代魂海外首家旗舰店『TAMASHII NATIONS STORE SHANGHAI』将于1月15日开业",
+      "url": "https://www.bandainamcochina.cn/zh-cn/news/%E4%B8%87%E4%BB%A3%E9%AD%82%E6%B5%B7%E5%A4%96%E9%A6%96%E5%AE%B6%E6%97%97%E8%88%B0%E5%BA%97%E3%80%8Etamashii-nations-store-shanghai%E3%80%8F%E5%B0%86%E4%BA%8E1%E6%9C%8815%E6%97%A5%E5%BC%80%E4%B8%9A/",
+      "accessed_at": "2026-12-30",
+      "author": "万代南梦宫（中国）官网（转BANDAI SPIRITS公告）",
+      "published_at": "2023-01-05",
+      "note": "官方公告：2023-01-15开业，含商品销售、展示及店内活动；未提及明日方舟。"
+    },
+    {
+      "type": "official_site",
+      "title": "TAMASHII NATIONS STORE SHANGHAI | 魂ネイションズのフラッグシップショップ",
+      "url": "https://tamashiiweb.com/store/shanghai/",
+      "accessed_at": "2026-12-30",
+      "author": "株式会社BANDAI SPIRITS 魂ウェブ tamashiiweb.com",
+      "note": "官方门店页现行有效：ACCESS 上海市黄浦区南京东路340号 百联ZX创趣场 1F；页面无更新日期，2026-12-30访问在线；未提及明日方舟。"
     }
   ],
-  "notes": "S1 列万代魂；S5 摘要称L1。"
+  "notes": "S1 列万代魂；S5 摘要称L1。\n2026-12-30 官方核对：TAMASHII NATIONS STORE SHANGHAI（万代魂TAMASHII NATIONS STORE 上海），官方门店页 ACCESS：上海市黄浦区南京东路340号 百联ZX创趣场1F（与基准340-372号同商场，门牌表述差异）；bandainamcochina 2022-11-17 公告及 2023-01-05 开业公告（2023-01-15开业）。官方页未提明日方舟，arknights 保持 unknown；坐标沿用百联ZX商场级GCJ-02点（precision=mall），官方无坐标。"
 }

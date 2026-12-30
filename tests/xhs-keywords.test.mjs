@@ -388,8 +388,18 @@ test('验收回归：真实商场/路名、五角场不误绑造趣场、盒号5
   const storePlan = buildPlan({ config: CONFIG, stores: STORES, store: 'AKIBA GO', max: 1 });
   assert.equal(storePlan.count, 1);
   assert.equal(storePlan.queries[0].store_id, 'store-sh-051');
-  const animate = buildPlan({ config: CONFIG, stores: STORES, store: 'Animate（大学路店）', max: 2 });
+  // 动态读取迁址后的门店名（不硬编码旧名）：全名与短名都匹配指定门店 store-sh-049。
+  const movedAnimate = STORES.find((s) => s.id === 'store-sh-049');
+  assert.ok(movedAnimate, 'store-sh-049 应存在');
+  const animate = buildPlan({ config: CONFIG, stores: STORES, store: movedAnimate.name, max: 2 });
   assert.equal(animate.queries[0].store_id, 'store-sh-049');
+  const animateShort = buildPlan({ config: CONFIG, stores: STORES, store: movedAnimate.name.replace(/（.*?）/g, ''), max: 2 });
+  assert.equal(animateShort.queries[0].store_id, 'store-sh-049');
+  const animateAll = buildPlan({ config: CONFIG, stores: STORES, store: movedAnimate.name, max: 40 });
+  assert.ok(animateAll.queries.some((q) => q.store_id === 'store-sh-049' && q.anchor === movedAnimate.mall));
+  // 旧址名称不再静默绑定到现址门店，避免把旧路边引导为当前门店。
+  const oldName = buildPlan({ config: CONFIG, stores: STORES, store: 'Animate（大学路店）', max: 2 });
+  assert.ok(oldName.queries.every((q) => q.store_id !== 'store-sh-049'));
   const amb = buildPlan({ config: CONFIG, stores: STORES, store: '三月兽', max: 2 });
   assert.equal(amb.queries[0].store_ambiguous, true);
   assert.equal(amb.queries[0].candidate_stores.length, 4);
