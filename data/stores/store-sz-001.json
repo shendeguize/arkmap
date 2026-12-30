@@ -1,0 +1,47 @@
+{
+  "id": "store-sz-001",
+  "name": "三月兽（深圳壹方城店）",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "深圳前海壹方城",
+  "floor": "B2",
+  "address": "广东省深圳市宝安区新安街道新湖路99号壹方城B2-075K-075L-075O-075P",
+  "latitude": 22.552584,
+  "longitude": 113.887153,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T06:48:00Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "Issue #11: [新增门店] 三月兽（深圳壹方城店）",
+      "url": "https://github.com/shendeguize/arkmap/issues/11",
+      "author": "shendeguize",
+      "published_at": "2026-12-30",
+      "accessed_at": "2026-12-30",
+      "note": "GitHub Issue Form 投稿；审核人 @shendeguize；payload a1dcbb4d908c"
+    },
+    {
+      "type": "official_account",
+      "title": "三月兽（深圳壹方城店） 公开来源",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "accessed_at": "2026-12-30",
+      "note": "投稿表单提供的公开来源链接，未实地核实。"
+    }
+  ],
+  "review": {
+    "source_issue": 11,
+    "reviewed_by": "shendeguize",
+    "approved_payload_hash": "a1dcbb4d908c62e2f1df7af3476ad40f994218329dd357cdc9f28af0950f4b95",
+    "published_version": null,
+    "published_at": "2026-12-30T06:48:00Z"
+  },
+  "notes": "据翻翻动漫官网线下门店目录整理，非实地探访。到店前请确认营业情况。\n由 Issue #11 投稿并由 @shendeguize 自愿确认；建议后续补充第二独立来源。"
+}
