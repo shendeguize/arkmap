@@ -1,10 +1,18 @@
 .city-card {
   border-color: #dfe6df;
-  padding: 22rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
 }
 .city-current {
-  border-color: #1e6b4c;
-  background: #f7fbf8;
+  border-color: #096D66;
+  background: #f3faf9;
+}
+.city-name {
+  color: #142C34;
+  font-size: 32rpx;
+}
+.empty-city-sub {
+  color: #984309;
 }
 .refresh-row {
   margin-top: 8rpx;

@@ -26,6 +26,16 @@
   </view>
 
   <view class="card">
+    <view class="nav-row">
+      <view class="nav-text">
+        <view class="entry-title">收藏与逛店路线</view>
+        <view class="small">按城市保存，仅存门店 ID，不上传</view>
+      </view>
+      <navigator class="btn btn-small nav-btn" url="/pages/trips/trips">打开</navigator>
+    </view>
+  </view>
+
+  <view class="card">
     <view class="more-head" bindtap="toggleMore">
       <text class="card-title">更多说明</text>
       <text class="more-label">{{showMore ? '收起' : '展开'}} <text class="more-arrow {{showMore ? 'open' : ''}}">›</text></text>
@@ -41,7 +51,7 @@
       <view class="action-row">
         <view class="action-text">
           <view class="action-title">清理本机数据</view>
-          <view class="small">会删除已选城市、搜索记录和地图缓存，不会删除公开报料。</view>
+          <view class="small">会删除已选城市、搜索记录和地图缓存，以及收藏与路线；不会删除公开报料。</view>
         </view>
         <button class="btn btn-small action-btn" bindtap="clearLocalData">清理</button>
       </view>

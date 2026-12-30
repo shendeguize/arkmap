@@ -96,7 +96,13 @@ export function createWxMock(options = {}) {
       calls.stopPullDownRefresh = (calls.stopPullDownRefresh || 0) + 1;
     },
     getSystemInfoSync() {
-      return { windowWidth: 375, windowHeight: 667, pixelRatio: 2 };
+      return { platform: 'ios', windowWidth: 375, windowHeight: 667, pixelRatio: 2 };
+    },
+    getDeviceInfo() {
+      return { platform: 'ios' };
+    },
+    getAccountInfoSync() {
+      return { miniProgram: { envVersion: 'release' } };
     },
     cloud: {
       init(opts) {

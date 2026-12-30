@@ -1,5 +1,10 @@
 const data = require('../../utils/data.js');
 const geo = require('../../utils/geo.js');
+const config = require('../../config.js');
+const national = require('../../utils/national.js');
+const recordScope = require('../../utils/record-scope.js');
+const tripsUtil = require('../../utils/trips.js');
+const previewMode = require('../../utils/preview-mode.js');
 const {
   LEVEL_LABELS,
   VERIFY_LABELS,
@@ -13,6 +18,13 @@ function dateText(value) {
   if (typeof value !== 'string') return '';
   const raw = value.trim();
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+}
+
+function safeHttpUrl(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  if (!/^https?:\/\/[^\s]+$/i.test(raw)) return '';
+  return raw;
 }
 
 function cleanNote(value) {
@@ -192,16 +204,158 @@ function sourceNoteText(value) {
   return text;
 }
 
+function mapObservation(obs, boxMap, kindLabel) {
+  const fresh = geo.freshness(obs.observed_at);
+  const kind = recordKind(obs);
+  const official = kind === 'official';
+  const title = sourceTitleText(obs.source_title);
+  const author = sourceAuthorText(obs.source_author, {
+    url: obs.source_url,
+    title: obs.source_title,
+    note: obs.notes,
+  });
+  return {
+    ...obs,
+    kind,
+    observedText: dateText(obs.observed_at) || '未知',
+    freshnessKey: fresh.key,
+    freshnessLabel: fresh.label,
+    freshnessTone: fresh.tone,
+    boxText: (obs.box_ids || [])
+      .map((id) => (boxMap[id] ? boxMap[id].box_no : id))
+      .join('、'),
+    productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
+    sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
+    source_title: recordTitleText(title, kind),
+    source_author: official && author === '用户投稿' ? '' : author,
+    source_url: safeHttpUrl(obs.source_url),
+    notesText: observationNoteText(obs.notes),
+    dateLabel: kindLabel(kind),
+  };
+}
+
+function mapSource(src) {
+  const title = sourceTitleText(src.title);
+  const author = sourceAuthorText(src.author, src);
+  const kind = recordKind({ source_type: src.type });
+  const official = kind === 'official';
+  return {
+    ...src,
+    title: recordTitleText(title, kind),
+    author: official && author === '用户投稿' && /^目击记录/.test(title) ? '' : author,
+    url: safeHttpUrl(src.url),
+    typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
+    publishedText: dateText(src.published_at) || '未知',
+    accessedText: dateText(src.accessed_at) || '未知',
+    noteText: sourceNoteText(src.note),
+  };
+}
+
+function mapBox(box) {
+  return {
+    ...box,
+    statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
+    operatorsText: (box.operators || []).join('、'),
+    operatorsNoteText: cleanNote(box.operators_note),
+    notesText: cleanNote(box.notes),
+  };
+}
+
+function mapBoxes(detail) {
+  return (detail.boxes || []).map(mapBox);
+}
+
+function observationsSummary(observations, kindDateLabel) {
+  const historicalCount = observations.filter((o) => o.freshnessKey === 'historical').length;
+  const observationsAllHistorical =
+    observations.length > 0 && historicalCount === observations.length;
+  const observationsMixed =
+    observations.length > 0 && historicalCount > 0 && historicalCount < observations.length;
+  const kinds = new Set(observations.map((o) => o.kind));
+  const kindsMixed = kinds.size > 1;
+  const observationsKind = kindsMixed || observationsMixed ? 'neutral' : (kinds.size === 1 ? [...kinds][0] : 'neutral');
+  const observationsTitle =
+    observationsKind === 'official'
+      ? (observationsAllHistorical ? '历史官方信息' : '官方信息')
+      : observationsKind === 'sighting'
+        ? (observationsAllHistorical ? '历史目击记录' : '目击记录')
+        : (observationsAllHistorical ? '历史相关记录' : '相关记录');
+  for (const item of observations) item.dateLabel = kindDateLabel(item.kind);
+  return { observationsAllHistorical, observationsMixed, observationsKind, observationsTitle };
+}
+
+function dedupeNotes(lists) {
+  const seenNotes = new Set();
+  for (const list of lists) {
+    for (const item of list) {
+      const key = item.notesText !== undefined ? 'notesText' : 'noteText';
+      const text = item[key];
+      if (!text) continue;
+      if (seenNotes.has(text)) item[key] = '';
+      else seenNotes.add(text);
+    }
+  }
+}
+
+function precisionText(detail) {
+  return detail.coordinate_precision === 'store'
+    ? '门店位置'
+    : detail.coordinate_precision === 'area'
+      ? '大致区域'
+      : '商场/建筑位置';
+}
+
+function statusText(detail) {
+  // “营业中”容易被理解为实时状态，明确限定为上次核对时的状态
+  return detail.status === 'open'
+    ? '上次核对时在营'
+    : STATUS_LABELS[detail.status] || detail.status;
+}
+
+function toTripStore(store) {
+  if (!store || typeof store !== 'object' || typeof store.id !== 'string') return null;
+  return {
+    id: store.id,
+    name: store.name || '',
+    mall: store.mall || '',
+    floor: store.floor || '',
+    address: store.address || '',
+    latitude: store.latitude,
+    longitude: store.longitude,
+  };
+}
+
+// DevTools/develop 本地预览与非上海门店直接使用离线 national 快照，不触发任何云/网络请求。
+// 无设备信息的旧 Node 模拟与上海远程链路保持原 data.js 接口兼容。
+function shouldUseNational(id) {
+  if (previewMode.isLocalPreview()) return true;
+  let cityId = '';
+  try {
+    cityId = national.cityOf(id) || '';
+  } catch (err) {
+    cityId = '';
+  }
+  return Boolean(cityId && cityId !== 'shanghai');
+}
+
 Page({
   data: {
     id: '',
     loading: true,
     error: '',
+    emptyCity: false,
+    cityName: '',
     store: null,
+    cityId: '',
     observations: [],
     observationsTitle: '相关记录',
     observationsMixed: false,
     observationsKind: 'neutral',
+    brandAnnouncements: [],
+    legacyObservations: [],
+    relocation: null,
+    relocationRecovered: false,
+    relocationInvalid: false,
     sources: [],
     boxes: [],
     levelLabel: '',
@@ -217,11 +371,53 @@ Page({
     stale: false,
     staleNotice: '',
     showAllSources: false,
+    isFavorite: false,
+    isRoute: false,
+    tripCity: '',
   },
 
   onLoad(options) {
-    this.setData({ id: (options && options.id) || '' });
+    const opts = options || {};
+    const id = opts.id || '';
+    this.setData({ id });
+    if (!id) {
+      this.handleMissingId(opts.city || '');
+      return;
+    }
     this.load();
+  },
+
+  onShow() {
+    // 每次回到页面重新读取本机存储，不覆盖其他页面（如行程页）写入的收藏/路线更新。
+    if (this._tripStores && this._tripCity) {
+      this.createTrips(this._tripCity, this._tripStores);
+      this.refreshTripState();
+    }
+  },
+
+  handleMissingId(cityOption) {
+    let emptyCity = false;
+    let cityName = '';
+    if (cityOption) {
+      try {
+        const pkg = national.city(cityOption);
+        cityName = (pkg.cityPkg && pkg.cityPkg.city_name) || '';
+        emptyCity = (pkg.cityPkg.stores || []).length === 0;
+      } catch (err) {
+        emptyCity = false;
+      }
+    }
+    if (emptyCity) {
+      this.setData({
+        loading: false,
+        emptyCity: true,
+        cityName,
+        error: '该城市暂未收录门店，可切换其他城市查看',
+        showAllSources: false,
+      });
+      return;
+    }
+    this.setData({ loading: false, error: '缺少门店信息，请返回重试', showAllSources: false });
   },
 
   async load() {
@@ -229,143 +425,305 @@ Page({
       this.setData({ loading: false, error: '缺少门店信息，请返回重试', showAllSources: false });
       return;
     }
-    this.setData({ loading: true, error: '', showAllSources: false });
+    this.setData({ loading: true, error: '', showAllSources: false, emptyCity: false });
     const isRetry = Boolean(this._loadedOnce);
     this._loadedOnce = true;
+    const id = this.data.id;
+    const useNational = shouldUseNational(id);
     try {
-      const result = await data.getStoreDetail(this.data.id);
-      if (!result || !result.detail) {
-        this.setData({
-          loading: false,
-          error: '这家门店暂未收录，可能还在整理中',
+      let detail = null;
+      let source = 'bundled';
+      let stale = false;
+      let staleError = '';
+      let boxMap = {};
+      let manifestGeneratedAt = '';
+      let relocationRecovered = false;
+      let relocationInvalid = false;
+
+      if (useNational) {
+        let result = null;
+        try {
+          result = national.detail(id);
+        } catch (err) {
+          result = null;
+        }
+        if (!result || !result.detail) {
+          this.setData({ loading: false, error: '这家门店暂未收录，可能还在整理中' });
+          return;
+        }
+        detail = result.detail;
+        source = result.source || 'bundled';
+        stale = Boolean(result.stale);
+        try {
+          manifestGeneratedAt = national.version();
+        } catch (err) {
+          manifestGeneratedAt = '';
+        }
+        try {
+          for (const box of national.boxes()) boxMap[box.id] = box;
+        } catch (err) {
+          boxMap = {};
+        }
+      } else {
+        const result = await data.getStoreDetail(id);
+        if (!result || !result.detail) {
+          this.setData({
+            loading: false,
+            error: '这家门店暂未收录，可能还在整理中',
+          });
+          return;
+        }
+        detail = result.detail;
+        source = result.source;
+        stale = Boolean(result.stale);
+        staleError = result.error || '';
+        if (recordScope.isStaleRelocationStore(detail)) {
+          // 旧缓存/旧远程仍指向已迁址旧址：禁止用旧址导航或复制，改用现址公开数据。
+          let current = null;
+          try {
+            current = national.detail(id);
+          } catch (err) {
+            current = null;
+          }
+          if (current && current.detail && !recordScope.isStaleRelocationStore(current.detail)) {
+            detail = current.detail;
+            source = 'bundled';
+            stale = false;
+            staleError = '';
+            relocationRecovered = true;
+          } else {
+            relocationInvalid = true;
+          }
+        }
+        if (!relocationInvalid) {
+          const manifestResult = await data.getManifest();
+          const catalogResult = await data.getCatalog(manifestResult.manifest);
+          for (const box of (catalogResult.catalog && catalogResult.catalog.boxes) || []) {
+            boxMap[box.id] = box;
+          }
+          manifestGeneratedAt = (manifestResult.manifest && manifestResult.manifest.generated_at) || '';
+        }
+      }
+
+      const boxes = mapBoxes(detail);
+      const relocation = recordScope.relocation(detail);
+      const cityId = detail.city || national.cityOf(id) || getApp().globalData.city || config.defaultCity;
+      const cityPkg = (() => {
+        try {
+          return national.city(cityId).cityPkg;
+        } catch (err) {
+          return null;
+        }
+      })();
+      const cityName = detail.city_name || (cityPkg && cityPkg.city_name) || '';
+
+      let observations = [];
+      let brandAnnouncements = [];
+      let legacyObservations = [];
+      let observationsTitle = '相关记录';
+      let observationsMixed = false;
+      let observationsKind = 'neutral';
+      let levelLabel = '';
+      let verifyLabel = '';
+
+      if (useNational || relocationRecovered) {
+        const rawObs = detail.observations || [];
+        const brandRaw = rawObs.filter((obs) => recordScope.isBrandAnnouncement(obs));
+        const legacyRaw = rawObs.filter(
+          (obs) => !recordScope.isBrandAnnouncement(obs) && recordScope.isLegacyObservation(detail, obs)
+        );
+        const branchRaw = recordScope.branchObservations(detail, rawObs);
+        observations = branchRaw.map((obs) => mapObservation(obs, boxMap, (kind) =>
+          kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期'
+        ));
+        const summary = observationsSummary(observations, (kind) =>
+          kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期'
+        );
+        observationsTitle = summary.observationsTitle;
+        observationsMixed = summary.observationsMixed;
+        observationsKind = summary.observationsKind;
+        brandAnnouncements = brandRaw.map((obs) => {
+          const item = mapObservation(obs, boxMap, () => '公告日期');
+          return item;
         });
-        return;
-      }
-      const detail = result.detail;
-      const manifestResult = await data.getManifest();
-      const catalogResult = await data.getCatalog(manifestResult.manifest);
-      const boxMap = {};
-      for (const box of (catalogResult.catalog && catalogResult.catalog.boxes) || []) {
-        boxMap[box.id] = box;
-      }
-      const boxes = (detail.boxes || []).map((box) => ({
-        ...box,
-        statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
-        operatorsText: (box.operators || []).join('、'),
-        operatorsNoteText: cleanNote(box.operators_note),
-        notesText: cleanNote(box.notes),
-      }));
-      const observations = (detail.observations || []).map((obs) => {
-        const fresh = geo.freshness(obs.observed_at);
-        const kind = recordKind(obs);
-        const official = kind === 'official';
-        const title = sourceTitleText(obs.source_title);
-        const author = sourceAuthorText(obs.source_author, {
-          url: obs.source_url,
-          title: obs.source_title,
-          note: obs.notes,
+        legacyObservations = legacyRaw.map((obs) => {
+          const item = mapObservation(obs, boxMap, () => '旧址目击日期');
+          return item;
         });
-        return {
-          ...obs,
-          kind,
-          observedText: dateText(obs.observed_at) || '未知',
-          freshnessKey: fresh.key,
-          freshnessLabel: fresh.label,
-          freshnessTone: fresh.tone,
-          boxText: (obs.box_ids || [])
-            .map((id) => (boxMap[id] ? boxMap[id].box_no : id))
-            .join('、'),
-          productText: (obs.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-          sourceTypeLabel: SOURCE_TYPE_LABELS[obs.source_type] || obs.source_type,
-          source_title: recordTitleText(title, kind),
-          source_author: official && author === '用户投稿' ? '' : author,
-          notesText: observationNoteText(obs.notes),
-        };
-      });
-      const sources = (detail.sources || []).map((src) => {
-        const title = sourceTitleText(src.title);
-        const author = sourceAuthorText(src.author, src);
-        const kind = recordKind({ source_type: src.type });
-        const official = kind === 'official';
-        return {
-          ...src,
-          title: recordTitleText(title, kind),
-          author: official && author === '用户投稿' && /^目击记录/.test(title) ? '' : author,
-          typeLabel: SOURCE_TYPE_LABELS[src.type] || src.type,
-          publishedText: dateText(src.published_at) || '未知',
-          accessedText: dateText(src.accessed_at) || '未知',
-          noteText: sourceNoteText(src.note),
-        };
-      });
-      const seenNotes = new Set();
-      const historicalCount = observations.filter((o) => o.freshnessKey === 'historical').length;
-      const observationsAllHistorical =
-        observations.length > 0 && historicalCount === observations.length;
-      const observationsMixed =
-        observations.length > 0 && historicalCount > 0 && historicalCount < observations.length;
-      const kinds = new Set(observations.map((o) => o.kind));
-      const kindsMixed = kinds.size > 1;
-      const observationsKind = kindsMixed || observationsMixed ? 'neutral' : (kinds.size === 1 ? [...kinds][0] : 'neutral');
-      const observationsTitle =
-        observationsKind === 'official'
-          ? (observationsAllHistorical ? '历史官方信息' : '官方信息')
-          : observationsKind === 'sighting'
-            ? (observationsAllHistorical ? '历史目击记录' : '目击记录')
-            : (observationsAllHistorical ? '历史相关记录' : '相关记录');
-      const kindDateLabel = (kind) =>
-        kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期';
-      // 各条日期按自身来源类型；混合标题/数量保持中性
-      for (const item of observations) item.dateLabel = kindDateLabel(item.kind);
-      for (const item of [...observations, ...boxes, ...sources]) {
-        const key = item.notesText !== undefined ? 'notesText' : 'noteText';
-        const text = item[key];
-        if (!text) continue;
-        if (seenNotes.has(text)) item[key] = '';
-        else seenNotes.add(text);
+        const rawLevelLabel = LEVEL_LABELS[detail.arknights_level] || '';
+        levelLabel = rawLevelLabel === '方舟相关度待核实' || !rawLevelLabel ? '方舟待核实' : rawLevelLabel;
+        const rawVerify = VERIFY_LABELS[detail.verification] || detail.verification;
+        verifyLabel = rawVerify === '已核实' ? '门店已核实' : rawVerify;
+      } else {
+        observations = (detail.observations || []).map((obs) => mapObservation(obs, boxMap, (kind) =>
+          kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期'
+        ));
+        const summary = observationsSummary(observations, (kind) =>
+          kind === 'official' ? '来源日期' : kind === 'sighting' ? '目击日期' : '记录日期'
+        );
+        observationsTitle = summary.observationsTitle;
+        observationsMixed = summary.observationsMixed;
+        observationsKind = summary.observationsKind;
+        const rawLevelLabel = LEVEL_LABELS[detail.arknights_level] || '';
+        levelLabel = rawLevelLabel === '方舟相关度待核实' || !rawLevelLabel ? '待核实' : rawLevelLabel;
+        verifyLabel = VERIFY_LABELS[detail.verification] || detail.verification;
       }
-      const precisionLabel =
-        detail.coordinate_precision === 'store'
-          ? '门店位置'
-          : detail.coordinate_precision === 'area'
-            ? '大致区域'
-            : '商场/建筑位置';
-      const rawLevelLabel = LEVEL_LABELS[detail.arknights_level] || '';
-      const levelLabel = rawLevelLabel === '方舟相关度待核实' || !rawLevelLabel ? '待核实' : rawLevelLabel;
-      // “营业中”容易被理解为实时状态，明确限定为上次核对时的状态
-      const statusLabel =
-        detail.status === 'open'
-          ? '上次核对时在营'
-          : STATUS_LABELS[detail.status] || detail.status;
+
+      const sources = (detail.sources || []).map(mapSource);
+      dedupeNotes([observations, brandAnnouncements, legacyObservations, boxes, sources]);
+
+      let relocationData = null;
+      if (relocation) {
+        relocationData = {
+          movedOn: relocation.movedOn,
+          fromLabel: relocation.fromLabel,
+          oldAddress: relocation.oldAddress,
+          toArea: relocation.toArea,
+          toMall: relocation.toMall,
+          toFloor: relocation.toFloor,
+          toAddress: relocation.toAddress,
+          notice: relocation.notice,
+        };
+      }
+
       this.setData({
         loading: false,
         store: detail,
+        cityId,
+        cityName,
         observations,
         observationsTitle,
         observationsMixed,
         observationsKind,
+        brandAnnouncements,
+        legacyObservations,
+        relocation: relocationData,
+        relocationRecovered,
+        relocationInvalid,
         sources,
         boxes,
         levelLabel,
-        verifyLabel: VERIFY_LABELS[detail.verification] || detail.verification,
-        statusLabel,
+        verifyLabel,
+        statusLabel: statusText(detail),
         productsText: (detail.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-        precisionLabel,
+        precisionLabel: precisionText(detail),
         notesText: storeNoteText(detail.notes),
         isAreaLocation: detail.coordinate_precision !== 'store',
-        source: result.source,
-        stale: Boolean(result.stale),
-        staleNotice: result.stale
-          ? (result.error && isRetry ? '重试未成功，当前仍为可能过期的信息' : '当前信息可能过期')
+        source,
+        stale,
+        staleNotice: stale
+          ? (staleError && isRetry ? '重试未成功，当前仍为可能过期的信息' : '当前信息可能过期')
           : '',
         verifyDateText: dateText(detail.last_verified_at) || '未知',
         updatedText:
           dateText(detail.updated_at) ||
-          dateText(manifestResult.manifest && manifestResult.manifest.generated_at) ||
+          dateText(manifestGeneratedAt) ||
           '未知',
       });
+
+      this.setupTrips(cityId, detail, useNational || relocationRecovered || relocationInvalid);
     } catch (err) {
       this.setData({ loading: false, error: '门店信息暂时无法加载，请检查网络后重试' });
     }
+  },
+
+  setupTrips(cityId, detail, preferNational) {
+    let stores = [];
+    let city = cityId;
+    if (tripsUtil.validCity(city)) {
+      try {
+        const pkg = national.city(city);
+        stores = (pkg.cityPkg.stores || []).slice();
+      } catch (err) {
+        stores = [];
+      }
+    } else {
+      city = '';
+    }
+    // 旧上海链路兼容：无设备信息的 Node 模拟中，仅以当前详情（含合成测试门店）构造收藏上下文，
+    // 避免把 national 快照里的其他门店写入/清理旧存储；本地预览/跨城则使用所属城完整 national 列表。
+    if (!preferNational) {
+      const single = toTripStore(detail);
+      stores = single ? [single] : [];
+    } else {
+      const exists = stores.some((item) => item && item.id === detail.id);
+      if (!exists) {
+        const extra = toTripStore(detail);
+        if (extra) stores = stores.concat([extra]);
+      }
+    }
+    this._tripStores = stores;
+    this._tripCity = city;
+    this.createTrips(city, stores);
+    this.refreshTripState();
+  },
+
+  createTrips(city, stores) {
+    try {
+      this.trips = tripsUtil.create({ city: city, allStores: stores, storage: wx });
+    } catch (err) {
+      this.trips = null;
+    }
+  },
+
+  refreshTripState() {
+    if (!this.trips) {
+      this.setData({ isFavorite: false, isRoute: false, tripCity: this._tripCity || '' });
+      return;
+    }
+    this.setData({
+      isFavorite: Boolean(this.trips.hasFavorite(this.data.id)),
+      isRoute: Boolean(this.trips.hasStop(this.data.id)),
+      tripCity: this._tripCity || '',
+    });
+  },
+
+  toggleFavorite() {
+    if (!this.trips) return;
+    const result = this.trips.toggleFavorite(this.data.id);
+    if (!result || !result.ok) {
+      wx.showToast({ title: (result && result.error) || '收藏失败，请稍后重试', icon: 'none' });
+      return;
+    }
+    this.setData({ isFavorite: Boolean(result.active) });
+    wx.showToast({ title: result.active ? '已收藏' : '已取消收藏', icon: 'none' });
+  },
+
+  toggleRoute() {
+    if (!this.trips) return;
+    const result = this.trips.toggleStop(this.data.id);
+    if (!result || !result.ok) {
+      wx.showToast({ title: (result && result.error) || '加入路线失败，请稍后重试', icon: 'none' });
+      return;
+    }
+    this.setData({ isRoute: Boolean(result.active) });
+    wx.showToast({ title: result.active ? '已加入路线' : '已移出路线', icon: 'none' });
+  },
+
+  openRoute() {
+    const city = this._tripCity || this.data.cityId || '';
+    if (!city) {
+      wx.showToast({ title: '暂无可查看的城市路线', icon: 'none' });
+      return;
+    }
+    wx.navigateTo({
+      url: '/pages/trips/trips?city=' + encodeURIComponent(city) + '&tab=route',
+    });
+  },
+
+  openFavorites() {
+    const city = this._tripCity || this.data.cityId || '';
+    if (!city) {
+      wx.showToast({ title: '暂无可查看的城市收藏', icon: 'none' });
+      return;
+    }
+    wx.navigateTo({
+      url: '/pages/trips/trips?city=' + encodeURIComponent(city) + '&tab=favorites',
+    });
+  },
+
+  goCities() {
+    wx.navigateTo({ url: '/pages/cities/cities' });
   },
 
   toggleSources() {
@@ -375,6 +733,10 @@ Page({
   openLocation() {
     const store = this.data.store;
     if (!store) return;
+    if (this.data.relocationInvalid) {
+      wx.showToast({ title: '旧址信息已失效，不能导航到旧址', icon: 'none' });
+      return;
+    }
     const hasLat = store.latitude !== null && store.latitude !== undefined && store.latitude !== '';
     const hasLng = store.longitude !== null && store.longitude !== undefined && store.longitude !== '';
     const latitude = Number(store.latitude);
@@ -398,6 +760,10 @@ Page({
   copyAddress() {
     const store = this.data.store;
     if (!store) return;
+    if (this.data.relocationInvalid) {
+      wx.showToast({ title: '旧址信息已失效，不能复制旧地址', icon: 'none' });
+      return;
+    }
     const address = String(store.address || '').trim();
     if (!address) {
       wx.showToast({ title: '暂无地址可复制', icon: 'none' });
@@ -415,7 +781,8 @@ Page({
   },
 
   copySource(e) {
-    const url = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.url) || '').trim();
+    const raw = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.url) || '').trim();
+    const url = safeHttpUrl(raw);
     if (!url) {
       wx.showToast({ title: '暂无来源链接可复制', icon: 'none' });
       return;
@@ -456,7 +823,7 @@ Page({
   },
 
   openBox(e) {
-    const boxNo = e.currentTarget.dataset.boxno;
+    const boxNo = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.boxno;
     if (!boxNo) return;
     try {
       wx.setStorageSync('arkmap:searchQuery', boxNo);

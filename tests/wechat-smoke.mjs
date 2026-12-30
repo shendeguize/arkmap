@@ -806,17 +806,29 @@ async function main() {
     assert.ok(sectionTexts.includes('隐私确认'), '应渲染“隐私确认”区块');
     assert.ok(!sectionTexts.includes('来源与隐私'), '不应保留旧“来源与隐私”标题');
     const submitText = normalizeText(await (await page.$('.page')).text());
+    const localOnlyEnv = submitData.localOnly === true;
     assert.equal(
       (submitText.match(/GitHub Issue/g) || []).length,
-      1,
-      'GitHub Issue 应只披露一次'
+      localOnlyEnv ? 0 : 1,
+      '正式版 GitHub Issue 应只披露一次；本地校验环境不出现公开到 GitHub Issue 的说明'
     );
     assert.ok(!submitText.includes('公开 Issue'), '不应再出现多处“公开 Issue”');
-    assert.ok(submitText.includes('投稿将公开，请勿填写个人信息。'), '顶部提示应保留');
-    assert.ok(
-      submitText.includes('会随投稿公开到 GitHub Issue（不含 OpenID 或用户身份）'),
-      '公开字段说明应明确公开到 GitHub Issue'
-    );
+    if (localOnlyEnv) {
+      assert.ok(
+        !submitText.includes('投稿将公开，请勿填写个人信息。'),
+        '本地校验环境不应出现“投稿将公开”提示'
+      );
+      assert.ok(
+        submitText.includes('本次仅本地校验，不会上传或公开'),
+        '本地校验环境公开字段说明应明确仅本地校验'
+      );
+    } else {
+      assert.ok(submitText.includes('投稿将公开，请勿填写个人信息。'), '顶部提示应保留');
+      assert.ok(
+        submitText.includes('会随投稿公开到 GitHub Issue（不含 OpenID 或用户身份）'),
+        '公开字段说明应明确公开到 GitHub Issue'
+      );
+    }
     const smalls = await page.$$('.small');
     const smallTexts = await Promise.all(smalls.map(async (el) => normalizeText(await el.text())));
     assert.ok(
@@ -829,17 +841,24 @@ async function main() {
     const privacyText = normalizeText(await privacyLabel.text());
     assert.ok(privacyText.includes('我确认以上列出的公开字段'));
     assert.ok(privacyText.includes('含门店或商场定位坐标'));
-    assert.ok(privacyText.includes('会随投稿公开'));
+    if (localOnlyEnv) {
+      assert.ok(privacyText.includes('正式版投稿时会公开'), '本地校验环境隐私说明不应承诺本次会公开');
+      assert.ok(privacyText.includes('本次为本地校验，不会上传或公开'));
+      assert.ok(!privacyText.includes('会随投稿公开'), '本地校验环境隐私说明不得矛盾');
+    } else {
+      assert.ok(privacyText.includes('会随投稿公开'));
+    }
     const buttons = await page.$$('button');
     const buttonTexts = (
       await Promise.all(buttons.map(async (b) => normalizeText(await b.text())))
     ).filter(Boolean);
     assert.ok(!buttonTexts.some((t) => t.includes('GitHub')), '不应再出现 GitHub 降级按钮');
     assert.ok(!buttonTexts.includes('提交线索'), '旧“提交线索”按钮应移除');
-    assert.ok(buttonTexts.includes('提交投稿'), '投稿按钮应为“提交投稿”');
+    const expectedSubmitLabel = localOnlyEnv ? '本地校验' : '提交投稿';
+    assert.ok(buttonTexts.includes(expectedSubmitLabel), `投稿按钮应为“${expectedSubmitLabel}”`);
     const submitButton = await page.$('.sticky-bar .btn-primary');
     assert.ok(submitButton);
-    assert.equal(normalizeText(await submitButton.text()), '提交投稿');
+    assert.equal(normalizeText(await submitButton.text()), expectedSubmitLabel);
     check(
       '投稿页渲染',
       `path=${page.path} 区块=${sectionTexts.join('/')} 公开字段=${submitData.publicFields.length} GitHub Issue 披露=1 按钮=${buttonTexts.join('|')} cloudConfigured=${submitData.cloudConfigured}`
@@ -899,8 +918,8 @@ async function main() {
     });
     try {
       const submitBtn = await page.$('.sticky-bar .btn-primary');
-      assert.ok(submitBtn, '应存在提交投稿按钮');
-      assert.equal(normalizeText(await submitBtn.text()), '提交投稿');
+      assert.ok(submitBtn, '应存在提交按钮');
+      assert.equal(normalizeText(await submitBtn.text()), localOnlyEnv ? '本地校验' : '提交投稿');
       await submitBtn.tap();
       await waitFor(
         async () => (await mp.evaluate(() => globalThis.__arkmapSmokeModals.length)) > 0,

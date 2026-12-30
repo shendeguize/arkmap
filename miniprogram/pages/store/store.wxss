@@ -124,3 +124,58 @@
 .sticky-space {
   height: 170rpx;
 }
+page {
+  background: #F8F7F2;
+  color: #142C34;
+  font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+.store-page .btn-primary {
+  background: #096D66;
+  border-color: #096D66;
+  color: #ffffff;
+}
+.store-page .notice-warn,
+.store-page .relocation-notice {
+  background: #fff6ec;
+  border-color: #f0d4b6;
+  color: #984309;
+}
+.relocation-notice {
+  display: block;
+  line-height: 1.6;
+}
+.relocation-title {
+  font-weight: 700;
+  font-size: 26rpx;
+  margin-bottom: 4rpx;
+}
+.relocation-old,
+.relocation-new {
+  margin-top: 4rpx;
+  word-break: break-all;
+}
+.trip-actions {
+  margin-top: 12rpx;
+}
+.brand-card {
+  border-color: #f0d4b6;
+}
+.brand-tag {
+  background: #fff6ec;
+  color: #984309;
+  white-space: nowrap;
+}
+.legacy-card {
+  border-color: #f0d4b6;
+}
+.store-page .card-title,
+.store-page .store-title,
+.store-page .info-val {
+  color: #142C34;
+}
+.store-page .link {
+  color: #096D66;
+}
+.store-page .sticky-bar {
+  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+}

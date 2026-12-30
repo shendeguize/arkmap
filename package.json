@@ -19,7 +19,9 @@
     "legacy:validate": "node scripts/validate-data.mjs",
     "legacy:build": "node scripts/build-datasets.mjs",
     "legacy:e2e": "node scripts/e2e-simulate.mjs",
-    "build:web": "go run ./cmd/arkmap build --web"
+    "build:web": "go run ./cmd/arkmap build --web",
+    "mini:sync": "node scripts/build-mini-national.mjs",
+    "mini:verify": "node scripts/verify-mini-local.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",

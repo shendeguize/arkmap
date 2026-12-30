@@ -42,6 +42,8 @@ jobs:
           node-version: 24
       - name: Check committed miniprogram snapshot before build
         run: node scripts/check-bundled-data.mjs
+      - name: Check miniprogram national snapshot is in sync before build
+        run: node scripts/build-mini-national.mjs --check
       - name: Build Shanghai-compatible data (WeChat / map-data)
         run: go run ./cmd/arkmap build
       - name: Build national web data (web-map-data)

@@ -1,5 +1,8 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
+const national = require('../../utils/national.js');
+const recordScope = require('../../utils/record-scope.js');
+const previewMode = require('../../utils/preview-mode.js');
 const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
@@ -16,6 +19,29 @@ const LEVEL_FILTERS = [
   { value: 'main-many', label: '主营或方舟谷较多' },
 ];
 const MAX_MARKER_LOCATIONS = 50;
+const DEFAULT_CENTER = { lat: 31.2304, lng: 121.4737 };
+const CITY_PREFIXES = [
+  '上海市',
+  '北京市',
+  '深圳市',
+  '广州市',
+  '成都市',
+  '杭州市',
+  '南京市',
+  '武汉市',
+  '重庆市',
+  '西安市',
+  '苏州市',
+  '天津市',
+  '长沙市',
+  '郑州市',
+  '青岛市',
+  '济南市',
+  '沈阳市',
+  '厦门市',
+  '福州市',
+  '昆明市',
+];
 
 function dateText(value) {
   if (typeof value !== 'string') return '';
@@ -23,11 +49,19 @@ function dateText(value) {
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
 }
 
+function levelWeight(level) {
+  return Object.prototype.hasOwnProperty.call(LEVEL_WEIGHT, level) ? LEVEL_WEIGHT[level] : 9;
+}
+
+function verifyWeight(verify) {
+  return Object.prototype.hasOwnProperty.call(VERIFY_WEIGHT, verify) ? VERIFY_WEIGHT[verify] : 9;
+}
+
 function sortStores(stores) {
   return [...stores].sort((a, b) => {
-    const lv = (LEVEL_WEIGHT[a.arknights_level] ?? 9) - (LEVEL_WEIGHT[b.arknights_level] ?? 9);
+    const lv = levelWeight(a.arknights_level) - levelWeight(b.arknights_level);
     if (lv !== 0) return lv;
-    const vv = (VERIFY_WEIGHT[a.verification] ?? 9) - (VERIFY_WEIGHT[b.verification] ?? 9);
+    const vv = verifyWeight(a.verification) - verifyWeight(b.verification);
     if (vv !== 0) return vv;
     return String(b.last_verified_at || '').localeCompare(String(a.last_verified_at || ''));
   });
@@ -72,11 +106,150 @@ function groupStoresByCoordinate(stores) {
   return groups;
 }
 
+function districtOf(store) {
+  const text = String((store && store.address) || '').trim();
+  if (!text) return '';
+  const withoutProvince = text.replace(/^[\u4e00-\u9fa5]{2,8}?(?:省|自治区)/, '');
+  let rest = withoutProvince;
+  for (let i = 0; i < CITY_PREFIXES.length; i++) {
+    const prefix = CITY_PREFIXES[i];
+    if (rest.indexOf(prefix) === 0) {
+      rest = rest.slice(prefix.length);
+      break;
+    }
+  }
+  const match = /^([\u4e00-\u9fa5]{1,6}?(?:新区|区|县))/.exec(rest);
+  return match ? match[1] : '';
+}
+
+function floorRank(floor) {
+  const text = String(floor || '').trim().toUpperCase();
+  const basement = /^B\s*(\d+)/.exec(text);
+  if (basement) return -Number(basement[1]);
+  const upper = /^L?(\d+)/.exec(text);
+  if (upper) return Number(upper[1]);
+  return 900;
+}
+
+function compareText(a, b) {
+  try {
+    return a.localeCompare(b, 'zh-Hans-CN');
+  } catch (err) {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+}
+
+function floorText(store) {
+  const raw = String((store && store.floor) || '').trim();
+  if (!raw || raw === '待确认') return '楼层待确认';
+  return raw;
+}
+
+// 商场 → 楼层导览分组；商场按名称排序，楼层按地下到地上排序，未知楼层放最后
+function buildFloorGuide(stores) {
+  const malls = [];
+  const byMall = Object.create(null);
+  for (const store of stores || []) {
+    const mall = String(store.mall || '').trim() || '商场待确认';
+    let group = byMall[mall];
+    if (!group) {
+      group = { mall, floors: [], byFloor: Object.create(null), stores: [], count: 0 };
+      byMall[mall] = group;
+      malls.push(group);
+    }
+    const floor = floorText(store);
+    let floorGroup = group.byFloor[floor];
+    if (!floorGroup) {
+      floorGroup = { floor, stores: [], count: 0 };
+      group.byFloor[floor] = floorGroup;
+      group.floors.push(floorGroup);
+    }
+    floorGroup.stores.push(store);
+    floorGroup.count = floorGroup.stores.length;
+    group.stores.push(store);
+    group.count = group.stores.length;
+  }
+  malls.sort((a, b) => compareText(a.mall, b.mall));
+  for (const group of malls) {
+    group.floors.sort((a, b) => {
+      const ra = floorRank(a.floor);
+      const rb = floorRank(b.floor);
+      if (ra !== rb) return ra - rb;
+      return compareText(a.floor, b.floor);
+    });
+  }
+  return malls;
+}
+
 function closedGroupPatch() {
   return {
     selectedGroupKey: '',
     selectedGroup: null,
     groupPanelOpen: false,
+  };
+}
+
+function closedSelectionPatch() {
+  return {
+    activeStoreId: '',
+    activeStoreName: '',
+  };
+}
+
+function findCityMeta(cities, id) {
+  for (let i = 0; i < cities.length; i++) {
+    if (cities[i] && cities[i].id === id) return cities[i];
+  }
+  return null;
+}
+
+function nationalInfo() {
+  try {
+    return previewMode.getEnvironmentInfo();
+  } catch (err) {
+    return { preview: false, known: false };
+  }
+}
+
+// DevTools/develop 预览或非上海城市：纯离线读取全国快照，不触发任何云端/HTTP 请求。
+// 无设备信息的旧 Node 模拟且当前为上海时保留原远程数据链路。
+function shouldUseNational(city) {
+  const info = nationalInfo();
+  return info.preview === true || city !== 'shanghai';
+}
+
+function boundsCenter(bounds) {
+  if (!Array.isArray(bounds) || bounds.length !== 4) return null;
+  const values = bounds.map((v) => Number(v));
+  for (let i = 0; i < values.length; i++) {
+    if (!isFinite(values[i])) return null;
+  }
+  return {
+    lat: (values[1] + values[3]) / 2,
+    lng: (values[0] + values[2]) / 2,
+  };
+}
+
+function filterUiState(state) {
+  const more = [];
+  if (state.mallFilter !== 'all') more.push(state.mallFilter);
+  if (state.districtFilter !== 'all') more.push(state.districtFilter);
+  const moreFilterCount = more.length;
+  const hasAnyFilter =
+    state.levelFilter !== 'all' ||
+    state.verifyFilter !== 'all' ||
+    moreFilterCount > 0 ||
+    Boolean(state.obsOnly);
+  return {
+    filterSummaryText: more.join(' · '),
+    moreFilterCount,
+    moreFilterStatus: moreFilterCount > 0 ? '已选 ' + moreFilterCount + ' 项' : '未选商场或区域',
+    filterToggleLabel: state.filterPanelOpen
+      ? '收起筛选'
+      : moreFilterCount > 0
+        ? '筛选 · ' + moreFilterCount
+        : '展开筛选',
+    hasAnyFilter,
   };
 }
 
@@ -91,6 +264,8 @@ Page({
     selectedGroupKey: '',
     selectedGroup: null,
     groupPanelOpen: false,
+    activeStoreId: '',
+    activeStoreName: '',
     mapCenter: { lat: 31.2304, lng: 121.4737 },
     mapScale: 12,
     loading: true,
@@ -101,11 +276,23 @@ Page({
     updatedAt: '',
     visibleCount: 0,
     totalCount: 0,
+    isEmptyCity: false,
     levelFilter: 'all',
     verifyFilter: 'all',
     mallFilter: 'all',
+    districtFilter: 'all',
+    obsOnly: false,
+    guideMode: false,
+    floorGuide: [],
     levelFilters: LEVEL_FILTERS,
     mallFilters: [{ value: 'all', label: '全部商圈' }],
+    districtFilters: [{ value: 'all', label: '全部区域' }],
+    filterPanelOpen: false,
+    filterSummaryText: '',
+    moreFilterCount: 0,
+    moreFilterStatus: '未选商场或区域',
+    filterToggleLabel: '展开筛选',
+    hasAnyFilter: false,
     skeletonItems: [1, 2, 3],
   },
 
@@ -122,63 +309,143 @@ Page({
     wx.stopPullDownRefresh();
   },
 
+  loadNationalCity(city) {
+    const cities = national.listCities();
+    let meta = findCityMeta(cities, city);
+    let resolvedCity = city;
+    if (!meta) {
+      resolvedCity = national.defaultCity();
+      meta = findCityMeta(cities, resolvedCity);
+      if (!meta) throw new Error('城市数据不存在');
+      try {
+        const app = getApp();
+        if (app && app.globalData) app.globalData.city = resolvedCity;
+      } catch (err) {
+        // ignore
+      }
+    }
+    const result = national.city(resolvedCity);
+    return { result, meta, city: resolvedCity };
+  },
+
   async load(options = {}) {
-    const city = getApp().globalData.city || config.defaultCity;
-    const cityChanged = Boolean(this.loaded && this.city && this.city !== city);
+    const app = getApp();
+    const requestedCity =
+      (app && app.globalData && app.globalData.city) || config.defaultCity;
+    let city = requestedCity;
+    const useNational = shouldUseNational(requestedCity);
+    const cityChanged = Boolean(this.loaded && this.city && this.city !== requestedCity);
     const resetFilters = Boolean(options.resetFilters || !this.loaded || cityChanged);
+    const seq = (this.loadSeq || 0) + 1;
+    this.loadSeq = seq;
     this.setData({ loading: true, error: '' });
     try {
-      const result = await data.loadCityData(city);
-      this.cityPkg = result.cityPkg;
+      let result;
+      let meta = null;
+      if (useNational) {
+        const loaded = this.loadNationalCity(requestedCity);
+        result = loaded.result;
+        meta = loaded.meta;
+        city = loaded.city;
+      } else {
+        result = await data.loadCityData(requestedCity);
+      }
+      if (seq !== this.loadSeq) return;
+      const cityPkg = result.cityPkg || {};
+      const rawStores = Array.isArray(cityPkg.stores) ? cityPkg.stores : [];
+      const observations = Array.isArray(cityPkg.observations) ? cityPkg.observations : [];
+      const observationsAvailable = Array.isArray(cityPkg.observations);
+      this.cityPkg = cityPkg;
+      this.observations = observations;
+      this.cityMeta = meta;
       this.city = city;
       this.loaded = true;
-      const baseStores = (result.cityPkg.stores || []).map((store) => ({
-        ...store,
-        levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
-        verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
-        statusLabel: STATUS_LABELS[store.status] || store.status,
-        productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
-        recordText: recordCountText(store.observation_count),
-        verifyDateText: dateText(store.last_verified_at) || '未知',
-        trusted: ['reviewed', 'published', 'corroborated'].includes(store.verification),
-      }));
+      const baseStores = rawStores.map((store) => {
+        const branch = observationsAvailable
+          ? recordScope.branchObservations(store, observations)
+          : [];
+        const branchCount = observationsAvailable
+          ? branch.length
+          : store.observation_count || 0;
+        const rel = recordScope.relocation(store);
+        return {
+          ...store,
+          levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
+          verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
+          statusLabel: STATUS_LABELS[store.status] || store.status,
+          productsText: (store.product_types || [])
+            .map((p) => PRODUCT_LABELS[p] || p)
+            .join(' / '),
+          // 全国/预览链路按分店级记录展示（排除品牌公告与旧址历史）；旧上海兼容链路保持原 observation_count 口径。
+          recordText: recordCountText(useNational ? branchCount : store.observation_count || 0),
+          branchCount,
+          hasBranchObservation: branchCount > 0,
+          isRelocated: Boolean(rel),
+          relocationNotice: rel ? rel.notice : '',
+          district: districtOf(store),
+          verifyDateText: dateText(store.last_verified_at) || '未知',
+          trusted: ['reviewed', 'published', 'corroborated'].includes(store.verification),
+        };
+      });
       this.allStores = baseStores;
       const malls = [];
+      const districts = [];
       for (const store of baseStores) {
         if (store.mall && !malls.includes(store.mall)) malls.push(store.mall);
+        if (store.district && !districts.includes(store.district)) {
+          districts.push(store.district);
+        }
       }
       const mallFilters = [
         { value: 'all', label: '全部商圈' },
         ...malls.map((mall) => ({ value: mall, label: mall })),
       ];
+      const districtFilters = [
+        { value: 'all', label: '全部区域' },
+        ...districts.map((district) => ({ value: district, label: district })),
+      ];
       const keepMall =
         !resetFilters && mallFilters.some((item) => item.value === this.data.mallFilter)
           ? this.data.mallFilter
           : 'all';
+      const keepDistrict =
+        !resetFilters &&
+        districtFilters.some((item) => item.value === this.data.districtFilter)
+          ? this.data.districtFilter
+          : 'all';
       this.setData(
         {
           city,
-          cityName: result.cityPkg.city_name || city,
+          cityName: cityPkg.city_name || (meta && meta.name) || city,
           loading: false,
           error: '',
-          source: result.source,
+          source: result.source || 'bundled',
           stale: Boolean(result.stale),
-          version: result.manifest.version,
+          version: (result.manifest && result.manifest.version) || '',
           updatedAt:
-            dateText(result.cityPkg.updated_at) ||
+            dateText(cityPkg.updated_at) ||
             dateText(result.manifest && result.manifest.generated_at) ||
             '未知',
           levelFilter: resetFilters ? 'all' : this.data.levelFilter,
           verifyFilter: resetFilters ? 'all' : this.data.verifyFilter,
           mallFilter: keepMall,
+          districtFilter: keepDistrict,
+          obsOnly: resetFilters ? false : Boolean(this.data.obsOnly),
+          guideMode: resetFilters ? false : Boolean(this.data.guideMode),
           mallFilters,
+          districtFilters,
           mapCenter: this.cityCenter(baseStores),
           mapScale: 12,
           totalCount: baseStores.length,
+          isEmptyCity: baseStores.length === 0,
+          filterPanelOpen: resetFilters ? false : Boolean(this.data.filterPanelOpen),
+          ...closedGroupPatch(),
+          ...closedSelectionPatch(),
         },
         () => this.applyFilters()
       );
     } catch (err) {
+      if (seq !== this.loadSeq) return;
       this.setData({
         loading: false,
         error: '门店信息加载失败',
@@ -187,8 +454,15 @@ Page({
   },
 
   cityCenter(stores) {
-    const list = stores && stores.length ? stores : this.cityPkg?.stores || [];
-    if (!list.length) return { lat: 31.2304, lng: 121.4737 };
+    const list =
+      stores && stores.length ? stores : (this.cityPkg && this.cityPkg.stores) || [];
+    if (!list.length) {
+      if (this.cityMeta && Array.isArray(this.cityMeta.bounds)) {
+        const center = boundsCenter(this.cityMeta.bounds);
+        if (center) return center;
+      }
+      return { lat: DEFAULT_CENTER.lat, lng: DEFAULT_CENTER.lng };
+    }
     return {
       lat: list.reduce((sum, s) => sum + s.latitude, 0) / list.length,
       lng: list.reduce((sum, s) => sum + s.longitude, 0) / list.length,
@@ -196,9 +470,12 @@ Page({
   },
 
   applyFilters() {
-    const { levelFilter, verifyFilter, mallFilter } = this.data;
+    const { levelFilter, verifyFilter, mallFilter, districtFilter, obsOnly } = this.data;
     const filtered = (this.allStores || []).filter((store) => {
       if (mallFilter !== 'all' && store.mall !== mallFilter) {
+        return false;
+      }
+      if (districtFilter !== 'all' && store.district !== districtFilter) {
         return false;
       }
       if (levelFilter === 'some-plus' && !['some', 'many', 'main'].includes(store.arknights_level)) {
@@ -208,6 +485,9 @@ Page({
         return false;
       }
       if (verifyFilter === 'verified' && !store.trusted) {
+        return false;
+      }
+      if (obsOnly && !store.hasBranchObservation) {
         return false;
       }
       return true;
@@ -242,7 +522,7 @@ Page({
           content: String(group.count),
           color: '#ffffff',
           fontSize: 11,
-          bgColor: '#1e6b4c',
+          bgColor: '#096D66',
           borderRadius: 10,
           padding: 2,
           textAlign: 'center',
@@ -253,15 +533,43 @@ Page({
       return marker;
     });
     const markerStores = markerGroups.map((group) => group.stores[0]);
+    const activeStoreId = this.data.activeStoreId;
+    let activeStoreName = this.data.activeStoreName;
+    if (activeStoreId && !sorted.some((store) => store.id === activeStoreId)) {
+      activeStoreName = '';
+    }
     this.setData({
       stores: sorted,
       markers,
       markerStores,
       markerGroups,
       ...closedGroupPatch(),
+      activeStoreId: activeStoreName ? activeStoreId : '',
+      activeStoreName,
       mapCenter,
       visibleCount: sorted.length,
+      floorGuide: buildFloorGuide(sorted),
+      ...filterUiState(this.data),
     });
+  },
+
+  toggleFilterPanel() {
+    const filterPanelOpen = !this.data.filterPanelOpen;
+    this.setData({
+      filterPanelOpen,
+      ...filterUiState({ ...this.data, filterPanelOpen }),
+    });
+  },
+
+  clearMoreFilters() {
+    this.setData(
+      {
+        mallFilter: 'all',
+        districtFilter: 'all',
+        ...closedGroupPatch(),
+      },
+      () => this.applyFilters()
+    );
   },
 
   setLevelFilter(e) {
@@ -276,16 +584,43 @@ Page({
     this.setData({ mallFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
+  setDistrictFilter(e) {
+    const value = e.currentTarget.dataset.value;
+    if (!value || value === this.data.districtFilter) return;
+    this.setData({ districtFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
+  },
+
   toggleVerifyFilter() {
     this.setData(
-      { verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified', ...closedGroupPatch() },
+      {
+        verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified',
+        ...closedGroupPatch(),
+      },
       () => this.applyFilters()
     );
   },
 
+  toggleObsOnly() {
+    this.setData(
+      { obsOnly: !this.data.obsOnly, ...closedGroupPatch() },
+      () => this.applyFilters()
+    );
+  },
+
+  toggleGuideMode() {
+    this.setData({ guideMode: !this.data.guideMode });
+  },
+
   clearFilters() {
     this.setData(
-      { levelFilter: 'all', verifyFilter: 'all', mallFilter: 'all', ...closedGroupPatch() },
+      {
+        levelFilter: 'all',
+        verifyFilter: 'all',
+        mallFilter: 'all',
+        districtFilter: 'all',
+        obsOnly: false,
+        ...closedGroupPatch(),
+      },
       () => this.applyFilters()
     );
   },
@@ -309,6 +644,11 @@ Page({
     const group = (this.data.markerGroups || [])[markerId];
     if (!group) return;
     if (group.count === 1) {
+      this.setData({
+        activeStoreId: group.stores[0].id,
+        activeStoreName: group.stores[0].name,
+        mapCenter: { lat: group.latitude, lng: group.longitude },
+      });
       this.openStoreById(group.stores[0].id);
       return;
     }
@@ -322,6 +662,7 @@ Page({
       selectedGroupKey: key,
       selectedGroup: group,
       groupPanelOpen: true,
+      mapCenter: { lat: group.latitude, lng: group.longitude },
     });
   },
 
@@ -330,12 +671,48 @@ Page({
     this.setData({ groupPanelOpen: !this.data.groupPanelOpen });
   },
 
+  clearActiveStore() {
+    this.setData({ activeStoreId: '', activeStoreName: '' });
+  },
+
+  // 列表卡片“地图定位”：选中门店并同步地图中心与所属聚合面板（不跳转详情）
+  focusStoreOnMap(e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const id = dataset.id;
+    if (!id) return;
+    const store = (this.allStores || []).find((item) => item.id === id);
+    if (!store) return;
+    const key = coordinateKey(store);
+    const group = (this.data.markerGroups || []).find((item) => item.key === key);
+    const patch = {
+      activeStoreId: store.id,
+      activeStoreName: store.name,
+      mapCenter: { lat: store.latitude, lng: store.longitude },
+      mapScale: 14,
+    };
+    if (group && group.count > 1) {
+      patch.selectedGroupKey = group.key;
+      patch.selectedGroup = group;
+      patch.groupPanelOpen = true;
+    } else {
+      patch.selectedGroupKey = '';
+      patch.selectedGroup = null;
+      patch.groupPanelOpen = false;
+    }
+    this.setData(patch);
+  },
+
   openStore(e) {
-    this.openStoreById(e.currentTarget.dataset.id);
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    this.openStoreById(dataset.id);
   },
 
   openStoreById(id) {
     if (!id) return;
+    const store = (this.allStores || []).find((item) => item.id === id);
+    if (store) {
+      this.setData({ activeStoreId: store.id, activeStoreName: store.name });
+    }
     wx.navigateTo({ url: '/pages/store/store?id=' + encodeURIComponent(id) });
   },
 
@@ -344,7 +721,40 @@ Page({
   },
 
   goSearch() {
+    // 附近页顶部入口明确包含“全国”，切到搜索 tab 时激活全国范围。
+    try {
+      wx.setStorageSync('arkmap:searchScope', 'national');
+    } catch (err) {
+      // ignore
+    }
     wx.switchTab({ url: '/pages/search/search' });
+  },
+
+  goSubmitNewStore() {
+    const city = this.data.city || config.defaultCity;
+    wx.navigateTo({
+      url: '/pages/submit/submit?type=new-store&city=' + encodeURIComponent(city),
+    });
+  },
+
+  goTrips(tab) {
+    const city = this.data.city || (getApp() && getApp().globalData && getApp().globalData.city) || config.defaultCity;
+    const safeTab = tab === 'favorites' ? 'favorites' : 'route';
+    wx.navigateTo({
+      url:
+        '/pages/trips/trips?city=' +
+        encodeURIComponent(city) +
+        '&tab=' +
+        safeTab,
+    });
+  },
+
+  goRoute() {
+    this.goTrips('route');
+  },
+
+  goFavorites() {
+    this.goTrips('favorites');
   },
 
   onShareAppMessage() {

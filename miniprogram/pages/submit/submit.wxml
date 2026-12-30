@@ -1,20 +1,38 @@
 <view class="page safe-bottom">
   <view class="card">
-    <view class="notice">投稿将公开，请勿填写个人信息。</view>
+    <view wx:if="{{isLocalPreview}}" class="notice preview-banner">本地验证，不会公开提交</view>
+    <block wx:if="{{!localOnly}}"><view class="notice">投稿将公开，请勿填写个人信息。</view></block>
+    <view wx:if="{{localOnly && !isLocalPreview}}" class="notice preview-banner">当前环境无法确认正式版，仅做本地校验，不会上传或公开任何内容。</view>
+    <view wx:if="{{isLocalPreview && !localOnly}}" class="field-hint preview-hint">当前为开发者工具或开发版环境：只做本地校验与字段摘要，不会调用云函数、生成回执或写入待发送队列。</view>
+    <view wx:if="{{localOnly}}" class="field-hint preview-hint">当前为本地校验环境：只做本地校验与字段摘要，不会调用云函数、生成回执或写入待发送队列。</view>
+    <view wx:if="{{showWebFallback}}" class="notice web-fallback">
+      <view class="web-fallback-title">当前城市请使用网页投稿</view>
+      <view class="small">小程序正式版暂只支持上海。{{cityName}}的投稿请在浏览器打开网页投稿页，自愿填写并提交；本页内容不会上传。</view>
+      <view class="row wrap web-fallback-actions">
+        <button class="btn btn-small" bindtap="copyWebSubmitUrl">复制网页投稿地址</button>
+      </view>
+      <view class="small web-fallback-url">{{webSubmitUrl}}</view>
+    </view>
 
     <view class="field-row">
       <view class="field field-half">
         <view class="field-label">城市</view>
-        <view class="picker">上海</view>
+        <picker mode="selector" range="{{cityOptions}}" range-key="label" value="{{cityIndex}}" bindchange="onCityChange" disabled="{{sessionLocked || cityLocked}}">
+          <view class="picker">{{cityName}}{{cityStoreCount > 0 ? '（' + cityStoreCount + ' 家）' : '（暂无门店）'}}</view>
+        </picker>
+        <view wx:if="{{cityLocked}}" class="field-hint">已按门店所属城市锁定，不能切换。</view>
       </view>
       <view class="field field-half">
         <view class="field-label">投稿类型</view>
-        <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange" disabled="{{sessionLocked}}">
+        <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{typeIndex}}" bindchange="onTypeChange" disabled="{{sessionLocked || emptyCity}}">
           <view class="picker">{{typeLabel}}</view>
         </picker>
         <view wx:if="{{sessionLocked}}" class="field-hint">上次投稿结果未确认，请先重试或放弃后新建。</view>
+        <view wx:if="{{emptyCity}}" class="field-hint">该城市暂无已收录门店，仅可新增门店。</view>
       </view>
     </view>
+    <view wx:if="{{emptyCity}}" class="notice empty-city">当前城市暂无已收录门店，只能提交新增门店。</view>
+    <view wx:if="{{relocationNotice}}" class="notice relocation-notice">{{relocationNotice}}</view>
 
     <block wx:if="{{form.type === 'new-store'}}">
       <view class="form-section-title">门店信息</view>
@@ -132,7 +150,8 @@
 
     <view class="form-section-title">将公开的字段</view>
     <view class="field">
-      <view class="field-hint">以下内容会随投稿公开到 GitHub Issue（不含 OpenID 或用户身份）：</view>
+      <view wx:if="{{!localOnly}}" class="field-hint">以下内容会随投稿公开到 GitHub Issue（不含 OpenID 或用户身份）：</view>
+      <view wx:if="{{localOnly}}" class="field-hint">以下为正式版投稿时会公开的字段（不含 OpenID 或用户身份）；本次仅本地校验，不会上传或公开：</view>
       <view class="small" wx:for="{{publicFields}}" wx:key="*this">• {{item}}</view>
     </view>
 
@@ -141,7 +160,12 @@
       <checkbox-group bindchange="onPrivacyChange">
         <label class="checkbox-row">
           <checkbox value="ack" checked="{{form.privacy_ack}}" color="#1e6b4c" />
-          <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号、邮箱等联系方式或个人信息</text>
+          <block wx:if="{{!localOnly}}">
+            <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）会随投稿公开，且不包含手机号、微信号、邮箱等联系方式或个人信息</text>
+          </block>
+          <block wx:if="{{localOnly}}">
+            <text>我确认以上列出的公开字段（含门店或商场定位坐标、地址、来源链接、补充说明）在正式版投稿时会公开，且不包含手机号、微信号、邮箱等联系方式或个人信息；本次为本地校验，不会上传或公开</text>
+          </block>
         </label>
       </checkbox-group>
     </view>
@@ -155,6 +179,12 @@
       </view>
     </view>
 
+    <view wx:if="{{isLocalPreview && previewValidated}}" class="card preview-result">
+      <view class="card-title">本地校验通过（不会公开提交）</view>
+      <view class="small">以下为本次填写的公开字段摘要，仅在本机展示，未发送任何数据。</view>
+      <view class="small preview-summary-line" wx:for="{{previewSummary}}" wx:key="*this">• {{item}}</view>
+    </view>
+
     <view wx:if="{{errors.length > 0}}" class="card error-card" style="margin-bottom: 16rpx;">
       <view class="card-title">还需要补充</view>
       <view class="error-list">
@@ -166,6 +196,6 @@
 
   <view class="sticky-space"></view>
   <view class="sticky-bar">
-    <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">提交投稿</button>
+    <button class="btn btn-primary" bindtap="submit" loading="{{submitting}}">{{localOnly ? '本地校验' : '提交投稿'}}</button>
   </view>
 </view>

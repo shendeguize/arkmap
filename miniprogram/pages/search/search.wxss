@@ -1,17 +1,69 @@
+.search-page button.btn {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.search-page button.btn.row-action {
+  margin-left: auto;
+}
 .search-box {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 8rpx;
 }
 .search-input {
-  flex: 1;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
 }
-.clear-btn {
-  margin-top: 8rpx;
+.search-page button.btn.clear-btn {
   flex: 0 0 auto;
+  padding: 8rpx 20rpx;
+  min-height: 56rpx;
+  font-size: 22rpx;
+}
+.scope-row {
+  margin: 8rpx 0 4rpx;
+}
+.scope-line {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.scope-label {
+  flex: 0 0 auto;
+  font-size: 24rpx;
+  color: #5d6b62;
+}
+.scope-buttons {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+.scope-btn {
+  min-height: 64rpx;
+}
+.scope-hint {
+  margin-top: 4rpx;
 }
 .mode-row {
-  margin: 16rpx 0 8rpx;
+  margin: 8rpx 0 4rpx;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+.row-action {
+  margin-left: auto;
+}
+.secondary-row {
+  margin: 0 0 8rpx;
+  flex-wrap: wrap;
+  gap: 8rpx;
 }
 .recent-row {
   margin-bottom: 16rpx;
@@ -22,13 +74,17 @@
 .recent-chips {
   margin: 0;
 }
-.retry-btn {
+.search-page button.btn.retry-btn {
   margin-top: 16rpx;
 }
 .section-title {
   font-size: 26rpx;
   color: #5d6b62;
-  margin: 8rpx 0 12rpx;
+  margin: 8rpx 0 4rpx;
+}
+.notice-line {
+  margin-bottom: 12rpx;
+  color: #5d6b62;
 }
 .store-card,
 .box-card {
@@ -39,14 +95,48 @@
 .box-meta {
   margin-top: 6rpx;
 }
+.store-title,
+.card-title {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.store-city-row {
+  margin-top: 8rpx;
+  min-height: 0;
+}
+.city-tag {
+  background: #e6f2eb;
+  color: #096D66;
+}
+.store-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10rpx;
+}
 .box-link {
   margin-top: 8rpx;
 }
 .empty-hint {
   margin-top: 10rpx;
 }
+.empty-title {
+  font-size: 28rpx;
+  color: #33423a;
+  font-weight: 600;
+}
+.empty-sub {
+  margin-top: 8rpx;
+  color: #5d6b62;
+  font-size: 24rpx;
+}
+.empty-actions {
+  justify-content: center;
+  margin-top: 12rpx;
+}
 .selected-box {
-  border-color: #1e6b4c;
+  border-color: #096D66;
   background: #f7fbf8;
 }
 .box-expanded {
@@ -69,7 +159,54 @@
 .box-store:last-child {
   border-bottom: none;
 }
+.box-city {
+  margin-top: 4rpx;
+}
+.box-store-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+}
 .store-name {
   font-size: 28rpx;
   font-weight: 600;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.card-sub {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+page {
+  background: #F8F7F2;
+  color: #142C34;
+  font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+.page {
+  background: #F8F7F2;
+  color: #142C34;
+  font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+.btn-primary {
+  background: #096D66;
+  border-color: #096D66;
+  color: #ffffff;
+}
+.notice-warn {
+  color: #984309;
+}
+.scope-hint {
+  color: #5d6b62;
+}
+.btn {
+  min-height: 64rpx;
+}
+@media (max-width: 320px) {
+  .search-page .empty-actions .btn {
+    padding: 8rpx 14rpx;
+    font-size: 22rpx;
+  }
 }

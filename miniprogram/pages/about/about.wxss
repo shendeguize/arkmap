@@ -94,3 +94,23 @@
   padding: 0;
   box-sizing: border-box;
 }
+.nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.nav-text {
+  flex: 1;
+  min-width: 0;
+}
+.nav-row .nav-btn {
+  flex: 0 0 auto;
+  margin: 0;
+  width: 120rpx;
+  height: 56rpx;
+  padding: 0;
+  box-sizing: border-box;
+  line-height: 56rpx;
+  text-align: center;
+}

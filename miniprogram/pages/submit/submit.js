@@ -1,6 +1,9 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
 const geo = require('../../utils/geo.js');
+const national = require('../../utils/national.js');
+const previewMode = require('../../utils/preview-mode.js');
+const recordScope = require('../../utils/record-scope.js');
 const session = require('../../utils/submission-session.js');
 const {
   ARKNIGHTS_LEVEL_OPTIONS,
@@ -30,6 +33,8 @@ const PRIVACY_PATTERNS = [
   },
   { label: 'URL凭据', re: /https?:\/\/[^/\s@]+@[^/\s]+/i },
   { label: '邮箱', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/ },
+  { label: '微信号', re: /(?:微信号?|wechat|weixin|vx)\s*[:：]\s*[A-Za-z][A-Za-z0-9_-]{5,20}/i },
+  { label: 'QQ号', re: /(?:qq|扣扣)\s*[:：]\s*[1-9][0-9]{4,11}/i },
 ];
 
 function privacyFindings(text) {
@@ -121,11 +126,128 @@ function payloadSignature(payload) {
   return JSON.stringify(normalized);
 }
 
+function typeOptionFor(value) {
+  for (let i = 0; i < TYPE_OPTIONS.length; i++) {
+    if (TYPE_OPTIONS[i].value === value) return TYPE_OPTIONS[i];
+  }
+  return TYPE_OPTIONS[0];
+}
+
+function optionLabel(options, value) {
+  for (let i = 0; i < options.length; i++) {
+    if (options[i].value === value) return options[i].label;
+  }
+  return value ? String(value) : '';
+}
+
+function productLabelsFor(values) {
+  const list = Array.isArray(values) ? values : [];
+  const labels = [];
+  for (let i = 0; i < list.length; i++) {
+    const label = optionLabel(PRODUCT_TYPE_OPTIONS, list[i]);
+    if (label) labels.push(label);
+  }
+  return labels.join('、');
+}
+
+function typeOptionsFor(emptyCity) {
+  if (emptyCity) return [TYPE_OPTIONS[0]];
+  return TYPE_OPTIONS;
+}
+
+function cityListSafe() {
+  try {
+    return national.listCities();
+  } catch (err) {
+    return [];
+  }
+}
+
+function cityExists(id) {
+  const list = cityListSafe();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) return true;
+  }
+  return false;
+}
+
+function buildLocalSummary(form, cityName) {
+  const f = form || {};
+  const lines = [];
+  const push = (label, value) => {
+    const text = String(value === undefined || value === null ? '' : value).trim();
+    if (text) lines.push(label + '：' + text);
+  };
+  push('城市', cityName);
+  push('投稿类型', typeOptionFor(f.type).label);
+  if (f.type === 'new-store') {
+    push('门店名称', f.name);
+    push('商场或建筑', f.mall);
+    push('楼层', f.floor);
+    push('地址', f.address);
+    push('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+    push('商品类型', productLabelsFor(f.product_types));
+    push('盒号', f.box_nos);
+  } else {
+    const storeText = f.store_id ? f.store_id + (f.name ? ' ' + f.name : '') : f.name;
+    push('关联门店', storeText);
+    if (f.type === 'update') {
+      push('商场或建筑', f.mall);
+      push('楼层', f.floor);
+      push('地址', f.address);
+      push('定位精度', optionLabel(PRECISION_OPTIONS, f.coordinate_precision));
+      if (f.latitude !== '' && f.longitude !== '') push('定位坐标', f.latitude + ', ' + f.longitude);
+      push('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+      push('商品类型', productLabelsFor(f.product_types));
+      push('盒号', f.box_nos);
+    } else if (f.type === 'observation') {
+      push('定位精度', optionLabel(PRECISION_OPTIONS, f.coordinate_precision));
+      if (f.latitude !== '' && f.longitude !== '') push('定位坐标', f.latitude + ', ' + f.longitude);
+      push('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+      push('商品类型', productLabelsFor(f.product_types));
+      push('盒号', f.box_nos);
+    } else if (f.type === 'closure') {
+      push('定位精度', optionLabel(PRECISION_OPTIONS, f.coordinate_precision));
+      if (f.latitude !== '' && f.longitude !== '') push('定位坐标', f.latitude + ', ' + f.longitude);
+      push('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+      push('商品类型', productLabelsFor(f.product_types));
+      push('盒号', f.box_nos);
+    } else if (f.type === 'move') {
+      push('新商场或建筑', f.mall);
+      push('新楼层', f.floor);
+      push('新地址', f.address);
+      push('方舟相关度', optionLabel(ARKNIGHTS_LEVEL_OPTIONS, f.arknights_level));
+      push('商品类型', productLabelsFor(f.product_types));
+      push('盒号', f.box_nos);
+    }
+  }
+  push('探访日期', f.visited_at);
+  push('公开来源链接', f.source_url);
+  push('来源类型', optionLabel(SOURCE_TYPE_OPTIONS, f.source_type));
+  push('补充说明', f.notes);
+  if (f.privacy_ack) push('隐私确认', '已勾选');
+  return lines;
+}
+
 Page({
   data: {
     typeOptions: TYPE_OPTIONS,
     typeIndex: 0,
     typeLabel: TYPE_OPTIONS[0].label,
+    cityOptions: [],
+    cityIndex: 0,
+    cityName: '上海',
+    cityLocked: false,
+    cityStoreCount: 0,
+    emptyCity: false,
+    isLocalPreview: false,
+    localOnly: false,
+    previewNotice: '本地验证，不会公开提交',
+    previewSummary: [],
+    previewValidated: false,
+    showWebFallback: false,
+    webSubmitUrl: '',
+    relocationNotice: '',
     precisionOptions: PRECISION_OPTIONS,
     precisionIndex: 0,
     precisionLabel: PRECISION_OPTIONS[0].label,
@@ -172,18 +294,83 @@ Page({
     },
   },
 
+  currentCityForLoad(options, storeId) {
+    const app = typeof getApp === 'function' ? getApp() : null;
+    const appCity = (app && app.globalData && app.globalData.city) || '';
+    const requested = options && options.city ? decodeURIComponent(String(options.city)) : '';
+    if (storeId) {
+      let storeCity = null;
+      try {
+        storeCity = national.cityOf(storeId);
+      } catch (err) {
+        storeCity = null;
+      }
+      if (storeCity) return { city: storeCity, locked: true };
+      const prefix = /^store-([a-z]{2,4})-\d{3}$/.exec(storeId);
+      if (prefix) {
+        const list = cityListSafe();
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].prefix === prefix[1]) return { city: list[i].id, locked: true };
+        }
+      }
+    }
+    if (requested && cityExists(requested)) return { city: requested, locked: false };
+    if (appCity && cityExists(appCity)) return { city: appCity, locked: false };
+    return { city: national.defaultCity(), locked: false };
+  },
+
+  cityViewFor(city) {
+    const list = cityListSafe();
+    const options = [];
+    let index = 0;
+    let name = city;
+    let count = 0;
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const label = item.name + (item.count > 0 ? '（' + item.count + ' 家）' : '（暂无门店）');
+      options.push({ id: item.id, name: item.name, count: item.count, label: label });
+      if (item.id === city) {
+        index = options.length - 1;
+        name = item.name;
+        count = item.count;
+      }
+    }
+    return { cityOptions: options, cityIndex: index, cityName: name, cityStoreCount: count, emptyCity: count === 0 };
+  },
+
+  canSendNow() {
+    try {
+      return previewMode.canSendSubmission() === true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  useNationalFor(city) {
+    return Boolean(this.data.localOnly) || city !== 'shanghai';
+  },
+
   onLoad(options) {
     const today = geo.todayString();
     const previousToday = this.data.today;
+    const isLocalPreview = previewMode.isLocalPreview();
+    const localOnly = !this.canSendNow();
+    const rawStoreId = options && options.storeId ? decodeURIComponent(options.storeId) : '';
+    const cityInfo = this.currentCityForLoad(options, rawStoreId);
+    const city = cityInfo.city;
+    const view = this.cityViewFor(city);
     const type = (options && options.type) || 'new-store';
-    const typeIndex = Math.max(0, TYPE_OPTIONS.findIndex((o) => o.value === type));
+    const typeList = typeOptionsFor(view.emptyCity);
+    let typeIndex = typeList.findIndex((o) => o.value === type);
+    if (typeIndex < 0) typeIndex = 0;
     const form = { ...this.data.form };
-    form.type = TYPE_OPTIONS[typeIndex].value;
+    form.type = typeList[typeIndex].value;
+    form.city = city;
     form.requestId = makeRequestId();
     if (!form.visited_at || form.visited_at === previousToday) form.visited_at = today;
-    if (options && options.storeId) form.store_id = decodeURIComponent(options.storeId);
+    if (rawStoreId) form.store_id = rawStoreId;
     if (options && options.storeName) form.name = decodeURIComponent(options.storeName);
-    let manualStoreName = Boolean(options && options.storeName && !options.storeId);
+    let manualStoreName = Boolean(options && options.storeName && !rawStoreId);
     this.submitRecord = null;
     this._submitSeq = 0;
     this.storeList = [];
@@ -196,7 +383,7 @@ Page({
     this._unloaded = false;
     this._hidden = false;
     session.claimActivePage(this._pageId);
-    const restored = this.currentSessionFor(form, manualStoreName, form.name);
+    const restored = localOnly ? null : this.currentSessionFor(form, manualStoreName, form.name);
     this._pendingSession = restored;
     if (restored) {
       Object.assign(form, restored.snapshot);
@@ -206,8 +393,19 @@ Page({
     this.syncPickers(form);
     this.setData(
       {
+        isLocalPreview,
+        localOnly,
+        typeOptions: typeList,
         typeIndex,
-        typeLabel: TYPE_OPTIONS[typeIndex].label,
+        typeLabel: typeList[typeIndex].label,
+        cityOptions: view.cityOptions,
+        cityIndex: view.cityIndex,
+        cityName: view.cityName,
+        cityLocked: Boolean(cityInfo.locked),
+        cityStoreCount: view.cityStoreCount,
+        emptyCity: view.emptyCity,
+        showWebFallback: !localOnly && city !== 'shanghai',
+        webSubmitUrl: (config.siteUrl || '') + '/contribute.html?city=' + encodeURIComponent(city),
         today,
         form,
         publicFields: publicFieldsFor(form.type),
@@ -232,6 +430,7 @@ Page({
       manualStoreName !== undefined ? Boolean(manualStoreName) : Boolean(this.data.manualStoreName);
     return session.makeSessionKey({
       entry: this.entry || 'submit',
+      city: f.city || '',
       storeId: f.store_id || '',
       type: f.type || 'new-store',
       manualStoreName: manual,
@@ -275,6 +474,8 @@ Page({
       source_url: '',
       notes: '',
       privacy_ack: false,
+      previewValidated: false,
+      previewSummary: [],
       requestId: makeRequestId(),
     };
     this.setData(
@@ -306,6 +507,13 @@ Page({
   },
 
   refreshPending() {
+    if (this.data.localOnly || !this.canSendNow()) {
+      this._pendingSession = null;
+      if (this.data.pendingSubmission !== null || this.data.sessionLocked !== false) {
+        this.setData({ pendingSubmission: null, sessionLocked: false });
+      }
+      return null;
+    }
     const record = this.currentSessionFor(this.data.form);
     this._pendingSession = record;
     const view = this.pendingView(record);
@@ -333,11 +541,110 @@ Page({
       }
       this.setData(patch);
     }
+    if (!this.data.localOnly && this.canSendNow()) this.syncCityFromApp();
     this.refreshPending();
     if (this.data.submitting && !this.currentSessionFor(this.data.form)) {
       this.setData({ submitting: false });
     }
     if (this.data.form && this.data.form.type !== 'new-store') this.loadStores();
+  },
+
+  syncCityFromApp() {
+    const app = typeof getApp === 'function' ? getApp() : null;
+    const appCity = (app && app.globalData && app.globalData.city) || '';
+    if (!appCity || appCity === this.data.form.city || this.data.cityLocked) return;
+    if (!cityExists(appCity)) return;
+    if (this.data.sessionLocked) return;
+    this.applyCity(appCity, false);
+  },
+
+  applyCity(cityId, persist) {
+    if (!cityExists(cityId)) return false;
+    if (persist) {
+      try {
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData) app.globalData.city = cityId;
+        if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
+          wx.setStorageSync('arkmap:currentCity', cityId);
+        }
+      } catch (err) {
+        // ignore
+      }
+    }
+    const view = this.cityViewFor(cityId);
+    const typeList = typeOptionsFor(view.emptyCity);
+    let type = this.data.form.type;
+    if (view.emptyCity && type !== 'new-store') type = 'new-store';
+    const typeIndex = Math.max(0, typeList.findIndex((o) => o.value === type));
+    const form = {
+      ...this.data.form,
+      ...blankStoreFields(),
+      city: cityId,
+      type: typeList[typeIndex].value,
+      store_id: '',
+      name: '',
+      box_nos: '',
+      latitude: '',
+      longitude: '',
+      previewValidated: false,
+      previewSummary: [],
+      requestId: makeRequestId(),
+    };
+    this._pendingSession = null;
+    this.submitRecord = null;
+    this.storeList = [];
+    this.storesLoaded = false;
+    this.storeLoading = false;
+    this.syncPickers(form);
+    this.setData(
+      {
+        cityOptions: view.cityOptions,
+        cityIndex: view.cityIndex,
+        cityName: view.cityName,
+        cityStoreCount: view.cityStoreCount,
+        emptyCity: view.emptyCity,
+        typeOptions: typeList,
+        typeIndex,
+        typeLabel: typeList[typeIndex].label,
+        publicFields: publicFieldsFor(form.type),
+        manualStoreName: false,
+        locationName: '',
+        showRenameStore: false,
+        pendingSubmission: null,
+        sessionLocked: false,
+        relocationNotice: '',
+        errors: [],
+        showWebFallback: !this.data.localOnly && cityId !== 'shanghai',
+        webSubmitUrl: (config.siteUrl || '') + '/contribute.html?city=' + encodeURIComponent(cityId),
+        form,
+      },
+      () => {
+        this.applyStoreOptions();
+        if (form.type !== 'new-store') this.loadStores();
+      }
+    );
+    return true;
+  },
+
+  onCityChange(e) {
+    if (this.syncSessionEpoch()) return;
+    if (this.data.cityLocked) {
+      wx.showModal({
+        title: '城市已按门店锁定',
+        content: '当前门店属于' + this.data.cityName + '，不能在此切换城市。',
+        showCancel: false,
+      });
+      return;
+    }
+    if (this.isSessionLocked(this.currentSessionFor(this.data.form))) {
+      this.showLockedModal();
+      this.refreshPending();
+      return;
+    }
+    const index = Number(e.detail.value);
+    const option = (this.data.cityOptions || [])[index];
+    if (!option || option.id === this.data.form.city) return;
+    this.applyCity(option.id, true);
   },
 
   onHide() {
@@ -354,12 +661,17 @@ Page({
     if (this.storesLoaded || this.storeLoading) return;
     this.storeLoading = true;
     try {
-      const app = typeof getApp === 'function' ? getApp() : null;
-      const city = (app && app.globalData && app.globalData.city) || config.defaultCity || 'shanghai';
-      const result = await data.loadCityData(city);
-      const raw = (result && result.cityPkg && result.cityPkg.stores) || [];
+      const city = this.data.form.city || national.defaultCity();
+      let raw = [];
+      if (this.useNationalFor(city)) {
+        const result = national.city(city);
+        raw = (result && result.cityPkg && result.cityPkg.stores) || [];
+      } else {
+        const result = await data.loadCityData(city);
+        raw = (result && result.cityPkg && result.cityPkg.stores) || [];
+      }
       this.storeList = raw
-        .filter((s) => s && s.id && s.name)
+        .filter((s) => s && s.id && s.name && s.status !== 'closed' && !recordScope.isStaleRelocationStore(s))
         .map((s) => ({ id: s.id, name: s.name, label: s.name }));
     } catch (err) {
       this.storeList = [];
@@ -397,12 +709,22 @@ Page({
   async prefillStore(storeId, overwrite) {
     if (this._pendingSession) return;
     try {
-      const result = await data.getStoreDetail(storeId);
-      if (!result || !result.detail) return;
-      const s = result.detail;
+      const city = this.data.form.city || national.defaultCity();
+      let detail = null;
+      if (this.useNationalFor(city)) {
+        const found = national.detail(storeId);
+        detail = found && found.detail ? found.detail : null;
+      } else {
+        const result = await data.getStoreDetail(storeId);
+        detail = result && result.detail ? result.detail : null;
+      }
+      if (!detail) return;
+      const s = detail;
       const form = { ...this.data.form };
       if (form.type === 'new-store') return;
       if (form.store_id !== storeId) return;
+      const storeCity = s.city || national.cityOf(storeId);
+      if (storeCity && form.city && storeCity !== form.city) return;
       form.name = overwrite ? s.name || form.name : form.name || s.name;
       form.mall = s.mall || '';
       form.floor = s.floor || '';
@@ -412,8 +734,10 @@ Page({
       form.coordinate_precision = s.coordinate_precision || 'mall';
       form.arknights_level = s.arknights_level || 'unknown';
       form.product_types = Array.isArray(s.product_types) ? s.product_types.slice() : [];
+      const rel = recordScope.relocation(s);
+      const relocationNotice = rel ? rel.notice : '';
       this.syncPickers(form);
-      this.setData({ form, locationName: s.name || '' }, () => {
+      this.setData({ form, locationName: s.name || '', relocationNotice }, () => {
         if (form.store_id) this.applyStoreOptions();
       });
     } catch (err) {
@@ -464,8 +788,17 @@ Page({
       this.refreshPending();
       return;
     }
+    const typeList = this.data.typeOptions || TYPE_OPTIONS;
+    if (this.data.emptyCity && Number(e.detail.value) !== 0) {
+      wx.showModal({
+        title: '当前城市暂无门店',
+        content: '该城市还没有已收录门店，只能提交新增门店。',
+        showCancel: false,
+      });
+      return;
+    }
     const index = Number(e.detail.value);
-    const option = TYPE_OPTIONS[index] || TYPE_OPTIONS[0];
+    const option = typeList[index] || typeList[0] || TYPE_OPTIONS[0];
     const prevType = this.data.form.type;
     const form = { ...this.data.form, type: option.value };
     let manualStoreName = this.data.manualStoreName;
@@ -488,6 +821,8 @@ Page({
       manualStoreName,
       locationName,
       errors: [],
+      previewValidated: false,
+      previewSummary: [],
     });
     this.refreshPending();
     if (option.value !== 'new-store') this.loadStores();
@@ -513,6 +848,9 @@ Page({
         form,
         errors: [],
         locationName: '',
+        relocationNotice: '',
+        previewValidated: false,
+        previewSummary: [],
       });
       this.refreshPending();
       return;
@@ -532,6 +870,9 @@ Page({
         form,
         errors: [],
         locationName: '',
+        relocationNotice: '',
+        previewValidated: false,
+        previewSummary: [],
       },
       () => {
         this.prefillStore(option.id, true);
@@ -547,6 +888,8 @@ Page({
       precisionIndex: index,
       precisionLabel: option.label,
       form: { ...this.data.form, coordinate_precision: option.value },
+      previewValidated: false,
+      previewSummary: [],
     });
   },
 
@@ -557,6 +900,8 @@ Page({
       arknightsIndex: index,
       arknightsLabel: option.label,
       form: { ...this.data.form, arknights_level: option.value },
+      previewValidated: false,
+      previewSummary: [],
     });
   },
 
@@ -567,11 +912,18 @@ Page({
       sourceTypeIndex: index,
       sourceTypeLabel: option.label,
       form: { ...this.data.form, source_type: option.value },
+      previewValidated: false,
+      previewSummary: [],
     });
   },
 
   onDateChange(e) {
-    this.setData({ 'form.visited_at': e.detail.value, errors: [] });
+    this.setData({
+      'form.visited_at': e.detail.value,
+      errors: [],
+      previewValidated: false,
+      previewSummary: [],
+    });
   },
 
   onProductsChange(e) {
@@ -580,12 +932,21 @@ Page({
       ...o,
       checked: values.includes(o.value),
     }));
-    this.setData({ productOptions, form: { ...this.data.form, product_types: values } });
+    this.setData({
+      productOptions,
+      form: { ...this.data.form, product_types: values },
+      previewValidated: false,
+      previewSummary: [],
+    });
   },
 
   onPrivacyChange(e) {
     const values = e.detail.value || [];
-    this.setData({ form: { ...this.data.form, privacy_ack: values.length > 0 } });
+    this.setData({
+      form: { ...this.data.form, privacy_ack: values.length > 0 },
+      previewValidated: false,
+      previewSummary: [],
+    });
   },
 
   onFieldInput(e) {
@@ -601,7 +962,12 @@ Page({
     }
     if (this.data.form.type === 'observation' && (field === 'mall' || field === 'floor')) return;
     const value = e.detail.value;
-    const patch = { ['form.' + field]: value, errors: [] };
+    const patch = {
+      ['form.' + field]: value,
+      errors: [],
+      previewValidated: false,
+      previewSummary: [],
+    };
     this.setData(patch);
   },
 
@@ -645,6 +1011,31 @@ Page({
     }
     if (findings.length > 0) {
       errors.push('内容疑似包含隐私信息（' + findings.join('、') + '），请删除后再提交');
+    }
+    if (!f.city || !cityExists(f.city)) {
+      errors.push('城市数据不存在，请重新选择城市');
+    }
+    if (this.data.emptyCity && f.type !== 'new-store') {
+      errors.push('当前城市暂无门店，只能提交新增门店');
+    }
+    if (f.store_id) {
+      let storeCity = null;
+      try {
+        storeCity = national.cityOf(f.store_id);
+      } catch (err) {
+        storeCity = null;
+      }
+      if (!storeCity) {
+        const prefix = /^store-([a-z]{2,4})-\d{3}$/.exec(f.store_id);
+        if (prefix) {
+          const list = cityListSafe();
+          for (let i = 0; i < list.length; i++) {
+            if (list[i].prefix === prefix[1]) storeCity = list[i].id;
+          }
+        }
+      }
+      if (storeCity && storeCity !== f.city) errors.push('关联门店与所选城市不一致，请重新选择门店');
+      else if (!storeCity && !f.name) errors.push('关联门店不存在，请重新选择门店');
     }
     if (!f.privacy_ack) errors.push('请勾选隐私确认');
     return errors;
@@ -721,6 +1112,10 @@ Page({
   },
 
   async retrySession(record) {
+    if (!this.canSendNow()) {
+      this.blockLocalOnly();
+      return;
+    }
     const currentPayload = this.buildPayload(this.data.form, record.requestId);
     const sameContent = payloadSignature(currentPayload) === record.signature;
     const payload = sameContent ? currentPayload : record.payload;
@@ -731,9 +1126,26 @@ Page({
     await this.sendSubmission(payload, snapshot, record, true);
   },
 
+  blockLocalOnly() {
+    if (this.data.localOnly !== true) this.setData({ localOnly: true });
+    this._pendingSession = null;
+    if (this.data.pendingSubmission !== null || this.data.sessionLocked !== false) {
+      this.setData({ pendingSubmission: null, sessionLocked: false });
+    }
+    wx.showModal({
+      title: '本地验证模式',
+      content: '当前环境无法确认正式版发送，只做本地校验，不会发送投稿，也不会生成待发送队列。',
+      showCancel: false,
+    });
+  },
+
   async retryPending() {
     if (this.data.submitting) return;
     if (this.syncSessionEpoch()) return;
+    if (this.data.localOnly || !this.canSendNow()) {
+      this.blockLocalOnly();
+      return;
+    }
     const record = this.currentSessionFor(this.data.form);
     if (!record) {
       this.setData({ pendingSubmission: null });
@@ -777,6 +1189,17 @@ Page({
   async submit() {
     if (this.data.submitting) return;
     if (this.syncSessionEpoch()) return;
+    if (this.data.localOnly || !this.canSendNow()) {
+      if (this.data.localOnly !== true) this.setData({ localOnly: true, pendingSubmission: null, sessionLocked: false });
+      const previewErrors = this.validate();
+      if (previewErrors.length > 0) {
+        this.setData({ errors: previewErrors, previewValidated: false, previewSummary: [] });
+        wx.showModal({ title: '还需要补充', content: previewErrors.join('\n'), showCancel: false });
+        return;
+      }
+      this.showLocalPreviewResult(this.data.form);
+      return;
+    }
     const pending = this.currentSessionFor(this.data.form);
     if (pending && pending.state === 'pending') {
       this._pendingSession = pending;
@@ -790,8 +1213,18 @@ Page({
     }
     const errors = this.validate();
     if (errors.length > 0) {
-      this.setData({ errors });
+      this.setData({ errors, previewValidated: false, previewSummary: [] });
       wx.showModal({ title: '还需要补充', content: errors.join('\n'), showCancel: false });
+      return;
+    }
+    const f = this.data.form;
+    if (f.city !== 'shanghai') {
+      this.setData({ errors: [], showWebFallback: true, previewValidated: false, previewSummary: [] });
+      wx.showModal({
+        title: '当前城市暂不支持小程序提交',
+        content: '小程序暂只支持上海投稿。' + this.data.cityName + '投稿请复制网页投稿地址，在浏览器中自愿填写并提交。',
+        showCancel: false,
+      });
       return;
     }
     const existing = pending;
@@ -815,7 +1248,6 @@ Page({
         return;
       }
     }
-    const f = this.data.form;
     const payload = this.buildPayload(f, f.requestId);
     const signature = payloadSignature(payload);
     const previous = this.submitRecord;
@@ -861,7 +1293,44 @@ Page({
     await this.sendSubmission(payload, snapshot, saved, false);
   },
 
+  showLocalPreviewResult(form) {
+    const summary = buildLocalSummary(form, this.data.cityName);
+    this.submitRecord = null;
+    this._pendingSession = null;
+    this.setData({
+      errors: [],
+      previewValidated: true,
+      previewSummary: summary,
+      submitting: false,
+      pendingSubmission: null,
+      sessionLocked: false,
+    });
+    wx.showModal({
+      title: '本地验证通过',
+      content: '本地验证，不会公开提交。字段摘要见页面，未发送任何内容。',
+      showCancel: false,
+    });
+  },
+
+  copyWebSubmitUrl() {
+    const url = this.data.webSubmitUrl;
+    if (!url) return;
+    wx.setClipboardData({
+      data: url,
+      success: () => {
+        wx.showToast({ title: '已复制网页投稿地址', icon: 'none' });
+      },
+      fail: () => {
+        wx.showToast({ title: '复制失败，请手动打开网页投稿', icon: 'none' });
+      },
+    });
+  },
+
   async sendSubmission(payload, snapshot, record, isRetry) {
+    if (this.data.localOnly || !this.canSendNow()) {
+      this.blockLocalOnly();
+      return;
+    }
     const seq = (this._submitSeq || 0) + 1;
     let callRejected = false;
     this._submitSeq = seq;

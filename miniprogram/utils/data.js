@@ -1,6 +1,48 @@
 const config = require('../config.js');
 const bundled = require('../data/bundled.js');
 
+// 本地预览（微信开发者工具/develop）完全走随包全国快照，不初始化云函数、
+// 不发起 wx.request，也不读取历史远程缓存；非预览保持原上海兼容链路与 bundled 兜底。
+// 预览模块缺失（例如仅拷贝 data.js 的独立夹具）时安全降级为非预览。
+function isLocalPreview() {
+  try {
+    return require('./preview-mode.js').isLocalPreview() === true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function nationalModule() {
+  try {
+    return require('./national.js');
+  } catch (e) {
+    return null;
+  }
+}
+
+function previewManifest() {
+  return {
+    manifest: nationalModule().manifest(),
+    source: 'bundled',
+    stale: false,
+  };
+}
+
+function previewCatalog() {
+  return { catalog: nationalModule().catalog(), source: 'bundled', stale: false };
+}
+
+function previewCity(cityKey) {
+  const national = nationalModule();
+  const cityId = cityKey || national.defaultCity();
+  return national.city(cityId);
+}
+
+function previewDetail(id) {
+  const national = nationalModule();
+  return national ? national.detail(id) : null;
+}
+
 const PREFIX = 'arkmap:';
 const memory = {};
 const inflight = {};
@@ -208,6 +250,7 @@ function errorText(err) {
 // 已配置云环境且基础库提供 wx.cloud.callFunction 时，优先通过云函数读取公开数据。
 // 空 dataBaseUrl 仍保持只读内置数据契约，不发起云端或 HTTP 请求。
 function cloudAvailable() {
+  if (isLocalPreview()) return false;
   return Boolean(
     config.cloudEnv &&
       config.dataCloudFunction &&
@@ -326,6 +369,7 @@ function cloudRequest(path, timeout = 8000, version) {
 
 // 统一取数：云端优先，失败（含结构校验失败）回退原 HTTPS；全部失败再由调用方走缓存/内置。
 async function fetchValidated(path, validate, invalidMessage, options = {}) {
+  if (isLocalPreview()) throw new Error('本地预览禁用网络数据请求');
   const version = options.version;
   if (!cloudUsable()) {
     if (!baseUrl()) throw new Error('数据地址未配置');
@@ -413,6 +457,7 @@ function remoteMeta(transport) {
 }
 
 async function getManifest(options = {}) {
+  if (isLocalPreview()) return previewManifest();
   return withMemory(
     'manifest:' + sourceKey(),
     async () => {
@@ -453,6 +498,7 @@ async function getManifest(options = {}) {
 }
 
 async function getCatalog(manifest, options = {}) {
+  if (isLocalPreview()) return previewCatalog();
   // 内置模式或 manifest 已回退内置数据时，直接使用内置目录，避免与远程版本混用。
   if (bundledMode() || manifest === bundled.manifest) {
     return { catalog: bundled.catalog, source: 'bundled', stale: false };
@@ -540,7 +586,13 @@ function bundledCityResult(cityKey, error) {
 }
 
 async function loadCityData(city, options = {}) {
-  const cityKey = city || config.defaultCity || 'shanghai';
+  const requested = city || config.defaultCity || 'shanghai';
+  if (isLocalPreview()) return previewCity(requested);
+  // 非上海城市只读取本地全国公开快照，不向旧上海白名单通道发起请求。
+  if (requested !== 'shanghai') {
+    return previewCity(requested);
+  }
+  const cityKey = requested;
   const manifestResult = await getManifest();
   const manifest = manifestResult.manifest;
   const cityInfo = manifest.cities && manifest.cities[cityKey];
@@ -624,6 +676,39 @@ async function loadCityData(city, options = {}) {
 
 async function getStoreDetail(id, options = {}) {
   if (!id) return null;
+  if (isLocalPreview()) {
+    const result = previewDetail(id);
+    if (!result) return null;
+    return { detail: result.detail, source: result.source, stale: result.stale };
+  }
+  // 任何非上海城市（含空城）或非上海可见门店详情只读取本地校验的全国公开包，
+  // 不请求旧上海白名单以外的路径；未知门店仍按原逻辑降级/返回 null。
+  let nationalCity = null;
+  let nationalMeta = nationalModule();
+  try {
+    nationalCity = nationalMeta ? nationalMeta.cityOf(id) : null;
+  } catch (e) {
+    // 非法 ID 继续由原校验/降级逻辑处理，不新增请求路径
+  }
+  if (nationalCity && nationalCity !== 'shanghai') {
+    const result = previewDetail(id);
+    return result ? { detail: result.detail, source: result.source, stale: result.stale } : null;
+  }
+  // 非上海前缀的未知/不可见门店不向旧上海白名单通道发起请求。
+  if (!nationalCity && nationalMeta && typeof id === 'string') {
+    const match = /^store-([a-z]+)-\d{3}$/.exec(id);
+    if (match) {
+      let nonShanghaiPrefix = false;
+      try {
+        nonShanghaiPrefix = nationalMeta.listCities().some(
+          (city) => city.id !== 'shanghai' && city.prefix === match[1]
+        );
+      } catch (e) {
+        nonShanghaiPrefix = false;
+      }
+      if (nonShanghaiPrefix) return null;
+    }
+  }
   if (bundledMode()) {
     const detail = bundled.stores && bundled.stores[id];
     return isValidStoreDetail(detail, id) ? { detail, source: 'bundled', stale: false } : null;
@@ -694,6 +779,7 @@ async function getStoreDetail(id, options = {}) {
 }
 
 function getBundledCatalog() {
+  if (isLocalPreview()) return nationalModule().catalog();
   return bundled.catalog;
 }
 

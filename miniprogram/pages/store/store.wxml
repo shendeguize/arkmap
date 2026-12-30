@@ -12,14 +12,25 @@
     </view>
   </block>
   <view wx:elif="{{error}}" class="card error-card">
-    <view class="card-title">暂时看不到这家门店</view>
+    <view class="card-title">{{emptyCity ? '这个城市暂无门店' : '暂时看不到这家门店'}}</view>
     <view class="card-sub">{{error}}</view>
-    <button class="btn btn-primary btn-small retry-btn" bindtap="load">重试</button>
+    <view class="row head-actions">
+      <button wx:if="{{!emptyCity}}" class="btn btn-primary btn-small retry-btn" bindtap="load">重试</button>
+      <button wx:if="{{emptyCity}}" class="btn btn-primary btn-small retry-btn" bindtap="goCities">选择其他城市</button>
+    </view>
   </view>
   <block wx:else>
     <view wx:if="{{stale}}" class="notice notice-warn row-between">
       <text>{{staleNotice || '当前信息可能过期'}}</text>
       <text class="link" bindtap="load">重试</text>
+    </view>
+
+    <view wx:if="{{relocation}}" class="notice notice-warn relocation-notice">
+      <view class="relocation-title">迁址提示</view>
+      <view>{{relocation.notice}}</view>
+      <view class="small relocation-old">旧址：{{relocation.fromLabel}}（{{relocation.oldAddress}}）</view>
+      <view class="small relocation-new">现址：{{relocation.toArea}} · {{relocation.toMall}} {{relocation.toFloor}}（{{relocation.toAddress}}）</view>
+      <view wx:if="{{relocationRecovered}}" class="small">已改用现址公开数据，旧址记录不再用于导航。</view>
     </view>
 
     <view class="card store-head">
@@ -39,6 +50,14 @@
         <button class="btn btn-small head-btn" bindtap="copyAddress">复制地址</button>
         <button class="btn btn-small head-btn" open-type="share">分享门店</button>
       </view>
+      <view class="row head-actions trip-actions">
+        <button class="btn btn-small head-btn {{isFavorite ? 'btn-primary' : ''}}" bindtap="toggleFavorite">{{isFavorite ? '已收藏' : '收藏门店'}}</button>
+        <button class="btn btn-small head-btn {{isRoute ? 'btn-primary' : ''}}" bindtap="toggleRoute">{{isRoute ? '已加入路线' : '加入路线'}}</button>
+      </view>
+      <view class="row head-actions trip-actions">
+        <button class="btn btn-small btn-ghost head-btn" bindtap="openRoute">查看路线</button>
+        <button class="btn btn-small btn-ghost head-btn" bindtap="openFavorites">查看收藏</button>
+      </view>
       <view class="small head-meta">
         最近核对 {{verifyDateText}} · {{sources.length}} 条来源 · {{observations.length}} 条记录
       </view>
@@ -50,6 +69,42 @@
       <view class="info-row"><text class="info-key">商品类型</text><text class="info-val">{{productsText || '待核实'}}</text></view>
       <view class="info-row"><text class="info-key">门店状态</text><text class="info-val">{{statusLabel}}</text></view>
       <view class="field-hint">状态非实时，到店前请先确认</view>
+    </view>
+
+    <view wx:if="{{legacyObservations.length > 0}}" class="card legacy-card">
+      <view class="card-title">旧址历史目击（仅限旧址）</view>
+      <view class="card-sub">以下记录发生在迁址前的旧址，仅限旧址历史参考，不代表现址情况。</view>
+      <view wx:for="{{legacyObservations}}" wx:key="id" class="obs-item">
+        <view class="row-between">
+          <view class="tag tag-warn">旧址历史</view>
+          <view class="small">{{item.dateLabel}} {{item.observedText}}</view>
+        </view>
+        <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
+        <view wx:if="{{item.source_title}}" class="small obs-source">{{item.source_title}}{{item.source_author ? ' · ' + item.source_author : ''}}</view>
+        <view wx:if="{{item.notesText}}" class="small obs-note">{{item.notesText}}</view>
+        <view class="row wrap obs-foot">
+          <view class="tag">{{item.sourceTypeLabel}}</view>
+          <button wx:if="{{item.source_url}}" class="btn btn-ghost btn-small" data-url="{{item.source_url}}" bindtap="copySource">复制来源链接</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{brandAnnouncements.length > 0}}" class="card brand-card">
+      <view class="card-title">品牌公告（未证实本店到货）</view>
+      <view class="card-sub">品牌级公告仅说明品牌行动，未证实本店到货，不计入分店目击。</view>
+      <view wx:for="{{brandAnnouncements}}" wx:key="id" class="obs-item brand-item">
+        <view class="row-between">
+          <view class="tag brand-tag">品牌公告 · 未证实本店到货</view>
+          <view class="small">{{item.dateLabel}} {{item.observedText}}</view>
+        </view>
+        <view class="obs-text">{{item.productText}}{{item.boxText ? ' · 盒号 ' + item.boxText : ''}}</view>
+        <view wx:if="{{item.source_title}}" class="small obs-source">{{item.source_title}}{{item.source_author ? ' · ' + item.source_author : ''}}</view>
+        <view wx:if="{{item.notesText}}" class="small obs-note">{{item.notesText}}</view>
+        <view class="row wrap obs-foot">
+          <view class="tag">{{item.sourceTypeLabel}}</view>
+          <button wx:if="{{item.source_url}}" class="btn btn-ghost btn-small" data-url="{{item.source_url}}" bindtap="copySource">复制来源链接</button>
+        </view>
+      </view>
     </view>
 
     <view class="card">
@@ -70,7 +125,7 @@
         <view wx:if="{{item.notesText}}" class="small obs-note">{{item.notesText}}</view>
         <view class="row wrap obs-foot">
           <view class="tag">{{item.sourceTypeLabel}}</view>
-          <button class="btn btn-ghost btn-small" data-url="{{item.source_url}}" bindtap="copySource">复制来源链接</button>
+          <button wx:if="{{item.source_url}}" class="btn btn-ghost btn-small" data-url="{{item.source_url}}" bindtap="copySource">复制来源链接</button>
         </view>
       </view>
     </view>
@@ -107,7 +162,7 @@
             {{item.author || '作者未知'}} · 发布日期 {{item.publishedText}} · 核验日期 {{item.accessedText}} · {{item.typeLabel}}
           </view>
           <view wx:if="{{item.noteText}}" class="small source-note">{{item.noteText}}</view>
-          <button class="btn btn-ghost btn-small source-btn" data-url="{{item.url}}" bindtap="copySource">复制来源链接</button>
+          <button wx:if="{{item.url}}" class="btn btn-ghost btn-small source-btn" data-url="{{item.url}}" bindtap="copySource">复制来源链接</button>
         </view>
       </block>
       <view wx:if="{{sources.length > 2}}" class="link fold-link" bindtap="toggleSources">

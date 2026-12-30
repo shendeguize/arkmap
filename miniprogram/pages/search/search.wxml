@@ -1,15 +1,40 @@
-<view class="page safe-bottom">
+<view class="page safe-bottom search-page">
   <view class="search-box">
     <input
       class="input search-input"
       value="{{query}}"
-      placeholder="{{mode === 'box' ? '搜索盒号、系列或干员' : '搜索门店、商场或地址'}}"
+      placeholder="{{mode === 'box' ? '搜索盒号、系列或干员' : '搜索门店、商品名或地址'}}"
       confirm-type="search"
       bindinput="onInput"
       bindconfirm="onConfirm"
     />
     <button wx:if="{{query}}" class="btn btn-ghost btn-small clear-btn" bindtap="clearQuery">清除</button>
   </view>
+
+  <view class="scope-row">
+    <view class="scope-line">
+      <view class="scope-label">搜索范围</view>
+      <view class="row scope-buttons">
+        <button
+          class="btn btn-small scope-btn {{scope === 'city' ? 'btn-primary' : ''}}"
+          data-scope="city"
+          bindtap="switchScope"
+        >本城（{{cityName}}）</button>
+        <button
+          class="btn btn-small scope-btn {{scope === 'national' ? 'btn-primary' : ''}}"
+          data-scope="national"
+          bindtap="switchScope"
+        >全国</button>
+      </view>
+    </view>
+    <view wx:if="{{scope === 'national'}}" class="small scope-hint">
+      全国结果会标注所在城市；点开门店不会改动当前城市。
+    </view>
+    <view wx:elif="{{cityName}}" class="small scope-hint">
+      当前城市：{{cityName}} · 可切换城市或范围
+    </view>
+  </view>
+
   <view class="row mode-row">
     <button
       class="btn btn-small {{mode === 'store' ? 'btn-primary' : ''}}"
@@ -21,6 +46,12 @@
       data-mode="box"
       bindtap="switchMode"
     >搜盒号</button>
+    <button class="btn btn-small btn-ghost row-action" bindtap="goCities">切换城市</button>
+  </view>
+
+  <view class="row secondary-row">
+    <button class="btn btn-small btn-ghost" data-tab="favorites" bindtap="openTrips">我的收藏</button>
+    <button class="btn btn-small btn-ghost" data-tab="route" bindtap="openTrips">逛店路线</button>
   </view>
 
   <view wx:if="{{!query && recentSearches.length > 0}}" class="recent-row">
@@ -58,13 +89,19 @@
     </view>
 
     <block wx:if="{{mode === 'store'}}">
-      <view class="section-title">{{stores.length}} 家门店</view>
+      <view class="section-title">{{storesTitle}}</view>
+      <view class="small notice-line">{{storeNotice}}</view>
       <view wx:if="{{stores.length === 0}}" class="empty">
-        <view>没有匹配的门店，换个关键词试试</view>
+        <view class="empty-title">{{storeEmpty.title}}</view>
+        <view wx:if="{{storeEmpty.sub}}" class="empty-sub">{{storeEmpty.sub}}</view>
         <view class="chip-row recent-chips empty-hint">
           <view class="chip" data-query="百联ZX" bindtap="useRecent">百联ZX</view>
           <view class="chip" data-query="三月兽" bindtap="useRecent">三月兽</view>
           <view class="chip" data-query="通行证" bindtap="useRecent">通行证</view>
+        </view>
+        <view class="row empty-actions">
+          <button wx:if="{{storeEmpty.kind === 'city-empty'}}" class="btn btn-small btn-primary" bindtap="goSubmitNewStore">新增门店线索</button>
+          <button class="btn btn-small btn-ghost" data-tab="route" bindtap="openTrips">查看路线</button>
         </view>
       </view>
       <view
@@ -75,22 +112,38 @@
         bindtap="openStore"
       >
         <view class="row-between">
-          <view class="card-title">{{item.name}}</view>
+          <view class="card-title store-title">{{item.name}}</view>
           <view class="tag tag-good">{{item.levelLabel}}</view>
+        </view>
+        <view class="row store-city-row">
+          <view wx:if="{{scope === 'national' && item.cityText}}" class="tag city-tag">{{item.cityText}}</view>
         </view>
         <view class="card-sub">{{item.locationText}}</view>
         <view class="small store-meta">{{item.observationText}}</view>
+        <view class="store-actions">
+          <button
+            class="btn btn-ghost btn-small"
+            data-id="{{item.id}}"
+            data-name="{{item.name}}"
+            catchtap="submitObservation"
+          >去目击投稿</button>
+        </view>
       </view>
     </block>
 
     <block wx:else>
-      <view class="section-title">{{boxes.length}} 个盒号</view>
+      <view class="section-title">{{boxesTitle}}</view>
+      <view class="small notice-line">{{boxScopeNotice}}</view>
       <view wx:if="{{boxes.length === 0}}" class="empty">
-        <view>没有匹配的盒号或干员，换个关键词试试</view>
+        <view class="empty-title">{{boxEmpty.title}}</view>
+        <view wx:if="{{boxEmpty.sub}}" class="empty-sub">{{boxEmpty.sub}}</view>
         <view class="chip-row recent-chips empty-hint">
           <view class="chip" data-query="52.0" bindtap="useRecent">52.0</view>
           <view class="chip" data-query="通行认证" bindtap="useRecent">通行认证</view>
           <view class="chip" data-query="拉普兰德" bindtap="useRecent">拉普兰德</view>
+        </view>
+        <view class="row empty-actions">
+          <button class="btn btn-small btn-ghost" bindtap="clearQuery">查看全部盒号</button>
         </view>
       </view>
       <view
@@ -115,6 +168,7 @@
           <view wx:if="{{boxStores.length === 0}}" class="small selected-empty">
             暂时没有门店记录过这个盒号
           </view>
+          <view wx:if="{{selectedBoxEmptyNote}}" class="small selected-empty">{{selectedBoxEmptyNote}}</view>
           <view
             wx:for="{{boxStores}}"
             wx:key="id"
@@ -126,8 +180,17 @@
               <view class="store-name">{{item.name}}</view>
               <view class="tag tag-good">{{item.levelLabel}}</view>
             </view>
+            <view wx:if="{{scope === 'national' && item.cityText}}" class="small box-city">城市：{{item.cityText}}</view>
             <view class="small">
               {{item.locationText}} · {{item.observationText}}
+            </view>
+            <view class="box-store-actions">
+              <button
+                class="btn btn-ghost btn-small"
+                data-id="{{item.id}}"
+                data-name="{{item.name}}"
+                catchtap="submitObservation"
+              >去目击投稿</button>
             </view>
           </view>
           <view class="box-actions">

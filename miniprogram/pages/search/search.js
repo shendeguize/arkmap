@@ -1,6 +1,8 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
-const search = require('../../utils/search.js');
+const national = require('../../utils/national.js');
+const recordScope = require('../../utils/record-scope.js');
+const previewMode = require('../../utils/preview-mode.js');
 const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
@@ -27,9 +29,16 @@ function cleanNote(value) {
     .trim();
 }
 
-function withDates(store) {
+function withDates(store, cityNameMap, fallbackCityName) {
+  const cityName =
+    store.city_name ||
+    (cityNameMap && cityNameMap[store.city]) ||
+    fallbackCityName ||
+    '';
   return {
     ...store,
+    cityName,
+    cityText: cityName,
     levelLabel: LEVEL_LABELS[store.arknights_level] || '方舟相关度待核实',
     verifyLabel: VERIFY_LABELS[store.verification] || store.verification,
     productsText: (store.product_types || []).map((p) => PRODUCT_LABELS[p] || p).join(' / '),
@@ -40,6 +49,79 @@ function withDates(store) {
   };
 }
 
+function withBox(box) {
+  return {
+    ...box,
+    statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
+    operatorsText: (box.operators || []).join('、'),
+    operatorsNoteText: cleanNote(box.operators_note),
+    notesText: cleanNote(box.notes),
+  };
+}
+
+// 统计真实分店记录条数：品牌公告、仅限旧址的历史目击不计入分店目击。
+function branchRecordText(store, observations) {
+  const list = Array.isArray(observations) ? observations : [];
+  const branch = recordScope.branchObservations(store, list).length;
+  const declared = Number(store.observation_count) || 0;
+  if (branch === declared) return '';
+  if (branch === 0) return '分店记录：暂无（品牌公告或旧址历史记录不计入分店目击）';
+  return '分店记录：' + branch + ' 条（品牌公告或旧址历史记录不计入分店目击）';
+}
+
+function withBranchMeta(store, observations) {
+  return { ...store, branchMetaText: branchRecordText(store, observations) };
+}
+
+function currentCity() {
+  let app = null;
+  try {
+    app = getApp();
+  } catch (err) {
+    app = null;
+  }
+  const city = app && app.globalData && app.globalData.city;
+  return city || config.defaultCity || 'shanghai';
+}
+
+// 读取离线全国快照：不发起任何网络或云函数调用。
+function readNationalData() {
+  const cities = national.listCities();
+  const nameMap = {};
+  for (const city of cities) nameMap[city.id] = city.name;
+  const stores = national.allStores().map((store) => withDates(store, nameMap, ''));
+  const boxes = national.boxes().map(withBox);
+  const observations = [];
+  for (const city of cities) {
+    try {
+      const result = national.city(city.id);
+      const list = result && result.cityPkg && result.cityPkg.observations;
+      if (Array.isArray(list)) observations.push(...list);
+    } catch (err) {
+      // 单城读取失败不阻断其他离线城市
+    }
+  }
+  return {
+    cities,
+    nameMap,
+    stores,
+    boxes,
+    observations,
+    version: national.version(),
+  };
+}
+
+// 判断盒号意图查询是否还带有其他筛选词（如 54.0 怪奇、52.0 不存在系列）。
+function hasExtraBoxCondition(query) {
+  let rest = String(query || '').trim();
+  rest = rest.replace(/^\s*盒号(?:\s*[:：]\s*|\s*)(?=[0-9０-９])/, '');
+  rest = rest.replace(/box-?pass-?\d{1,3}/gi, ' ');
+  rest = rest.replace(/第?\s*\d{1,3}\s*(?:\.\d+)?\s*(?:弹|期|卷)?/g, ' ');
+  rest = rest.replace(/通行认证|通行证/g, ' ');
+  rest = rest.replace(/[，,、；;:：（）()\[\]【】「」\s]+/g, '');
+  return rest.length > 0;
+}
+
 Page({
   data: {
     loading: true,
@@ -48,40 +130,97 @@ Page({
     recentSearches: [],
     skeletonItems: [1, 2, 3],
     mode: 'store',
+    scope: 'city',
     allStores: [],
     allBoxes: [],
+    nationalStores: [],
+    nationalBoxes: [],
     stores: [],
     boxes: [],
+    storesTitle: '',
+    boxesTitle: '',
+    storeNotice: '门店记录不代表实时库存，到店前请先确认。',
+    boxScopeNotice: '本城全部门店 · 记录不代表实时库存，到店前请先确认。',
+    storeEmpty: { kind: 'none', title: '', sub: '' },
+    boxEmpty: { kind: 'none', title: '', sub: '' },
     selectedBox: null,
     boxStores: [],
+    selectedBoxEmptyNote: '',
     city: config.defaultCity,
+    cityName: '',
     version: '',
     updatedAt: '',
     source: 'bundled',
     stale: false,
   },
 
-  onLoad() {
+  onLoad(options) {
     this.loadRecent();
+    const opts = options || {};
+    const routeQuery = opts.query || opts.q || opts.box || opts.box_no;
+    if (routeQuery) {
+      this.setData({
+        query: String(routeQuery),
+        mode: opts.query || opts.q ? 'store' : 'box',
+      });
+    }
+    const hintedScope = this.consumeScopeHint();
+    if (hintedScope) this.setData({ scope: hintedScope });
     this.load();
   },
 
   onShow() {
     this.loadRecent();
-    const city = getApp().globalData.city || config.defaultCity;
+    const hintedScope = this.consumeScopeHint();
+    if (hintedScope && hintedScope !== this.data.scope) {
+      this.setData(
+        {
+          scope: hintedScope,
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        () => {
+          if (this.loaded) this.runSearch();
+        }
+      );
+    }
+    const city = currentCity();
     if (this.loaded && city !== this.city) {
-      this.setData({ selectedBox: null, boxStores: [] });
+      this.setData({ selectedBox: null, boxStores: [], selectedBoxEmptyNote: '' });
       this.load();
     }
     try {
       const q = wx.getStorageSync('arkmap:searchQuery');
       if (q) {
         wx.removeStorageSync('arkmap:searchQuery');
-        this.setData({ query: q, mode: 'box', selectedBox: null, boxStores: [] });
-        if (this.loaded) this.runSearch();
+        this.setData(
+          {
+            query: q,
+            mode: 'box',
+            selectedBox: null,
+            boxStores: [],
+            selectedBoxEmptyNote: '',
+          },
+          () => {
+            if (this.loaded) this.runSearch();
+          }
+        );
       }
     } catch (err) {
       // ignore
+    }
+  },
+
+  // 读取并清除其他页面写入的范围提示（例如附近页“搜索门店、盒号或全国”入口应激活全国）。
+  consumeScopeHint() {
+    try {
+      const hint = wx.getStorageSync('arkmap:searchScope');
+      if (!hint) return '';
+      wx.removeStorageSync('arkmap:searchScope');
+      return hint === 'national' || hint === 'city' ? hint : '';
+    } catch (err) {
+      return '';
     }
   },
 
@@ -109,27 +248,52 @@ Page({
   async load() {
     this.setData({ loading: true, error: '' });
     try {
-      const city = getApp().globalData.city || config.defaultCity;
-      const result = await data.loadCityData(city);
+      const city = currentCity();
+      let nationalData = null;
+      try {
+        nationalData = readNationalData();
+      } catch (err) {
+        nationalData = { cities: [], nameMap: {}, stores: [], boxes: [], observations: [], version: '' };
+      }
+      const preview = previewMode.isLocalPreview(wx);
+      let result;
+      // DevTools/develop 与非上海一律离线使用全国快照；上海正式/普通模拟保留原远程数据链路。
+      if (city === 'shanghai' && !preview) {
+        result = await data.loadCityData(city);
+      } else {
+        result = national.city(city);
+      }
+      const cityName =
+        (result.cityPkg && result.cityPkg.city_name) ||
+        nationalData.nameMap[city] ||
+        city;
+      const allStores = ((result.cityPkg && result.cityPkg.stores) || []).map((store) =>
+        withDates(store, nationalData.nameMap, cityName)
+      );
+      const allBoxes = ((result.catalog && result.catalog.boxes) || []).map(withBox);
       this.cityPkg = result.cityPkg;
-      const allStores = (result.cityPkg.stores || []).map(withDates);
-      const allBoxes = ((result.catalog && result.catalog.boxes) || []).map((box) => ({
-        ...box,
-        statusLabel: BOX_STATUS_LABELS[box.status] || box.status,
-        operatorsText: (box.operators || []).join('、'),
-        operatorsNoteText: cleanNote(box.operators_note),
-        notesText: cleanNote(box.notes),
-      }));
+      this.cityObservations =
+        result.cityPkg && Array.isArray(result.cityPkg.observations)
+          ? result.cityPkg.observations
+          : [];
+      this.nationalData = nationalData;
       this.loaded = true;
       this.setData(
         {
           loading: false,
+          error: '',
           allStores,
           allBoxes,
+          nationalStores: nationalData.stores,
+          nationalBoxes: nationalData.boxes,
           city,
-          version: result.manifest.version,
+          cityName,
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+          version: (result.manifest && result.manifest.version) || nationalData.version || '',
           updatedAt:
-            dateText(result.cityPkg.updated_at) ||
+            dateText(result.cityPkg && result.cityPkg.updated_at) ||
             dateText(result.manifest && result.manifest.generated_at) ||
             '未知',
           source: result.source,
@@ -142,26 +306,134 @@ Page({
     }
   },
 
+  scopeDataset() {
+    if (this.data.scope === 'national') {
+      const fallback = this.nationalData || { stores: [], boxes: [], observations: [] };
+      return {
+        stores: this.data.nationalStores && this.data.nationalStores.length
+          ? this.data.nationalStores
+          : fallback.stores || [],
+        boxes: this.data.nationalBoxes && this.data.nationalBoxes.length
+          ? this.data.nationalBoxes
+          : fallback.boxes || [],
+        observations: fallback.observations || [],
+      };
+    }
+    return {
+      stores: this.data.allStores || [],
+      boxes: this.data.allBoxes || [],
+      observations: this.cityObservations || [],
+    };
+  },
+
+  storeEmptyState(query, scope, boxes, storeCount) {
+    const q = String(query || '').trim();
+    if (!q) {
+      if (scope === 'city' && Number(storeCount) === 0) {
+        return {
+          kind: 'city-empty',
+          title: '当前城市（' + (this.data.cityName || this.data.city) + '）暂无收录门店',
+          sub: '可切换到全国范围搜索，或通过投稿补充门店线索。',
+        };
+      }
+      return { kind: 'none', title: '暂无门店', sub: '换个关键词试试' };
+    }
+    if (recordScope.isBoxQuery(q)) {
+      const matched = recordScope.searchBoxes(boxes, q);
+      if (matched.length > 0) {
+        return {
+          kind: 'box-no-record',
+          title: '已收录该盒号，暂无分店记录',
+          sub:
+            '“' + q + '”在盒号目录中已收录；' + (scope === 'national' ? '全国' : '本城') +
+            '范围内暂无分店记录。盒号记录不代表实时库存，到店前请先确认。',
+        };
+      }
+      if (hasExtraBoxCondition(q)) {
+        return {
+          kind: 'box-combo-empty',
+          title: '未找到同时满足这些条件的已收录盒号',
+          sub: '可缩短关键词重试，或切换到盒号模式查看完整目录。',
+        };
+      }
+      return {
+        kind: 'box-unknown',
+        title: '盒号目录暂无此号',
+        sub: '当前已验证目录未收录“' + q + '”；可清空搜索查看全部盒号，或改用门店关键词搜索。',
+      };
+    }
+    return { kind: 'store-empty', title: '没有匹配的门店', sub: '换个关键词试试' };
+  },
+
+  boxEmptyState(query) {
+    const q = String(query || '').trim();
+    if (!q) return { kind: 'none', title: '', sub: '' };
+    if (recordScope.isBoxQuery(q)) {
+      if (hasExtraBoxCondition(q)) {
+        return {
+          kind: 'box-combo-empty',
+          title: '未找到同时满足这些条件的已收录盒号',
+          sub: '可缩短关键词重试，或清空搜索查看全部盒号。',
+        };
+      }
+      return {
+        kind: 'box-unknown',
+        title: '盒号目录暂无此号',
+        sub: '当前已验证目录未收录“' + q + '”；可改为盒号数字或商品名搜索。',
+      };
+    }
+    return { kind: 'box-empty', title: '没有匹配的盒号或干员', sub: '换个关键词试试' };
+  },
+
   runSearch() {
-    const query = this.data.query;
+    const query = this.data.query || '';
+    const scope = this.data.scope;
+    const dataset = this.scopeDataset();
     if (this.data.mode === 'box') {
-      const boxes = search.searchBoxes(this.data.allBoxes, query);
+      const boxes = recordScope.searchBoxes(dataset.boxes, query);
       const selectedStillVisible =
         this.data.selectedBox &&
         boxes.some((box) => box.id === this.data.selectedBox.id);
       this.setData({
         boxes,
+        boxesTitle: boxes.length + ' 个盒号',
+        boxScopeNotice:
+          (scope === 'national' ? '全国门店' : '本城全部门店') +
+          ' · 记录不代表实时库存，到店前请先确认。',
+        boxEmpty: this.boxEmptyState(query),
         selectedBox: selectedStillVisible ? this.data.selectedBox : null,
         boxStores: selectedStillVisible ? this.data.boxStores : [],
+        selectedBoxEmptyNote: selectedStillVisible ? this.data.selectedBoxEmptyNote : '',
       });
     } else {
-      const stores = search.searchStores(this.data.allStores, query);
-      this.setData({ stores });
+      const stores = recordScope
+        .searchStores(dataset.stores, dataset.boxes, dataset.observations, query)
+        .map((store) => withBranchMeta(store, dataset.observations));
+      this.setData({
+        stores,
+        storesTitle:
+          stores.length + ' 家门店 · ' + (scope === 'national' ? '全国' : this.data.cityName),
+        storeNotice: '门店记录不代表实时库存，到店前请先确认。',
+        storeEmpty: this.storeEmptyState(
+          query,
+          scope,
+          dataset.boxes,
+          dataset.stores.length
+        ),
+      });
     }
   },
 
   onInput(e) {
-    this.setData({ query: e.detail.value || '', selectedBox: null, boxStores: [] }, () => this.runSearch());
+    this.setData(
+      {
+        query: e.detail.value || '',
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      },
+      () => this.runSearch()
+    );
   },
 
   onConfirm(e) {
@@ -172,6 +444,7 @@ Page({
     if (query !== this.data.query) {
       patch.selectedBox = null;
       patch.boxStores = [];
+      patch.selectedBoxEmptyNote = '';
     }
     this.setData(patch, () => this.runSearch());
   },
@@ -179,7 +452,15 @@ Page({
   useRecent(e) {
     const q = e.currentTarget.dataset.query;
     if (!q) return;
-    this.setData({ query: q, selectedBox: null, boxStores: [] }, () => this.runSearch());
+    this.setData(
+      {
+        query: q,
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      },
+      () => this.runSearch()
+    );
   },
 
   clearRecent() {
@@ -192,33 +473,120 @@ Page({
   },
 
   clearQuery() {
-    this.setData({ query: '', selectedBox: null, boxStores: [] }, () => this.runSearch());
+    this.setData(
+      {
+        query: '',
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      },
+      () => this.runSearch()
+    );
   },
 
   switchMode(e) {
     const mode = e.currentTarget.dataset.mode;
     if (!mode || mode === this.data.mode) return;
-    this.setData({ mode, selectedBox: null, boxStores: [] }, () => this.runSearch());
+    this.setData(
+      {
+        mode,
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      },
+      () => this.runSearch()
+    );
+  },
+
+  switchScope(e) {
+    const scope = e.currentTarget.dataset.scope;
+    if (!scope || (scope !== 'city' && scope !== 'national') || scope === this.data.scope) return;
+    if (scope === 'national' && (!this.nationalData || !this.data.nationalStores.length)) {
+      try {
+        const loaded = readNationalData();
+        this.nationalData = loaded;
+        this.setData({ nationalStores: loaded.stores, nationalBoxes: loaded.boxes });
+      } catch (err) {
+        // ignore
+      }
+    }
+    this.setData(
+      {
+        scope,
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      },
+      () => this.runSearch()
+    );
   },
 
   selectBox(e) {
     const id = e.currentTarget.dataset.id;
-    const box = this.data.allBoxes.find((b) => b.id === id);
+    const dataset = this.scopeDataset();
+    let box = dataset.boxes.find((b) => b.id === id);
+    if (!box) box = (this.data.allBoxes || []).find((b) => b.id === id);
+    if (!box) box = (this.data.nationalBoxes || []).find((b) => b.id === id);
     if (!box) return;
     this.saveRecent(this.data.query);
-    const boxStores = search
-      .storesForBox(this.cityPkg, box.id)
-      .map(withDates);
-    this.setData({ selectedBox: box, boxStores });
+    // 复用受控检索：品牌公告与旧址历史目击不会派生为分店盒号记录。
+    const boxStores = recordScope
+      .searchStores(dataset.stores, dataset.boxes, dataset.observations, box.box_no || box.id)
+      .map((store) => withBranchMeta(store, dataset.observations));
+    const scope = this.data.scope;
+    this.setData({
+      selectedBox: box,
+      boxStores,
+      selectedBoxEmptyNote:
+        boxStores.length === 0
+          ? (scope === 'national' ? '全国' : '当前城市') +
+            '暂无该盒号的分店记录；盒号记录不代表实时库存，到店前请先确认。'
+          : '',
+    });
   },
 
   clearSelectedBox() {
-    this.setData({ selectedBox: null, boxStores: [] });
+    this.setData({ selectedBox: null, boxStores: [], selectedBoxEmptyNote: '' });
   },
 
   openStore(e) {
     const id = e.currentTarget.dataset.id;
     this.saveRecent(this.data.query);
+    // 仅为按 id 进入详情，不修改全局城市或当前城市存储。
     if (id) wx.navigateTo({ url: '/pages/store/store?id=' + encodeURIComponent(id) });
+  },
+
+  submitObservation(e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const id = dataset.id;
+    if (!id) return;
+    let name = dataset.name || '';
+    if (!name) {
+      const found = this.scopeDataset().stores.find((store) => store.id === id);
+      if (found) name = found.name || '';
+    }
+    let url = '/pages/submit/submit?type=observation&storeId=' + encodeURIComponent(id);
+    if (name) url += '&storeName=' + encodeURIComponent(name);
+    wx.navigateTo({ url });
+  },
+
+  goCities() {
+    wx.navigateTo({ url: '/pages/cities/cities' });
+  },
+
+  goSubmitNewStore() {
+    const city = this.data.city || currentCity();
+    wx.navigateTo({
+      url: '/pages/submit/submit?type=new-store&city=' + encodeURIComponent(city),
+    });
+  },
+
+  openTrips(e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const tab = dataset.tab === 'favorites' ? 'favorites' : 'route';
+    const city = this.data.city || currentCity();
+    wx.navigateTo({
+      url: '/pages/trips/trips?city=' + encodeURIComponent(city) + '&tab=' + tab,
+    });
   },
 });

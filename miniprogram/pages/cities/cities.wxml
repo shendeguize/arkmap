@@ -25,10 +25,11 @@
       bindtap="chooseCity"
     >
       <view class="row-between">
-        <view class="card-title">{{item.name}}</view>
+        <view class="card-title city-name">{{item.name}}</view>
         <view wx:if="{{item.isCurrent}}" class="tag tag-good">当前</view>
       </view>
-      <view class="card-sub">{{item.storeCount}} 家门店 · 更新于 {{item.updatedAt}}</view>
+      <view wx:if="{{item.storeCount > 0}}" class="card-sub">{{item.storeCount}} 家门店 · 更新于 {{item.updatedAt}}</view>
+      <view wx:else class="card-sub empty-city-sub">暂无已收录门店</view>
     </view>
 
     <view class="refresh-row">

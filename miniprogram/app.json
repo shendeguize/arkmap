@@ -6,18 +6,19 @@
     "pages/search/search",
     "pages/submit/submit",
     "pages/sources/sources",
-    "pages/about/about"
+    "pages/about/about",
+    "pages/trips/trips"
   ],
   "window": {
     "navigationBarTitleText": "arkmap",
-    "navigationBarBackgroundColor": "#1e6b4c",
+    "navigationBarBackgroundColor": "#096D66",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#f6f7f4",
+    "backgroundColor": "#F8F7F2",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
     "color": "#5d6b62",
-    "selectedColor": "#1e6b4c",
+    "selectedColor": "#096D66",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [

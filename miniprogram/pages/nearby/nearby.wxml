@@ -5,8 +5,12 @@
       <text class="city-arrow">切换</text>
     </view>
     <view class="search-entry card-press" bindtap="goSearch">
-      <text>搜索门店或盒号</text>
+      <text>搜索门店、盒号或全国</text>
     </view>
+  </view>
+  <view class="quick-bar">
+    <view class="quick-btn card-press" bindtap="goRoute">逛店路线</view>
+    <view class="quick-btn card-press" bindtap="goFavorites">我的收藏</view>
   </view>
 
   <block wx:if="{{loading}}">
@@ -26,6 +30,20 @@
       <text>当前门店信息可能过期</text>
       <text class="link" bindtap="load">重试</text>
     </view>
+
+    <view wx:if="{{activeStoreName}}" class="notice active-banner row-between">
+      <text class="active-name">已选门店：{{activeStoreName}}</text>
+      <text class="link active-clear" bindtap="clearActiveStore">取消</text>
+    </view>
+
+    <view class="list-head row-between">
+      <view class="list-count">
+        <text class="list-count-num">{{visibleCount}}</text>
+        <text class="list-count-unit"> 家门店</text>
+        <text wx:if="{{visibleCount !== totalCount}}" class="list-count-total"> · 共 {{totalCount}} 家</text>
+      </view>
+    </view>
+    <view class="small risk-note">以上记录非实时库存，到店前请先确认</view>
 
     <view class="map-shell" wx:if="{{markers.length > 0}}">
       <map
@@ -72,52 +90,133 @@
           data-value="verified"
           bindtap="toggleVerifyFilter"
         >多来源或已核实</view>
-      </view>
-      <view wx:if="{{mallFilters.length > 1}}" class="chip-row">
         <view
-          wx:for="{{mallFilters}}"
-          wx:key="value"
-          class="chip {{mallFilter === item.value ? 'chip-active' : ''}}"
-          data-value="{{item.value}}"
-          bindtap="setMallFilter"
-        >{{item.label}}</view>
+          class="chip {{obsOnly ? 'chip-active' : ''}}"
+          bindtap="toggleObsOnly"
+        >仅看有分店目击</view>
+        <view
+          class="chip {{guideMode ? 'chip-active' : ''}}"
+          bindtap="toggleGuideMode"
+        >{{guideMode ? '普通列表' : '商场楼层导览'}}</view>
       </view>
-      <view wx:if="{{levelFilter !== 'all' || mallFilter !== 'all' || verifyFilter !== 'all'}}" class="small">
-        <text class="link" bindtap="clearFilters">清除筛选</text>
+      <view class="filter-summary row-between">
+        <view class="filter-summary-text">
+          <block wx:if="{{filterSummaryText}}">
+            <text class="filter-summary-label">已选：</text>
+            <text class="filter-summary-value">{{filterSummaryText}}</text>
+          </block>
+          <text wx:else class="small filter-summary-hint">商场、区域等更多筛选</text>
+        </view>
+        <view class="filter-actions">
+          <view class="filter-btn card-press {{filterPanelOpen ? 'filter-btn-active' : ''}}" bindtap="toggleFilterPanel">{{filterToggleLabel}}</view>
+          <view wx:if="{{hasAnyFilter}}" class="filter-btn filter-reset card-press" bindtap="clearFilters">重置</view>
+        </view>
+      </view>
+      <view wx:if="{{filterPanelOpen}}" class="filter-panel card">
+        <view class="filter-section">
+          <view class="filter-section-head row-between">
+            <text class="filter-section-title">商场商圈</text>
+            <text wx:if="{{mallFilter !== 'all'}}" class="link filter-section-reset" bindtap="setMallFilter" data-value="all">清除商场</text>
+          </view>
+          <view wx:if="{{mallFilters.length > 1}}" class="chip-row filter-chip-row">
+            <view
+              wx:for="{{mallFilters}}"
+              wx:key="value"
+              class="chip {{mallFilter === item.value ? 'chip-active' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="setMallFilter"
+            >{{item.label}}</view>
+          </view>
+          <text wx:else class="small">当前城市暂无商场分类</text>
+        </view>
+        <view class="filter-section">
+          <view class="filter-section-head row-between">
+            <text class="filter-section-title">所在区域</text>
+            <text wx:if="{{districtFilter !== 'all'}}" class="link filter-section-reset" bindtap="setDistrictFilter" data-value="all">清除区域</text>
+          </view>
+          <view wx:if="{{districtFilters.length > 1}}" class="chip-row filter-chip-row">
+            <view
+              wx:for="{{districtFilters}}"
+              wx:key="value"
+              class="chip {{districtFilter === item.value ? 'chip-active' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="setDistrictFilter"
+            >{{item.label}}</view>
+          </view>
+          <text wx:else class="small">当前城市暂无区域分类</text>
+        </view>
+        <view class="filter-panel-foot row-between">
+          <text class="small">{{moreFilterStatus}}</text>
+          <view class="filter-btn filter-clear card-press" bindtap="clearMoreFilters">清空商场与区域</view>
+        </view>
       </view>
     </view>
-
-    <view class="list-head">
-      <text>{{visibleCount}} 家门店</text>
-    </view>
-    <view class="small risk-note">以上记录非实时库存，到店前请先确认</view>
 
     <view wx:if="{{stores.length === 0}}" class="empty">
-      <view wx:if="{{totalCount === 0}}">当前城市暂无门店</view>
+      <view wx:if="{{totalCount === 0}}" class="empty-city">
+        <view class="empty-title">当前城市暂无门店</view>
+        <view class="small">{{cityName}}暂无已收录门店，可以先切换到其他城市，或提交新增门店线索</view>
+        <button class="btn btn-primary btn-small" style="margin-top: 16rpx;" bindtap="goSubmitNewStore">新增门店线索</button>
+        <button class="btn btn-small" style="margin-top: 12rpx;" bindtap="goCities">切换城市</button>
+      </view>
       <block wx:else>
         <view>没有符合当前筛选的门店</view>
         <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
       </block>
     </view>
 
-    <view
-      wx:for="{{stores}}"
-      wx:key="id"
-      class="card store-card card-press"
-      data-id="{{item.id}}"
-      bindtap="openStore"
-    >
-      <view class="row-top">
-        <view class="card-title">{{item.name}}</view>
+    <block wx:if="{{guideMode && stores.length > 0}}">
+      <view wx:for="{{floorGuide}}" wx:key="mall" class="card guide-group">
+        <view class="row-between guide-mall-head">
+          <text class="card-title">{{item.mall}}</text>
+          <text class="small">{{item.count}} 家</text>
+        </view>
+        <view wx:for="{{item.floors}}" wx:key="floor" wx:for-item="floorGroup" class="guide-floor">
+          <view class="guide-floor-title">{{floorGroup.floor}}</view>
+          <view
+            wx:for="{{floorGroup.stores}}"
+            wx:key="id"
+            wx:for-item="store"
+            class="guide-store-row card-press"
+            data-id="{{store.id}}"
+            bindtap="openStore"
+          >
+            <text class="guide-store-name">{{store.name}}</text>
+            <view class="row wrap">
+              <view class="tag tag-good">{{store.levelLabel}}</view>
+              <view wx:if="{{store.status && store.status !== 'open'}}" class="tag tag-warn">{{store.statusLabel}}</view>
+            </view>
+          </view>
+        </view>
       </view>
-      <view class="row wrap" style="margin-top: 10rpx;">
-        <view class="tag tag-good">{{item.levelLabel}}</view>
-        <view wx:if="{{item.status && item.status !== 'open'}}" class="tag tag-warn">{{item.statusLabel}}</view>
+    </block>
+
+    <block wx:if="{{!guideMode}}">
+      <view
+        wx:for="{{stores}}"
+        wx:key="id"
+        class="card store-card card-press {{activeStoreId === item.id ? 'store-active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="openStore"
+      >
+        <view class="row-top">
+          <view class="card-title">{{item.name}}</view>
+          <view wx:if="{{activeStoreId === item.id}}" class="tag tag-good">已选</view>
+        </view>
+        <view class="row wrap" style="margin-top: 10rpx;">
+          <view class="tag tag-good">{{item.levelLabel}}</view>
+          <view wx:if="{{item.status && item.status !== 'open'}}" class="tag tag-warn">{{item.statusLabel}}</view>
+          <view wx:if="{{item.isRelocated}}" class="tag tag-warn">已迁址</view>
+        </view>
+        <view class="card-sub">{{item.mall ? item.mall + (item.floor ? ' · ' + item.floor : '') : item.address}}</view>
+        <view wx:if="{{item.relocationNotice}}" class="small relocation-note">{{item.relocationNotice}}</view>
+        <view class="store-foot row-between">
+          <view wx:if="{{item.observation_count || item.productsText}}" class="small">
+            {{item.observation_count ? item.recordText : item.productsText}}
+          </view>
+          <view class="small link map-jump" data-id="{{item.id}}" catchtap="focusStoreOnMap">地图定位</view>
+        </view>
       </view>
-      <view class="card-sub">{{item.mall ? item.mall + (item.floor ? ' · ' + item.floor : '') : item.address}}</view>
-      <view wx:if="{{item.observation_count || item.productsText}}" class="small" style="margin-top: 6rpx;">
-        {{item.observation_count ? item.recordText : item.productsText}}
-      </view>
-    </view>
+    </block>
   </block>
 </view>

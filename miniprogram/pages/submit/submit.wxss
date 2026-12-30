@@ -1,3 +1,35 @@
+
+page {
+  background: #F8F7F2;
+  color: #142C34;
+  font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+.page {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+}
+.card {
+  width: 100%;
+  box-sizing: border-box;
+}
+.btn-primary {
+  background: #096D66;
+  border-color: #096D66;
+  color: #ffffff;
+}
+.notice {
+  background: #F8F7F2;
+  border-color: #dfe6df;
+  color: #142C34;
+}
+.field-label {
+  color: #142C34;
+}
+.field-hint {
+  color: #142C34;
+}
 .field {
   margin-bottom: 22rpx;
 }
@@ -22,4 +54,54 @@
 .field-half {
   flex: 1;
   min-width: 0;
+}
+
+.preview-banner {
+  background: #096D66;
+  border-color: #096D66;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 28rpx;
+}
+.preview-hint {
+  color: #142C34;
+  margin-bottom: 16rpx;
+}
+.web-fallback {
+  background: #F8F7F2;
+  border-color: #984309;
+  color: #142C34;
+}
+.web-fallback-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #984309;
+  margin-bottom: 4rpx;
+}
+.web-fallback-actions {
+  margin-top: 12rpx;
+}
+.web-fallback-url {
+  margin-top: 8rpx;
+  color: #142C34;
+  word-break: break-all;
+}
+.empty-city {
+  background: #F8F7F2;
+  border-color: #dfe6df;
+  color: #142C34;
+}
+.relocation-notice {
+  background: #F8F7F2;
+  border-color: #984309;
+  color: #984309;
+}
+.preview-result {
+  background: #F8F7F2;
+  border-color: #096D66;
+  color: #142C34;
+}
+.preview-summary-line {
+  color: #142C34;
+  margin-top: 4rpx;
 }

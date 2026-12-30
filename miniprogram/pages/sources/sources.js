@@ -1,6 +1,7 @@
 const config = require('../../config.js');
 const data = require('../../utils/data.js');
 const geo = require('../../utils/geo.js');
+const scope = require('../../utils/record-scope.js');
 
 function dateText(value) {
   if (typeof value !== 'string') return '';
@@ -16,6 +17,7 @@ Page({
     updatedAt: '',
     storeCount: 0,
     observationCount: 0,
+    branchObservationCount: 0,
     stale: false,
     showMore: false,
     freshness: { recent: 0, recentIntel: 0, confirmBeforeVisit: 0, historical: 0 },
@@ -43,6 +45,11 @@ Page({
       this.loaded = true;
       const stores = result.cityPkg.stores || [];
       const observations = result.cityPkg.observations || [];
+      // 分店级记录：排除品牌公告与迁址前旧目击，不能把品牌/旧址记录算作本店记录。
+      let branchObservationCount = 0;
+      for (const store of stores) {
+        branchObservationCount += scope.branchObservations(store, observations).length;
+      }
       const freshness = { recent: 0, recentIntel: 0, confirmBeforeVisit: 0, historical: 0 };
       for (const obs of observations) {
         const key = geo.freshness(obs.observed_at).key;
@@ -56,12 +63,14 @@ Page({
         const p = store.coordinate_precision || 'mall';
         if (precision[p] !== undefined) precision[p]++;
       }
+      const cityName = result.cityPkg.city_name || (result.manifest && result.manifest.cities && result.manifest.cities[city] && result.manifest.cities[city].name) || '';
       this.setData({
         loading: false,
-        cityName: result.cityPkg.city_name || '上海',
+        cityName,
         updatedAt: dateText(result.cityPkg.updated_at) || dateText(result.manifest.generated_at) || '未知',
         storeCount: stores.length,
         observationCount: observations.length,
+        branchObservationCount,
         stale: Boolean(result.stale),
         freshness,
         precision,

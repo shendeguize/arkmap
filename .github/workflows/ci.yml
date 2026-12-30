@@ -16,6 +16,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "data/**"
+      - "miniprogram/**"
       - "miniprogram/data/**"
       - "review/**"
       - ".github/workflows/**"
@@ -37,6 +38,8 @@ jobs:
           go-version-file: go.mod
       - run: npm ci
       - run: npm run check:bundled
+      - name: Check miniprogram national snapshot is in sync
+        run: node scripts/build-mini-national.mjs --check
       - run: npm run validate
       - run: npm test
       - run: npm run e2e

@@ -60,6 +60,7 @@
           <view class="fresh-item"><view class="fresh-num">{{freshness.historical}}</view><view class="small">超过 30 天</view></view>
         </view>
         <view class="info-row"><text class="info-key">{{cityName}}收录</text><text class="info-val">{{storeCount}} 家门店 · {{observationCount}} 条记录</text></view>
+        <view class="info-row"><text class="info-key">分店级记录</text><text class="info-val">{{branchObservationCount}} 条（已排除品牌公告与旧址记录）</text></view>
         <view class="small">门店位置用于地图标记和导航。</view>
         <view class="divider"></view>
         <view class="small">发现错误或需撤下，请在 GitHub Issues 反馈。</view>

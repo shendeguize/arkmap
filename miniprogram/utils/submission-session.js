@@ -89,8 +89,14 @@ function removeKey(key) {
   currentScope().sessions.delete(key);
 }
 
-function makeSessionKey({ entry, storeId, type, manualStoreName, storeName } = {}) {
-  const base = [entry || 'submit', storeId || '', type || ''].join('|');
+function makeSessionKey({ entry, storeId, type, city, manualStoreName, storeName } = {}) {
+  // 兼容历史上海 pending 会话：旧版本 key 不含 city（submit||storeId|type），
+  // 上海继续沿用旧格式，避免升级后无法恢复旧待确认记录而重复建单；
+  // 其他城市才追加 city 前缀隔离。
+  const cityPart = city && city !== 'shanghai' ? city : '';
+  const base = cityPart
+    ? [entry || 'submit', cityPart, storeId || '', type || ''].join('|')
+    : [entry || 'submit', storeId || '', type || ''].join('|');
   if (!storeId && type && type !== 'new-store' && manualStoreName) {
     return base + '|m:' + String(storeName || '').trim();
   }
