@@ -1,0 +1,59 @@
+{
+  "id": "store-bj-016",
+  "name": "KOTOBUKIYA公式旗艦店-北京WEIBO IN店",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "微博IN跨次元引力场（微博IN钻石中心）",
+  "floor": "1F（1013，塑唐玩具内）",
+  "address": "北京市朝阳区朝阳公园内微博IN跨次元引力场1F 1013（塑唐玩具内）",
+  "latitude": 39.9468514,
+  "longitude": 116.4856451,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "コトブキヤ、中国・北京市に「KOTOBUKIYA公式旗艦店-北京WEIBO IN店」をオープン　運営はプレミアムパートナーのSOOTANG HOBBYが担当",
+      "url": "https://gamebiz.jp/news/415384",
+      "author": "株式会社壽屋（コトブキヤ）发表、gamebiz 转载",
+      "published_at": "2025-11-04",
+      "accessed_at": "2026-12-30",
+      "note": "原文：“壽屋（コトブキヤ）<7809>は、中国・北京市に「KOTOBUKIYA公式旗艦店-北京WEIBO IN店」を10月18日にオープンしたことを発表した”；“◆出店概要 店名：KOTOBUKIYA公式旗艦店-北京WEIBO IN店 オープン日：2025年10月18日（土） 住所：北京市朝陽区朝陽公園内 微博IN 跨次元引力場 一層 1013 運営者：SOOTANG HOBBY”；“店内では、コトブキヤが展開するプラモデルやフィギュアをはじめとした人気商品を多数取り揃えており”。"
+    },
+    {
+      "type": "official_account",
+      "title": "把模型桌搬进朝阳公园，24 个名额寻找 6 位同好一起拼｜KOTOBUKIYA｜寿屋｜模型教室",
+      "url": "https://www.sina.cn/news/detail/5377461638662520.html",
+      "author": "微博IN跨次元引力场（微博认证官方账号，新浪新闻页）",
+      "published_at": "2026-12-18",
+      "accessed_at": "2026-12-30",
+      "note": "2026-12-18 13:03 发布。原文：“🎉 寿屋北京旗舰店 第三届模型教室即将开课！…📍 地址 北京市朝阳区-朝阳公园内 微博IN跨次元引力场 1F1013 塑唐玩具内”；“KOTOBUKIYA北京官方线下旗舰店，期待你的热情参与！”2026-12 仍称“寿屋北京旗舰店/官方线下旗舰店”，地址 1F1013，与同场馆 MegaHouse 官方目录 1F 1011 不同铺位。模型教室属活动，不代表常设商品在售。"
+    },
+    {
+      "type": "news_article",
+      "title": "Z 世代潮流新地标 微博IN跨次元引力场北京开业",
+      "url": "https://www.bj.chinanews.com.cn/news/2025/1002/100659.html",
+      "author": "中新网北京（记者 熊然）",
+      "published_at": "2025-10-02",
+      "accessed_at": "2026-12-30",
+      "note": "原文：“位于北京朝阳公园东侧的微博 IN跨次元引力场1日正式开业。国际知名玩具手办品牌TAMASHII NATIONS STORE Satellite、 Megahouse、孩之宝变形金刚、寿屋以及次元文化头部品牌Animate Cafe、bilibiliGoods、次元波板糖等纷纷进驻”。仅印证寿屋品牌进驻，未写铺位号。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 231663896 微博IN钻石中心（微博IN跨次元引力场）",
+      "url": "https://www.openstreetmap.org/way/231663896",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-30",
+      "note": "位置参考：OSM way 231663896（name=微博IN钻石中心，alt_name=微博IN跨次元引力场，old_name=奥运沙滩排球场，building=yes，leisure=sports_hall）几何中心 WGS-84 39.9455684,116.4795571 换算 GCJ-02 39.9468514,116.4856451；precision=mall，非铺位坐标；与同场馆 MegaHouse 北京店共用场馆锚点。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；署名 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据壽屋官方发表（gamebiz 2025-11-04 转载）与微博IN官方认证账号 2026-12-18 活动文整理（2026-12-30 核对），未实地到店。官方发表载明店名“KOTOBUKIYA公式旗艦店-北京WEIBO IN店”、2025-10-18 开业、地址 1F 1013、由寿屋 Premium Partner SOOTANG HOBBY 运营，店内销售寿屋拼装模型/手办；明日方舟商品在售未知，方舟相关度未知。2026-12-18 场馆官方账号仍以“寿屋北京旗舰店/官方线下旗舰店”列址“1F1013 塑唐玩具内”，为近期独立公开证据，证明其在 1F 1013 塑唐玩具内设官方店/专柜（店中店，非独立商铺）；同场馆 MegaHouse 官方目录地址为 1F 1011，铺位号不同，非同店。位置为微博IN场馆建筑级 GCJ-02 锚点（OSM way 231663896 换算，商场/建筑精度），非铺位级。"
+}
