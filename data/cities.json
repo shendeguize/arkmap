@@ -1,0 +1,142 @@
+[
+  {
+    "id": "shanghai",
+    "name": "上海",
+    "prefix": "sh",
+    "bounds": [120.8, 30.6, 122.2, 31.9],
+    "target": 100
+  },
+  {
+    "id": "beijing",
+    "name": "北京",
+    "prefix": "bj",
+    "bounds": [115.4, 39.4, 117.5, 41.1],
+    "target": 50
+  },
+  {
+    "id": "shenzhen",
+    "name": "深圳",
+    "prefix": "sz",
+    "bounds": [113.7, 22.4, 114.7, 22.9],
+    "target": 50
+  },
+  {
+    "id": "guangzhou",
+    "name": "广州",
+    "prefix": "gz",
+    "bounds": [112.9, 22.5, 114.1, 23.95],
+    "target": 20
+  },
+  {
+    "id": "chengdu",
+    "name": "成都",
+    "prefix": "cd",
+    "bounds": [102.9, 30.0, 104.9, 31.5],
+    "target": 20
+  },
+  {
+    "id": "hangzhou",
+    "name": "杭州",
+    "prefix": "hz",
+    "bounds": [118.3, 29.1, 120.8, 30.6],
+    "target": 20
+  },
+  {
+    "id": "nanjing",
+    "name": "南京",
+    "prefix": "nj",
+    "bounds": [118.3, 31.2, 119.4, 32.6],
+    "target": 20
+  },
+  {
+    "id": "wuhan",
+    "name": "武汉",
+    "prefix": "wh",
+    "bounds": [113.7, 29.9, 115.2, 31.4],
+    "target": 20
+  },
+  {
+    "id": "chongqing",
+    "name": "重庆",
+    "prefix": "cq",
+    "bounds": [105.3, 28.1, 110.2, 32.2],
+    "target": 20
+  },
+  {
+    "id": "xian",
+    "name": "西安",
+    "prefix": "xa",
+    "bounds": [107.7, 33.7, 109.8, 34.8],
+    "target": 20
+  },
+  {
+    "id": "suzhou",
+    "name": "苏州",
+    "prefix": "su",
+    "bounds": [119.9, 30.75, 121.6, 32.1],
+    "target": 20
+  },
+  {
+    "id": "tianjin",
+    "name": "天津",
+    "prefix": "tj",
+    "bounds": [116.7, 38.5, 118.1, 40.3],
+    "target": 20
+  },
+  {
+    "id": "changsha",
+    "name": "长沙",
+    "prefix": "cs",
+    "bounds": [111.9, 27.8, 114.3, 28.7],
+    "target": 20
+  },
+  {
+    "id": "zhengzhou",
+    "name": "郑州",
+    "prefix": "zz",
+    "bounds": [112.7, 34.2, 114.2, 35.0],
+    "target": 20
+  },
+  {
+    "id": "qingdao",
+    "name": "青岛",
+    "prefix": "qd",
+    "bounds": [119.9, 35.6, 121.0, 37.2],
+    "target": 20
+  },
+  {
+    "id": "jinan",
+    "name": "济南",
+    "prefix": "jn",
+    "bounds": [116.2, 36.0, 117.9, 37.4],
+    "target": 20
+  },
+  {
+    "id": "shenyang",
+    "name": "沈阳",
+    "prefix": "sy",
+    "bounds": [122.2, 41.1, 123.8, 43.0],
+    "target": 20
+  },
+  {
+    "id": "xiamen",
+    "name": "厦门",
+    "prefix": "xm",
+    "bounds": [117.9, 24.4, 118.5, 24.9],
+    "target": 20
+  },
+  {
+    "id": "fuzhou",
+    "name": "福州",
+    "prefix": "fz",
+    "bounds": [118.3, 25.5, 120.5, 26.7],
+    "target": 20
+  },
+  {
+    "id": "kunming",
+    "name": "昆明",
+    "prefix": "km",
+    "bounds": [102.2, 24.4, 103.6, 26.6],
+    "target": 20
+  }
+]

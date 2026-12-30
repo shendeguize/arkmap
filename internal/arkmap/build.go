@@ -18,6 +18,22 @@ type BuildResult struct {
 	GeneratedAt   string `json:"generated_at"`
 }
 
+// WebCityIndexEntry is one entry of dist-web/index.json.
+type WebCityIndexEntry struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Prefix string     `json:"prefix"`
+	Bounds [4]float64 `json:"bounds"`
+	Target int        `json:"target"`
+	Count  int        `json:"count"`
+}
+
+// WebCityIndex is dist-web/index.json: all contract cities in contract order.
+type WebCityIndex struct {
+	Version string              `json:"version"`
+	Cities  []WebCityIndexEntry `json:"cities"`
+}
+
 func FreshnessFor(observedAt string, now time.Time) string {
 	days, ok := DaysBetweenString(observedAt, TodayString(now))
 	if !ok {
@@ -111,26 +127,87 @@ type Bundled struct {
 	Stores   map[string]StoreDetail `json:"stores"`
 }
 
-func sortedCityKeys() []string {
-	keys := make([]string, 0, len(CityNames))
-	for k := range CityNames {
-		keys = append(keys, k)
+// filterLegacyShanghaiData returns the Shanghai-compatible subset used by the
+// default (WeChat/map-data) build: Shanghai stores, observations linked to
+// those stores, and catalog boxes that are not exclusive to another city.
+// Unreferenced global box entries and boxes shared with Shanghai stay available.
+func filterLegacyShanghaiData(data Data) Data {
+	storeCity := make(map[string]string, len(data.Stores))
+	shStores := make([]Store, 0, len(data.Stores))
+	for _, store := range data.Stores {
+		storeCity[store.ID] = store.City
+		if store.City == "shanghai" {
+			shStores = append(shStores, store)
+		}
 	}
-	sort.Strings(keys)
-	return keys
+	shObs := make([]Observation, 0, len(data.Observations))
+	shBoxes := make(map[string]bool)
+	nonShBoxes := make(map[string]bool)
+	for _, obs := range data.Observations {
+		if storeCity[obs.StoreID] == "shanghai" {
+			shObs = append(shObs, obs)
+			for _, boxID := range obs.BoxIDs {
+				shBoxes[boxID] = true
+			}
+			continue
+		}
+		for _, boxID := range obs.BoxIDs {
+			nonShBoxes[boxID] = true
+		}
+	}
+	boxes := make([]Box, 0, len(data.Boxes))
+	for _, box := range data.Boxes {
+		if nonShBoxes[box.ID] && !shBoxes[box.ID] {
+			continue
+		}
+		boxes = append(boxes, box)
+	}
+	return Data{Stores: shStores, Observations: shObs, Boxes: boxes}
 }
 
-func BuildAll(root string, now time.Time) (BuildResult, error) {
+type cityEntry struct {
+	pkg     CityPackage
+	content []byte
+	sha     string
+	size    int
+}
+
+// preparedBuild holds all generated public artifacts before any file is written.
+type preparedBuild struct {
+	manifest      Manifest
+	manifestBytes []byte
+	manifestSHA   string
+	catalog       BoxCatalog
+	catalogBytes  []byte
+	catalogSHA    string
+	cityPackages  map[string]cityEntry
+	storeDetails  map[string]StoreDetail
+	storeBytes    map[string][]byte
+	visibleStores []Store
+	pendingStores []Store
+	visibleObs    []Observation
+	pendingObs    []Observation
+	version       string
+	generatedAt   string
+	observations  []Observation
+	boxes         []Box
+}
+
+func prepareBuild(root string, now time.Time, web bool) (*preparedBuild, error) {
 	data, err := LoadData(root)
 	if err != nil {
-		return BuildResult{}, err
+		return nil, err
 	}
 	validation, err := ValidateData(root, data, now)
 	if err != nil {
-		return BuildResult{}, err
+		return nil, err
 	}
 	if len(validation.Errors) > 0 {
-		return BuildResult{}, fmt.Errorf("data validation failed:\n  - %s", strings.Join(validation.Errors, "\n  - "))
+		return nil, fmt.Errorf("data validation failed:\n  - %s", strings.Join(validation.Errors, "\n  - "))
+	}
+	contract, err := LoadCityContract(root)
+	if err != nil {
+		return nil, err
 	}
 	cloned := cloneData(data)
 	rawStores := cloned.Stores
@@ -145,6 +222,21 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 	if rawObservations == nil {
 		rawObservations = []Observation{}
 	}
+
+	// Legacy Go build keeps the Shanghai WeChat/map-data compatibility surface:
+	// only Shanghai stores enter dist/miniprogram outputs. The national channel
+	// (web) includes every contract city's public stores.
+	if !web {
+		legacy := filterLegacyShanghaiData(Data{
+			Stores:       rawStores,
+			Observations: rawObservations,
+			Boxes:        rawBoxes,
+		})
+		rawStores = legacy.Stores
+		rawObservations = legacy.Observations
+		rawBoxes = legacy.Boxes
+	}
+
 	// Public projections strip internal review metadata and review workflow
 	// wording while data/ keeps the original review trail untouched.
 	stores, observations, boxes := publicProjection(Data{
@@ -188,9 +280,17 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		}
 	}
 
+	hashStores := stores
+	hashObs := observations
+	if web {
+		// The web channel's version only covers public (visible, open) records
+		// so pending/closed records never leak into public version identity.
+		hashStores = visibleStores
+		hashObs = visibleObs
+	}
 	version := strings.ReplaceAll(TodayString(now), "-", ".") + "-" + ShortHash(StableStringify(map[string]any{
-		"stores":       stores,
-		"observations": observations,
+		"stores":       hashStores,
+		"observations": hashObs,
 		"boxes":        boxes,
 	}), 8)
 	generatedAt := NowISO(now)
@@ -198,24 +298,36 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 	boxCatalog := BoxCatalog{Version: version, GeneratedAt: generatedAt, Boxes: boxes}
 	catalogContent, err := MarshalJSONIndent(boxCatalog)
 	if err != nil {
-		return BuildResult{}, err
+		return nil, err
 	}
 	catalogSha := SHA256Hex(string(catalogContent))
 
-	type cityEntry struct {
-		pkg     CityPackage
-		content []byte
-		sha     string
-		size    int
+	// City build order: legacy is always Shanghai; web follows contract order.
+	var cityIDs []string
+	if web {
+		for _, c := range contract.Cities {
+			cityIDs = append(cityIDs, c.ID)
+		}
+	} else {
+		cityIDs = []string{"shanghai"}
 	}
+
 	cityPackages := map[string]cityEntry{}
-	for _, city := range sortedCityKeys() {
-		cityName := CityNames[city]
+	for _, city := range cityIDs {
+		cityMeta, ok := contract.Get(city)
+		if !ok {
+			return nil, fmt.Errorf("unknown city in contract: %s", city)
+		}
 		var cityStores []Store
 		for _, s := range visibleStores {
 			if s.City == city {
 				cityStores = append(cityStores, s)
 			}
+		}
+		if web && len(cityStores) == 0 {
+			// Empty (no public store) cities stay in index.json with count=0 but
+			// are excluded from manifest/cities packages.
+			continue
 		}
 		var cityObs []Observation
 		for _, o := range visibleObs {
@@ -245,7 +357,7 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		}
 		pkg := CityPackage{
 			City:             city,
-			CityName:         cityName,
+			CityName:         cityMeta.Name,
 			Version:          version,
 			GeneratedAt:      generatedAt,
 			UpdatedAt:        cityUpdatedAt,
@@ -256,32 +368,44 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		}
 		content, err := MarshalJSONIndent(pkg)
 		if err != nil {
-			return BuildResult{}, err
+			return nil, err
 		}
 		cityPackages[city] = cityEntry{pkg: pkg, content: content, sha: SHA256Hex(string(content)), size: len(content)}
 	}
 
+	counts := ManifestCounts{
+		Stores:        len(stores),
+		VisibleStores: len(visibleStores),
+		Observations:  len(observations),
+		Boxes:         len(boxes),
+		Cities:        len(cityPackages),
+	}
+	if web {
+		// Public-only counts: exclude pending/closed records from public manifest.
+		counts.Stores = len(visibleStores)
+		counts.VisibleStores = len(visibleStores)
+		counts.Observations = len(visibleObs)
+		counts.Cities = len(cityPackages)
+	}
 	manifest := Manifest{
 		Version:     version,
 		GeneratedAt: generatedAt,
-		Counts: ManifestCounts{
-			Stores:        len(stores),
-			VisibleStores: len(visibleStores),
-			Observations:  len(observations),
-			Boxes:         len(boxes),
-			Cities:        len(CityNames),
-		},
-		Cities: map[string]ManifestCity{},
+		Counts:      counts,
+		Cities:      map[string]ManifestCity{},
 		Catalog: ManifestCatalog{
 			File:     "catalog/boxes.json",
 			SHA256:   catalogSha,
 			BoxCount: len(boxes),
 		},
 	}
-	for _, city := range sortedCityKeys() {
-		entry := cityPackages[city]
+	for _, city := range cityIDs {
+		entry, ok := cityPackages[city]
+		if !ok {
+			continue
+		}
+		cityMeta, _ := contract.Get(city)
 		manifest.Cities[city] = ManifestCity{
-			Name:       CityNames[city],
+			Name:       cityMeta.Name,
 			File:       "cities/" + city + ".json",
 			SHA256:     entry.sha,
 			Size:       entry.size,
@@ -291,31 +415,17 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		}
 	}
 	if errs, err := ValidateManifest(root, manifest); err != nil {
-		return BuildResult{}, err
+		return nil, err
 	} else if len(errs) > 0 {
-		return BuildResult{}, fmt.Errorf("manifest validation failed: %s", strings.Join(errs, "; "))
-	}
-
-	distDir := filepath.Join(root, "dist")
-	if err := os.RemoveAll(distDir); err != nil {
-		return BuildResult{}, err
+		return nil, fmt.Errorf("manifest validation failed: %s", strings.Join(errs, "; "))
 	}
 	manifestContent, err := MarshalJSONIndent(manifest)
 	if err != nil {
-		return BuildResult{}, err
+		return nil, err
 	}
-	if err := writeFile(filepath.Join(distDir, "manifest.json"), manifestContent); err != nil {
-		return BuildResult{}, err
-	}
-	if err := writeFile(filepath.Join(distDir, "catalog", "boxes.json"), catalogContent); err != nil {
-		return BuildResult{}, err
-	}
-	for _, city := range sortedCityKeys() {
-		if err := writeFile(filepath.Join(distDir, "cities", city+".json"), cityPackages[city].content); err != nil {
-			return BuildResult{}, err
-		}
-	}
+
 	storeDetails := map[string]StoreDetail{}
+	storeBytes := map[string][]byte{}
 	for _, store := range visibleStores {
 		var storeObs []Observation
 		var storeBoxes []Box
@@ -342,9 +452,72 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		storeDetails[store.ID] = detail
 		content, err := MarshalJSONIndent(detail)
 		if err != nil {
+			return nil, err
+		}
+		storeBytes[store.ID] = content
+	}
+
+	return &preparedBuild{
+		manifest:      manifest,
+		manifestBytes: manifestContent,
+		manifestSHA:   SHA256Hex(string(manifestContent)),
+		catalog:       boxCatalog,
+		catalogBytes:  catalogContent,
+		catalogSHA:    catalogSha,
+		cityPackages:  cityPackages,
+		storeDetails:  storeDetails,
+		storeBytes:    storeBytes,
+		visibleStores: visibleStores,
+		pendingStores: pendingStores,
+		visibleObs:    visibleObs,
+		pendingObs:    pendingObs,
+		version:       version,
+		generatedAt:   generatedAt,
+		observations:  observations,
+		boxes:         boxes,
+	}, nil
+}
+
+func BuildAll(root string, now time.Time) (BuildResult, error) {
+	prep, err := prepareBuild(root, now, false)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	manifestContent := prep.manifestBytes
+	manifest := prep.manifest
+	catalogContent := prep.catalogBytes
+	boxCatalog := prep.catalog
+	version := prep.version
+	generatedAt := prep.generatedAt
+	cityPackages := prep.cityPackages
+	storeDetails := prep.storeDetails
+	storeBytes := prep.storeBytes
+	visibleStores := prep.visibleStores
+	pendingStores := prep.pendingStores
+	pendingObs := prep.pendingObs
+	observations := prep.observations
+
+	distDir := filepath.Join(root, "dist")
+	if err := os.RemoveAll(distDir); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(distDir, "manifest.json"), manifestContent); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(distDir, "catalog", "boxes.json"), catalogContent); err != nil {
+		return BuildResult{}, err
+	}
+	for _, city := range sortedKeysOfEntries(cityPackages) {
+		if err := writeFile(filepath.Join(distDir, "cities", city+".json"), cityPackages[city].content); err != nil {
 			return BuildResult{}, err
 		}
-		if err := writeFile(filepath.Join(distDir, "stores", store.ID+".json"), content); err != nil {
+	}
+	for id, detail := range storeDetails {
+		content, err := MarshalJSONIndent(detail)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		if err := writeFile(filepath.Join(distDir, "stores", id+".json"), content); err != nil {
 			return BuildResult{}, err
 		}
 	}
@@ -359,16 +532,12 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 	if err := writeFile(filepath.Join(miniData, "catalog", "boxes.json"), catalogContent); err != nil {
 		return BuildResult{}, err
 	}
-	for _, city := range sortedCityKeys() {
+	for _, city := range sortedKeysOfEntries(cityPackages) {
 		if err := writeFile(filepath.Join(miniData, "cities", city+".json"), cityPackages[city].content); err != nil {
 			return BuildResult{}, err
 		}
 	}
-	for id, detail := range storeDetails {
-		content, err := MarshalJSONIndent(detail)
-		if err != nil {
-			return BuildResult{}, err
-		}
+	for id, content := range storeBytes {
 		if err := writeFile(filepath.Join(miniData, "stores", id+".json"), content); err != nil {
 			return BuildResult{}, err
 		}
@@ -379,7 +548,7 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		Cities:   map[string]CityPackage{},
 		Stores:   storeDetails,
 	}
-	for _, city := range sortedCityKeys() {
+	for _, city := range sortedKeysOfEntries(cityPackages) {
 		bundled.Cities[city] = cityPackages[city].pkg
 	}
 	bundledJSON, err := MarshalJSONCompact(bundled)
@@ -450,7 +619,83 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		VisibleStores: len(visibleStores),
 		PendingStores: len(pendingStores),
 		Observations:  len(observations),
-		Boxes:         len(boxes),
+		Boxes:         len(boxesOf(prep)),
 		GeneratedAt:   generatedAt,
+	}, nil
+}
+
+func boxesOf(prep *preparedBuild) []Box { return prep.boxes }
+
+func sortedKeysOfEntries(m map[string]cityEntry) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// BuildWeb writes the national public dataset to dist-web/ only (same layout
+// as dist plus index.json); it never touches dist/, miniprogram/data/,
+// review/data/ or data/manifest/.
+func BuildWeb(root string, now time.Time) (BuildResult, error) {
+	contract, err := LoadCityContract(root)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	prep, err := prepareBuild(root, now, true)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	visibleCounts := map[string]int{}
+	for _, s := range prep.visibleStores {
+		visibleCounts[s.City]++
+	}
+	index := WebCityIndex{Version: prep.version}
+	for _, c := range contract.Cities {
+		index.Cities = append(index.Cities, WebCityIndexEntry{
+			ID:     c.ID,
+			Name:   c.Name,
+			Prefix: c.Prefix,
+			Bounds: c.Bounds,
+			Target: c.Target,
+			Count:  visibleCounts[c.ID],
+		})
+	}
+	indexContent, err := MarshalJSONIndent(index)
+	if err != nil {
+		return BuildResult{}, err
+	}
+
+	outDir := filepath.Join(root, "dist-web")
+	if err := os.RemoveAll(outDir); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(outDir, "index.json"), indexContent); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(outDir, "manifest.json"), prep.manifestBytes); err != nil {
+		return BuildResult{}, err
+	}
+	if err := writeFile(filepath.Join(outDir, "catalog", "boxes.json"), prep.catalogBytes); err != nil {
+		return BuildResult{}, err
+	}
+	for _, city := range sortedKeysOfEntries(prep.cityPackages) {
+		if err := writeFile(filepath.Join(outDir, "cities", city+".json"), prep.cityPackages[city].content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	for id, content := range prep.storeBytes {
+		if err := writeFile(filepath.Join(outDir, "stores", id+".json"), content); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	return BuildResult{
+		Version:       prep.version,
+		VisibleStores: len(prep.visibleStores),
+		PendingStores: 0,
+		Observations:  len(prep.visibleObs),
+		Boxes:         len(prep.boxes),
+		GeneratedAt:   prep.generatedAt,
 	}, nil
 }

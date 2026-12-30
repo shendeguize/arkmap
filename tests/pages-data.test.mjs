@@ -93,25 +93,54 @@ function readJsonDir(dir) {
 function sourceData() {
   const stores = readJsonDir(path.join(SOURCE_DATA, 'stores'));
   const observations = readJsonDir(path.join(SOURCE_DATA, 'observations'));
-  const boxes = readJsonDir(path.join(SOURCE_DATA, 'catalog/boxes'));
-  const visibleStores = stores.filter(
-    (s) => s.city === 'shanghai' && VISIBLE_VERIFICATIONS.has(s.verification) && s.status !== 'closed'
+  const allBoxes = readJsonDir(path.join(SOURCE_DATA, 'catalog/boxes'));
+  // 默认 Go build 保持上海兼容：只统计上海源门店与这些门店的目击。
+  const shanghaiStores = stores.filter((s) => s.city === 'shanghai');
+  const shanghaiIds = new Set(shanghaiStores.map((s) => s.id));
+  const shanghaiObservations = observations.filter((o) => shanghaiIds.has(o.store_id));
+  const visibleStores = shanghaiStores.filter(
+    (s) => VISIBLE_VERIFICATIONS.has(s.verification) && s.status !== 'closed'
   );
   const visibleIds = new Set(visibleStores.map((s) => s.id));
-  const visibleObservations = observations.filter((o) => visibleIds.has(o.store_id));
-  return { stores, observations, boxes, visibleStores, visibleObservations };
+  const visibleObservations = shanghaiObservations.filter((o) => visibleIds.has(o.store_id));
+  // 上海视角盒号：未被其它城市门店目击独占引用的盒号（未引用或上海有引用均保留），
+  // 与 Go filterLegacyShanghaiData 规则一致，不能假设源库盒号总数就是上海数。
+  const storeCity = new Map(stores.map((s) => [s.id, s.city]));
+  const shBoxes = new Set();
+  const nonShBoxes = new Set();
+  for (const obs of observations) {
+    const ids = Array.isArray(obs.box_ids) ? obs.box_ids : [];
+    if (storeCity.get(obs.store_id) === 'shanghai') {
+      for (const id of ids) shBoxes.add(id);
+    } else {
+      for (const id of ids) nonShBoxes.add(id);
+    }
+  }
+  const boxes = allBoxes.filter((b) => !(nonShBoxes.has(b.id) && !shBoxes.has(b.id)));
+  return {
+    stores,
+    observations,
+    allBoxes,
+    boxes,
+    shanghaiStores,
+    shanghaiObservations,
+    visibleStores,
+    visibleObservations,
+  };
 }
 
 function fixtureCounts() {
-  const { stores, observations, boxes, visibleStores, visibleObservations } = sourceData();
+  const { stores, observations, shanghaiStores, shanghaiObservations, visibleStores, visibleObservations } = sourceData();
   return {
-    stores: stores.length,
+    stores: shanghaiStores.length,
+    allStores: stores.length,
     visibleStores: visibleStores.length,
-    observations: observations.length,
+    observations: shanghaiObservations.length,
+    allObservations: observations.length,
     cityStores: visibleStores.length,
     cityObservations: visibleObservations.length,
-    catalogBoxes: boxes.length,
-    boxes: boxes.length,
+    catalogBoxes: sourceData().boxes.length,
+    boxes: sourceData().boxes.length,
   };
 }
 
@@ -132,20 +161,21 @@ function listFiles(dir, base = dir) {
 
 test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及盒号关联一致', () => {
   const counts = fixtureCounts();
-  const { stores, observations, boxes, visibleStores, visibleObservations } = sourceData();
+  const { stores, observations, boxes, shanghaiStores, shanghaiObservations, visibleStores, visibleObservations } = sourceData();
   const manifest = readJson(path.join(SNAPSHOT, 'manifest.json'));
   const city = readJson(path.join(SNAPSHOT, 'cities/shanghai.json'));
   const catalog = readJson(path.join(SNAPSHOT, 'catalog/boxes.json'));
 
   // 源数据自洽：可见门店由 verification/status 推导，观测只含可见门店。
-  assert.equal(counts.stores, stores.length);
+  // 默认 Go build 保持上海兼容：manifest 计数只覆盖上海源门店及其目击。
+  assert.equal(counts.stores, shanghaiStores.length);
   assert.equal(counts.visibleStores, visibleStores.length);
-  assert.equal(counts.observations, observations.length);
+  assert.equal(counts.observations, shanghaiObservations.length);
   assert.equal(counts.cityObservations, visibleObservations.length);
   assert.equal(counts.catalogBoxes, boxes.length);
   assert.ok(counts.visibleStores <= counts.stores);
   assert.ok(counts.cityObservations <= counts.observations);
-  assert.ok(stores.some((s) => !VISIBLE_VERIFICATIONS.has(s.verification)), '应存在待核门店用于区分可见性');
+  assert.ok(shanghaiStores.some((s) => !VISIBLE_VERIFICATIONS.has(s.verification)), '应存在待核门店用于区分可见性');
 
   // 快照与源数据一致，而不是快照 manifest 自证。
   assert.equal(manifest.counts.stores, counts.stores);

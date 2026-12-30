@@ -190,22 +190,6 @@ func parseBoxNosField(value any) []string {
 	return out
 }
 
-func NormalizeCity(value string) string {
-	raw := strings.TrimSpace(value)
-	switch raw {
-	case "上海", "上海市", "shanghai", "Shanghai":
-		return "shanghai"
-	case "北京", "北京市", "beijing":
-		return "beijing"
-	case "广州", "广州市", "guangzhou":
-		return "guangzhou"
-	case "深圳", "深圳市", "shenzhen":
-		return "shenzhen"
-	}
-	raw = strings.ToLower(raw)
-	return citySpaceRe.ReplaceAllString(raw, "-")
-}
-
 func MapArknightsLevel(value string) string {
 	raw := strings.TrimSpace(value)
 	m := map[string]string{
@@ -352,9 +336,15 @@ func IssueToSubmission(issue GitHubIssue) (Submission, map[string]any, []string,
 	if typ == "closure" && feedbackType == "move" {
 		resolvedType = "move"
 	}
+	// Legacy bodies without a city field default to Shanghai; an explicit
+	// blank or unknown city is preserved and rejected by validation.
+	cityValue := "上海"
+	if rawCity, ok := fields["城市"]; ok {
+		cityValue = firstString(rawCity)
+	}
 	sub := Submission{
 		Type:       resolvedType,
-		City:       NormalizeCity(defaultIfEmpty(firstString(fieldValue(fields, "城市")), "上海")),
+		City:       NormalizeCity(cityValue),
 		SourceURL:  firstString(fieldValue(fields, "公开来源链接")),
 		VisitedAt:  firstString(fieldValue(fields, "探访日期")),
 		SourceType: MapSourceType(defaultIfEmpty(firstString(fieldValue(fields, "来源类型")), "GitHub")),
@@ -440,10 +430,15 @@ func ComputeIssueLabels(sub Submission, validation ValidationResult, existingLab
 			removeLabel(label)
 		}
 	}
+	desiredCityLabel := "city/other"
 	if sub.City == "shanghai" {
-		addLabel("city/shanghai")
-	} else {
-		addLabel("city/other")
+		desiredCityLabel = "city/shanghai"
+	}
+	addLabel(desiredCityLabel)
+	for _, label := range existingLabels {
+		if strings.HasPrefix(label, "city/") && label != desiredCityLabel {
+			removeLabel(label)
+		}
 	}
 	if !containsString(existingLabels, "source/miniprogram") {
 		addLabel("source/github")

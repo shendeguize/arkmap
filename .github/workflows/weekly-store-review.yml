@@ -1,0 +1,92 @@
+name: Weekly store evidence review (read-only)
+
+on:
+  schedule:
+    # 每周一 01:00 UTC = 北京时间 09:00；调度可能延迟，以实际运行为准。
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "online = 仅官方固定白名单只读核对（Animate/翻翻三月兽/三丽鸥中国）；offline = 完全离线"
+        required: false
+        default: online
+        type: choice
+        options:
+          - online
+          - offline
+
+# 只读：不写仓库、不建 Issue/评论、不改审核、不发布、不上图。
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-store-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve run mode (schedule uses fixed allowlist; manual input validated)
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MODE_INPUT: ${{ inputs.mode }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "mode=online" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$MODE_INPUT" in
+            online) echo "mode=online" >> "$GITHUB_OUTPUT" ;;
+            offline|"") echo "mode=offline" >> "$GITHUB_OUTPUT" ;;
+            *) echo "invalid mode input" >&2; exit 1 ;;
+          esac
+      - name: Validate unique city contract (data/cities.json) and run weekly tests
+        run: |
+          test -s data/cities.json
+          node --test tests/weekly-*.test.mjs
+      - name: Generate read-only weekly evidence review (JSON report + Markdown summary)
+        env:
+          REVIEW_MODE: ${{ steps.mode.outputs.mode }}
+          REPORT_FILE: ${{ runner.temp }}/weekly-store-review.json
+          SUMMARY_FILE: ${{ runner.temp }}/weekly-store-review.md
+        run: |
+          if [ "$REVIEW_MODE" = "online" ]; then
+            node scripts/weekly-store-review.mjs --online --json --output "$REPORT_FILE" --summary-output "$SUMMARY_FILE"
+          else
+            node scripts/weekly-store-review.mjs --json --output "$REPORT_FILE" --summary-output "$SUMMARY_FILE"
+          fi
+      - name: Write job summary (safe counts and keywords only)
+        if: always()
+        env:
+          SUMMARY_FILE: ${{ runner.temp }}/weekly-store-review.md
+        run: |
+          if [ -s "$SUMMARY_FILE" ]; then
+            cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## 门店证据复核周报"
+              echo ""
+              echo "- 状态：报告缺失或生成步骤失败，请查看运行日志与 artifact。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload read-only report artifact for manual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-store-review
+          path: |
+            ${{ runner.temp }}/weekly-store-review.json
+            ${{ runner.temp }}/weekly-store-review.md
+          if-no-files-found: ignore
+          retention-days: 14

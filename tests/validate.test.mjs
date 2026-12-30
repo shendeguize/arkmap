@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadData, readJson } from '../scripts/lib/io.mjs';
-import { validateData, validateManifest } from '../scripts/lib/validate.mjs';
+import { validateData, validateManifest, partitionDataByCity } from '../scripts/lib/validate.mjs';
 import { PATHS } from '../scripts/lib/constants.mjs';
 
 test('首版上海数据通过 Schema 与自定义校验', () => {
@@ -33,28 +33,60 @@ test('多来源印证门店至少有两个独立来源', () => {
   }
 });
 
-test('manifest 符合 Schema', () => {
+test('manifest 符合 Schema 且与上海分区快照一致', () => {
   const manifest = readJson(PATHS.manifest);
   const result = validateManifest(manifest);
   assert.deepEqual(result.errors, []);
   const data = loadData();
-  const visibleShanghai = data.stores.filter(
+  const shanghai = partitionDataByCity(data, 'shanghai');
+  const snapshotResult = validateData(shanghai, { now: new Date('2026-12-26T12:00:00Z') });
+  assert.deepEqual(snapshotResult.errors, [], '上海分区快照须通过完整分区校验');
+  const visibleShanghai = shanghai.stores.filter(
     (s) =>
-      s.city === 'shanghai' &&
       ['corroborated', 'reviewed', 'published', 'dormant'].includes(s.verification) &&
       s.status !== 'closed'
   ).length;
-  assert.equal(manifest.counts.stores, data.stores.length);
-  assert.equal(manifest.counts.observations, data.observations.length);
+  assert.equal(manifest.counts.stores, shanghai.stores.length);
+  assert.equal(manifest.counts.observations, shanghai.observations.length);
   assert.equal(manifest.cities.shanghai.store_count, visibleShanghai);
-  assert.equal(manifest.catalog.box_count, data.boxes.length);
+  assert.equal(manifest.catalog.box_count, shanghai.boxes.length);
 });
 
-test('拒绝明显越界或错误坐标', () => {
+test('拒绝明显越界或错误坐标：显式选择上海门店，同时全国库按各自城市校验', () => {
   const data = loadData();
+  const shanghaiStore = data.stores.find((s) => s.city === 'shanghai');
+  assert.ok(shanghaiStore, '数据中应有上海门店');
   const broken = structuredClone(data);
-  broken.stores[0].latitude = 39.9;
-  broken.stores[0].longitude = 116.4;
+  const target = broken.stores.find((s) => s.id === shanghaiStore.id);
+  target.latitude = 39.9;
+  target.longitude = 116.4;
   const result = validateData(broken, { now: new Date('2026-12-26T12:00:00Z') });
   assert.ok(result.errors.some((e) => e.includes('不在 上海 范围内')));
+
+  // 分区校验同样执行边界规则，不因只取上海子集而跳过。
+  const shanghai = partitionDataByCity(broken, 'shanghai');
+  const snapshot = validateData(shanghai, { now: new Date('2026-12-26T12:00:00Z') });
+  assert.ok(snapshot.errors.some((e) => e.includes('不在 上海 范围内')));
+
+  // 排序变化不影响校验结论（不依赖 stores 顺序）。
+  const reversed = structuredClone(broken);
+  reversed.stores.reverse();
+  const reversedResult = validateData(reversed, { now: new Date('2026-12-26T12:00:00Z') });
+  assert.deepEqual(reversedResult.errors, result.errors);
+});
+
+test('多城数据按门店所属城市校验坐标边界', () => {
+  const data = loadData();
+  for (const store of data.stores) {
+    if (store.city === 'shanghai') continue;
+    const broken = structuredClone(data);
+    const target = broken.stores.find((s) => s.id === store.id);
+    target.latitude = 31.2304;
+    target.longitude = 121.4737;
+    const result = validateData(broken, { now: new Date('2026-12-26T12:00:00Z') });
+    assert.ok(
+      result.errors.some((e) => e.includes(`[store ${store.id}]`) && e.includes('范围内')),
+      `非上海门店 ${store.id}（${store.city}）坐标写入上海应被拒绝`
+    );
+  }
 });

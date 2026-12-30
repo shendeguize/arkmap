@@ -1,7 +1,7 @@
 import path from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { PATHS, CITY_NAMES, CITY_BOUNDS, VISIBLE_VERIFICATIONS } from './constants.mjs';
+import { PATHS, CITY_NAMES, CITY_PREFIX, CITY_BOUNDS, VISIBLE_VERIFICATIONS } from './constants.mjs';
 import { readJson, uniqueSources, scanObjectForPrivacy, parseDateOnly, isNameSimilar } from './io.mjs';
 import { haversineKm, isInBounds } from './geo.mjs';
 
@@ -98,6 +98,30 @@ function findDuplicateCandidates(store, stores) {
   return out;
 }
 
+// Splits data into one city's Shanghai-compatible snapshot (the legacy
+// WeChat/map-data build scope): stores in the city, observations linked to
+// those stores, and catalog boxes that are not exclusive to other cities.
+export function partitionDataByCity(data, city) {
+  const allStores = data.stores || [];
+  const stores = allStores.filter((s) => s.city === city);
+  const storeIds = new Set(stores.map((s) => s.id));
+  const observations = [];
+  const cityBoxes = new Set();
+  const otherBoxes = new Set();
+  for (const obs of data.observations || []) {
+    if (storeIds.has(obs.store_id)) {
+      observations.push(obs);
+      for (const boxId of obs.box_ids || []) cityBoxes.add(boxId);
+    } else {
+      for (const boxId of obs.box_ids || []) otherBoxes.add(boxId);
+    }
+  }
+  const boxes = (data.boxes || []).filter(
+    (box) => !otherBoxes.has(box.id) || cityBoxes.has(box.id)
+  );
+  return { stores, observations, boxes };
+}
+
 export function validateData(data, options = {}) {
   const root = options.root || PATHS.root;
   const now = options.now || new Date();
@@ -128,7 +152,18 @@ export function validateData(data, options = {}) {
       const bounds = CITY_BOUNDS[store.city];
       if (bounds && !isInBounds(store.latitude, store.longitude, bounds)) {
         errors.push(
-          `[store ${store.id}] 坐标 (${store.latitude}, ${store.longitude}) 不在 ${store.city_name} 范围内，可能写错城市或坐标系`
+          `[store ${store.id}] 坐标 (${store.latitude}, ${store.longitude}) 不在 ${CITY_NAMES[store.city]} 范围内，可能写错城市或坐标系`
+        );
+      }
+      if (store.city_name !== CITY_NAMES[store.city]) {
+        errors.push(
+          `[store ${store.id}] city_name=${store.city_name} 与城市契约 ${store.city}（${CITY_NAMES[store.city]}）不一致`
+        );
+      }
+      const prefix = CITY_PREFIX[store.city];
+      if (prefix && !new RegExp(`^store-${prefix}-[0-9]{3}$`).test(String(store.id || ''))) {
+        errors.push(
+          `[store ${store.id}] ID 前缀与城市 ${store.city} 不一致（应为 store-${prefix}-NNN）`
         );
       }
     }
@@ -169,8 +204,16 @@ export function validateData(data, options = {}) {
       }
     }
     registerId(obs.id, 'observation');
-    if (!data.stores.some((s) => s.id === obs.store_id)) {
+    const obsStore = (data.stores || []).find((s) => s.id === obs.store_id) || null;
+    if (!obsStore) {
       errors.push(`[observation ${obs.id}] store_id 不存在: ${obs.store_id}`);
+    } else if (CITY_PREFIX[obsStore.city]) {
+      const prefix = CITY_PREFIX[obsStore.city];
+      if (!new RegExp(`^obs-${prefix}-[0-9]{3}$`).test(String(obs.id || ''))) {
+        errors.push(
+          `[observation ${obs.id}] ID 前缀与门店城市 ${obsStore.city} 不一致（应为 obs-${prefix}-NNN）`
+        );
+      }
     }
     for (const boxId of obs.box_ids || []) {
       if (!data.boxes.some((b) => b.id === boxId)) {
@@ -290,6 +333,12 @@ export function validateSubmission(submission, data, options = {}) {
     if (submission.store_id) {
       matchedStore = data.stores.find((s) => s.id === submission.store_id) || null;
       if (!matchedStore) errors.push(`关联门店ID不存在: ${submission.store_id}`);
+      else if (matchedStore.city && submission.city && matchedStore.city !== submission.city) {
+        errors.push(
+          `关联门店ID ${submission.store_id} 属于 ${matchedStore.city_name || matchedStore.city}，与所选城市不一致，不能跨城绑定`
+        );
+        matchedStore = null;
+      }
     } else {
       // 允许按名称+城市精确匹配唯一门店；模糊或同名歧义须填写关联门店ID
       const matches = matchStoresByExactName(data.stores || [], submission.city, submission.name);

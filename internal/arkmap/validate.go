@@ -78,6 +78,10 @@ func ValidateData(root string, data Data, now time.Time) (DataValidation, error)
 	if err != nil {
 		return DataValidation{}, err
 	}
+	contract, err := LoadCityContract(root)
+	if err != nil {
+		return DataValidation{}, err
+	}
 	result := DataValidation{Errors: []string{}, Warnings: []string{}}
 	today := TodayString(now)
 	seenIDs := map[string]string{}
@@ -98,10 +102,19 @@ func ValidateData(root string, data Data, now time.Time) (DataValidation, error)
 		}
 		registerID(store.ID, "store")
 		storeIDs[store.ID] = true
-		if _, ok := CityNames[store.City]; !ok {
+		if city, ok := contract.Get(store.City); !ok {
 			result.Errors = append(result.Errors, fmt.Sprintf("[store %s] 未配置的城市: %s", store.ID, store.City))
-		} else if b, ok := CityBounds[store.City]; ok && !IsInBounds(store.Latitude, store.Longitude, b) {
-			result.Errors = append(result.Errors, fmt.Sprintf("[store %s] 坐标 (%v, %v) 不在 %s 范围内，可能写错城市或坐标系", store.ID, store.Latitude, store.Longitude, store.CityName))
+		} else {
+			if b, ok := contract.Bounds(store.City); ok && !IsInBounds(store.Latitude, store.Longitude, b) {
+				result.Errors = append(result.Errors, fmt.Sprintf("[store %s] 坐标 (%v, %v) 不在 %s 范围内，可能写错城市或坐标系", store.ID, store.Latitude, store.Longitude, city.Name))
+			}
+			if store.CityName != "" && store.CityName != city.Name {
+				result.Errors = append(result.Errors, fmt.Sprintf("[store %s] city_name=%s 与城市契约 %s（%s）不一致", store.ID, store.CityName, city.ID, city.Name))
+			}
+			prefixRe := regexp.MustCompile("^store-" + regexp.QuoteMeta(city.Prefix) + `-[0-9]{3}$`)
+			if !prefixRe.MatchString(store.ID) {
+				result.Errors = append(result.Errors, fmt.Sprintf("[store %s] ID 前缀与城市 %s 不一致（应为 store-%s-NNN）", store.ID, city.ID, city.Prefix))
+			}
 		}
 		sources := UniqueSources(store.Sources)
 		if len(sources) != len(store.Sources) {
@@ -142,6 +155,19 @@ func ValidateData(root string, data Data, now time.Time) (DataValidation, error)
 		registerID(obs.ID, "observation")
 		if !storeIDs[obs.StoreID] {
 			result.Errors = append(result.Errors, fmt.Sprintf("[observation %s] store_id 不存在: %s", obs.ID, obs.StoreID))
+		} else {
+			for _, store := range data.Stores {
+				if store.ID != obs.StoreID {
+					continue
+				}
+				if prefix, ok := contract.Prefix(store.City); ok {
+					prefixRe := regexp.MustCompile("^obs-" + regexp.QuoteMeta(prefix) + `-[0-9]{3}$`)
+					if !prefixRe.MatchString(obs.ID) {
+						result.Errors = append(result.Errors, fmt.Sprintf("[observation %s] ID 前缀与门店城市 %s 不一致（应为 obs-%s-NNN）", obs.ID, store.City, prefix))
+					}
+				}
+				break
+			}
 		}
 		for _, boxID := range obs.BoxIDs {
 			if !boxIDs[boxID] {
@@ -235,9 +261,17 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 	if v, err := ToJSONAny(sub); err == nil {
 		res.Errors = append(res.Errors, ss.Validate("submission.schema.json", v)...)
 	}
-	if _, ok := CityNames[sub.City]; !ok {
-		res.Errors = append(res.Errors, fmt.Sprintf("暂不支持的城市: %s", sub.City))
-	} else if b, ok := CityBounds[sub.City]; ok && sub.Latitude != nil && sub.Longitude != nil {
+	contract, err := LoadCityContract(root)
+	if err != nil {
+		return ValidationResult{}, err
+	}
+	if !contract.Has(sub.City) {
+		label := sub.City
+		if label == "" {
+			label = "（空）"
+		}
+		res.Errors = append(res.Errors, fmt.Sprintf("暂不支持的城市: %s", label))
+	} else if b, ok := contract.Bounds(sub.City); ok && sub.Latitude != nil && sub.Longitude != nil {
 		if !IsInBounds(*sub.Latitude, *sub.Longitude, b) {
 			res.Errors = append(res.Errors, "坐标不在所选城市范围内，请检查纬度/经度是否填反或使用了错误坐标系")
 		}
@@ -272,6 +306,9 @@ func ValidateSubmission(root string, data Data, sub Submission, now time.Time) (
 			}
 			if matched == nil {
 				res.Errors = append(res.Errors, "关联门店ID不存在: "+sub.StoreID)
+			} else if sub.City != "" && matched.City != sub.City {
+				res.Errors = append(res.Errors, fmt.Sprintf("关联门店ID %s 属于 %s，与所选城市不一致，不能跨城绑定", sub.StoreID, matched.CityName))
+				matched = nil
 			}
 		} else {
 			matches := matchStoresByExactName(data.Stores, sub.City, sub.Name)

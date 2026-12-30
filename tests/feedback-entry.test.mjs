@@ -218,6 +218,7 @@ const observationTemplate = parseIssueTemplate(observationYml);
 
 function baseNewStoreResponses(overrides = {}) {
   return {
+    city: '上海',
     'store-name': '模板无坐标测试谷店',
     mall: '测试商场',
     floor: '2F',
@@ -234,6 +235,7 @@ function baseNewStoreResponses(overrides = {}) {
 
 function baseMoveResponses(overrides = {}) {
   return {
+    city: '上海',
     'store-id': 'store-sh-001',
     'store-name': '模板测试搬迁门店',
     'feedback-type': '搬迁',
@@ -491,6 +493,7 @@ test('坐标兼容：只填单边坐标仍被拒绝并留在待核验分支', ()
 
 function baseUpdateResponses(overrides = {}) {
   return {
+    city: '上海',
     'store-id': 'store-sh-001',
     'store-name': '三月兽（百联ZX创趣场店）',
     mall: '百联ZX创趣场',
@@ -510,6 +513,7 @@ function baseUpdateResponses(overrides = {}) {
 
 function baseObservationResponses(overrides = {}) {
   return {
+    city: '上海',
     'store-id': 'store-sh-001',
     'store-name': '三月兽（百联ZX创趣场店）',
     'product-types': ['通行证/通行认证'],

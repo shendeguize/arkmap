@@ -61,18 +61,35 @@ func run(args []string) error {
 		fmt.Println("✅ data validation passed")
 		return nil
 	case "build":
+		fs := flag.NewFlagSet("build", flag.ContinueOnError)
+		web := fs.Bool("web", false, "build national public data into dist-web/ (does not touch dist/ or WeChat data)")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() > 0 {
+			return fmt.Errorf("build: unexpected argument(s): %s", strings.Join(fs.Args(), " "))
+		}
 		now, err := parseNow("")
 		if err != nil {
 			return err
 		}
-		res, err := arkmap.BuildAll(root, now)
+		var res arkmap.BuildResult
+		if *web {
+			res, err = arkmap.BuildWeb(root, now)
+		} else {
+			res, err = arkmap.BuildAll(root, now)
+		}
 		if err != nil {
 			return err
 		}
 		fmt.Printf("built version=%s visible_stores=%d pending_stores=%d observations=%d boxes=%d\n",
 			res.Version, res.VisibleStores, res.PendingStores, res.Observations, res.Boxes)
-		fmt.Println("dist: dist/")
-		fmt.Println("miniprogram fallback: miniprogram/data/")
+		if *web {
+			fmt.Println("dist-web: dist-web/ (index.json, manifest.json, cities/, catalog/, stores/)")
+		} else {
+			fmt.Println("dist: dist/")
+			fmt.Println("miniprogram fallback: miniprogram/data/")
+		}
 		return nil
 	case "maintain":
 		fs := flag.NewFlagSet("maintain", flag.ContinueOnError)

@@ -1,0 +1,125 @@
+# 公开网页与全国数据说明
+
+本文说明当前工作区中公开网页（GitHub Pages 纯静态 + GitHub Issues + GitHub Actions）的真实能力、数据契约与发布流程，对应 README、`review/privacy.html`、`review/terms.html` 与 `CONTRIBUTING.md` 的公开口径。**纯静态，不使用微信平台、云函数或生产凭据；不涉及微信工程改动。** 所有网页读取均使用同站相对路径，不加载外部资源、不在前端存放 Token。
+
+## 1. 两条数据通道（微信上海兼容 vs 网页全国）
+
+| 通道 | 构建命令 | 产物与发布路径 | 说明 |
+| --- | --- | --- | --- |
+| 旧/微信兼容 | `go run ./cmd/arkmap build` | `dist/`、`miniprogram/data/`、`review/data/`、`data/manifest/`；Pages 白名单打包到 `map-data/` | 保持上海兼容：默认构建只保留上海门店，供微信小程序与现有 `map-data/` 读取；`getMapData` 云函数仅接受上海白名单路径。 |
+| 网页全国 | `go run ./cmd/arkmap build --web` | 仅写 `dist-web/`，发布到站点同根 `web-map-data/` | 不触碰 `dist/`、`miniprogram/data/`、`review/data/` 或 `data/manifest/`。与 `dist/` 同构：`manifest.json`、`cities/<id>.json`、`catalog/boxes.json`、`stores/<id>.json`，另加 `index.json`。 |
+
+- `manifest.json` 只包含**有公开可见门店**的城市及对应城市包/详情，不包含待核实或闭店记录。
+- `web-map-data/index.json` 固定形状：`{"version": "...", "cities": [{"id","name","prefix","bounds","target","count"}]}`，按 `data/cities.json` 全部 20 城顺序输出；`count` 为公开可见门店数，`0` 也保留；`version` 与全国 `manifest.json` 版本一致。`bounds` 为 `[west, south, east, north]` 宽行政范围。
+- 当前工作区数据仅上海有门店记录（以 `data/` 与构建产物为准），其余 19 城以 `count=0` 保留在索引中；目标值来自 `data/cities.json`（上海 100、北京 50、深圳 50、其余 20 城每城 20，合计 540），`target` 是规划目标，不代表已收录或已覆盖。
+- **发布状态说明**：`.github/workflows/pages.yml` 依次执行默认上海构建与 `build --web`，再用 `node scripts/pages-data.mjs --source dist --web-source dist-web --hub review --out .pages-site` 打包（白名单含 `map-data/`、`web-map-data/`、`data/coverage.json`、`contribute.*`、`guide-trips.*` 等），并通过 `--verify .pages-site` 后才上传 `.pages-site`。发布仍受人工审核（`status/reviewed`）与 `workflow_dispatch` 门禁控制；**不得把规划/本地构建描述为已上线**，线上版本以 Actions 运行与线上产物为准。
+
+## 2. 协作台聚合统计 `data/coverage.json`
+
+由离线只读脚本生成，仅聚合数、无门店明细：
+
+```bash
+node scripts/store-coverage.mjs --out data/coverage.json --pretty
+```
+
+固定形状：
+
+```json
+{
+  "cities": [{ "id": "shanghai", "name": "上海", "target": 100, "visible": 0, "eligible": 0, "pending": 0, "stale": 0, "duplicates": 0, "arknights": 0 }],
+  "totalEligible": 0,
+  "totalTarget": 540
+}
+```
+
+按 `data/cities.json` 20 城顺序输出，可见数为 0 也保留；`--details` 仅供本地审核，不得公开。协作台在 `data/coverage.json`、`web-map-data/index.json` 等文件缺失时自动降级展示。详见 [store-coverage.md](store-coverage.md)。
+
+## 3. 网页功能与边界
+
+### 3.1 查店、全国搜索与本机缓存
+
+- 公开查店页 `review/index.html`（发布为站点根 `index.html`）读取 `./web-map-data/`，上海旧数据保留 `./map-data/` 兼容回退；协作台 `review/hub.html` 同为只读，读取同站 `data/overview.json`、`data/pending.json`、`data/coverage.json`、`web-map-data/index.json`、`web-map-data/cities/<id>.json`、周报候选文件与 GitHub Issues API（未认证，失败降级）。
+- 浏览器本地存储（仅存于用户设备、不上传）：
+  - `localStorage`：最近选择的城市、按城市与版本缓存的公开快照/门店详情（旧版与全国分键）、`arkmap.trips.v1` 收藏与逛店路线（按城市分隔，只保存门店 ID，最多 200 项）。
+  - `sessionStorage`（协作台）：短时缓存公开 Issue 列表（约 5 分钟）。
+- **清除与分享风险**：收藏/路线面板可逐条移除、路线页提供“清除路线”（需二次确认）；查店页可重新加载/切换城市；浏览器清除站点数据可清除全部本机记录。清除只影响本机，不撤回已公开 Issue 或地图数据。路线可“导出 JSON”“导入 JSON”（按 `city` 与 `route` 门店 ID 校验、预览确认后才覆盖当前路线）与“复制分享链接”（链接含 `city`、筛选参数或 `route=store-...`）；分享链接不含定位/账号，但可能暴露行程偏好，请勿附加个人信息；导入不会跨城市写入。
+- **离线/缓存降级**：网络失败时按同版本回退已校验的本地快照，并显示“离线缓存”提示；版本不一致或数据不合法时拒绝混用；盒号目录缺失时只显示盒号编号并提示。
+
+### 3.2 地图精度、导航与库存
+
+- 公开网页地图为基于公开 GCJ-02 坐标绘制的**门店分布示意图**，不接入在线底图/瓦片，不读取当前位置，无自动定位、距离排序或地图选点。
+- 门店坐标存在不同精度（`store` / `mall` / `area`）：多数为商场/建筑或大致区域坐标，并非铺位级精确位置；详情页会显示“导航到商场后请按楼层查找，到店以现场为准”等提示。公开网页仅上海视图绘制黄浦江/苏州河近似参照线，其他城市不复用。
+- 公开网页“高德地图导航”为跳转 `https://uri.amap.com/marker?...&coordinate=gaode` 的外部链接（`target=_blank`）；微信小程序仍使用微信地图能力。跳转后的位置处理由对应平台负责。
+- 目击记录只代表记录日期/当时情况，**不保证实时库存**；营业状态、商品与盒号以现场为准；所有信息来自公开来源与社区投稿，可能过期、遗漏或错误；页面标注“非官方玩家工具，与鹰角网络 / 明日方舟官方无关”。
+
+### 3.3 独立投稿页与 GitHub 预填
+
+- 入口：`review/contribute.html?city=shanghai&type=new-store`（同目录相对路径 `./`，保留旧 `?store=` 链接；`type` 为 `new-store` / `update-store` / `observation` / `closure-move`，无效 `type`/非法 `store` 会忽略或切换为默认并提示）。`store` 仅用于关联已有门店的 `update-store` / `observation` / `closure-move`；新增门店不关联已有门店，误带 `store` 会被忽略并提示。页面使用 `contribute.js` 与 `contribute.css`，无内联脚本、无外部资源；城市列表只来自 `./web-map-data/index.json`，不内置第二套城市名单；下拉无默认值。
+- 行为：只在浏览器内存中校验、预览并生成 Markdown 与 GitHub Issue Form 链接；不保存草稿（无 localStorage/sessionStorage/cookie），不自动勾选隐私确认，不自动提交。
+- GitHub 预填链接：`https://github.com/shendeguize/arkmap/issues/new?template=<type>.yml&city=<中文城市名>&<字段ID>=...`。字段 ID 与四张模板一致：
+  - `new-store.yml`：`city`、`store-name`、`mall`、`floor`、`address`、`latitude`、`longitude`、`precision`、`arknights-level`、`product-types`、`visited-at`、`source-url`、`source-type`、`box-nos`、`notes`、`privacy`。
+  - `update-store.yml`：`city`、`store-id`、`store-name`、`mall`、`floor`、`address`、`latitude`、`longitude`、`precision`、`arknights-level`、`product-types`、`visited-at`、`source-url`、`source-type`、`notes`、`privacy`。
+  - `observation.yml`：`city`、`store-id`、`store-name`、`product-types`、`box-nos`、`visited-at`、`source-url`、`source-type`、`notes`、`privacy`。
+  - `closure-move.yml`：`city`、`store-id`、`store-name`、`feedback-type`、`new-address`、`new-latitude`、`new-longitude`、`new-mall`、`new-floor`、`visited-at`、`source-url`、`source-type`、`notes`、`privacy`。
+- `product-types`（多选）与 `privacy`（隐私确认）**永不预填/自动勾选**；链接过长（超过 6000 字符）时降级为仅预填 `template` 与 `city`，提示复制 Markdown 手动粘贴。预览/复制前必须本地校验通过（含隐私格式扫描）；最终提交仍需**登录 GitHub 账号**，内容公开可见、不匿名，并由本人在 GitHub 页面手动勾选隐私确认。
+- 示例：`https://github.com/shendeguize/arkmap/issues/new?template=update-store.yml&city=上海&store-id=store-sh-001`。
+- 隐私确认字段在表单中默认不勾选，网页与协作台均不会自动勾选。
+
+### 3.4 无自动发布
+
+网页投稿只生成 GitHub Issue Form 外链，最终由用户在 GitHub 提交公开 Issue；Issue 进入标签/校验/人工审核流程，由有权限协作者确认后才可能入库，**不自动发布、不自动上图**。协作台只读展示，不写入 GitHub，不存放凭据。
+
+## 4. 本地运行（双路构建、整站打包、周检）
+
+建议在独立临时副本中执行会生成产物的命令，避免污染工作树：
+
+```bash
+# 1) 默认（上海兼容）构建：dist/、miniprogram/data/、review/data/、data/manifest/
+go run ./cmd/arkmap build
+# 2) 网页全国构建：仅 dist-web/
+go run ./cmd/arkmap build --web
+# 3) 覆盖汇总（可选，仅聚合数）
+node scripts/store-coverage.mjs --out /tmp/coverage.json --pretty
+# 4) 整站打包与校验（Pages 工作流执行同一流程）
+node scripts/pages-data.mjs --source dist --web-source dist-web --hub review --out .pages-site
+node scripts/pages-data.mjs --verify .pages-site
+```
+
+说明：`scripts/pages-data.mjs` 已支持 `--source`、`--web-source`、`--hub`、`--out`、`--verify`、`--hub-only`，并将 `web-map-data/`、`data/coverage.json`、`contribute.*`、`guide-trips.*` 纳入站点白名单；不传 `--web-source` 时保持旧版仅 `map-data/` 的兼容输出。完整部署由 GitHub Actions（`.github/workflows/pages.yml`）完成，本地不部署、不推送；线上是否已更新以 Actions 运行结果为准。
+
+网页预览：可使用 `go run ./cmd/arkmap serve --addr 127.0.0.1:8787`（提供 `review/` 与 `/dist/` 模拟；不自动生成 `web-map-data/`，注意 `review/web-map-data/` 仅作本地临时预览，不应提交）。
+
+### 每周门店证据复核（只读）
+
+```bash
+node scripts/weekly-store-review.mjs --today 2026-12-30 --json \
+  --output /tmp/arkmap-weekly-report.json --summary-output /tmp/arkmap-weekly-summary.md
+# 在线白名单只读（本地默认不联网）：
+node scripts/weekly-store-review.mjs --online --json \
+  --output /tmp/arkmap-weekly-report.json --summary-output /tmp/arkmap-weekly-summary.md
+```
+
+- 工作流 `.github/workflows/weekly-store-review.yml`：每周一北京时间 09:00（UTC `0 1 * * 1`）及 `workflow_dispatch` 运行，只读权限，结果写 Job Summary 并上传 14 天 artifact；不写仓库数据、不建 Issue/评论、不自动上图、不自动撤店或发布。
+- 在线仅访问固定白名单（Animate 简体中文门店目录/大陆分店页、翻翻动漫/三月兽官网线下门店单页、三丽鸥中国线下门店单页），受 robots、限速、跳转同规则、大小与请求预算限制；失败/拒绝/无权/404 统一标“待查”，闭店/搬迁关键词仅供人工复核，不自动认定。详见 [weekly-store-review.md](weekly-store-review.md)。
+- 小红书全国 20 城工具为离线人工检索与线索校验（`scripts/research/xhs-*.mjs`），不联网、不抓取、不写 `data/`、不生成 Issue；候选仍需人工核查，不代表有库存。详见 [research/xhs-national.md](research/xhs-national.md)。
+
+## 5. 测试（独立 /tmp 副本）
+
+避免在工作树生成产物，先 `git clone --no-hardlinks . /tmp/arkmap-web-xxxx`，把本次相关文件覆盖进副本，复用 `node_modules` 或 `npm ci --ignore-scripts`，再运行：
+
+```bash
+node --test tests/privacy-copy.test.mjs tests/feedback-entry.test.mjs tests/about-ui.test.mjs
+node --test tests/contribute.test.mjs tests/guide-cities.test.mjs tests/guide-map.test.mjs \
+  tests/guide-trips.test.mjs tests/hub-coverage.test.mjs tests/pages-data.test.mjs
+node --test tests/store-coverage.test.mjs tests/weekly-store-review.test.mjs tests/weekly-online.test.mjs
+node --test tests/xhs-national.test.mjs tests/js-city-contract.test.mjs tests/pages-hash-privacy.test.mjs
+node --test tests/pages-workflow.test.mjs
+```
+
+Go 侧可运行 `go test ./...`；隐私/协议页面为静态文本，由上述 Node 测试断言关键措辞、禁用词与链接。
+
+## 6. 限制与未决项
+
+- 全国 19 城当前无公开门店记录，目标数仅为规划；网页全国索引、`data/coverage.json` 与整站打包已接入 Pages 工作流与 CI，但线上是否已更新以 Actions 运行与线上产物为准。
+- 在线周检仅覆盖 3 个官方公开目录，不覆盖小红书/微信等禁止自动抓取平台，不推断分店商品、楼层、坐标或实地营业状态；页面结构变化会退化为“待查”。
+- 网页地图不接在线底图；坐标精度与导航结果受公开来源限制；分享链接与本地收藏数据由用户自行管理，清除本机记录不等于撤回公开内容。

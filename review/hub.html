@@ -2,15 +2,70 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>arkmap 社区协作台</title>
     <meta
       name="description"
-      content="arkmap 明日方舟谷店地图的社区协作台：一分钟微任务、来源补充、重复确认与数据新鲜度。"
+      content="arkmap 明日方舟谷店地图的社区协作台：多城真实进度、每周复核提示、一分钟微任务、来源补充与网页投稿入口。"
     />
+    <meta name="theme-color" content="#F7F6F0" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21z" />
+        <circle cx="12" cy="10" r="2.4" />
+      </symbol>
+      <symbol id="i-source" viewBox="0 0 24 24">
+        <path d="M7 4h7l4 4v12H7z" />
+        <path d="M14 4v4h4M10 12h5M10 15.5h5" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 1.8" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="M12 4.5l8.5 15h-17L12 4.5z" />
+        <path d="M12 10v4.4M12 17.2v.3" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M5 12.5l4.3 4.3L19 7" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M4 20l4.2-1 10.6-10.6-3.2-3.2L5 15.8 4 20z" />
+        <path d="M13.8 6.9l3.3 3.3" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z" />
+        <circle cx="12" cy="12" r="2.6" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </symbol>
+      <symbol id="i-repo" viewBox="0 0 24 24">
+        <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 0-3 3V4z" />
+        <path d="M8 4v16M11 9h5M11 12.5h5" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h12M8 12h12M8 18h12" />
+        <circle cx="4" cy="6" r="1" />
+        <circle cx="4" cy="12" r="1" />
+        <circle cx="4" cy="18" r="1" />
+      </symbol>
+      <symbol id="i-report" viewBox="0 0 24 24">
+        <path d="M5 20V4h9l5 5v11z" />
+        <path d="M14 4v5h5M8.5 13h7M8.5 16.5h4.5" />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M21 3L3 10.2l7.2 2.8L13 20.5 21 3z" />
+      </symbol>
+    </svg>
+
     <header class="topbar">
       <div class="wrap">
         <div class="brand">
@@ -22,6 +77,9 @@
         </div>
         <nav class="nav" aria-label="页面导航">
           <a href="./index.html">返回查店</a>
+          <a href="#cities">多城进度</a>
+          <a href="#weekly">每周复核</a>
+          <a href="#submit">网页投稿</a>
           <a href="#quick">可以顺手确认</a>
           <a href="#sources">缺少来源</a>
           <a href="#duplicates">可能重复</a>
@@ -31,8 +89,9 @@
       </div>
     </header>
 
-    <main class="wrap">
+    <main class="wrap" id="main">
       <div class="error-banner" id="error-banner" role="alert" hidden></div>
+      <div class="notice-banner" id="notice-banner" role="status" hidden></div>
       <div class="loading-note" id="loading-note" role="status">正在读取协作台数据…</div>
       <section class="hero">
         <div class="hero-copy">
@@ -46,19 +105,99 @@
           <p>
             <strong>本页为只读协作台</strong>，不提供网页登录、投稿或评论。投稿、纠错、反馈与撤下需通过外部 GitHub Issues 进行：提交或评论需<strong>登录 GitHub 账号</strong>，内容会<strong>公开可见、不匿名</strong>。请保护隐私，不要填写手机号、微信号、邮箱、OpenID 或你的当前位置。
           </p>
+          <p>
+            需要整理字段时，可打开独立网页投稿入口（<code>contribute.html</code>）：该页只按模板字段做引导并跳转到 GitHub Issue Form，最终提交仍需登录 GitHub 账号、内容公开可见、不匿名；“隐私确认”须由你本人在 GitHub 表单中手动勾选，协作台不会自动勾选、不会保存或自动写入。
+          </p>
           <div class="hero-actions">
-            <a class="btn primary" href="#quick">看看可以顺手确认什么</a>
-            <a class="btn" href="https://github.com/shendeguize/arkmap/issues/new/choose" target="_blank" rel="noopener noreferrer">去 GitHub 投稿/反馈</a>
-            <a class="btn" id="repo-link" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">打开 GitHub 仓库</a>
+            <a class="btn primary" href="#quick">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"></use></svg>
+              看看可以顺手确认什么
+            </a>
+            <a class="btn" id="hero-contribute" href="./contribute.html?type=new-store">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"></use></svg>
+              网页投稿入口
+            </a>
+            <a class="btn" href="https://github.com/shendeguize/arkmap/issues/new/choose" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-source"></use></svg>
+              去 GitHub 投稿/反馈
+            </a>
+            <a class="btn" id="repo-link" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repo"></use></svg>
+              打开 GitHub 仓库
+            </a>
           </div>
-          <div class="freshness-bar" id="freshness-bar" aria-label="数据新鲜度摘要"></div>
+          <div class="freshness-bar" id="freshness-bar" aria-label="当前范围数据摘要"></div>
         </div>
         <div class="stats" id="stats" aria-live="polite">
           <div class="stat"><span class="stat-num skeleton-text" id="stat-version">—</span><span class="stat-label">数据版本</span></div>
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-visible">—</span><span class="stat-label">地图门店</span></div>
-          <div class="stat"><span class="stat-num skeleton-text" id="stat-pending">—</span><span class="stat-label">待核实门店</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-visible">—</span><span class="stat-label">地图公开</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-eligible">—</span><span class="stat-label">核实营业</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-target">—</span><span class="stat-label">城市目标</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-pending">—</span><span class="stat-label">待核实</span></div>
+          <div class="stat"><span class="stat-num skeleton-text" id="stat-arknights">—</span><span class="stat-label">方舟相关（单独计数）</span></div>
           <div class="stat"><span class="stat-num skeleton-text" id="stat-issues">—</span><span class="stat-label">开放投稿</span></div>
         </div>
+      </section>
+
+      <section class="panel" id="cities">
+        <div class="panel-head">
+          <div>
+            <h2>多城真实进度</h2>
+            <p class="muted">
+              公开、核实营业与目标分开计数；不显示完成率、城市排名或逾期压力，城市顺序按城市契约固定排列。
+              提示只用于复核，不自动改变任何数据。
+            </p>
+          </div>
+          <div class="city-picker">
+            <label for="city-select">选择城市</label>
+            <select id="city-select" name="city">
+              <option value="all">全部城市</option>
+            </select>
+          </div>
+        </div>
+        <p class="city-status" id="city-status" role="status" aria-live="polite">正在读取城市进度…</p>
+        <div id="city-progress" class="city-grid" aria-label="各城市进度"></div>
+        <p class="muted city-definition">
+          口径：<strong>地图公开</strong>为正式地图可见门店（含历史降级）；<strong>核实营业</strong>为审核资格、当前营业、未过期、来源证据充分、无隐私或重复风险的门店（仅取汇总数，方舟相关度不参与剔除）；<strong>方舟相关</strong>只统计核实营业门店中有方舟分店正向依据的数量，<strong>单独计数</strong>，不参与核实营业或目标口径；<strong>目标</strong>为城市约定目标数。
+          待核、缺证、过期、重名来自统计汇总与每周复核周报；周报尚未发布时“缺证”显示“—”。
+        </p>
+      </section>
+
+      <section class="panel" id="weekly">
+        <div class="panel-head">
+          <div>
+            <h2>每周复核周报</h2>
+            <p class="muted">只读复核材料：由 GitHub Actions 每周一北京时间 09:00 自动运行，提示过期、缺证、需人工核对与闭店/搬迁关键词；结果写入 Job Summary 并上传 14 天 artifact，供人工逐店只读核验。不自动改数据、不建单、不发布；本页不主动请求不会发布的周报私有 JSON。</p>
+          </div>
+          <a
+            class="btn"
+            id="weekly-actions-link"
+            href="https://github.com/shendeguize/arkmap/actions/workflows/weekly-store-review.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-report"></use></svg>
+            查看 Actions 周报
+          </a>
+        </div>
+        <div id="weekly-body" class="weekly-body">
+          <p class="empty">周报从 GitHub Actions 查看，不自动读取私有 JSON；正在展示统计汇总中的复核提示…</p>
+        </div>
+      </section>
+
+      <section class="panel" id="submit">
+        <div class="panel-head">
+          <div>
+            <h2>网页投稿入口</h2>
+            <p class="muted">
+              独立页面 <code>contribute.html</code> 只按 Issue 模板字段做引导，最终仍跳转到 GitHub Issue Form；不登录、不保存、不自动写入。
+            </p>
+          </div>
+        </div>
+        <div id="submit-links" class="submit-list"></div>
+        <p class="card-note">
+          提交前需登录 GitHub 账号，内容公开可见、不匿名；“隐私确认”必须由你本人在 GitHub 表单中手动勾选，本页与投稿页都不会自动勾选。请勿填写手机号、微信号、邮箱、OpenID 或当前位置等隐私信息。
+        </p>
       </section>
 
       <section class="panel" id="quick">
@@ -67,14 +206,22 @@
             <h2>可以顺手确认</h2>
             <p class="muted">默认优先展示一分钟能完成的小事；这里只展示当前公开 Issue 与待核实门店，实际处理进度以 GitHub Issue 为准。</p>
           </div>
-          <div class="filters" id="quick-filters" aria-label="筛选">
-            <button class="chip active" data-filter="all" data-count="">全部</button>
-            <button class="chip" data-filter="need-source" data-count="">缺来源</button>
-            <button class="chip" data-filter="need-confirmation" data-count="">待确认</button>
-            <button class="chip" data-filter="freshness" data-count="">可能过期</button>
-            <button class="chip" data-filter="duplicate" data-count="">疑似重复</button>
+          <div class="filters" id="quick-filters" role="group" aria-label="按处理类型筛选">
+            <button type="button" class="chip active" data-filter="all" data-count="" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-filter="need-source" data-count="" aria-pressed="false">缺来源</button>
+            <button type="button" class="chip" data-filter="need-confirmation" data-count="" aria-pressed="false">待确认</button>
+            <button type="button" class="chip" data-filter="freshness" data-count="" aria-pressed="false">可能过期</button>
+            <button type="button" class="chip" data-filter="duplicate" data-count="" aria-pressed="false">疑似重复</button>
           </div>
         </div>
+        <div class="filters type-filters" id="quick-type-filters" role="group" aria-label="按投稿类型筛选">
+          <button type="button" class="chip active" data-type-filter="all" data-count="" aria-pressed="true">全部类型</button>
+          <button type="button" class="chip" data-type-filter="new-store" data-count="" aria-pressed="false">新增门店</button>
+          <button type="button" class="chip" data-type-filter="update-store" data-count="" aria-pressed="false">信息修正</button>
+          <button type="button" class="chip" data-type-filter="observation" data-count="" aria-pressed="false">目击记录</button>
+          <button type="button" class="chip" data-type-filter="closure-move" data-count="" aria-pressed="false">闭店/搬迁</button>
+        </div>
+        <p class="muted" id="quick-note" role="status"></p>
         <div id="quick-list" class="card-grid"></div>
         <p class="empty" id="quick-empty" hidden>目前没有需要展示的微任务。可以去 GitHub Issues 看看最新投稿。</p>
       </section>
@@ -107,16 +254,17 @@
         <div class="panel-head">
           <div>
             <h2>最近数据</h2>
-            <p class="muted">已进入正式地图的门店（多来源印证 / 已核实 / 已发布 / 历史降级）。点开可查看来源文件。</p>
+            <p class="muted">当前城市已进入正式地图的门店（多来源印证 / 已核实 / 已发布 / 历史降级）。点开可查看来源文件。</p>
           </div>
-          <div class="filters" id="published-filters" aria-label="筛选">
-            <button class="chip active" data-filter="all">全部</button>
-            <button class="chip" data-filter="some">有方舟谷</button>
-            <button class="chip" data-filter="many">方舟谷较多</button>
-            <button class="chip" data-filter="main">主营方舟谷</button>
-            <button class="chip" data-filter="unknown">待核实</button>
+          <div class="filters" id="published-filters" role="group" aria-label="按方舟相关度筛选">
+            <button type="button" class="chip active" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-filter="some" aria-pressed="false">有方舟谷</button>
+            <button type="button" class="chip" data-filter="many" aria-pressed="false">方舟谷较多</button>
+            <button type="button" class="chip" data-filter="main" aria-pressed="false">主营方舟谷</button>
+            <button type="button" class="chip" data-filter="unknown" aria-pressed="false">待核实</button>
           </div>
         </div>
+        <p class="muted" id="published-note" role="status" hidden></p>
         <div id="published-list" class="card-grid"></div>
         <p class="empty" id="published-empty" hidden>还没有发布门店。</p>
       </section>
@@ -146,8 +294,16 @@
             <p>只沉淀店名、地址、盒号、日期和公开来源链接；不整篇搬运小红书笔记或图片，不收集联系方式、OpenID 或用户当前位置。</p>
           </div>
           <div class="rule">
+            <h3>多城进度口径</h3>
+            <p>公开、核实营业、方舟相关与目标分开计数（方舟相关单独统计，不参与核实营业口径）；待核、缺证、过期、重名来自只读统计汇总与每周复核周报，只作为复核提示，不自动去重、不自动改数据。</p>
+          </div>
+          <div class="rule">
+            <h3>网页投稿入口</h3>
+            <p><code>contribute.html</code> 只做模板字段引导并跳转到 GitHub Issue Form；保留原 GitHub Issues 与本地降级展示；无令牌、无登录、不自动写入。“隐私确认”永不由网页自动勾选。</p>
+          </div>
+          <div class="rule">
             <h3>网页与小程序</h3>
-            <p>本页只读展示，不提供网页表单。微信小程序内可浏览门店，并按实际运行状态提交投稿；小程序投稿入口不可用时只在小程序内提示稍后重试，不会自动跳转到 GitHub。通过本页或小程序内“关于/来源”页的 GitHub 外链投稿、评论、纠错或申请撤下时，需登录 GitHub 账号，内容公开可见、不匿名，并受 GitHub 规则约束。请勿填写手机号、微信号、邮箱、OpenID 或个人当前位置等隐私信息。</p>
+            <p>本页只读展示，不提供网页表单。微信小程序内可浏览门店，并按实际运行状态提交投稿；小程序投稿入口不可用时只在小程序内提示稍后重试，不会自动跳转到 GitHub。通过本页或小程序内“关于/来源”页的 GitHub 外链投稿、评论、纠错或申请撤下时，需登录 GitHub 账号，内容公开可见、不匿名，并受 GitHub 规则约束。请勿填写手机号、微信号、邮箱、OpenID 或个人当前位置等隐私信息。独立的网页投稿入口（contribute.html）同样只整理字段并跳转到 GitHub Issue Form，不提供网页登录或站内写入；不存放任何凭据。</p>
           </div>
           <div class="rule">
             <h3>如何动手</h3>
@@ -166,8 +322,10 @@
         <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。数据来自公开来源与社区投稿，不承诺实时或完整。</p>
         <p>
           <a href="./index.html">返回查店首页</a>
-          · <a id="footer-repo" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener">GitHub 仓库</a>
-          · <a href="https://github.com/shendeguize/arkmap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a>
+          · <a href="./hub.html">协作台</a>
+          · <a href="./contribute.html?type=new-store">网页投稿入口</a>
+          · <a id="footer-repo" href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+          · <a href="https://github.com/shendeguize/arkmap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">贡献指南</a>
           · <a href="privacy.html">隐私政策</a>
           · <a href="terms.html">用户协议</a>
         </p>
@@ -175,7 +333,7 @@
       </div>
     </footer>
 
-    <script src="./config.js"></script>
-    <script src="./app.js"></script>
+    <script src="./config.js" defer></script>
+    <script src="./app.js" defer></script>
   </body>
 </html>

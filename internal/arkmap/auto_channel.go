@@ -386,6 +386,7 @@ func AutoReviewIssue(root, eventPath string, apply, noPush bool, now time.Time) 
 	}
 
 	applied := ApplySubmissionToData(sub, data, ApplyOptions{
+		Root:     root,
 		Issue:    latestIssue,
 		Reviewer: AutoReviewer,
 		Today:    TodayString(now),

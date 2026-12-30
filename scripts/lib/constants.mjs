@@ -17,22 +17,8 @@ export const PATHS = {
   docs: path.join(ROOT, 'docs'),
 };
 
-export const CITY_NAMES = {
-  shanghai: '上海',
-};
-
-export const CITY_PREFIX = {
-  shanghai: 'sh',
-};
-
-export const CITY_BOUNDS = {
-  // 上海市大致范围，用于拦截明显写错城市或坐标系的记录。
-  shanghai: { minLat: 30.6, maxLat: 31.9, minLng: 120.8, maxLng: 122.2 },
-};
-
-export const CITY_CENTERS = {
-  shanghai: { lat: 31.2304, lng: 121.4737 },
-};
+// 城市配置统一来自 data/cities.json（见 ./cities.mjs），不再维护第二份列表。
+export { CITY_NAMES, CITY_PREFIX, CITY_BOUNDS, CITY_CENTERS } from './cities.mjs';
 
 export const PRODUCT_TYPE_LABELS = {
   pass: '通行证/通行认证',

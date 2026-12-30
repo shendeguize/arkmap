@@ -9,11 +9,41 @@ body:
         只填写需要修正的字段即可。不确定是正常选项；如果无法确认，请不要提交。
 
         **提交前请知悉**：提交此表单需要**登录 GitHub 账号**，填写内容与你的账号会**公开可见、不匿名**，并受 GitHub 规则约束。请保护隐私，只填写**公开可核实**的信息，不要填写手机号、微信号、邮箱、OpenID 或你的当前位置等隐私内容。
+
+        请先选择“城市”（必选，无默认值；城市列表与 `data/cities.json` 一致）。“探访日期”可填写公开来源的查证日期，并非亲访。坐标可后补，未核实不会发布；请勿填写个人当前位置。
+  - type: dropdown
+    id: city
+    attributes:
+      label: 城市
+      description: 必选，无默认值。选择门店所在城市（中文城市名，不带“市”）；城市列表与 data/cities.json 保持一致。
+      options:
+        - 上海
+        - 北京
+        - 深圳
+        - 广州
+        - 成都
+        - 杭州
+        - 南京
+        - 武汉
+        - 重庆
+        - 西安
+        - 苏州
+        - 天津
+        - 长沙
+        - 郑州
+        - 青岛
+        - 济南
+        - 沈阳
+        - 厦门
+        - 福州
+        - 昆明
+    validations:
+      required: true
   - type: input
     id: store-id
     attributes:
       label: 关联门店ID（可选）
-      description: 例如 store-sh-001；知道 ID 时优先填写。
+      description: 例如旧上海 store-sh-001，或新增 store-前缀-NNN（如 store-bj-001；深圳 sz、苏州 su）；知道 ID 时优先填写。
   - type: input
     id: store-name
     attributes:
@@ -35,10 +65,12 @@ body:
     id: latitude
     attributes:
       label: 纬度
+      description: GCJ-02；可后补，未核实不会发布。请勿填写个人当前位置。
   - type: input
     id: longitude
     attributes:
       label: 经度
+      description: GCJ-02；可后补，未核实不会发布。请勿填写个人当前位置。
   - type: dropdown
     id: precision
     attributes:
@@ -72,6 +104,7 @@ body:
     id: visited-at
     attributes:
       label: 探访日期
+      description: 格式 YYYY-MM-DD，不能晚于今天。可填写公开来源的查证日期，并非亲访（无需实际到店）。
       placeholder: "2026-12-20"
     validations:
       required: true

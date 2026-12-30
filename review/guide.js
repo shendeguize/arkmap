@@ -45,12 +45,45 @@
     discontinued: '已下架/停售',
     unknown: '状态待确认',
   };
+  // 新鲜度统一口径：以北京时间和目击日期为准；旧数据的 freshness 字段仅作日期缺失时的回退。
   var FRESHNESS_LABELS = {
-    recent: '24 小时内',
-    'recent-intel': '7 天内',
-    'confirm-before-visit': '8～30 天，建议先确认',
-    historical: '超过 30 天，历史信息',
+    recent: '当天',
+    'recent-intel': '7 日内',
+    'confirm-before-visit': '30 日内',
+    historical: '历史',
   };
+  var BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
+  function beijingToday() {
+    try {
+      return new Date(Date.now() + BEIJING_OFFSET_MS).toISOString().slice(0, 10);
+    } catch (err) {
+      return '';
+    }
+  }
+  function dayNumber(date) {
+    if (!DATE_RE.test(date)) return NaN;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!m) return NaN;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  }
+  function freshnessLabel(date, fallbackKey) {
+    var today = beijingToday();
+    var a = dayNumber(date);
+    var b = dayNumber(today);
+    if (isFinite(a) && isFinite(b)) {
+      var days = b - a;
+      if (days < 0) days = 0;
+      if (days === 0) return '当天';
+      if (days <= 7) return '7 日内';
+      if (days <= 30) return '30 日内';
+      return '历史';
+    }
+    return FRESHNESS_LABELS[fallbackKey] || '';
+  }
+  function boxDigitsFromId(id) {
+    var m = /(\d+)$/.exec(safeText(id));
+    return m ? m[1] : '';
+  }
   var SOURCE_TYPE_LABELS = {
     news_article: '新闻/媒体报道',
     web_note: '公开笔记/攻略',
@@ -174,7 +207,13 @@
   var stateEmpty = $('state-empty');
   var listEl = $('store-list');
   var dataDate = $('data-date');
+  var dataAge = $('data-age');
   var cacheBadge = $('cache-badge');
+  var dataWarning = $('data-warning');
+  var dataWarningText = $('data-warning-text');
+  var reloadData = $('reload-data');
+  var catalogWarning = $('catalog-warning');
+  var appEl = document.querySelector('.app');
   var viewList = $('view-list');
   var viewMap = $('view-map');
   var mapCanvas = $('map-canvas');
@@ -192,20 +231,72 @@
   var toastEl = $('toast');
   var moreToggle = $('more-toggle');
   var morePanel = $('more-panel');
+  var fCity = $('f-city');
+  var nationalToggle = $('national-toggle');
+  var nationalNote = $('national-note');
+  var filtersToggle = $('filters-toggle');
+  var filtersCount = $('filters-count');
+  var moreFilters = $('more-filters');
+  var fLevel = $('f-level');
+  var fProduct = $('f-product');
+  var fFresh = $('f-fresh');
+  var fSort = $('f-sort');
+  var fVerified = $('f-verified');
+  var fVerifiedCount = $('f-verified-count');
+  var guideToggle = $('guide-toggle');
+  var stateEmptyTitle = $('state-empty-title');
+  var stateEmptySub = $('state-empty-sub');
+  var emptyContribute = $('empty-contribute');
+  var detailFav = $('detail-fav');
+  var detailFavText = $('detail-fav-text');
+  var detailStop = $('detail-stop');
+  var detailStopText = $('detail-stop-text');
+  var brandCity = $('brand-city');
+  var navContribute = $('nav-contribute');
+  var tripsRoot = $('trips-root');
+
+  var RECENT_CITY_KEY = 'arkmap.guide.city.v1';
+  var CITY_ID_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
+  var LEVEL_ORDER = { main: 0, many: 1, some: 2, unknown: 3, formerly: 4, none: 5 };
 
   var state = {
     data: null,
+    cityId: 'shanghai',
+    cityName: '上海',
+    cityMeta: null,
+    cities: [],
+    citiesFailed: false,
     query: '',
     mall: '',
     district: '',
     obsOnly: false,
+    level: '',
+    product: '',
+    fresh: '',
+    verifiedOnly: false,
+    sort: '',
     view: 'list',
+    guide: false,
     filtered: [],
     activeId: '',
     map: null,
     mapOk: false,
     detailToken: 0,
     lastFocus: null,
+    lastClosedId: '',
+    catalogUnavailable: false,
+    partialBoxes: false,
+    loadToken: 0,
+    trips: null,
+    national: {
+      active: false,
+      query: '',
+      results: [],
+      failed: [],
+      loading: false,
+      error: '',
+      token: 0,
+    },
   };
 
   var initialView = 'list';
@@ -278,36 +369,95 @@
   }
 
   // ---- URL state ----
+  var FILTER_PARAM_KEYS = ['q', 'mall', 'district', 'obs', 'level', 'product', 'fresh', 'verified', 'sort', 'view', 'city'];
+
+  function readRecentCity() {
+    try {
+      var value = localStorage.getItem(RECENT_CITY_KEY);
+      return typeof value === 'string' && CITY_ID_RE.test(value) ? value : '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function writeRecentCity(cityId) {
+    if (!cityId || !CITY_ID_RE.test(cityId)) return;
+    try {
+      localStorage.setItem(RECENT_CITY_KEY, cityId);
+    } catch (err) {
+      /* 存储不可用时忽略 */
+    }
+  }
+
   function readUrlState() {
     var params = new URLSearchParams(location.search);
     var q = (params.get('q') || '').slice(0, 80);
     var mall = params.get('mall') || '';
     var district = params.get('district') || '';
     var obs = params.get('obs') === '1';
+    var level = LEVEL_ORDER[params.get('level')] !== undefined ? params.get('level') : '';
+    var product = PRODUCT_LABELS[params.get('product')] ? params.get('product') : '';
+    var fresh = params.get('fresh') === '7' || params.get('fresh') === '30' ? params.get('fresh') : '';
+    var verified = params.get('verified') === '1';
+    var sort = params.get('sort') === 'updated' || params.get('sort') === 'verified' ? params.get('sort') : '';
     var view = params.get('view') === 'map' ? 'map' : 'list';
+    var city = params.get('city') || '';
+    var legacyStore = params.get('store') || '';
+    // 显式城市优先；旧版 ?store= 链接固定按上海兼容；没有显式参数时回退最近城市。
+    state.explicitCity = CITY_ID_RE.test(city) ? city : '';
+    state.legacyStoreId = !state.explicitCity && ID_RE.test(legacyStore) ? legacyStore : '';
+    state.cityId = state.explicitCity || (state.legacyStoreId ? 'shanghai' : readRecentCity() || 'shanghai');
+    if (state.legacyStoreId) state.pendingOpenId = state.legacyStoreId;
     state.query = q;
     state.mall = mall;
     state.district = district;
     state.obsOnly = obs;
+    state.level = level;
+    state.product = product;
+    state.fresh = fresh;
+    state.verifiedOnly = verified;
+    state.sort = sort;
     initialView = view;
     state.view = 'list';
   }
 
-  function writeUrlState() {
-    var params = new URLSearchParams();
+  function filterParams() {
+    var params = new URLSearchParams(location.search);
+    params.delete('store');
     if (state.query) params.set('q', state.query);
+    else params.delete('q');
     if (state.mall) params.set('mall', state.mall);
+    else params.delete('mall');
     if (state.district) params.set('district', state.district);
+    else params.delete('district');
     if (state.obsOnly) params.set('obs', '1');
+    else params.delete('obs');
+    if (state.level) params.set('level', state.level);
+    else params.delete('level');
+    if (state.product) params.set('product', state.product);
+    else params.delete('product');
+    if (state.fresh) params.set('fresh', state.fresh);
+    else params.delete('fresh');
+    if (state.verifiedOnly) params.set('verified', '1');
+    else params.delete('verified');
+    if (state.sort) params.set('sort', state.sort);
+    else params.delete('sort');
     if (state.view === 'map') params.set('view', 'map');
+    else params.delete('view');
+    if (state.cityId) params.set('city', state.cityId);
+    return params;
+  }
+
+  function writeUrlState(mode) {
+    var params = filterParams();
     var qs = params.toString();
     var next = location.pathname + (qs ? '?' + qs : '') + location.hash;
-    if (next !== location.pathname + location.search + location.hash) {
-      try {
-        history.replaceState(null, '', next);
-      } catch (err) {
-        /* ignore */
-      }
+    if (next === location.pathname + location.search + location.hash) return;
+    try {
+      if (mode === 'push') history.pushState(null, '', next);
+      else history.replaceState(null, '', next);
+    } catch (err) {
+      /* ignore */
     }
   }
 
@@ -324,17 +474,7 @@
   }
 
   function viewParamForUrl() {
-    var params = new URLSearchParams(location.search);
-    if (state.query) params.set('q', state.query);
-    else params.delete('q');
-    if (state.mall) params.set('mall', state.mall);
-    else params.delete('mall');
-    if (state.district) params.set('district', state.district);
-    else params.delete('district');
-    if (state.obsOnly) params.set('obs', '1');
-    else params.delete('obs');
-    if (state.view === 'map') params.set('view', 'map');
-    else params.delete('view');
+    var params = filterParams();
     var qs = params.toString();
     return location.pathname + (qs ? '?' + qs : '');
   }
@@ -362,13 +502,36 @@
     applyView();
     writeUrlState();
     if (state.view === 'map' && state.data) {
-      state.map && state.map.update(state.filtered, state.activeId);
+      state.map && state.map.update(state.filtered, state.activeId, state.cityMeta);
     }
   }
 
   // ---- Filtering & list ----
   function hasActiveFilters() {
-    return Boolean(state.query || state.mall || state.district || state.obsOnly);
+    return Boolean(
+      state.query ||
+        state.mall ||
+        state.district ||
+        state.obsOnly ||
+        state.level ||
+        state.product ||
+        state.fresh ||
+        state.verifiedOnly ||
+        state.sort
+    );
+  }
+
+  function activeFilterCount() {
+    var n = 0;
+    if (state.mall) n += 1;
+    if (state.district) n += 1;
+    if (state.obsOnly) n += 1;
+    if (state.level) n += 1;
+    if (state.product) n += 1;
+    if (state.fresh) n += 1;
+    if (state.verifiedOnly) n += 1;
+    if (state.sort) n += 1;
+    return n;
   }
 
   function search(rawQuery) {
@@ -398,8 +561,96 @@
     });
   }
 
+  function daysSince(date) {
+    var a = dayNumber(safeDate(date));
+    var b = dayNumber(beijingToday());
+    if (!isFinite(a) || !isFinite(b)) return NaN;
+    return b - a;
+  }
+
+  function storeVerifiedOpen(store) {
+    if (store.status !== 'open') return false;
+    if (store.verification !== 'reviewed' && store.verification !== 'corroborated') return false;
+    return Boolean(safeDate(store.last_verified_at));
+  }
+
+  function floorRank(floor) {
+    var text = safeText(floor).toUpperCase();
+    var b = /^B\s*(\d+)/.exec(text);
+    if (b) return -Number(b[1]);
+    var m = /^L?(\d+)/.exec(text);
+    if (m) return Number(m[1]);
+    return 900;
+  }
+
+  function compareText(a, b) {
+    try {
+      return a.localeCompare(b, 'zh-Hans-CN');
+    } catch (err) {
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
+  }
+
+  function timeValue(value) {
+    var text = safeText(value);
+    if (!text) return 0;
+    var t = Date.parse(text);
+    return isFinite(t) ? t : 0;
+  }
+
+  function sortStores(list) {
+    var out = list.slice();
+    if (state.sort === 'updated') {
+      out.sort(function (a, b) {
+        var d = timeValue(b.updated_at) - timeValue(a.updated_at);
+        if (d) return d;
+        d = timeValue(b.last_verified_at) - timeValue(a.last_verified_at);
+        if (d) return d;
+        return compareText(safeText(a.name), safeText(b.name));
+      });
+    } else if (state.sort === 'verified') {
+      out.sort(function (a, b) {
+        var d = timeValue(b.last_verified_at) - timeValue(a.last_verified_at);
+        if (d) return d;
+        return compareText(safeText(a.name), safeText(b.name));
+      });
+    }
+    return out;
+  }
+
+  function renderCardActions(store) {
+    var actions = el('div', 'card-actions');
+    var trips = state.trips;
+    var fav = Boolean(trips && trips.hasFavorite(store.id));
+    var stop = Boolean(trips && trips.hasStop(store.id));
+    if (trips) {
+      var favBtn = el('button', 'card-action' + (fav ? ' is-on' : ''));
+      favBtn.type = 'button';
+      favBtn.setAttribute('data-act', 'fav');
+      favBtn.setAttribute('data-id', store.id);
+      favBtn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      favBtn.setAttribute('aria-label', (fav ? '取消收藏 ' : '收藏 ') + (safeText(store.name) || '门店'));
+      favBtn.appendChild(icon('i-star'));
+      favBtn.appendChild(el('span', '', fav ? '已收藏' : '收藏'));
+      actions.appendChild(favBtn);
+
+      var stopBtn = el('button', 'card-action' + (stop ? ' is-on' : ''));
+      stopBtn.type = 'button';
+      stopBtn.setAttribute('data-act', 'stop');
+      stopBtn.setAttribute('data-id', store.id);
+      stopBtn.setAttribute('aria-pressed', stop ? 'true' : 'false');
+      stopBtn.setAttribute('aria-label', (stop ? '从路线移出 ' : '加入路线 ') + (safeText(store.name) || '门店'));
+      stopBtn.appendChild(icon('i-route'));
+      stopBtn.appendChild(el('span', '', stop ? '已加入路线' : '加入路线'));
+      actions.appendChild(stopBtn);
+    }
+    return actions;
+  }
+
   function buildCard(store) {
     var li = el('li', 'store-item');
+    var wrap = el('div', 'store-card-wrap');
+    if (store.id === state.activeId) wrap.classList.add('active');
     var card = el('a', 'store-card');
     card.href = '#store=' + encodeURIComponent(store.id);
     card.setAttribute('data-id', store.id);
@@ -428,7 +679,15 @@
     var tags = el('div', 'card-tags');
     var boxNums = boxNumbersForStore(store, obs);
     if (boxNums.length) {
-      tags.appendChild(el('span', 'tag box-tag', '盒号 ' + boxNums.join(' / ')));
+      var lookup = boxLookup([]);
+      var labels = storeBoxIds(store, obs)
+        .map(function (id) {
+          var no = boxLabelForId(id, lookup);
+          if (!no) return '';
+          return lookup[id] ? '盒号 ' + no : '盒号 ' + no + '（编号）';
+        })
+        .filter(Boolean);
+      if (labels.length) tags.appendChild(el('span', 'tag box-tag', labels.join(' / ')));
     }
     var products = Array.isArray(store.product_types) ? store.product_types : [];
     products.slice(0, 3).forEach(function (p) {
@@ -438,34 +697,66 @@
 
     if (obs.length) {
       var latest = latestObservationDate(obs);
+      var when = latest ? freshnessLabel(latest, '') : '';
       var obsText = latest
-        ? '最近目击 ' + latest + ' · ' + obs.length + ' 条记录'
+        ? '最近目击 ' + latest + (when ? '（' + when + '）' : '') + ' · ' + obs.length + ' 条记录'
         : obs.length + ' 条记录';
       card.appendChild(el('p', 'card-obs', obsText));
     } else {
       card.appendChild(el('p', 'card-obs muted', '暂无公开目击记录'));
     }
 
-    li.appendChild(card);
+    wrap.appendChild(card);
+    wrap.appendChild(renderCardActions(store));
+    li.appendChild(wrap);
     return li;
   }
 
-  function boxNumbersForStore(store, obs) {
-    var ids = {};
-    if (Array.isArray(store.box_ids)) {
-      store.box_ids.forEach(function (id) {
-        ids[id] = true;
+  function boxLookup(detailBoxes) {
+    var map = {};
+    var list = state.data && Array.isArray(state.data.boxes) ? state.data.boxes : [];
+    list.forEach(function (b) {
+      if (b && safeText(b.id) && safeText(b.box_no)) map[safeText(b.id)] = safeText(b.box_no);
+    });
+    if (Array.isArray(detailBoxes)) {
+      detailBoxes.forEach(function (b) {
+        if (b && safeText(b.id) && safeText(b.box_no)) map[safeText(b.id)] = safeText(b.box_no);
       });
     }
+    return map;
+  }
+
+  // 目录缺失时只回退到 box_id 末尾数字（与站内搜索口径一致），不猜测完整盒号。
+  function boxLabelForId(id, lookup) {
+    var key = safeText(id);
+    if (!key) return '';
+    if (lookup && lookup[key]) return lookup[key];
+    var digits = boxDigitsFromId(key);
+    return digits;
+  }
+
+  function storeBoxIds(store, obs) {
+    var ids = [];
+    var seen = {};
+    function add(id) {
+      var key = safeText(id);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      ids.push(key);
+    }
+    if (Array.isArray(store.box_ids)) store.box_ids.forEach(add);
     obs.forEach(function (o) {
-      (Array.isArray(o.box_ids) ? o.box_ids : []).forEach(function (id) {
-        ids[id] = true;
-      });
+      (Array.isArray(o.box_ids) ? o.box_ids : []).forEach(add);
     });
-    var boxes = state.data && Array.isArray(state.data.boxes) ? state.data.boxes : [];
+    return ids;
+  }
+
+  function boxNumbersForStore(store, obs, detailBoxes) {
+    var lookup = boxLookup(detailBoxes);
     var nums = [];
-    boxes.forEach(function (b) {
-      if (b && ids[b.id] && safeText(b.box_no)) nums.push(safeText(b.box_no));
+    storeBoxIds(store, obs).forEach(function (id) {
+      var no = boxLabelForId(id, lookup);
+      if (no && nums.indexOf(no) === -1) nums.push(no);
     });
     return nums;
   }
@@ -479,34 +770,135 @@
     return best;
   }
 
+  function buildGuide() {
+    var malls = [];
+    var byMall = {};
+    state.filtered.forEach(function (store) {
+      var mall = safeText(store.mall) || '商场待确认';
+      if (!byMall[mall]) {
+        byMall[mall] = { mall: mall, floors: [], byFloor: {}, count: 0 };
+        malls.push(byMall[mall]);
+      }
+      var g = byMall[mall];
+      var floorRaw = safeText(store.floor);
+      var floor = !floorRaw || floorRaw === '待确认' ? '楼层待确认' : floorRaw;
+      if (!g.byFloor[floor]) {
+        g.byFloor[floor] = { floor: floor, stores: [] };
+        g.floors.push(g.byFloor[floor]);
+      }
+      g.byFloor[floor].stores.push(store);
+      g.count += 1;
+    });
+    malls.sort(function (a, b) {
+      return compareText(a.mall, b.mall);
+    });
+    var frag = document.createDocumentFragment();
+    malls.forEach(function (g) {
+      var sec = el('section', 'guide-group');
+      var head = el('h3', 'guide-mall-title');
+      head.appendChild(el('span', '', g.mall));
+      head.appendChild(el('span', 'guide-count', g.count + ' 家'));
+      sec.appendChild(head);
+      g.floors.sort(function (a, b) {
+        var ra = floorRank(a.floor);
+        var rb = floorRank(b.floor);
+        if (ra !== rb) return ra - rb;
+        return compareText(a.floor, b.floor);
+      });
+      g.floors.forEach(function (f) {
+        var fhead = el('p', 'guide-floor-title', f.floor);
+        sec.appendChild(fhead);
+        var ul = el('ul', 'store-list guide-list');
+        f.stores.forEach(function (store) {
+          ul.appendChild(buildCard(store));
+        });
+        sec.appendChild(ul);
+      });
+      frag.appendChild(sec);
+    });
+    return frag;
+  }
+
   function renderList() {
     clear(listEl);
-    var frag = document.createDocumentFragment();
-    state.filtered.forEach(function (store) {
-      frag.appendChild(buildCard(store));
-    });
-    listEl.appendChild(frag);
+    if (state.guide && state.filtered.length) {
+      listEl.className = 'guide-list-root';
+      listEl.appendChild(buildGuide());
+    } else {
+      listEl.className = 'store-list';
+      var frag = document.createDocumentFragment();
+      state.filtered.forEach(function (store) {
+        frag.appendChild(buildCard(store));
+      });
+      listEl.appendChild(frag);
+    }
     var total = state.data ? state.data.stores.length : 0;
     resultCount.textContent = hasActiveFilters()
       ? '显示 ' + state.filtered.length + ' / 共 ' + total + ' 家门店'
       : '共 ' + total + ' 家门店';
     var resetVisible = hasActiveFilters();
     resetFilters.hidden = !resetVisible;
-    stateEmpty.hidden = state.filtered.length !== 0;
+    if (guideToggle) guideToggle.hidden = !(state.data && state.filtered.length > 0);
+    updateEmptyState(total);
+    var showEmpty = state.filtered.length === 0 && !(state.national.active && state.national.query);
+    stateEmpty.hidden = !showEmpty;
     listEl.hidden = state.filtered.length === 0;
+  }
+
+  function updateEmptyState(total) {
+    if (!stateEmptyTitle || !stateEmptySub) return;
+    var cityName = state.cityName || '当前城市';
+    var emptyCity = total === 0 && !hasActiveFilters();
+    if (emptyCity) {
+      stateEmptyTitle.textContent = cityName + '暂未收录公开门店。';
+      stateEmptySub.textContent = '如果知道当地售卖明日方舟周边的门店，可以通过投稿补充；投稿会由 GitHub 公开表单收集。';
+      resetEmpty.hidden = true;
+    } else {
+      stateEmptyTitle.textContent = '没有符合条件的门店。';
+      stateEmptySub.textContent = '可以换个关键词，或重置筛选查看' + cityName + '全部门店。';
+      resetEmpty.hidden = false;
+    }
+    if (emptyContribute) {
+      emptyContribute.href = contributeUrl('new-store', '');
+      emptyContribute.hidden = state.national.active && Boolean(state.national.query);
+    }
+  }
+
+  function contributeUrl(type, storeId) {
+    var params = new URLSearchParams();
+    if (state.cityId) params.set('city', state.cityId);
+    params.set('type', type);
+    if (storeId && ID_RE.test(storeId)) params.set('store', storeId);
+    return './contribute.html?' + params.toString();
   }
 
   function applyFilters() {
     if (!state.data) return;
     var base = search(state.query);
-    state.filtered = base.filter(function (s) {
-      if (state.mall && safeText(s.mall) !== state.mall) return false;
-      if (state.district && districtOf(s) !== state.district) return false;
-      if (state.obsOnly && !storeHasObs(s)) return false;
-      return true;
-    });
-    renderList();
-    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId);
+    state.filtered = sortStores(
+      base.filter(function (s) {
+        if (state.mall && safeText(s.mall) !== state.mall) return false;
+        if (state.district && districtOf(s) !== state.district) return false;
+        if (state.obsOnly && !storeHasObs(s)) return false;
+        if (state.level && s.arknights_level !== state.level) return false;
+        if (state.product) {
+          var products = Array.isArray(s.product_types) ? s.product_types : [];
+          if (products.indexOf(state.product) === -1) return false;
+        }
+        if (state.fresh) {
+          var d = daysSince(s.last_verified_at);
+          if (!isFinite(d) || d < 0 || d > Number(state.fresh)) return false;
+        }
+        if (state.verifiedOnly && !storeVerifiedOpen(s)) return false;
+        return true;
+      })
+    );
+    if (state.national.active && state.national.query) {
+      renderNationalResults();
+    } else {
+      renderList();
+    }
+    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
     writeUrlState();
   }
 
@@ -516,6 +908,7 @@
     var districts = [];
     var seenDistrict = {};
     var obsCount = 0;
+    var verifiedCount = 0;
     state.data.stores.forEach(function (s) {
       var mall = safeText(s.mall);
       if (mall && !seenMall[mall]) {
@@ -528,6 +921,7 @@
         districts.push(d);
       }
       if (storeHasObs(s)) obsCount += 1;
+      if (storeVerifiedOpen(s)) verifiedCount += 1;
     });
 
     clear(fMall);
@@ -541,6 +935,7 @@
       fDistrict.appendChild(new Option(d, d));
     });
     fObsCount.textContent = String(obsCount);
+    if (fVerifiedCount) fVerifiedCount.textContent = String(verifiedCount);
 
     if (state.mall && !seenMall[state.mall]) state.mall = '';
     if (state.district && !seenDistrict[state.district]) state.district = '';
@@ -548,6 +943,28 @@
     fDistrict.value = state.district;
     fObs.setAttribute('aria-pressed', state.obsOnly ? 'true' : 'false');
     fObs.classList.toggle('active', state.obsOnly);
+    syncMoreControls();
+  }
+
+  function syncMoreControls() {
+    if (fLevel) fLevel.value = state.level;
+    if (fProduct) fProduct.value = state.product;
+    if (fFresh) fFresh.value = state.fresh;
+    if (fSort) fSort.value = state.sort;
+    if (fVerified) {
+      fVerified.setAttribute('aria-pressed', state.verifiedOnly ? 'true' : 'false');
+      fVerified.classList.toggle('active', state.verifiedOnly);
+    }
+    var n = activeFilterCount();
+    if (filtersCount) {
+      filtersCount.textContent = n ? String(n) : '';
+      filtersCount.hidden = n === 0;
+    }
+    if (filtersToggle) {
+      filtersToggle.classList.toggle('active', n > 0);
+      var expanded = moreFilters && !moreFilters.hidden;
+      filtersToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
   }
 
   function syncControls() {
@@ -557,6 +974,7 @@
     fDistrict.value = state.district;
     fObs.setAttribute('aria-pressed', state.obsOnly ? 'true' : 'false');
     fObs.classList.toggle('active', state.obsOnly);
+    syncMoreControls();
   }
 
   function resetAll() {
@@ -564,8 +982,168 @@
     state.mall = '';
     state.district = '';
     state.obsOnly = false;
+    state.level = '';
+    state.product = '';
+    state.fresh = '';
+    state.verifiedOnly = false;
+    state.sort = '';
     syncControls();
     applyFilters();
+  }
+
+  // ---- National search ----
+  function renderNationalResults() {
+    var ns = state.national;
+    var panel = $('national-panel');
+    var list = $('national-list');
+    var status = $('national-status');
+    var failedEl = $('national-failed');
+    if (!panel || !list || !status) return;
+    var active = ns.active && Boolean(ns.query);
+    panel.hidden = !active;
+    listEl.hidden = active || state.filtered.length === 0;
+    stateEmpty.hidden = active || state.filtered.length !== 0;
+    resultCount.hidden = active;
+    resetFilters.hidden = active || !hasActiveFilters();
+    if (guideToggle) guideToggle.hidden = active || !(state.data && state.filtered.length > 0);
+    if (!active) return;
+    clear(list);
+    status.textContent = '';
+    if (failedEl) {
+      failedEl.hidden = true;
+      failedEl.textContent = '';
+    }
+    if (ns.loading) {
+      status.textContent = '正在搜索全国门店…';
+      return;
+    }
+    if (ns.error) {
+      status.textContent = ns.error;
+      return;
+    }
+    status.textContent = ns.results.length
+      ? '全国搜索：' + ns.results.length + ' 家门店（关键词“' + ns.query + '”）'
+      : '全国搜索未找到匹配“' + ns.query + '”的门店。';
+    if (ns.failed.length && failedEl) {
+      var names = ns.failed
+        .map(function (id) {
+          for (var i = 0; i < state.cities.length; i++) {
+            if (state.cities[i].id === id) return state.cities[i].name;
+          }
+          return id;
+        })
+        .join('、');
+      failedEl.textContent = '以下城市资料暂时读取失败，结果可能不完整：' + names + '。';
+      failedEl.hidden = false;
+    }
+    var frag = document.createDocumentFragment();
+    ns.results.forEach(function (item) {
+      var store = item.store;
+      if (!store || !ID_RE.test(store.id) || !CITY_ID_RE.test(item.cityId)) return;
+      var li = el('li', 'national-item');
+      var btn = el('button', 'national-card');
+      btn.type = 'button';
+      btn.setAttribute('data-city', item.cityId);
+      btn.setAttribute('data-id', store.id);
+      var top = el('div', 'card-top');
+      top.appendChild(el('h3', 'store-name', safeText(store.name) || '未命名门店'));
+      top.appendChild(el('span', 'tag soft', item.cityName));
+      btn.appendChild(top);
+      btn.appendChild(el('p', 'store-loc', locationText(store)));
+      var meta = el('div', 'card-meta');
+      meta.appendChild(el('span', 'meta-status', statusLabel(store)));
+      var verified = safeDate(store.last_verified_at);
+      if (verified) meta.appendChild(el('span', 'meta-date', '核对于 ' + verified));
+      btn.appendChild(meta);
+      btn.appendChild(el('span', 'national-action', '切换到' + item.cityName + '并查看详情'));
+      li.appendChild(btn);
+      frag.appendChild(li);
+    });
+    list.appendChild(frag);
+  }
+
+  function runNationalSearch() {
+    var ns = state.national;
+    var query = state.query.trim();
+    ns.query = query;
+    ns.token += 1;
+    var token = ns.token;
+    if (!ns.active || !query) {
+      ns.loading = false;
+      ns.error = '';
+      renderNationalResults();
+      return;
+    }
+    if (!window.ArkData || typeof window.ArkData.national !== 'function') {
+      ns.loading = false;
+      ns.error = '当前数据层不支持全国搜索。';
+      renderNationalResults();
+      return;
+    }
+    ns.loading = true;
+    ns.error = '';
+    renderNationalResults();
+    Promise.resolve()
+      .then(function () {
+        return window.ArkData.national(query);
+      })
+      .then(
+        function (res) {
+          if (token !== ns.token) return;
+          ns.loading = false;
+          ns.results = res && Array.isArray(res.results) ? res.results : [];
+          ns.failed = res && Array.isArray(res.failed) ? res.failed : [];
+          renderNationalResults();
+        },
+        function () {
+          if (token !== ns.token) return;
+          ns.loading = false;
+          ns.results = [];
+          ns.failed = [];
+          ns.error = '全国搜索暂时失败，请稍后重试或切回本城搜索。';
+          renderNationalResults();
+        }
+      );
+  }
+
+  function setNationalActive(active) {
+    var ns = state.national;
+    ns.active = Boolean(active);
+    if (nationalToggle) {
+      nationalToggle.setAttribute('aria-pressed', ns.active ? 'true' : 'false');
+      nationalToggle.classList.toggle('active', ns.active);
+    }
+    if (ns.active) {
+      if (!state.query.trim()) {
+        ns.results = [];
+        ns.failed = [];
+        ns.loading = false;
+        ns.error = '';
+        ns.query = '';
+      } else {
+        runNationalSearch();
+        return;
+      }
+    }
+    renderNationalResults();
+  }
+
+  function openNationalResult(cityId, storeId) {
+    if (!CITY_ID_RE.test(cityId) || !ID_RE.test(storeId)) return;
+    state.national.active = false;
+    state.national.token += 1;
+    state.national.loading = false;
+    if (nationalToggle) {
+      nationalToggle.setAttribute('aria-pressed', 'false');
+      nationalToggle.classList.remove('active');
+    }
+    if (cityId === state.cityId && state.data) {
+      renderNationalResults();
+      openDetail(storeId, true);
+      return;
+    }
+    state.pendingOpenId = storeId;
+    switchCity(cityId, { push: true, keepQuery: true });
   }
 
   // ---- Detail ----
@@ -615,8 +1193,8 @@
     var head = el('div', 'obs-head');
     var date = safeDate(obs.observed_at);
     head.appendChild(el('span', 'obs-date', '记录日期 ' + (date || '未知')));
-    var freshness = FRESHNESS_LABELS[obs.freshness];
-    if (freshness) head.appendChild(el('span', 'tag ' + (obs.freshness === 'historical' ? 'soft' : 'warn'), freshness));
+    var when = freshnessLabel(date, obs.freshness);
+    if (when) head.appendChild(el('span', 'tag ' + (when === '历史' ? 'soft' : 'warn'), when));
     item.appendChild(head);
 
     var parts = [];
@@ -624,10 +1202,13 @@
       if (PRODUCT_LABELS[p]) parts.push(PRODUCT_LABELS[p]);
     });
     var boxIds = Array.isArray(obs.box_ids) ? obs.box_ids : [];
-    boxIds.forEach(function (id) {
-      var box = boxById(id, detailBoxes);
-      if (box && safeText(box.box_no)) parts.push('盒号 ' + safeText(box.box_no));
-    });
+    if (boxIds.length) {
+      var lookup = boxLookup(detailBoxes);
+      boxIds.forEach(function (id) {
+        var no = boxLabelForId(id, lookup);
+        if (no) parts.push('盒号 ' + no + (lookup[safeText(id)] ? '' : '（编号）'));
+      });
+    }
     if (parts.length) item.appendChild(el('p', 'obs-products', parts.join(' · ')));
 
     var title = safeText(obs.source_title);
@@ -686,7 +1267,7 @@
     // Info block
     var infoSec = section('门店信息');
     var verified = safeDate(store.last_verified_at);
-    infoSec.appendChild(metaRow('最近核对', verified || '未知'));
+    infoSec.appendChild(metaRow('最近核对', verified ? verified + '（' + freshnessLabel(verified, '') + '）' : '未知'));
     infoSec.appendChild(metaRow('门店状态', statusLabel(store)));
     infoSec.appendChild(metaRow('方舟相关度', level));
     var products = (Array.isArray(store.product_types) ? store.product_types : [])
@@ -700,6 +1281,7 @@
     // Observations block (from list data)
     var obs = obsForStore(store.id);
     var obsSec = section(obs.length ? '公开记录（' + obs.length + '）' : '公开记录');
+    obsSec.id = 'detail-observations';
     if (!obs.length) {
       obsSec.appendChild(el('p', 'note', '暂无公开目击或相关记录。'));
     } else {
@@ -712,18 +1294,95 @@
     }
     detailBody.appendChild(obsSec);
 
-    var boxes = store.box_ids && store.box_ids.length ? boxNumbersForStore(store, obs) : [];
-    if (boxes.length) {
-      var boxSec = section('关联盒号');
-      boxes.forEach(function (no) {
-        boxSec.appendChild(el('span', 'tag box-tag', '盒号 ' + no));
-      });
-      detailBody.appendChild(boxSec);
-    }
+    var lookup0 = boxLookup([]);
+    var holder = el('div', 'detail-boxes');
+    holder.id = 'detail-boxes';
+    renderAssociatedBoxes(holder, store, obs, [], lookup0);
+    detailBody.appendChild(holder);
+
+    var contribSec = section('投稿补充');
+    contribSec.appendChild(el('p', 'note', '发现信息有误、有新的目击或门店闭店搬迁？通过 GitHub 公开表单提交，由你登录账号确认。'));
+    var contribRow = el('div', 'detail-contrib');
+    [
+      { type: 'update-store', text: '纠错' },
+      { type: 'observation', text: '目击' },
+      { type: 'closure-move', text: '闭店搬迁' },
+    ].forEach(function (item) {
+      var a = el('a', 'btn small', item.text);
+      a.href = contributeUrl(item.type, store.id);
+      contribRow.appendChild(a);
+    });
+    contribSec.appendChild(contribRow);
+    detailBody.appendChild(contribSec);
 
     var loadingNote = el('p', 'detail-loading', '正在读取来源与详情…');
     loadingNote.id = 'detail-loading';
     detailBody.appendChild(loadingNote);
+    updateDetailTripButtons();
+  }
+
+  function updateDetailTripButtons() {
+    var id = state.activeId;
+    var trips = state.trips;
+    var fav = Boolean(id && trips && trips.hasFavorite(id));
+    var stop = Boolean(id && trips && trips.hasStop(id));
+    if (detailFav) {
+      detailFav.disabled = !trips || !id;
+      detailFav.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      detailFav.classList.toggle('is-on', fav);
+      if (detailFavText) detailFavText.textContent = fav ? '已收藏' : '收藏';
+    }
+    if (detailStop) {
+      detailStop.disabled = !trips || !id;
+      detailStop.setAttribute('aria-pressed', stop ? 'true' : 'false');
+      detailStop.classList.toggle('is-on', stop);
+      if (detailStopText) detailStopText.textContent = stop ? '已加入路线' : '加入路线';
+    }
+  }
+
+  function renderAssociatedBoxes(holder, store, obs, detailBoxes, lookup) {
+    clear(holder);
+    var map = lookup || boxLookup(detailBoxes);
+    var boxes = storeBoxIds(store, obs)
+      .map(function (id) {
+        var no = boxLabelForId(id, map);
+        return no ? { text: '盒号 ' + no + (map[id] ? '' : '（编号）'), missing: !map[id] } : null;
+      })
+      .filter(Boolean);
+    if (!boxes.length) {
+      if (state.catalogUnavailable && storeBoxIds(store, obs).length) {
+        var warnSec = section('关联盒号');
+        warnSec.appendChild(el('p', 'note', '盒号目录暂时无法读取，相关盒号无法确认，请以门店详情为准。'));
+        holder.appendChild(warnSec);
+      }
+      return;
+    }
+    var boxSec = section('关联盒号');
+    var anyMissing = false;
+    boxes.forEach(function (b) {
+      if (b.missing) anyMissing = true;
+      boxSec.appendChild(el('span', 'tag box-tag', b.text));
+    });
+    if (anyMissing) {
+      boxSec.appendChild(el('p', 'note', '盒号目录暂时无法读取，以上为编号；完整盒号以门店详情为准。'));
+    }
+    holder.appendChild(boxSec);
+  }
+
+  function renderObservationBoxes(store, detailData) {
+    var obsSec = $('detail-observations');
+    if (!obsSec) return;
+    var obs = obsForStore(store.id);
+    if (!obs.length) return;
+    var detailBoxes = Array.isArray(detailData.boxes) ? detailData.boxes : [];
+    while (obsSec.firstChild) obsSec.removeChild(obsSec.firstChild);
+    obsSec.appendChild(el('h3', 'section-title', '公开记录（' + obs.length + '）'));
+    obsSec.appendChild(el('p', 'note', '记录按日期展示，只代表当时的情况，不代表当前库存。'));
+    obs.slice().sort(function (a, b) {
+      return String(b.observed_at || '').localeCompare(String(a.observed_at || ''));
+    }).forEach(function (o) {
+      obsSec.appendChild(renderObservation(o, detailBoxes));
+    });
   }
 
   function renderDetailExtra(store, detailData) {
@@ -765,6 +1424,11 @@
     }
 
     if (detailBoxes.length) {
+      var holder = $('detail-boxes');
+      if (holder && state.activeId === store.id) {
+        renderAssociatedBoxes(holder, store, obsForStore(store.id), detailBoxes);
+      }
+      renderObservationBoxes(store, detailData);
       var detailSec = section('盒号详情');
       detailBoxes.forEach(function (b) {
         if (!b || typeof b !== 'object') return;
@@ -782,11 +1446,121 @@
     }
   }
 
+  // 详情弹层按模态处理：背景主内容不可聚焦、鼠标/触摸不可交互，Tab 在弹层内循环。
+  // inert 同时会把背景从辅助技术树中移除，不需要额外 aria-hidden。
+  function syncBackgroundInert(open) {
+    if (!appEl) return;
+    if (open) {
+      appEl.setAttribute('inert', '');
+    } else {
+      appEl.removeAttribute('inert');
+    }
+  }
+
+  function isVisibleFocusable(node) {
+    if (!node || node.disabled) return false;
+    if (node.hidden) return false;
+    if (node.closest && node.closest('[hidden]')) return false;
+    return true;
+  }
+
+  function detailFocusables() {
+    var nodes = detail.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      if (isVisibleFocusable(nodes[i])) out.push(nodes[i]);
+    }
+    return out;
+  }
+
+  function focusDetailInitial() {
+    try {
+      detail.focus({ preventScroll: true });
+    } catch (err) {
+      detail.focus();
+    }
+  }
+
+  function trapDetailTab(event) {
+    if (detail.hidden) return false;
+    var items = detailFocusables();
+    var active = document.activeElement;
+    if (!items.length) {
+      event.preventDefault();
+      focusDetailInitial();
+      return true;
+    }
+    var idx = items.indexOf(active);
+    if (idx === -1) {
+      event.preventDefault();
+      (event.shiftKey ? items[items.length - 1] : items[0]).focus();
+      return true;
+    }
+    if (event.shiftKey && idx === 0) {
+      event.preventDefault();
+      items[items.length - 1].focus();
+      return true;
+    }
+    if (!event.shiftKey && idx === items.length - 1) {
+      event.preventDefault();
+      items[0].focus();
+      return true;
+    }
+    return false;
+  }
+
+  function restoreFocusAfterClose(closedId) {
+    var candidates = [];
+    if (state.lastFocus && state.lastFocus.isConnected && state.lastFocus !== document.body && document.contains(state.lastFocus)) {
+      candidates.push(state.lastFocus);
+    }
+    var card = null;
+    if (closedId) {
+      var cards = listEl.querySelectorAll('.store-card');
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i].getAttribute('data-id') === closedId) {
+          card = cards[i];
+          break;
+        }
+      }
+    }
+    if (card && isVisibleFocusable(card)) candidates.push(card);
+    candidates.push(qInput, viewList);
+    state.lastFocus = null;
+    for (var c = 0; c < candidates.length; c++) {
+      var node = candidates[c];
+      if (!node || typeof node.focus !== 'function') continue;
+      if (node === qInput || node === viewList) {
+        if (node.closest && node.closest('[hidden]')) continue;
+        var rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+        if (!rect || (rect.width === 0 && rect.height === 0)) continue;
+      }
+      try {
+        node.focus({ preventScroll: true });
+      } catch (err) {
+        try {
+          node.focus();
+        } catch (ignore) {
+          continue;
+        }
+      }
+      if (document.activeElement === node) return;
+    }
+  }
+
   function openDetail(id, pushHash) {
     var store = storeById(id);
     if (!store) return;
     setMenuOpen(false);
-    state.lastFocus = document.activeElement;
+    var alreadyOpen = !detail.hidden;
+    if (!alreadyOpen) {
+      var active = document.activeElement;
+      // 仅记录弹层外的真实触发元素；分享直达/空焦点时留空，关闭后回退到卡片或搜索框。
+      state.lastFocus = active && active !== document.body && !detail.contains(active) ? active : null;
+    }
+    state.lastClosedId = '';
     state.activeId = id;
     state.detailToken += 1;
     var token = state.detailToken;
@@ -795,6 +1569,7 @@
     detailBackdrop.hidden = false;
     shell.classList.add('has-detail');
     document.body.classList.add('detail-open');
+    syncBackgroundInert(true);
     detail.scrollTop = 0;
     renderDetailSummary(store);
 
@@ -807,7 +1582,7 @@
     }
 
     updateActiveCard();
-    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId);
+    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
 
     var loadDetail = window.ArkData && typeof window.ArkData.detail === 'function'
       ? window.ArkData.detail(store, state.data)
@@ -828,24 +1603,23 @@
       }
     );
 
-    try {
-      detail.focus({ preventScroll: true });
-    } catch (err) {
-      detail.focus();
-    }
+    focusDetailInitial();
   }
 
   function closeDetail(options) {
     var opts = options || {};
     if (detail.hidden) return;
+    var closedId = state.activeId || state.lastClosedId;
+    state.lastClosedId = closedId;
     state.detailToken += 1;
     state.activeId = '';
     detail.hidden = true;
     detailBackdrop.hidden = true;
     shell.classList.remove('has-detail');
     document.body.classList.remove('detail-open');
+    syncBackgroundInert(false);
     updateActiveCard();
-    if (state.map && state.mapOk) state.map.update(state.filtered, '');
+    if (state.map && state.mapOk) state.map.update(state.filtered, '', state.cityMeta);
     if (!opts.keepHash) {
       try {
         history.replaceState(null, '', viewParamForUrl());
@@ -853,16 +1627,17 @@
         /* ignore */
       }
     }
-    if (state.lastFocus && typeof state.lastFocus.focus === 'function') {
-      try {
-        state.lastFocus.focus({ preventScroll: true });
-      } catch (err) {
-        /* ignore */
-      }
+    if (!opts.skipRestore) {
+      restoreFocusAfterClose(closedId);
     }
   }
 
   function updateActiveCard() {
+    var wraps = listEl.querySelectorAll('.store-card-wrap');
+    for (var w = 0; w < wraps.length; w++) {
+      var inner = wraps[w].querySelector('.store-card');
+      wraps[w].classList.toggle('active', Boolean(inner && inner.getAttribute('data-id') === state.activeId));
+    }
     var cards = listEl.querySelectorAll('.store-card');
     for (var i = 0; i < cards.length; i++) {
       var active = cards[i].getAttribute('data-id') === state.activeId;
@@ -872,19 +1647,21 @@
     }
   }
 
-  function syncDetailFromHash() {
+  function syncDetailFromHash(options) {
+    var opts = options || {};
     var id = parseStoreHash(location.hash);
     if (id) {
       if (state.activeId !== id || detail.hidden) openDetail(id, false);
     } else if (OLD_ANCHORS[location.hash]) {
       location.replace('./hub.html' + location.hash);
     } else {
-      closeDetail({ keepHash: true });
+      closeDetail({ keepHash: true, skipRestore: Boolean(opts.skipRestore) });
     }
   }
 
   // ---- Map ----
   function initMap() {
+    if (state.map) return;
     if (!window.ArkMap || typeof window.ArkMap.mount !== 'function') {
       degradeMap();
       return;
@@ -914,6 +1691,46 @@
     writeUrlState();
   }
 
+  // ---- Trips (favorites & route) ----
+  function initTrips() {
+    if (state.trips || !window.ArkTrips || typeof window.ArkTrips.mount !== 'function' || !tripsRoot) return;
+    try {
+      state.trips = window.ArkTrips.mount({
+        root: tripsRoot,
+        onOpen: function (id) {
+          if (typeof id !== 'string' || !ID_RE.test(id)) return;
+          if (!storeById(id)) return;
+          openDetail(id, true);
+        },
+        onChange: function () {
+          syncTripMarkers();
+        },
+      });
+    } catch (err) {
+      state.trips = null;
+    }
+  }
+
+  function syncTripMarkers() {
+    if (!state.trips) return;
+    var nodes = listEl.querySelectorAll('.card-action[data-act]');
+    for (var i = 0; i < nodes.length; i++) {
+      var btn = nodes[i];
+      var id = btn.getAttribute('data-id');
+      var act = btn.getAttribute('data-act');
+      var on = act === 'fav' ? state.trips.hasFavorite(id) : state.trips.hasStop(id);
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var label = btn.querySelector('span');
+      if (label) {
+        if (act === 'fav') label.textContent = on ? '已收藏' : '收藏';
+        else label.textContent = on ? '已加入路线' : '加入路线';
+      }
+      btn.setAttribute('aria-label', (on ? (act === 'fav' ? '取消收藏 ' : '从路线移出 ') : act === 'fav' ? '收藏 ' : '加入路线 ') + (safeText(storeById(id) && storeById(id).name) || '门店'));
+    }
+    updateDetailTripButtons();
+  }
+
   // ---- Data loading ----
   function setLoading(isLoading) {
     stateLoading.hidden = !isLoading;
@@ -921,19 +1738,126 @@
       stateError.hidden = true;
       stateEmpty.hidden = true;
       listEl.hidden = true;
+      if (nationalPanelEl) nationalPanelEl.hidden = true;
     }
   }
 
-  function showLoadError() {
+  function showLoadError(cityName) {
     stateLoading.hidden = true;
     stateError.hidden = false;
     stateEmpty.hidden = true;
     listEl.hidden = true;
     resultCount.textContent = '门店资料暂不可用';
+    resultCount.hidden = false;
     resetFilters.hidden = true;
+    var msg = stateError.querySelector('p');
+    if (msg) {
+      msg.textContent = (cityName || state.cityName || '当前城市') + '门店资料暂时读取失败，请检查网络后重试。';
+    }
+    if (reloadData) reloadData.disabled = false;
   }
 
-  function onLoaded(data) {
+  function referencedBoxIds(data) {
+    var seen = {};
+    var out = [];
+    function add(id) {
+      var key = safeText(id);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(key);
+    }
+    (data.stores || []).forEach(function (s) {
+      if (s && Array.isArray(s.box_ids)) s.box_ids.forEach(add);
+    });
+    (data.observations || []).forEach(function (o) {
+      if (o && Array.isArray(o.box_ids)) o.box_ids.forEach(add);
+    });
+    return out;
+  }
+
+  function evaluateCatalog(data) {
+    var refs = referencedBoxIds(data);
+    var byId = {};
+    (data.boxes || []).forEach(function (b) {
+      if (b && safeText(b.id)) byId[safeText(b.id)] = b;
+    });
+    var known = 0;
+    var missing = 0;
+    refs.forEach(function (id) {
+      if (byId[id] && safeText(byId[id].box_no)) known += 1;
+      else missing += 1;
+    });
+    return { refs: refs.length, known: known, missing: missing, catalogEmpty: (data.boxes || []).length === 0 };
+  }
+
+  function updateDataBanner(data) {
+    var date = safeDate(data && data.updatedAt);
+    var age = date ? freshnessLabel(date, '') : '';
+    dataDate.textContent = date ? '资料日期 ' + date : '资料日期未知';
+    if (age) {
+      dataAge.textContent = age;
+      dataAge.hidden = false;
+      dataAge.className = 'data-age' + (age === '历史' ? ' is-stale' : age === '当天' ? ' is-fresh' : '');
+    } else {
+      dataAge.hidden = true;
+      dataAge.textContent = '';
+    }
+    var cached = Boolean(data && data.cached);
+    cacheBadge.hidden = !cached;
+    cacheBadge.title = '当前显示的是浏览器本地缓存资料，可能不是最新。';
+    var msg = '';
+    if (cached) {
+      msg = '当前为离线缓存' + (date ? '（资料日期 ' + date + '）' : '') + '，可能不是最新；请重新加载。';
+    } else if (age === '历史') {
+      msg = '资料日期已超过 30 天，记录仅供历史参考，到店前请先确认。';
+    }
+    if (msg) {
+      dataWarningText.textContent = msg;
+      dataWarning.hidden = false;
+    } else {
+      dataWarningText.textContent = '';
+      dataWarning.hidden = true;
+    }
+  }
+
+  function updateCatalogBanner() {
+    var info = state.data ? evaluateCatalog(state.data) : { missing: 0, catalogEmpty: false };
+    state.catalogUnavailable = info.missing > 0 && info.catalogEmpty;
+    state.partialBoxes = info.missing > 0 && !info.catalogEmpty;
+    if (state.catalogUnavailable) {
+      catalogWarning.textContent = '盒号目录暂时无法读取，列表仅显示可从盒号编号确认的数字，完整盒号以门店详情为准。';
+      catalogWarning.hidden = false;
+    } else if (state.partialBoxes) {
+      catalogWarning.textContent = '部分关联盒号未收录在目录中，仅显示编号数字，完整盒号以门店详情为准。';
+      catalogWarning.hidden = false;
+    } else {
+      catalogWarning.hidden = true;
+    }
+  }
+
+  function renderCityOptions() {
+    if (!fCity) return;
+    clear(fCity);
+    var list = state.cities && state.cities.length ? state.cities : [{ id: state.cityId, name: state.cityName }];
+    var hasCurrent = false;
+    list.forEach(function (c) {
+      if (!c || !CITY_ID_RE.test(c.id) || typeof c.name !== 'string') return;
+      if (c.id === state.cityId) hasCurrent = true;
+      fCity.appendChild(new Option(c.name, c.id));
+    });
+    if (!hasCurrent) fCity.appendChild(new Option(state.cityName || state.cityId, state.cityId));
+    fCity.value = state.cityId;
+  }
+
+  function updateBrandCity() {
+    if (brandCity) brandCity.textContent = (state.cityName || '') + '谷店地图';
+    if (mapPanel) mapPanel.setAttribute('aria-label', (state.cityName || '') + '门店地图');
+    document.title = 'arkmap ' + (state.cityName || '') + '谷店地图';
+    if (navContribute) navContribute.href = contributeUrl('new-store', '');
+  }
+
+  function onLoaded(data, requestedCity, token) {
+    if (token !== state.loadToken) return;
     state.data = {
       stores: data.stores,
       observations: Array.isArray(data.observations) ? data.observations : [],
@@ -941,53 +1865,195 @@
       version: data.version,
       updatedAt: data.updatedAt,
       cached: Boolean(data.cached),
+      cityId: data.cityId || requestedCity,
+      cityName: data.cityName || '',
+      cityMeta: data.cityMeta || null,
     };
+    state.cityId = data.cityId || requestedCity;
+    state.cityName = data.cityName || state.cityId;
+    state.cityMeta = data.cityMeta || { id: state.cityId, name: state.cityName };
+    writeRecentCity(state.cityId);
+    renderCityOptions();
+    updateBrandCity();
     stateLoading.hidden = true;
     stateError.hidden = true;
 
-    var date = safeDate(data && data.updatedAt);
-    dataDate.textContent = date ? '资料日期 ' + date : '资料日期未知';
-    cacheBadge.hidden = !(data && data.cached);
-    cacheBadge.title = '当前显示的是浏览器本地缓存资料，可能不是最新。';
-
+    updateDataBanner(data);
+    updateCatalogBanner();
+    syncBackgroundInert(false);
+    if (reloadData) reloadData.disabled = false;
     fObsCount.textContent = '';
     populateFilters();
     syncControls();
     applyFilters();
     initMap();
-    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId);
+    if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
     if (initialView === 'map' && state.mapOk) state.view = 'map';
+    initialView = 'list';
     applyView();
+    if (state.trips) state.trips.update(state.cityId, data.stores);
+    syncTripMarkers();
     writeUrlState();
-    syncDetailFromHash();
+    var pending = state.pendingOpenId;
+    state.pendingOpenId = '';
+    if (pending && storeById(pending)) {
+      openDetail(pending, true);
+    } else {
+      syncDetailFromHash();
+    }
   }
 
-  function load() {
+  function load(cityId, options) {
+    var opts = options || {};
+    var targetCity = CITY_ID_RE.test(cityId || '') ? cityId : state.cityId || 'shanghai';
+    state.loadToken += 1;
+    var token = state.loadToken;
     setLoading(true);
+    resultCount.hidden = false;
     resultCount.textContent = '正在读取门店资料…';
+    state.detailToken += 1;
+    state.activeId = '';
     detail.hidden = true;
     detailBackdrop.hidden = true;
+    shell.classList.remove('has-detail');
+    document.body.classList.remove('detail-open');
+    syncBackgroundInert(false);
+    if (reloadData) reloadData.disabled = true;
+    if (nationalPanelEl) nationalPanelEl.hidden = true;
+    if (state.national.active && state.national.query) {
+      renderNationalResults();
+    }
     if (!window.ArkData || typeof window.ArkData.load !== 'function') {
       showLoadError();
       return;
     }
+    var request;
+    try {
+      // 显式使用 load({city})；旧版无参 load() 仅供未升级数据层回退。
+      request = window.ArkData.load({ city: targetCity });
+    } catch (err) {
+      request = Promise.reject(err);
+    }
+    Promise.resolve(request).then(
+      function (data) {
+        if (token !== state.loadToken) return;
+        if (!data || !Array.isArray(data.stores)) throw new Error('invalid data');
+        onLoaded(data, targetCity, token);
+      },
+      function () {
+        if (token !== state.loadToken) return;
+        state.data = null;
+        state.filtered = [];
+        state.cityId = targetCity;
+        state.cityName = cityNameFor(targetCity);
+        state.cityMeta = { id: targetCity, name: state.cityName };
+        renderCityOptions();
+        updateBrandCity();
+        showLoadError(state.cityName);
+        if (state.map && state.mapOk) state.map.update([], '', state.cityMeta);
+        if (state.trips) state.trips.update('', []);
+        if (nationalPanelEl) nationalPanelEl.hidden = true;
+        resultCount.textContent = state.cityName + '门店资料暂不可用';
+      }
+    );
+  }
+
+  function cityNameFor(cityId) {
+    for (var i = 0; i < state.cities.length; i++) {
+      if (state.cities[i].id === cityId) return state.cities[i].name;
+    }
+    return cityId === 'shanghai' ? '上海' : cityId;
+  }
+
+  function switchCity(cityId, options) {
+    var opts = options || {};
+    if (!CITY_ID_RE.test(cityId || '')) return;
+    if (cityId === state.cityId && state.data && !opts.force) {
+      if (state.national.active) setNationalActive(false);
+      return;
+    }
+    state.cityId = cityId;
+    state.cityName = cityNameFor(cityId);
+    state.cityMeta = { id: cityId, name: state.cityName };
+    state.mall = '';
+    state.district = '';
+    state.obsOnly = false;
+    state.level = '';
+    state.product = '';
+    state.fresh = '';
+    state.verifiedOnly = false;
+    state.sort = '';
+    state.guide = false;
+    if (guideToggle) {
+      guideToggle.setAttribute('aria-pressed', 'false');
+      guideToggle.classList.remove('active');
+    }
+    state.national.active = false;
+    state.national.token += 1;
+    state.national.loading = false;
+    if (nationalToggle) {
+      nationalToggle.setAttribute('aria-pressed', 'false');
+      nationalToggle.classList.remove('active');
+    }
+    renderCityOptions();
+    updateBrandCity();
+    if (opts.push) writeUrlState('push');
+    else writeUrlState();
+    load(cityId, { push: Boolean(opts.push) });
+  }
+
+  function loadCityIndex() {
+    if (!window.ArkData || typeof window.ArkData.cities !== 'function') return;
     Promise.resolve()
       .then(function () {
-        return window.ArkData.load();
+        return window.ArkData.cities();
       })
-      .then(function (data) {
-        if (!data || !Array.isArray(data.stores)) throw new Error('invalid data');
-        onLoaded(data);
-      })
-      .catch(function () {
-        showLoadError();
-      });
+      .then(
+        function (index) {
+          if (!index || !Array.isArray(index.cities)) return;
+          state.cities = index.cities.filter(function (c) {
+            return c && CITY_ID_RE.test(c.id) && typeof c.name === 'string';
+          });
+          state.citiesFailed = false;
+          renderCityOptions();
+        },
+        function () {
+          state.citiesFailed = true;
+          renderCityOptions();
+        }
+      );
+  }
+
+  function syncUrlControlsFromLocation() {
+    var params = new URLSearchParams(location.search);
+    state.query = (params.get('q') || '').slice(0, 80);
+    state.mall = params.get('mall') || '';
+    state.district = params.get('district') || '';
+    state.obsOnly = params.get('obs') === '1';
+    state.level = LEVEL_ORDER[params.get('level')] !== undefined ? params.get('level') : '';
+    state.product = PRODUCT_LABELS[params.get('product')] ? params.get('product') : '';
+    state.fresh = params.get('fresh') === '7' || params.get('fresh') === '30' ? params.get('fresh') : '';
+    state.verifiedOnly = params.get('verified') === '1';
+    state.sort = params.get('sort') === 'updated' || params.get('sort') === 'verified' ? params.get('sort') : '';
+    var view = params.get('view') === 'map' && state.mapOk ? 'map' : 'list';
+    state.view = view;
+    var city = params.get('city') || '';
+    syncControls();
   }
 
   // ---- Events ----
   qInput.addEventListener('input', function () {
     state.query = qInput.value.slice(0, 80);
     clearBtn.hidden = !state.query;
+    if (state.national.active) {
+      if (state.query.trim()) runNationalSearch();
+      else {
+        state.national.query = '';
+        state.national.token += 1;
+        state.national.loading = false;
+        renderNationalResults();
+      }
+    }
     applyFilters();
   });
 
@@ -995,9 +2061,43 @@
     state.query = '';
     qInput.value = '';
     clearBtn.hidden = true;
+    if (state.national.active) {
+      state.national.query = '';
+      state.national.token += 1;
+      state.national.loading = false;
+      renderNationalResults();
+    }
     applyFilters();
     qInput.focus();
   });
+
+  if (fCity) {
+    fCity.addEventListener('change', function () {
+      switchCity(fCity.value, { push: true });
+    });
+  }
+
+  if (nationalToggle) {
+    nationalToggle.addEventListener('click', function () {
+      setNationalActive(!state.national.active);
+    });
+  }
+
+  if (filtersToggle && moreFilters) {
+    filtersToggle.addEventListener('click', function () {
+      moreFilters.hidden = !moreFilters.hidden;
+      syncMoreControls();
+    });
+  }
+
+  if (guideToggle) {
+    guideToggle.addEventListener('click', function () {
+      state.guide = !state.guide;
+      guideToggle.setAttribute('aria-pressed', state.guide ? 'true' : 'false');
+      guideToggle.classList.toggle('active', state.guide);
+      renderList();
+    });
+  }
 
   fMall.addEventListener('change', function () {
     state.mall = fMall.value;
@@ -1015,12 +2115,75 @@
     applyFilters();
   });
 
+  if (fLevel) {
+    fLevel.addEventListener('change', function () {
+      state.level = fLevel.value;
+      syncMoreControls();
+      applyFilters();
+    });
+  }
+  if (fProduct) {
+    fProduct.addEventListener('change', function () {
+      state.product = fProduct.value;
+      syncMoreControls();
+      applyFilters();
+    });
+  }
+  if (fFresh) {
+    fFresh.addEventListener('change', function () {
+      state.fresh = fFresh.value;
+      syncMoreControls();
+      applyFilters();
+    });
+  }
+  if (fSort) {
+    fSort.addEventListener('change', function () {
+      state.sort = fSort.value;
+      syncMoreControls();
+      applyFilters();
+    });
+  }
+  if (fVerified) {
+    fVerified.addEventListener('click', function () {
+      state.verifiedOnly = !state.verifiedOnly;
+      syncMoreControls();
+      applyFilters();
+    });
+  }
+
+  listEl.addEventListener('click', function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var btn = target.closest('.card-action[data-act]');
+    if (!btn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    if (!state.trips || !ID_RE.test(id)) return;
+    if (act === 'fav') state.trips.toggleFavorite(id);
+    else if (act === 'stop') state.trips.toggleStop(id);
+  });
+
+  var nationalListEl = $('national-list');
+  if (nationalListEl) {
+    nationalListEl.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var btn = target.closest('.national-card');
+      if (!btn) return;
+      openNationalResult(btn.getAttribute('data-city'), btn.getAttribute('data-id'));
+    });
+  }
+
   resetFilters.addEventListener('click', resetAll);
   resetEmpty.addEventListener('click', function () {
     resetAll();
     qInput.focus();
   });
-  retryLoad.addEventListener('click', load);
+  retryLoad.addEventListener('click', function () {
+    load(state.cityId);
+  });
 
   viewList.addEventListener('click', function () {
     setView('list');
@@ -1028,7 +2191,7 @@
   viewMap.addEventListener('click', function () {
     setView('map');
     if (state.view === 'map' && state.map && state.mapOk) {
-      state.map.update(state.filtered, state.activeId);
+      state.map.update(state.filtered, state.activeId, state.cityMeta);
     }
   });
 
@@ -1038,6 +2201,19 @@
   detailBackdrop.addEventListener('click', function () {
     closeDetail();
   });
+
+  if (detailFav) {
+    detailFav.addEventListener('click', function () {
+      if (!state.trips || !state.activeId) return;
+      state.trips.toggleFavorite(state.activeId);
+    });
+  }
+  if (detailStop) {
+    detailStop.addEventListener('click', function () {
+      if (!state.trips || !state.activeId) return;
+      state.trips.toggleStop(state.activeId);
+    });
+  }
 
   if (moreToggle) {
     moreToggle.addEventListener('click', function (event) {
@@ -1057,6 +2233,10 @@
   });
 
   document.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab') {
+      trapDetailTab(event);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (isMenuOpen()) {
       setMenuOpen(false);
@@ -1064,9 +2244,17 @@
       return;
     }
     if (!detail.hidden) {
+      event.preventDefault();
       closeDetail();
     }
   });
+
+  if (reloadData) {
+    reloadData.addEventListener('click', function () {
+      load(state.cityId);
+      toast('正在重新加载门店资料');
+    });
+  }
 
   detailCopy.addEventListener('click', function () {
     var store = storeById(state.activeId);
@@ -1076,7 +2264,7 @@
   detailShare.addEventListener('click', function () {
     if (!state.activeId) return;
     var url =
-      location.origin + location.pathname + location.search + '#store=' + encodeURIComponent(state.activeId);
+      location.origin + viewParamForUrl() + '#store=' + encodeURIComponent(state.activeId);
     copyText(url, '分享链接已复制', '分享链接复制失败，请手动复制');
   });
 
@@ -1086,27 +2274,39 @@
       return;
     }
     if (!state.data) return;
-    syncDetailFromHash();
+    syncDetailFromHash({ skipRestore: true });
   });
 
   window.addEventListener('popstate', function () {
-    if (!state.data) return;
+    if (!state.data) {
+      return;
+    }
     var params = new URLSearchParams(location.search);
-    state.query = (params.get('q') || '').slice(0, 80);
-    state.mall = params.get('mall') || '';
-    state.district = params.get('district') || '';
-    state.obsOnly = params.get('obs') === '1';
-    var view = params.get('view') === 'map' && state.mapOk ? 'map' : 'list';
-    state.view = view;
-    syncControls();
+    var city = params.get('city') || '';
+    syncUrlControlsFromLocation();
     applyFilters();
     applyView();
-    syncDetailFromHash();
+    if (CITY_ID_RE.test(city) && city !== state.cityId) {
+      state.cityId = city;
+      state.cityName = cityNameFor(city);
+      state.cityMeta = { id: city, name: state.cityName };
+      renderCityOptions();
+      updateBrandCity();
+      load(city);
+      return;
+    }
+    if (state.national.active && state.national.query) runNationalSearch();
+    syncDetailFromHash({ skipRestore: true });
   });
 
   // init
+  var nationalPanelEl = $('national-panel');
   readUrlState();
+  renderCityOptions();
+  updateBrandCity();
   syncControls();
   applyView();
-  load();
+  initTrips();
+  loadCityIndex();
+  load(state.cityId);
 })();

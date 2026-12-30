@@ -1,4 +1,5 @@
 import { stableStringify, sha256, normalizeText } from './io.mjs';
+import { normalizeCity as normalizeCityContract, cityLabelFor, isKnownCity } from './cities.mjs';
 
 export const TYPE_LABELS = {
   'type/new-store': 'new-store',
@@ -18,11 +19,11 @@ export const TYPE_BY_CHINESE = {
 };
 
 export function normalizeCity(value) {
-  const raw = String(value || '').trim();
-  if (['上海', '上海市', 'shanghai', 'Shanghai'].includes(raw)) return 'shanghai';
-  if (['北京', '北京市', 'beijing'].includes(raw)) return 'beijing';
-  if (['广州', '广州市', 'guangzhou'].includes(raw)) return 'guangzhou';
-  if (['深圳', '深圳市', 'shenzhen'].includes(raw)) return 'shenzhen';
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const known = normalizeCityContract(raw);
+  if (known) return known;
+  // 未知城市保留清洗后的原值，交由校验报“暂不支持的城市”，绝不静默回退上海。
   return raw.toLowerCase().replace(/\s+/g, '-');
 }
 
@@ -184,9 +185,13 @@ export function issueToSubmission(issue) {
         : undefined;
   const resolvedType = type === 'closure' && feedbackType === 'move' ? 'move' : type;
 
+  // 旧版无“城市”字段的正文兼容上海；显式空白或未知城市保留空/原值，交由校验拒绝。
+  const cityField = fieldValue(fields, '城市');
+  const city = cityField === undefined ? 'shanghai' : normalizeCity(firstString(cityField));
+
   const submission = {
     type: resolvedType,
-    city: normalizeCity(firstString(fieldValue(fields, '城市')) || '上海'),
+    city,
     source_url: firstString(fieldValue(fields, '公开来源链接')),
     visited_at: firstString(fieldValue(fields, '探访日期')),
     source_type: mapSourceType(firstString(fieldValue(fields, '来源类型')) || 'GitHub'),
@@ -237,7 +242,13 @@ export function computeIssueLabels(submission, validation, existingLabels = []) 
       remove.add(label);
     }
   }
-  add.add(submission.city === 'shanghai' ? 'city/shanghai' : 'city/other');
+  const desiredCityLabel = cityLabelFor(submission.city);
+  add.add(desiredCityLabel);
+  for (const label of existingLabels || []) {
+    if (typeof label === 'string' && label.startsWith('city/') && label !== desiredCityLabel) {
+      remove.add(label);
+    }
+  }
   if (!existingLabels.includes('source/miniprogram')) add.add('source/github');
 
   const hasSource = Boolean(submission.source_url);

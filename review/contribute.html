@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>提交门店线索 · arkmap</title>
+    <meta
+      name="description"
+      content="arkmap 明日方舟谷店地图的网页投稿表单：本地填写、校验、预览并复制 Markdown，再由你登录 GitHub 确认公开提交。"
+    />
+    <meta name="theme-color" content="#F7F6F0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%2730%27%20height%3D%2730%27%20rx%3D%278%27%20fill%3D%27%23106C68%27%2F%3E%3Cpath%20d%3D%27M6.5%2011.2l5.6-2.4%207.8%202.4%205.6-2.4v13.2l-5.6%202.4-7.8-2.4-5.6%202.4V11.2z%27%20fill%3D%27none%27%20stroke%3D%27%23F7F6F0%27%20stroke-width%3D%271.6%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M16%209.6c-2.1%200-3.8%201.7-3.8%203.8%200%202.8%203.8%206.6%203.8%206.6s3.8-3.8%203.8-6.6c0-2.1-1.7-3.8-3.8-3.8z%27%20fill%3D%27%23F66232%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2713.4%27%20r%3D%271.4%27%20fill%3D%27%23F7F6F0%27%2F%3E%3C%2Fsvg%3E" />
+    <link rel="stylesheet" href="./contribute.css" />
+    <script src="./contribute.js" defer></script>
+  </head>
+  <body>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-back" viewBox="0 0 24 24">
+        <path d="M15 5l-7 7 7 7" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 4.5l8.5 15h-17L12 4.5z" />
+        <path d="M12 10v4.5M12 17.2v.3" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+        <path d="M13.5 6.5l4 4" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+        <circle cx="12" cy="12" r="2.6" />
+      </symbol>
+      <symbol id="i-store" viewBox="0 0 24 24">
+        <path d="M4 9.5L5.5 4h13L20 9.5" />
+        <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
+        <path d="M5.5 12v8h13v-8M10 20v-5h4v5" />
+      </symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24">
+        <path d="M5 21V4M5 5h12l-2 4 2 4H5" />
+      </symbol>
+      <symbol id="i-external" viewBox="0 0 24 24">
+        <path d="M14 4h6v6M20 4l-9 9" />
+        <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+      </symbol>
+    </svg>
+
+    <a class="skip-link" href="#main">跳到表单内容</a>
+
+    <header class="c-header">
+      <div class="c-header-inner">
+        <a class="c-brand" href="./index.html" aria-label="arkmap 返回查店首页">
+          <svg class="c-brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect x="1" y="1" width="30" height="30" rx="8" fill="#106C68" />
+            <path
+              d="M6.5 11.2l5.6-2.4 7.8 2.4 5.6-2.4v13.2l-5.6 2.4-7.8-2.4-5.6 2.4V11.2z"
+              fill="none"
+              stroke="#F7F6F0"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+            <path d="M16 9.6c-2.1 0-3.8 1.7-3.8 3.8 0 2.8 3.8 6.6 3.8 6.6s3.8-3.8 3.8-6.6c0-2.1-1.7-3.8-3.8-3.8z" fill="#F66232" />
+            <circle cx="16" cy="13.4" r="1.4" fill="#F7F6F0" />
+          </svg>
+          <span class="c-brand-title">
+            <strong>arkmap</strong>
+            <span class="c-brand-sub">提交门店线索</span>
+          </span>
+        </a>
+        <nav class="c-header-nav" aria-label="页面导航">
+          <a href="./index.html" data-hide-xs>返回查店</a>
+          <a href="./hub.html" data-hide-xs>协作台</a>
+          <a href="./privacy.html">隐私政策</a>
+        </nav>
+      </div>
+    </header>
+
+    <noscript>
+      <div class="c-shell">
+        <div class="c-notice" role="alert">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"></use></svg>
+          <div>
+            <p><strong>本页需要启用 JavaScript 才能本地预览和生成 Markdown。</strong></p>
+            <p>
+              你仍可前往
+              <a href="https://github.com/shendeguize/arkmap/issues/new/choose" target="_blank" rel="noopener noreferrer"
+                >GitHub Issue Forms</a
+              >
+              直接填写提交。
+            </p>
+          </div>
+        </div>
+      </div>
+    </noscript>
+
+    <main class="c-shell" id="main">
+      <section class="c-intro" aria-labelledby="page-title">
+        <h1 id="page-title">提交门店线索</h1>
+        <p class="c-intro-lead">
+          在本页填写、检查并预览内容，确认无误后复制 Markdown，或前往 GitHub Issue 表单由你登录账号后公开提交。本页不保存草稿，也不会自动提交。
+        </p>
+        <div class="c-notice" role="note">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"></use></svg>
+          <div>
+            <p>
+              <strong>提交前请知悉：</strong>最终提交需要登录 GitHub 账号，填写内容与你的账号会公开可见、不匿名，并受 GitHub 规则约束。
+            </p>
+            <p>请保护隐私：不要填写手机号、微信号、邮箱、OpenID、身份证号或你的个人当前位置等隐私内容；只填写公开可核实的信息与公开来源链接。</p>
+          </div>
+        </div>
+        <p id="data-status" class="c-data-status" role="status" aria-live="polite">正在加载城市列表…</p>
+        <button type="button" id="retry-index" class="c-btn small" hidden>重试读取城市列表</button>
+      </section>
+
+      <div class="c-layout">
+        <div class="c-form-col">
+          <div id="error-summary" class="c-summary" role="alert" tabindex="-1" hidden>
+            <h2>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"></use></svg>
+              <span id="error-summary-title">请先修正以下内容</span>
+            </h2>
+            <ul id="error-summary-list"></ul>
+          </div>
+          <div id="warning-summary" class="c-inline-note" role="status" hidden></div>
+
+          <form id="contribute-form" novalidate autocomplete="off">
+            <section class="c-card" aria-labelledby="type-heading">
+              <fieldset class="c-type-group">
+                <legend id="type-heading">投稿类型</legend>
+                <div class="c-type-options">
+                  <label class="c-type-option" data-type-option="new-store">
+                    <input type="radio" name="type" value="new-store" checked />
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+                    <span>新增门店</span>
+                  </label>
+                  <label class="c-type-option" data-type-option="update-store">
+                    <input type="radio" name="type" value="update-store" />
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-edit"></use></svg>
+                    <span>门店信息修正</span>
+                  </label>
+                  <label class="c-type-option" data-type-option="observation">
+                    <input type="radio" name="type" value="observation" />
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eye"></use></svg>
+                    <span>商品／盒号目击</span>
+                  </label>
+                  <label class="c-type-option" data-type-option="closure-move">
+                    <input type="radio" name="type" value="closure-move" />
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flag"></use></svg>
+                    <span>闭店／搬迁反馈</span>
+                  </label>
+                </div>
+              </fieldset>
+            </section>
+
+            <section class="c-card" aria-labelledby="city-heading">
+              <div class="c-card-head">
+                <div>
+                  <h2 id="city-heading">城市与门店</h2>
+                  <p class="c-card-sub">城市为必选项；门店列表来自当前城市的公开门店。</p>
+                </div>
+              </div>
+              <div class="c-grid">
+                <div class="c-field is-required is-wide" data-field="city" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-city">城市<span class="c-req" aria-hidden="true">*</span></label>
+                  <select id="f-city" class="c-select" name="city" aria-required="true" aria-describedby="h-city e-city">
+                    <option value="">请选择城市</option>
+                  </select>
+                  <p id="h-city" class="c-hint">必选，无默认值；中文城市名，不带“市”。</p>
+                  <p id="e-city" class="c-error" data-error-for="city"></p>
+                </div>
+
+                <div class="c-field is-wide" data-field="store-picker" data-types="update-store observation closure-move">
+                  <label class="c-label" for="f-store-picker">从当前城市公开门店中选择<span class="c-optional">可选</span></label>
+                  <div class="c-store-picker">
+                    <select id="f-store-picker" class="c-select" aria-describedby="h-store-picker">
+                      <option value="">请先选择城市</option>
+                    </select>
+                    <button type="button" id="reload-stores" class="c-btn small">重新读取</button>
+                  </div>
+                  <p id="h-store-picker" class="c-hint">仅读取公开门店数据，不会上传或定位。</p>
+                  <p id="store-info" class="c-store-info" role="status" hidden></p>
+                </div>
+
+                <div class="c-field" data-field="store-id" data-types="update-store observation closure-move">
+                  <label class="c-label" for="f-store-id">关联门店ID<span class="c-optional">可选</span></label>
+                  <input
+                    id="f-store-id"
+                    class="c-input"
+                    name="store-id"
+                    type="text"
+                    maxlength="40"
+                    inputmode="text"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="例如 store-sh-001"
+                    aria-describedby="h-store-id e-store-id"
+                  />
+                  <p id="h-store-id" class="c-hint">例如旧上海 store-sh-001，或新增 store-前缀-NNN（如 store-sz-001、store-su-001）。</p>
+                  <p id="e-store-id" class="c-error" data-error-for="store-id"></p>
+                </div>
+
+                <div class="c-field" data-field="store-name" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-store-name">门店名称<span class="c-req" aria-hidden="true">*</span></label>
+                  <input
+                    id="f-store-name"
+                    class="c-input"
+                    name="store-name"
+                    type="text"
+                    maxlength="80"
+                    autocomplete="off"
+                    placeholder="例如：三月兽（百联ZX创趣场店）"
+                    aria-describedby="h-store-name e-store-name"
+                  />
+                  <p id="h-store-name" class="c-hint">修正与反馈类投稿若未填门店ID，请填写可匹配的门店名称。</p>
+                  <p id="e-store-name" class="c-error" data-error-for="store-name"></p>
+                </div>
+              </div>
+            </section>
+
+            <section class="c-card" aria-labelledby="detail-heading">
+              <div class="c-card-head">
+                <div>
+                  <h2 id="detail-heading">门店与反馈信息</h2>
+                  <p class="c-card-sub">只填写有把握的公开信息；不确定可留空。</p>
+                </div>
+              </div>
+              <div class="c-grid">
+                <div class="c-field is-wide" data-field="feedback-type" data-types="closure-move">
+                  <label class="c-label" for="f-feedback-type">反馈类型<span class="c-req" aria-hidden="true">*</span></label>
+                  <select id="f-feedback-type" class="c-select" name="feedback-type" aria-describedby="h-feedback-type e-feedback-type">
+                    <option value="">请选择</option>
+                    <option value="闭店">闭店</option>
+                    <option value="搬迁">搬迁</option>
+                  </select>
+                  <p id="h-feedback-type" class="c-hint">闭店/搬迁属于高风险信息，请尽量提供公开来源；不确定时请不要提交。</p>
+                  <p id="e-feedback-type" class="c-error" data-error-for="feedback-type"></p>
+                </div>
+
+                <div class="c-field" data-field="mall" data-types="new-store update-store">
+                  <label class="c-label" for="f-mall">商场或建筑<span class="c-req" aria-hidden="true">*</span></label>
+                  <input id="f-mall" class="c-input" name="mall" type="text" maxlength="80" placeholder="例如：百联ZX创趣场" aria-describedby="h-mall e-mall" />
+                  <p id="h-mall" class="c-hint">门店所在的商场、建筑或街区名称。</p>
+                  <p id="e-mall" class="c-error" data-error-for="mall"></p>
+                </div>
+
+                <div class="c-field" data-field="floor" data-types="new-store update-store">
+                  <label class="c-label" for="f-floor">楼层<span class="c-optional">可选</span></label>
+                  <input id="f-floor" class="c-input" name="floor" type="text" maxlength="40" placeholder="例如：1F / B1 / 待确认" aria-describedby="h-floor e-floor" />
+                  <p id="h-floor" class="c-hint">不确定可写“待确认”。</p>
+                  <p id="e-floor" class="c-error" data-error-for="floor"></p>
+                </div>
+
+                <div class="c-field is-wide" data-field="address" data-types="new-store update-store">
+                  <label class="c-label" for="f-address">地址<span class="c-req" aria-hidden="true">*</span></label>
+                  <input id="f-address" class="c-input" name="address" type="text" maxlength="200" placeholder="例如：上海市黄浦区南京东路340-372号" aria-describedby="h-address e-address" />
+                  <p id="h-address" class="c-hint">公开地址，不要填写个人当前位置。</p>
+                  <p id="e-address" class="c-error" data-error-for="address"></p>
+                </div>
+
+                <details class="c-fold" id="fold-coords">
+                  <summary>可选：公开店址坐标（普通投稿无需填写，仅管理员核实公开店址时使用）</summary>
+                <div class="c-field" data-field="latitude" data-types="new-store update-store">
+                  <label class="c-label" for="f-latitude">纬度（管理员可选公开店址坐标）<span class="c-optional">可选</span></label>
+                  <input id="f-latitude" class="c-input" name="latitude" type="text" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="GCJ-02，例如 31.2370" aria-describedby="h-latitude e-latitude" />
+                  <p id="h-latitude" class="c-hint">普通投稿无需填写；需与经度成对填写，范围 -90 ~ 90，且应落在所选城市范围内。</p>
+                  <p id="e-latitude" class="c-error" data-error-for="latitude"></p>
+                </div>
+
+                <div class="c-field" data-field="longitude" data-types="new-store update-store">
+                  <label class="c-label" for="f-longitude">经度（管理员可选公开店址坐标）<span class="c-optional">可选</span></label>
+                  <input id="f-longitude" class="c-input" name="longitude" type="text" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="GCJ-02，例如 121.4833" aria-describedby="h-longitude e-longitude" />
+                  <p id="h-longitude" class="c-hint">普通投稿无需填写；需与纬度成对填写，范围 -180 ~ 180，且应落在所选城市范围内。</p>
+                  <p id="e-longitude" class="c-error" data-error-for="longitude"></p>
+                </div>
+
+                <div class="c-field" data-field="precision" data-types="new-store update-store">
+                  <label class="c-label" for="f-precision">坐标精度<span class="c-optional">可选</span></label>
+                  <select id="f-precision" class="c-select" name="precision" aria-describedby="h-precision e-precision">
+                    <option value="">不填写</option>
+                    <option value="商场/建筑位置">商场/建筑位置</option>
+                    <option value="门店位置">门店位置</option>
+                    <option value="大致区域">大致区域</option>
+                  </select>
+                  <p id="h-precision" class="c-hint">仅当填写公开店址坐标时选择。</p>
+                  <p id="e-precision" class="c-error" data-error-for="precision"></p>
+                </div>
+                </details>
+
+                <div class="c-field" data-field="arknights-level" data-types="new-store update-store">
+                  <label class="c-label" for="f-arknights-level">方舟相关度<span class="c-req" aria-hidden="true">*</span></label>
+                  <select id="f-arknights-level" class="c-select" name="arknights-level" aria-describedby="h-arknights-level e-arknights-level">
+                    <option value="">请选择</option>
+                    <option value="有方舟谷">有方舟谷</option>
+                    <option value="方舟谷较多">方舟谷较多</option>
+                    <option value="主营方舟谷">主营方舟谷</option>
+                    <option value="曾经有售">曾经有售</option>
+                    <option value="目前无方舟谷">目前无方舟谷</option>
+                    <option value="方舟相关度待核实">方舟相关度待核实</option>
+                  </select>
+                  <p id="h-arknights-level" class="c-hint">按公开信息判断，不确定可选“方舟相关度待核实”。</p>
+                  <p id="e-arknights-level" class="c-error" data-error-for="arknights-level"></p>
+                </div>
+
+                <fieldset class="c-check-group c-field is-wide is-required" data-field="product-types" data-types="new-store update-store observation">
+                  <legend class="c-label">商品类型<span class="c-req" aria-hidden="true">*</span></legend>
+                  <div class="c-checks">
+                    <label class="c-check"><input type="checkbox" name="product-types" value="通行证/通行认证" />通行证/通行认证</label>
+                    <label class="c-check"><input type="checkbox" name="product-types" value="官方周边" />官方周边</label>
+                    <label class="c-check"><input type="checkbox" name="product-types" value="盲抽/盲盒" />盲抽/盲盒</label>
+                    <label class="c-check"><input type="checkbox" name="product-types" value="中古" />中古</label>
+                    <label class="c-check"><input type="checkbox" name="product-types" value="其他" />其他</label>
+                  </div>
+                  <p id="h-product-types" class="c-hint">至少选择一项；修正类投稿仅选择需要修正的商品类型。</p>
+                  <p id="e-product-types" class="c-error" data-error-for="product-types"></p>
+                </fieldset>
+
+                <div class="c-field is-wide" data-field="new-address" data-types="closure-move">
+                  <label class="c-label" for="f-new-address">新地址<span class="c-req" aria-hidden="true" hidden>*</span><span class="c-optional">仅搬迁时填写</span></label>
+                  <input id="f-new-address" class="c-input" name="new-address" type="text" maxlength="200" placeholder="新店公开地址" aria-describedby="h-new-address e-new-address" />
+                  <p id="h-new-address" class="c-hint">仅搬迁时填写；填写新地址即可，无需填写坐标。</p>
+                  <p id="e-new-address" class="c-error" data-error-for="new-address"></p>
+                </div>
+
+                <details class="c-fold" id="fold-new-coords">
+                  <summary>可选：新店址坐标（普通搬迁无需填写，仅管理员核实公开新址时使用）</summary>
+                <div class="c-field" data-field="new-latitude" data-types="closure-move">
+                  <label class="c-label" for="f-new-latitude">新纬度（管理员可选公开新店址坐标）<span class="c-optional">可选</span></label>
+                  <input id="f-new-latitude" class="c-input" name="new-latitude" type="text" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="GCJ-02" aria-describedby="h-new-latitude e-new-latitude" />
+                  <p id="h-new-latitude" class="c-hint">普通搬迁无需填写；需与新经度成对填写，范围 -90 ~ 90，且应落在所选城市范围内。</p>
+                  <p id="e-new-latitude" class="c-error" data-error-for="new-latitude"></p>
+                </div>
+
+                <div class="c-field" data-field="new-longitude" data-types="closure-move">
+                  <label class="c-label" for="f-new-longitude">新经度（管理员可选公开新店址坐标）<span class="c-optional">可选</span></label>
+                  <input id="f-new-longitude" class="c-input" name="new-longitude" type="text" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="GCJ-02" aria-describedby="h-new-longitude e-new-longitude" />
+                  <p id="h-new-longitude" class="c-hint">普通搬迁无需填写；需与新纬度成对填写，范围 -180 ~ 180，且应落在所选城市范围内。</p>
+                  <p id="e-new-longitude" class="c-error" data-error-for="new-longitude"></p>
+                </div>
+                </details>
+
+                <div class="c-field" data-field="new-mall" data-types="closure-move">
+                  <label class="c-label" for="f-new-mall">新商场或建筑<span class="c-optional">仅搬迁时填写</span></label>
+                  <input id="f-new-mall" class="c-input" name="new-mall" type="text" maxlength="80" placeholder="新商场或建筑" aria-describedby="h-new-mall e-new-mall" />
+                  <p id="h-new-mall" class="c-hint">仅搬迁时填写，可与新地址一并说明。</p>
+                  <p id="e-new-mall" class="c-error" data-error-for="new-mall"></p>
+                </div>
+
+                <div class="c-field" data-field="new-floor" data-types="closure-move">
+                  <label class="c-label" for="f-new-floor">新楼层<span class="c-optional">仅搬迁时填写</span></label>
+                  <input id="f-new-floor" class="c-input" name="new-floor" type="text" maxlength="40" placeholder="不确定可写“待确认”" aria-describedby="h-new-floor e-new-floor" />
+                  <p id="h-new-floor" class="c-hint">仅搬迁时填写，不确定可写“待确认”。</p>
+                  <p id="e-new-floor" class="c-error" data-error-for="new-floor"></p>
+                </div>
+              </div>
+            </section>
+
+            <section class="c-card" aria-labelledby="source-heading">
+              <div class="c-card-head">
+                <div>
+                  <h2 id="source-heading">日期与来源</h2>
+                  <p class="c-card-sub">只接受公开可访问的 http/https 链接；探访日期可填写公开来源的查证日期，并非亲访。</p>
+                </div>
+              </div>
+              <div class="c-grid">
+                <div class="c-field is-required" data-field="visited-at" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-visited-at">探访日期<span class="c-req" aria-hidden="true">*</span></label>
+                  <input id="f-visited-at" class="c-input" name="visited-at" type="date" placeholder="YYYY-MM-DD" aria-required="true" aria-describedby="h-visited-at e-visited-at" />
+                  <p id="h-visited-at" class="c-hint">格式 YYYY-MM-DD，不能晚于今天；可填写公开来源的查证日期，并非亲访。</p>
+                  <p id="e-visited-at" class="c-error" data-error-for="visited-at"></p>
+                </div>
+
+                <div class="c-field is-required" data-field="source-type" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-source-type">来源类型<span class="c-req" aria-hidden="true">*</span></label>
+                  <select id="f-source-type" class="c-select" name="source-type" aria-required="true" aria-describedby="h-source-type e-source-type">
+                    <option value="">请选择</option>
+                    <option value="小红书笔记">小红书笔记</option>
+                    <option value="新闻/公众号">新闻/公众号</option>
+                    <option value="官方账号/商品页">官方账号/商品页</option>
+                    <option value="玩家实拍">玩家实拍</option>
+                    <option value="其他公开来源">其他公开来源</option>
+                  </select>
+                  <p id="h-source-type" class="c-hint">按来源的实际类型选择。</p>
+                  <p id="e-source-type" class="c-error" data-error-for="source-type"></p>
+                </div>
+
+                <div class="c-field is-wide is-required" data-field="source-url" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-source-url">公开来源链接<span class="c-req" aria-hidden="true">*</span></label>
+                  <input
+                    id="f-source-url"
+                    class="c-input"
+                    name="source-url"
+                    type="url"
+                    inputmode="url"
+                    maxlength="500"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="https://..."
+                    aria-required="true"
+                    aria-describedby="h-source-url e-source-url"
+                  />
+                  <p id="h-source-url" class="c-hint">公开的 http/https 链接，最多 500 个字符；不要填私聊或联系方式，不要包含账号密码。</p>
+                  <p id="e-source-url" class="c-error" data-error-for="source-url"></p>
+                </div>
+
+                <div class="c-field" data-field="box-nos" data-types="new-store observation">
+                  <label class="c-label" for="f-box-nos">盒号<span class="c-optional">可选</span></label>
+                  <input id="f-box-nos" class="c-input" name="box-nos" type="text" maxlength="200" placeholder="例如 52.0、56.0" aria-describedby="h-box-nos e-box-nos" />
+                  <p id="h-box-nos" class="c-hint">多个用逗号分隔；每个盒号最多 20 个字符。</p>
+                  <p id="e-box-nos" class="c-error" data-error-for="box-nos"></p>
+                </div>
+
+                <div class="c-field is-wide" data-field="notes" data-types="new-store update-store observation closure-move">
+                  <label class="c-label" for="f-notes">补充说明<span class="c-optional">可选</span></label>
+                  <textarea
+                    id="f-notes"
+                    class="c-textarea"
+                    name="notes"
+                    maxlength="1000"
+                    rows="4"
+                    placeholder="只写客观信息，不要写联系方式、主观指控或大段转载。"
+                    aria-describedby="h-notes e-notes"
+                  ></textarea>
+                  <p id="h-notes" class="c-hint">最多 1000 个字符；不要填写隐私内容或整篇搬运笔记。</p>
+                  <p id="e-notes" class="c-error" data-error-for="notes"></p>
+                </div>
+              </div>
+            </section>
+
+            <section class="c-card" aria-labelledby="privacy-heading">
+              <div class="c-card-head">
+                <div>
+                  <h2 id="privacy-heading">隐私确认</h2>
+                  <p class="c-card-sub">需你本人手动确认，永不自动勾选。</p>
+                </div>
+              </div>
+              <div class="c-field is-required" data-field="privacy" data-types="new-store update-store observation closure-move">
+                <label class="c-privacy" for="f-privacy">
+                  <input id="f-privacy" type="checkbox" name="privacy" value="1" aria-required="true" aria-describedby="h-privacy e-privacy" />
+                  <span id="privacy-label"
+                    >我已知悉内容会公开显示在 GitHub Issue（需登录 GitHub 账号、不匿名），并确认不包含手机号、微信号、OpenID、邮箱、精确当前位置等隐私信息，且来源为公开链接</span
+                  >
+                </label>
+                <p id="h-privacy" class="c-hint">本页不会替你勾选或保存。</p>
+                <p id="e-privacy" class="c-error" data-error-for="privacy"></p>
+              </div>
+            </section>
+          </form>
+        </div>
+
+        <aside class="c-preview-col" aria-label="本地预览与复制">
+          <div class="c-card c-preview-card">
+            <div class="c-card-head">
+              <div>
+                <h2>本地预览</h2>
+                <p class="c-card-sub">只在本机生成，不会上传或保存。</p>
+              </div>
+            </div>
+            <p id="preview-status" class="c-preview-status" role="status" aria-live="polite">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
+              <span id="preview-status-text">请填写表单。</span>
+            </p>
+            <p id="preview-empty" class="c-preview-empty">尚未填写内容；填写后仅显示已填字段。</p>
+            <dl id="preview-list" class="c-preview-list"></dl>
+            <details class="c-fold c-markdown-wrap" id="fold-markdown">
+              <summary>查看可复制的 Markdown 原文</summary>
+              <label class="c-markdown-label" for="markdown-output">字段标题与 Issue 表单一致，可复制粘贴到 GitHub Issue 正文</label>
+              <textarea id="markdown-output" class="c-markdown" readonly rows="8" spellcheck="false" aria-describedby="markdown-hint"></textarea>
+              <p id="markdown-hint" class="c-preview-foot">粘贴后请在 GitHub 页面手动勾选隐私确认。</p>
+            </details>
+            <div id="fallback-note" class="c-fallback-note" role="status" hidden></div>
+            <div class="c-btn-row">
+              <button type="button" id="copy-markdown" class="c-btn">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
+                复制 Markdown
+              </button>
+              <a id="open-github" class="c-btn primary" href="https://github.com/shendeguize/arkmap/issues/new" target="_blank" rel="noopener noreferrer">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg>
+                前往 GitHub 填写
+              </a>
+            </div>
+            <p class="c-preview-foot">
+              打开 GitHub 后仍需登录账号、补全不支持预填的字段并手动勾选隐私确认；本页不自动提交，也不保存任何填写内容。
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="c-footer">
+      <div class="c-footer-inner">
+        <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。记录不代表实时库存。</p>
+        <nav aria-label="页脚链接">
+          <a href="./index.html">返回查店</a>
+          <a href="./hub.html">协作台</a>
+          <a href="./privacy.html">隐私政策</a>
+          <a href="./terms.html">用户协议</a>
+          <a href="https://github.com/shendeguize/arkmap" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        </nav>
+      </div>
+    </footer>
+
+    <div id="toast" class="c-toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

@@ -1,4 +1,5 @@
-/* 静态游客查店站公开数据层：只读同站 ./map-data/ 的公开白名单文件。
+/* 静态游客查店站公开数据层：只读同站公开白名单文件。
+ * 全国数据位于 ./web-map-data/（与 dist 同构），旧上海兼容数据仍读取 ./map-data/。
  * 无依赖、无 import；加载失败时回退最后一份经过校验的本地快照，门店详情按版本按需读取。
  */
 (function (global) {
@@ -6,20 +7,46 @@
 
   var SNAPSHOT_KEY = 'arkmap.guide.snapshot.v1';
   var DETAIL_KEY = 'arkmap.guide.details.v1';
+  var INDEX_KEY = 'arkmap.guide.cities.v1';
   var CITY_KEY = 'shanghai';
   var DEFAULT_CITY_FILE = 'cities/shanghai.json';
   var DEFAULT_CATALOG_FILE = 'catalog/boxes.json';
+  var DEFAULT_INDEX_FILE = 'index.json';
+  var LEGACY_BASE = './map-data/';
+  var NATIONAL_BASE = './web-map-data/';
+  var CHANNEL_LEGACY = 'legacy';
+  var CHANNEL_NATIONAL = 'national';
   var DEFAULT_TIMEOUT = 8000;
   var MAX_DETAIL_ENTRIES = 100;
+  var NATIONAL_CONCURRENCY = 3;
 
   var SAFE_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
+  var SAFE_CITY_ID_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
   var SAFE_CITY_FILE_RE = /^cities\/[a-z0-9-]{2,32}\.json$/;
   var SAFE_CATALOG_FILE_RE = /^catalog\/[a-z0-9_-]+\.json$/;
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+  // 全国索引不可用时，上海旧渠道仅需这份兜底元信息；全国可用时城市元信息始终来自 index.json。
+  var SHANGHAI_FALLBACK_META = {
+    id: 'shanghai',
+    name: '上海',
+    prefix: 'sh',
+    bounds: [120.8, 30.6, 122.2, 31.9],
+    target: 100,
+    count: 0,
+  };
+
   var latestVersion = '';
   var inflightLoad = null;
   var inflightDetails = {};
+  var latestVersions = {};
+  var channelByCityVersion = {};
+  var indexCache = null;
+  var inflightIndex = null;
+  var inflightNationalCity = {};
+  var inflightAutoCity = {};
+  var nationalDataCache = {};
+  var dataContexts = typeof WeakMap === 'function' ? new WeakMap() : null;
 
   function isPlainObject(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -39,6 +66,10 @@
 
   function safeId(value) {
     return typeof value === 'string' && SAFE_ID_RE.test(value);
+  }
+
+  function safeCityId(value) {
+    return typeof value === 'string' && SAFE_CITY_ID_RE.test(value);
   }
 
   function timeoutMs() {
@@ -69,26 +100,27 @@
     });
   }
 
-  function dataBase() {
+  function baseFor(channel) {
+    var rel = channel === CHANNEL_NATIONAL ? NATIONAL_BASE : LEGACY_BASE;
     try {
       if (typeof document !== 'undefined' && document && document.baseURI) {
-        return new URL('./map-data/', document.baseURI).href;
+        return new URL(rel, document.baseURI).href;
       }
     } catch (e) {
       /* 回退到 location */
     }
     try {
       if (typeof location !== 'undefined' && location && location.href) {
-        return new URL('./map-data/', location.href).href;
+        return new URL(rel, location.href).href;
       }
     } catch (e) {
       /* 回退到相对路径 */
     }
-    return './map-data/';
+    return rel;
   }
 
-  function dataUrl(rel) {
-    return new URL(rel, dataBase()).href;
+  function dataUrl(rel, channel) {
+    return new URL(rel, baseFor(channel || CHANNEL_LEGACY)).href;
   }
 
   function requestJson(url, timeout) {
@@ -189,13 +221,74 @@
     );
   }
 
-  function isValidManifest(manifest) {
+  function isValidManifest(manifest, cityKey) {
     if (!isPlainObject(manifest) || !nonEmptyString(manifest.version)) return false;
     if (!isPlainObject(manifest.cities) || !isPlainObject(manifest.catalog)) return false;
-    var city = manifest.cities[CITY_KEY];
+    var key = cityKey || CITY_KEY;
+    var city = manifest.cities[key];
     if (!isPlainObject(city) || typeof city.file !== 'string' || !SAFE_CITY_FILE_RE.test(city.file)) return false;
     var catalogFile = manifest.catalog.file;
     return typeof catalogFile === 'string' && SAFE_CATALOG_FILE_RE.test(catalogFile);
+  }
+
+  function isValidCityMeta(city) {
+    if (!isPlainObject(city) || !safeCityId(city.id) || !nonEmptyString(city.name)) return false;
+    if (typeof city.prefix !== 'string' || !/^[a-z]{2,4}$/.test(city.prefix)) return false;
+    if (!Array.isArray(city.bounds) || city.bounds.length !== 4) return false;
+    for (var bi = 0; bi < 4; bi++) {
+      if (!isFiniteNumber(city.bounds[bi])) return false;
+    }
+    if (city.bounds[0] >= city.bounds[2] || city.bounds[1] >= city.bounds[3]) return false;
+    if (!isNonNegInt(city.count) || !isNonNegInt(city.target)) return false;
+    return true;
+  }
+
+  function cloneCityMeta(city) {
+    return {
+      id: city.id,
+      name: city.name,
+      prefix: city.prefix,
+      bounds: city.bounds.slice(0, 4),
+      target: city.target,
+      count: city.count,
+    };
+  }
+
+  function cloneIndex(index) {
+    return {
+      version: index.version,
+      cities: index.cities.map(cloneCityMeta),
+    };
+  }
+
+  function isValidIndex(index) {
+    if (!isPlainObject(index) || !nonEmptyString(index.version)) return false;
+    if (!Array.isArray(index.cities)) return false;
+    var seen = Object.create(null);
+    for (var i = 0; i < index.cities.length; i++) {
+      var city = index.cities[i];
+      if (!isValidCityMeta(city)) return false;
+      if (seen[city.id]) return false;
+      seen[city.id] = true;
+    }
+    return true;
+  }
+
+  function isValidNationalManifest(manifest) {
+    return (
+      isPlainObject(manifest) &&
+      nonEmptyString(manifest.version) &&
+      isPlainObject(manifest.cities) &&
+      isPlainObject(manifest.catalog) &&
+      typeof manifest.catalog.file === 'string' &&
+      SAFE_CATALOG_FILE_RE.test(manifest.catalog.file)
+    );
+  }
+
+  function mismatchError(message) {
+    var err = new Error(message);
+    err.code = 'ARKMAP_CITY_MISMATCH';
+    return err;
   }
 
   function isValidDetail(detail, id) {
@@ -306,11 +399,15 @@
   }
 
   function readDetailMap() {
+    return readDetailMapByKey(DETAIL_KEY);
+  }
+
+  function readDetailMapByKey(storageKey) {
     var storage = getStorage();
     if (!storage) return {};
     var raw;
     try {
-      raw = storage.getItem(DETAIL_KEY);
+      raw = storage.getItem(storageKey);
     } catch (e) {
       return {};
     }
@@ -321,7 +418,7 @@
     } catch (e) {
       /* 损坏详情缓存直接清理 */
     }
-    removeItem(DETAIL_KEY);
+    removeItem(storageKey);
     return {};
   }
 
@@ -356,15 +453,462 @@
     }
   }
 
-  async function loadFresh() {
+  /* ---------- 全国索引与分城缓存 ---------- */
+
+  function citiesStorageKey() {
+    return INDEX_KEY;
+  }
+
+  function snapshotStorageKey(cityId) {
+    return 'arkmap.guide.snapshot.v2.' + cityId;
+  }
+
+  function detailStorageKey(cityId) {
+    return 'arkmap.guide.details.v2.' + cityId;
+  }
+
+  function readCachedIndex() {
+    var storage = getStorage();
+    if (!storage) return null;
+    var raw;
+    try {
+      raw = storage.getItem(citiesStorageKey());
+    } catch (e) {
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      var value = JSON.parse(raw);
+      if (isValidIndex(value)) return value;
+    } catch (e) {
+      /* 损坏索引按不存在处理 */
+    }
+    removeItem(citiesStorageKey());
+    return null;
+  }
+
+  function writeCachedIndex(index) {
+    var storage = getStorage();
+    if (!storage || typeof storage.setItem !== 'function') return;
+    try {
+      storage.setItem(citiesStorageKey(), JSON.stringify(index));
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function fetchIndex() {
+    if (indexCache) return Promise.resolve(indexCache);
+    if (inflightIndex) return inflightIndex;
+    inflightIndex = requestJson(dataUrl(DEFAULT_INDEX_FILE, CHANNEL_NATIONAL), timeoutMs())
+      .then(function (value) {
+        if (!isValidIndex(value)) throw new Error('全国城市索引数据无效');
+        indexCache = cloneIndex(value);
+        writeCachedIndex(indexCache);
+        return indexCache;
+      })
+      .catch(function (err) {
+        var cached = readCachedIndex();
+        if (cached) return cloneIndex(cached);
+        throw err;
+      })
+      .then(
+        function (value) {
+          inflightIndex = null;
+          return value;
+        },
+        function (err) {
+          inflightIndex = null;
+          throw err;
+        }
+      );
+    return inflightIndex;
+  }
+
+  function indexById(index) {
+    var map = Object.create(null);
+    for (var i = 0; i < index.cities.length; i++) {
+      map[index.cities[i].id] = index.cities[i];
+    }
+    return map;
+  }
+
+  function isValidNationalSnapshot(value, cityId) {
+    if (!isValidSnapshot(value)) return false;
+    if (value.cityId !== cityId) return false;
+    for (var i = 0; i < value.stores.length; i++) {
+      var city = value.stores[i].city;
+      if (city !== undefined && city !== null && city !== '' && city !== cityId) return false;
+    }
+    return true;
+  }
+
+  function readNationalSnapshot(cityId) {
+    var storage = getStorage();
+    if (!storage) return null;
+    var key = snapshotStorageKey(cityId);
+    var raw;
+    try {
+      raw = storage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      var value = JSON.parse(raw);
+      if (isValidNationalSnapshot(value, cityId)) return value;
+    } catch (e) {
+      /* 损坏快照按不存在处理 */
+    }
+    removeItem(key);
+    return null;
+  }
+
+  function writeNationalSnapshot(cityId, snapshot) {
+    var storage = getStorage();
+    if (!storage || typeof storage.setItem !== 'function') return;
+    try {
+      storage.setItem(
+        snapshotStorageKey(cityId),
+        JSON.stringify({
+          version: snapshot.version,
+          updatedAt: snapshot.updatedAt,
+          stores: snapshot.stores,
+          observations: snapshot.observations,
+          boxes: snapshot.boxes,
+          cityId: cityId,
+          cityName: snapshot.cityName,
+          cityMeta: snapshot.cityMeta,
+        })
+      );
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function readCachedNationalDetail(cityId, id, version) {
+    if (!version) return null;
+    var map = readDetailMapByKey(detailStorageKey(cityId));
+    var entry = map[id];
+    if (!isPlainObject(entry) || entry.version !== version) return null;
+    return isValidDetail(entry.detail, id) ? entry.detail : null;
+  }
+
+  function writeCachedNationalDetail(cityId, id, version, detail) {
+    if (!version) return;
+    var latest = latestVersions[CHANNEL_NATIONAL + '|' + cityId];
+    if (latest && version !== latest) return;
+    var storage = getStorage();
+    if (!storage || typeof storage.setItem !== 'function') return;
+    var key = detailStorageKey(cityId);
+    var map = readDetailMapByKey(key);
+    var entries = Object.keys(map);
+    for (var i = 0; i < entries.length; i++) {
+      var entryKey = entries[i];
+      if (entryKey !== id && (!isPlainObject(map[entryKey]) || map[entryKey].version !== version)) {
+        delete map[entryKey];
+      }
+    }
+    map[id] = { version: version, detail: detail };
+    entries = Object.keys(map);
+    while (entries.length > MAX_DETAIL_ENTRIES) {
+      delete map[entries.shift()];
+    }
+    try {
+      storage.setItem(key, JSON.stringify(map));
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function setDataContext(data, context) {
+    if (dataContexts && data && typeof data === 'object') {
+      dataContexts.set(data, context);
+    }
+    return data;
+  }
+
+  function getDataContext(data, store) {
+    if (!isPlainObject(data)) return null;
+    var version = typeof data.version === 'string' ? data.version : '';
+    if (dataContexts && dataContexts.has(data)) {
+      var saved = dataContexts.get(data);
+      if (saved && saved.version === version) return saved;
+    }
+    if (typeof data.cityId === 'string' && data.cityId) {
+      return { channel: CHANNEL_NATIONAL, cityId: data.cityId, version: version };
+    }
+    var storeCity = isPlainObject(store) && typeof store.city === 'string' ? store.city.trim().toLowerCase() : '';
+    if (storeCity && safeCityId(storeCity)) {
+      if (nationalDataCache[storeCity] && nationalDataCache[storeCity].data.version === version) {
+        return { channel: CHANNEL_NATIONAL, cityId: storeCity, version: version };
+      }
+      if (latestVersions[CHANNEL_NATIONAL + '|' + storeCity] && latestVersions[CHANNEL_NATIONAL + '|' + storeCity] === version) {
+        return { channel: CHANNEL_NATIONAL, cityId: storeCity, version: version };
+      }
+    }
+    return { channel: CHANNEL_LEGACY, cityId: CITY_KEY, version: version };
+  }
+
+  function attachCityInfo(data, cityId, cityName, cityMeta, enumerable) {
+    var fields = { cityId: cityId, cityName: cityName, cityMeta: cityMeta };
+    Object.keys(fields).forEach(function (key) {
+      if (enumerable) {
+        data[key] = fields[key];
+      } else {
+        try {
+          Object.defineProperty(data, key, {
+            value: fields[key],
+            enumerable: false,
+            configurable: true,
+            writable: true,
+          });
+        } catch (e) {
+          data[key] = fields[key];
+        }
+      }
+    });
+    return data;
+  }
+
+  function isMismatchError(err) {
+    return Boolean(err && err.code === 'ARKMAP_CITY_MISMATCH');
+  }
+
+  function versionMismatch(message) {
+    return mismatchError(message || '城市数据版本不一致');
+  }
+
+  async function loadNationalCityPackage(cityId, meta, index) {
     var timeout = timeoutMs();
     var manifestBox = { done: false, value: null };
     var catalogBox = { done: false, value: null };
-    var manifestReq = requestJson(dataUrl('manifest.json'), timeout).then(
+    var manifestReq = requestJson(dataUrl('manifest.json', CHANNEL_NATIONAL), timeout).then(
       function (v) { manifestBox.done = true; manifestBox.value = v; },
       function () { manifestBox.done = true; }
     );
-    var catalogReq = requestJson(dataUrl(DEFAULT_CATALOG_FILE), timeout).then(
+    var catalogReq = requestJson(dataUrl(DEFAULT_CATALOG_FILE, CHANNEL_NATIONAL), timeout).then(
+      function (v) { catalogBox.done = true; catalogBox.value = v; },
+      function () { catalogBox.done = true; }
+    );
+
+    var defaultCityFile = 'cities/' + cityId + '.json';
+    var cityFile = defaultCityFile;
+    var pkg = null;
+    var version = index.version;
+    var updatedAt = '';
+
+    async function readCity(rel) {
+      var value;
+      try {
+        value = await requestJson(dataUrl(rel, CHANNEL_NATIONAL), timeout);
+      } catch (err) {
+        return { ok: false, network: true };
+      }
+      if (!isPlainObject(value)) return { ok: false, network: false };
+      if (value.city !== cityId) return { ok: false, mismatch: true };
+      if (value.version !== index.version) return { ok: false, mismatch: true };
+      if (!isValidCityPackage(value, cityId)) return { ok: false, network: false };
+      pkg = value;
+      version = value.version;
+      updatedAt = formatDate(value.updated_at) || formatDate(value.generated_at) || '';
+      return { ok: true };
+    }
+
+    var cityResult = await readCity(defaultCityFile);
+    if (!cityResult.ok && !cityResult.mismatch) {
+      await Promise.race([
+        manifestReq,
+        new Promise(function (resolve) {
+          setTimeout(resolve, timeout);
+        }),
+      ]);
+      if (manifestBox.done && isPlainObject(manifestBox.value) && isPlainObject(manifestBox.value.cities)) {
+        var declared = manifestBox.value.cities[cityId];
+        if (isPlainObject(declared) && typeof declared.file === 'string' && SAFE_CITY_FILE_RE.test(declared.file)) {
+          if (declared.file !== defaultCityFile) throw mismatchError('城市数据文件与城市不匹配');
+          cityFile = declared.file;
+          if (cityFile !== defaultCityFile) cityResult = await readCity(cityFile);
+        }
+      }
+    }
+    if (cityResult.mismatch) {
+      throw mismatchError('城市数据与全国索引不匹配');
+    }
+
+    if (!manifestBox.done) await waitSettled(manifestReq, optionalGraceMs());
+    var manifest = null;
+    if (manifestBox.done && isValidNationalManifest(manifestBox.value)) {
+      manifest = manifestBox.value;
+      if (manifest.version !== index.version) throw versionMismatch('全国清单与城市索引版本不一致');
+      var declaredCity = manifest.cities[cityId];
+      if (isPlainObject(declaredCity)) {
+        if (typeof declaredCity.file !== 'string' || declaredCity.file !== 'cities/' + cityId + '.json') {
+          throw mismatchError('全国清单中的城市文件与城市不匹配');
+        }
+        if (declaredCity.version && declaredCity.version !== index.version) {
+          throw versionMismatch('全国清单中的城市版本不一致');
+        }
+      } else if (meta.count > 0) {
+        throw mismatchError('全国清单缺少公开店城市');
+      }
+    }
+
+    if (!cityResult.ok) {
+      var cachedCity = readNationalSnapshot(cityId);
+      if (cachedCity && cachedCity.version === index.version) {
+        if (manifest) {
+          var manifestCityEntry = manifest.cities[cityId];
+          if (!manifestCityEntry && meta.count > 0) throw mismatchError('全国清单缺少公开店城市');
+        }
+        return {
+          version: cachedCity.version,
+          updatedAt: cachedCity.updatedAt,
+          stores: cachedCity.stores,
+          observations: cachedCity.observations,
+          boxes: cachedCity.boxes,
+          cached: true,
+          cityMeta: meta,
+          cityName: meta.name,
+        };
+      }
+      // 可见门店数为 0 的城市可能没有单独城市包；按契约返回同版本空数据。
+      if (meta.count === 0 && cityResult.network) {
+        if (!catalogBox.done) await waitSettled(catalogReq, optionalGraceMs());
+        var emptyCatalog = catalogBox.done && isValidCatalog(catalogBox.value) ? catalogBox.value : null;
+        if (emptyCatalog && emptyCatalog.version !== index.version) emptyCatalog = null;
+        return {
+          version: index.version,
+          updatedAt: formatDate(manifest && manifest.generated_at) || todayDate(),
+          stores: [],
+          observations: [],
+          boxes: emptyCatalog ? emptyCatalog.boxes : [],
+          cached: false,
+          cityMeta: meta,
+          cityName: meta.name,
+        };
+      }
+      throw new Error('城市公开数据加载失败');
+    }
+
+    if (!catalogBox.done) await waitSettled(catalogReq, optionalGraceMs());
+    var catalog = catalogBox.done && isValidCatalog(catalogBox.value) ? catalogBox.value : null;
+    if (!catalog && manifest && manifest.catalog.file !== DEFAULT_CATALOG_FILE) {
+      var altCatalog = await requestJson(dataUrl(manifest.catalog.file, CHANNEL_NATIONAL), timeout).catch(function () {
+        return null;
+      });
+      if (isValidCatalog(altCatalog)) catalog = altCatalog;
+    }
+    if (catalog && catalog.version !== version) catalog = null;
+
+    var cached = readNationalSnapshot(cityId);
+    var boxes = [];
+    if (catalog) boxes = catalog.boxes;
+    else if (cached && cached.version === version) boxes = cached.boxes;
+
+    var snapshot = {
+      version: version,
+      updatedAt: updatedAt || todayDate(),
+      stores: pkg.stores,
+      observations: pkg.observations,
+      boxes: boxes,
+      cityId: cityId,
+      cityName: meta.name,
+      cityMeta: cloneCityMeta(meta),
+    };
+    latestVersions[CHANNEL_NATIONAL + '|' + cityId] = version;
+    writeNationalSnapshot(cityId, snapshot);
+    return {
+      version: snapshot.version,
+      updatedAt: snapshot.updatedAt,
+      stores: snapshot.stores,
+      observations: snapshot.observations,
+      boxes: snapshot.boxes,
+      cached: false,
+      cityMeta: cloneCityMeta(meta),
+      cityName: meta.name,
+    };
+  }
+
+  function finalizeNationalData(cityId, meta, result, cached) {
+    var data = {
+      version: result.version,
+      updatedAt: result.updatedAt,
+      stores: result.stores,
+      observations: result.observations,
+      boxes: result.boxes,
+      cached: Boolean(cached),
+      cityId: cityId,
+      cityName: meta.name,
+      cityMeta: cloneCityMeta(meta),
+    };
+    setDataContext(data, { channel: CHANNEL_NATIONAL, cityId: cityId, version: data.version });
+    return data;
+  }
+
+  function loadNationalCity(cityId, index) {
+    var meta = indexById(index)[cityId];
+    if (!meta) return Promise.reject(mismatchError('城市不在全国索引中'));
+    var cachedEntry = nationalDataCache[cityId];
+    if (cachedEntry && cachedEntry.version === index.version) return Promise.resolve(cachedEntry.data);
+    // 索引声明公开可见门店数为 0 时直接返回同版本空数据，不请求城市包/manifest/目录，避免空城 404。
+    if (meta.count === 0) {
+      var emptyData = finalizeNationalData(
+        cityId,
+        meta,
+        {
+          version: index.version,
+          updatedAt: todayDate(),
+          stores: [],
+          observations: [],
+          boxes: [],
+          cached: false,
+        },
+        false
+      );
+      latestVersions[CHANNEL_NATIONAL + '|' + cityId] = index.version;
+      nationalDataCache[cityId] = { data: emptyData, version: index.version };
+      return Promise.resolve(emptyData);
+    }
+    var inflightKey = cityId + '@' + index.version;
+    if (inflightNationalCity[inflightKey]) return inflightNationalCity[inflightKey];
+    var promise = loadNationalCityPackage(cityId, meta, index)
+      .then(
+        function (result) {
+          var data = finalizeNationalData(cityId, meta, result, result.cached);
+          if (!result.cached) {
+            latestVersions[CHANNEL_NATIONAL + '|' + cityId] = data.version;
+            nationalDataCache[cityId] = { data: data, version: index.version };
+          }
+          return data;
+        },
+        function (err) {
+          throw err;
+        }
+      )
+      .then(
+        function (value) {
+          delete inflightNationalCity[inflightKey];
+          return value;
+        },
+        function (err) {
+          delete inflightNationalCity[inflightKey];
+          throw err;
+        }
+      );
+    inflightNationalCity[inflightKey] = promise;
+    return promise;
+  }
+
+  async function loadLegacyFresh() {
+    var timeout = timeoutMs();
+    var manifestBox = { done: false, value: null };
+    var catalogBox = { done: false, value: null };
+    var manifestReq = requestJson(dataUrl('manifest.json', CHANNEL_LEGACY), timeout).then(
+      function (v) { manifestBox.done = true; manifestBox.value = v; },
+      function () { manifestBox.done = true; }
+    );
+    var catalogReq = requestJson(dataUrl(DEFAULT_CATALOG_FILE, CHANNEL_LEGACY), timeout).then(
       function (v) { catalogBox.done = true; catalogBox.value = v; },
       function () { catalogBox.done = true; }
     );
@@ -373,7 +917,7 @@
     var updatedAt = '';
 
     async function readCity(rel) {
-      var pkg = await requestJson(dataUrl(rel), timeout).catch(function () {
+      var pkg = await requestJson(dataUrl(rel, CHANNEL_LEGACY), timeout).catch(function () {
         return null;
       });
       if (!isValidCityPackage(pkg, CITY_KEY)) return false;
@@ -406,7 +950,7 @@
     var catalog = catalogBox.done && isValidCatalog(catalogBox.value) ? catalogBox.value : null;
 
     if (!catalog && manifest && manifest.catalog.file !== DEFAULT_CATALOG_FILE) {
-      var altCatalog = await requestJson(dataUrl(manifest.catalog.file), timeout).catch(function () {
+      var altCatalog = await requestJson(dataUrl(manifest.catalog.file, CHANNEL_LEGACY), timeout).catch(function () {
         return null;
       });
       if (isValidCatalog(altCatalog)) catalog = altCatalog;
@@ -444,17 +988,19 @@
     };
   }
 
-  async function doLoad() {
+  async function loadLegacyDefault() {
     var freshError = null;
     try {
-      return await loadFresh();
+      var fresh = await loadLegacyFresh();
+      setDataContext(fresh, { channel: CHANNEL_LEGACY, cityId: CITY_KEY, version: fresh.version });
+      return fresh;
     } catch (err) {
       freshError = err;
     }
     var cached = readSnapshot();
     if (cached) {
       latestVersion = cached.version;
-      return {
+      var data = {
         version: cached.version,
         updatedAt: cached.updatedAt,
         stores: cached.stores,
@@ -462,15 +1008,50 @@
         boxes: cached.boxes,
         cached: true,
       };
+      setDataContext(data, { channel: CHANNEL_LEGACY, cityId: CITY_KEY, version: cached.version });
+      return data;
     }
     throw freshError || new Error('公开数据加载失败');
   }
 
-  function load() {
+  function loadLegacy(options) {
     if (inflightLoad) return inflightLoad;
-    inflightLoad = doLoad().then(
+    inflightLoad = loadLegacyDefault().then(
       function (result) {
         inflightLoad = null;
+        if (options && options.attachLegacyCityInfo) {
+          var indexMeta = null;
+          var knownIndex = indexCache || readCachedIndex();
+          if (knownIndex && isPlainObject(knownIndex.cities)) {
+            for (var i = 0; i < knownIndex.cities.length; i++) {
+              if (knownIndex.cities[i].id === CITY_KEY) { indexMeta = cloneCityMeta(knownIndex.cities[i]); break; }
+            }
+          }
+          var meta = indexMeta || {
+            id: CITY_KEY,
+            name: SHANGHAI_FALLBACK_META.name,
+            prefix: SHANGHAI_FALLBACK_META.prefix,
+            bounds: SHANGHAI_FALLBACK_META.bounds.slice(0, 4),
+            target: SHANGHAI_FALLBACK_META.target,
+            count: result.stores.length,
+          };
+          attachCityInfo(result, meta.id, meta.name, meta, false);
+        } else {
+          attachCityInfo(
+            result,
+            CITY_KEY,
+            SHANGHAI_FALLBACK_META.name,
+            {
+              id: CITY_KEY,
+              name: SHANGHAI_FALLBACK_META.name,
+              prefix: SHANGHAI_FALLBACK_META.prefix,
+              bounds: SHANGHAI_FALLBACK_META.bounds.slice(0, 4),
+              target: SHANGHAI_FALLBACK_META.target,
+              count: result.stores.length,
+            },
+            false
+          );
+        }
         return result;
       },
       function (err) {
@@ -481,31 +1062,162 @@
     return inflightLoad;
   }
 
+  async function loadNationalRequestedCity(cityId) {
+    if (!safeCityId(cityId)) throw new Error('城市 id 无效');
+    var index;
+    try {
+      index = await fetchIndex();
+    } catch (indexErr) {
+      if (cityId === CITY_KEY) {
+        return loadLegacy({ attachLegacyCityInfo: true });
+      }
+      throw indexErr;
+    }
+    var meta = indexById(index)[cityId];
+    if (!meta) {
+      if (cityId === CITY_KEY) return loadLegacy({ attachLegacyCityInfo: true });
+      throw mismatchError('城市不在全国索引中');
+    }
+    try {
+      return await loadNationalCity(cityId, index);
+    } catch (err) {
+      if (isMismatchError(err)) throw err;
+      if (cityId === CITY_KEY) {
+        return loadLegacy({ attachLegacyCityInfo: true });
+      }
+      throw err;
+    }
+  }
+
+  function load(options) {
+    if (arguments.length === 0) return loadLegacy();
+    if (!isPlainObject(options)) return Promise.reject(new Error('加载参数无效'));
+    var city = options.city === undefined ? CITY_KEY : options.city;
+    if (typeof city !== 'string' || !safeCityId(city)) {
+      return Promise.reject(new Error('城市 id 无效'));
+    }
+    return loadNationalRequestedCity(city);
+  }
+
+  function cities() {
+    return fetchIndex().then(function (index) {
+      return cloneIndex(index);
+    });
+  }
+
+  function national(query) {
+    return fetchIndex().then(function (index) {
+      var metas = index.cities.slice();
+      var loaded = new Array(metas.length);
+      var failed = new Array(metas.length);
+      var cursor = 0;
+      var workerCount = Math.min(NATIONAL_CONCURRENCY, metas.length);
+      var workers = [];
+      for (var w = 0; w < workerCount; w++) {
+        workers.push(
+          (function () {
+            async function run() {
+              while (cursor < metas.length) {
+                var i = cursor++;
+                var meta = metas[i];
+                try {
+                  loaded[i] = await loadNationalCity(meta.id, index);
+                } catch (err) {
+                  failed[i] = meta.id;
+                }
+              }
+            }
+            return run();
+          })()
+        );
+      }
+      return Promise.all(workers).then(function () {
+        var results = [];
+        var failedIds = [];
+        for (var i = 0; i < metas.length; i++) {
+          if (failed[i]) {
+            failedIds.push(failed[i]);
+            continue;
+          }
+          var data = loaded[i];
+          if (!data) {
+            failedIds.push(metas[i].id);
+            continue;
+          }
+          var matched = search(data, query);
+          var cityName = metas[i].name;
+          for (var j = 0; j < matched.length; j++) {
+            results.push({ cityId: metas[i].id, cityName: cityName, store: matched[j] });
+          }
+        }
+        return { results: results, failed: failedIds };
+      });
+    });
+  }
+
   function detail(store, data) {
     return Promise.resolve().then(function () {
       if (!isPlainObject(store) || !safeId(store.id)) throw new Error('门店 id 无效');
       var id = store.id;
-      var version = isPlainObject(data) && typeof data.version === 'string' ? data.version : '';
-      if (latestVersion && version && latestVersion !== version) {
-        throw new Error('数据版本已更新，请重新加载');
+      if (!isPlainObject(data)) throw new Error('数据对象无效');
+      var context = getDataContext(data, store);
+      var channel = context && context.channel === CHANNEL_NATIONAL ? CHANNEL_NATIONAL : CHANNEL_LEGACY;
+      var cityId = channel === CHANNEL_NATIONAL ? context.cityId : CITY_KEY;
+      if (channel === CHANNEL_NATIONAL && !safeCityId(cityId)) throw new Error('城市 id 无效');
+      if (isPlainObject(data) && data.cityId !== undefined && data.cityId !== cityId) {
+        throw mismatchError('城市数据不匹配');
       }
-      var key = version + '|' + id;
+      if (isPlainObject(store) && typeof store.city === 'string' && store.city && store.city.toLowerCase() !== cityId) {
+        throw mismatchError('门店不属于当前城市');
+      }
+      var version = typeof data.version === 'string' ? data.version : '';
+      if (channel === CHANNEL_LEGACY) {
+        if (latestVersion && version && latestVersion !== version) {
+          throw new Error('数据版本已更新，请重新加载');
+        }
+      } else {
+        var latest = latestVersions[CHANNEL_NATIONAL + '|' + cityId];
+        if (latest && version && latest !== version) {
+          throw versionMismatch('数据版本已更新，请重新加载');
+        }
+      }
+      var key = channel + '|' + cityId + '|' + version + '|' + id;
       if (inflightDetails[key]) return inflightDetails[key];
-      var request = requestJson(dataUrl('stores/' + encodeURIComponent(id) + '.json'), timeoutMs()).then(
+      var rel = 'stores/' + encodeURIComponent(id) + '.json';
+      var request = requestJson(dataUrl(rel, channel), timeoutMs()).then(
         function (value) {
-          if (latestVersion && version && latestVersion !== version) {
-            throw new Error('数据版本已更新，请重新加载');
+          if (channel === CHANNEL_LEGACY) {
+            if (latestVersion && version && latestVersion !== version) {
+              throw new Error('数据版本已更新，请重新加载');
+            }
+          } else {
+            var latestNow = latestVersions[CHANNEL_NATIONAL + '|' + cityId];
+            if (latestNow && version && latestNow !== version) {
+              throw versionMismatch('数据版本已更新，请重新加载');
+            }
           }
           if (!isValidDetail(value, id)) throw new Error('门店详情数据无效');
-          writeCachedDetail(id, version, value);
+          if (channel === CHANNEL_NATIONAL && typeof value.city === 'string' && value.city && value.city !== cityId) {
+            throw mismatchError('门店详情与城市不匹配');
+          }
+          if (channel === CHANNEL_LEGACY) writeCachedDetail(id, version, value);
+          else writeCachedNationalDetail(cityId, id, version, value);
           return value;
         }
       );
       var promise = request
         .catch(function (err) {
-          if (latestVersion && version && latestVersion !== version) throw err;
-          var cached = readCachedDetail(id, version);
-          if (cached) return cached;
+          if (isMismatchError(err)) throw err;
+          if (channel === CHANNEL_LEGACY) {
+            if (latestVersion && version && latestVersion !== version) throw err;
+            var cached = readCachedDetail(id, version);
+            if (cached) return cached;
+            throw err;
+          }
+          var latestCheck = latestVersions[CHANNEL_NATIONAL + '|' + cityId];
+          if (latestCheck && version && latestCheck !== version) throw err;
+          var cachedNational = readCachedNationalDetail(cityId, id, version);
+          if (cachedNational) return cachedNational;
           throw err;
         })
         .then(
@@ -892,5 +1604,7 @@
     load: load,
     search: search,
     detail: detail,
+    cities: cities,
+    national: national,
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -1,4 +1,4 @@
-/* ArkMap 上海门店分布示意图：仅作用于 .am- 模块自有类名 */
+/* ArkMap 多城门店分布示意图：仅作用于 .am- 模块自有类名 */
 .am-root {
   position: relative;
   width: 100%;
@@ -87,7 +87,12 @@
   stroke-linejoin: round;
 }
 
+.am-mark .am-count-sm {
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
 .am-mark { cursor: pointer; outline: none; }
+.am-mark:focus { outline: none; }
 .am-mark .am-hit { fill: transparent; }
 .am-mark .am-ring {
   fill: #ffffff;
@@ -171,6 +176,7 @@
   font-size: 12px;
   pointer-events: none;
 }
+.am-legend-water[hidden] { display: none; }
 .am-legend-item {
   display: inline-flex;
   align-items: center;
@@ -253,6 +259,8 @@
   width: min(260px, calc(100% - 16px));
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  max-height: calc(100% - 104px);
   border-radius: 12px;
   background: #ffffff;
   border: 1px solid #dcdacd;
@@ -297,7 +305,10 @@
   text-align: left;
   cursor: pointer;
 }
-.am-pop-item:hover { background: #f7f6f0; }
+.am-pop-item:hover,
+.am-pop-item:focus-visible { background: #f7f6f0; }
+.am-pop:focus { outline: none; }
+.am-pop:focus-visible { outline: 2px solid #106c68; outline-offset: -2px; }
 .am-pop-item:focus-visible { outline: 2px solid #106c68; outline-offset: -2px; }
 .am-pop-item.am-active { background: #fff1eb; color: #c2411a; }
 .am-pop-name { min-width: 0; overflow-wrap: anywhere; }

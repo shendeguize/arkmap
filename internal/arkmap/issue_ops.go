@@ -337,6 +337,7 @@ func ApplyIssue(root, eventPath string, apply, noPush bool, now time.Time) (Appl
 	}
 
 	applied := ApplySubmissionToData(sub, data, ApplyOptions{
+		Root:     root,
 		Issue:    issue,
 		Reviewer: reviewer,
 		Today:    today,

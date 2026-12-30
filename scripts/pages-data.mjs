@@ -6,6 +6,10 @@
  * 发布到站点下的 map-data/，与协作台页面及其 data/ 目录隔离；
  * 源目录中的其它文件（待核实门店、私密/临时文件等）不会被复制。
  * 不修改小程序前端；dataBaseUrl 需另行指向 <站点根>/map-data。
+ *
+ * 网页全国通道：通过 --web-source 指定与 dist 同构的全国构建目录，
+ * 打包为 web-map-data/（manifest、cities、catalog、stores、index.json），
+ * 并由已验收的覆盖统计生成协作台汇总 data/coverage.json（仅聚合数）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,8 +23,17 @@ import {
   rewriteStorePublic,
   rewriteSource,
 } from './lib/public-projection.mjs';
+import {
+  WEB_DATA_DIR,
+  COVERAGE_FILE,
+  buildCityIndex,
+  validateCityIndex,
+  buildCoverage,
+  validateCoverage,
+} from './lib/pages-national.mjs';
 
 export const DATA_DIR = 'map-data';
+export { WEB_DATA_DIR, COVERAGE_FILE };
 
 // 站点白名单：根 index.html 为静态查店页；旧协作台完整另存为 hub.html（只读，仍由 app.js 读取 data/）。
 export const HUB_FILES = [
@@ -38,7 +51,13 @@ export const HUB_FILES = [
   'guide-map.css',
   'guide-data.js',
   'guide-map.js',
+  'guide-trips.css',
+  'guide-trips.js',
   'guide.js',
+  // 独立投稿页静态资源。
+  'contribute.html',
+  'contribute.css',
+  'contribute.js',
 ];
 
 const MANIFEST_KEYS = ['version', 'generated_at', 'counts', 'cities', 'catalog'];
@@ -74,6 +93,7 @@ const FORBIDDEN_KEYS = new Set([
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
 const SAFE_CITY_RE = /^[a-z0-9-]{2,32}$/;
+const SAFE_CITY_FILE_RE = /^cities\/[a-z0-9-]{2,32}\.json$/;
 const SAFE_CATALOG_FILE_RE = /^catalog\/[a-z0-9_-]+\.json$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
 const SECRET_TEXT_RE = /(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
@@ -218,31 +238,14 @@ function sanitizeBox(raw, where) {
 }
 
 /**
- * 读取并校验 dist/ 数据源，生成只含白名单公开字段的站点文件映射。
- * 全部校验通过后才返回结果；任何异常都直接抛出，不写目标目录。
+ * 构建单个数据通道（dirName 为 map-data 或 web-map-data）的白名单文件映射。
+ * 两个通道使用完全相同的校验：manifest、城市包、盒号目录、门店详情、
+ * 可见性、数量、sha256、size、version 与隐私/密钥扫描。
  */
-export function buildStagedSite({ source, hub, includeData = true }) {
-  const sourceDir = path.resolve(source);
-  const hubDir = path.resolve(hub);
-  if (!fs.existsSync(hubDir)) fail(`协作台目录不存在: ${hub}`);
+function buildChannelData({ sourceDir, dirName, web = false, sourceLabel = '数据源' }) {
+  if (!fs.existsSync(sourceDir)) fail(`${sourceLabel}目录不存在: ${sourceDir}`);
 
   const files = new Map();
-
-  // 协作台只复制固定白名单文件，目录里的其它临时/敏感文件不会进入站点。
-  for (const rel of HUB_FILES) {
-    const buf = readRegularFile(hubDir, rel, `协作台 ${rel}`);
-    if (SECRET_TEXT_RE.test(buf.toString('utf8'))) fail(`协作台 ${rel} 疑似包含密钥`);
-    files.set(rel, buf);
-  }
-  if (!includeData) {
-    return {
-      manifest: null,
-      files,
-      summary: { version: '', cities: [], stores: 0, boxes: 0, files: files.size },
-    };
-  }
-  if (!fs.existsSync(sourceDir)) fail(`数据源目录不存在: ${source}`);
-
   const rawManifest = readJsonFile(sourceDir, 'manifest.json', 'manifest').value;
   const manifest = pick(rawManifest, MANIFEST_KEYS, 'manifest');
   if (typeof manifest.version !== 'string' || !manifest.version) fail('manifest.version 缺失');
@@ -292,6 +295,9 @@ export function buildStagedSite({ source, hub, includeData = true }) {
     if (info.store_count !== cityPkg.stores.length) {
       fail(`manifest.cities.${city}.store_count 与城市包门店数量不一致`);
     }
+    if (web && cityPkg.stores.length === 0) {
+      fail(`全国 manifest 城市 ${city} 必须含公开门店`);
+    }
 
     const cityStoreIds = new Set();
     cityPkg.stores = cityPkg.stores.map((rawStore, i) => {
@@ -315,7 +321,7 @@ export function buildStagedSite({ source, hub, includeData = true }) {
     });
 
     const cityContent = Buffer.from(JSON.stringify(cityPkg, null, 2) + '\n');
-    files.set(`${DATA_DIR}/${expectedFile}`, cityContent);
+    files.set(`${dirName}/${expectedFile}`, cityContent);
     manifest.cities[city] = {
       ...info,
       sha256: sha256(cityContent),
@@ -356,7 +362,7 @@ export function buildStagedSite({ source, hub, includeData = true }) {
     return box;
   });
   const catalogContent = Buffer.from(JSON.stringify(catalog, null, 2) + '\n');
-  files.set(`${DATA_DIR}/${rawCatalogInfo.file}`, catalogContent);
+  files.set(`${dirName}/${rawCatalogInfo.file}`, catalogContent);
   manifest.catalog = {
     ...rawCatalogInfo,
     sha256: sha256(catalogContent),
@@ -384,17 +390,17 @@ export function buildStagedSite({ source, hub, includeData = true }) {
     if (detail.sources !== undefined) detail.sources = sanitizeSources(detail.sources, `${where}.sources`);
     const sanitizedDetail = rewriteStorePublic(detail);
     const content = Buffer.from(JSON.stringify(sanitizedDetail, null, 2) + '\n');
-    files.set(`${DATA_DIR}/${rel}`, content);
+    files.set(`${dirName}/${rel}`, content);
   }
 
   const manifestContent = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
-  files.set(`${DATA_DIR}/manifest.json`, manifestContent);
+  files.set(`${dirName}/manifest.json`, manifestContent);
 
-  // 对所有输出 JSON 做隐私/禁用字段扫描（协作台文件只做密钥扫描，不改内容）。
+  // 对本通道输出 JSON 做隐私/禁用字段扫描。
   assertNoSecretsInKeys(manifest, 'manifest');
   assertNoPrivacy(manifest, 'manifest');
   for (const [rel, buf] of files) {
-    if (!rel.startsWith(`${DATA_DIR}/`) || !rel.endsWith('.json') || rel === `${DATA_DIR}/manifest.json`) continue;
+    if (!rel.startsWith(`${dirName}/`) || !rel.endsWith('.json') || rel === `${dirName}/manifest.json`) continue;
     const value = JSON.parse(buf.toString('utf8'));
     assertNoSecretsInKeys(value, rel);
     assertNoPrivacy(value, rel);
@@ -408,7 +414,111 @@ export function buildStagedSite({ source, hub, includeData = true }) {
       cities: cityKeys,
       stores: totalVisibleStores,
       boxes: catalog.boxes.length,
+    },
+  };
+}
+
+/**
+ * 读取并校验 dist/ 数据源，生成只含白名单公开字段的站点文件映射。
+ * 全部校验通过后才返回结果；任何异常都直接抛出，不写目标目录。
+ */
+export function buildStagedSite({ source, hub, webSource = null, includeData = true, coverageRoot, now }) {
+  const sourceDir = path.resolve(source);
+  const hubDir = path.resolve(hub);
+  if (!fs.existsSync(hubDir)) fail(`协作台目录不存在: ${hub}`);
+  const hasWeb = webSource !== null && webSource !== undefined;
+  if (hasWeb && (typeof webSource !== 'string' || !webSource.trim())) {
+    fail('网页数据源目录不能为空');
+  }
+  const webDir = hasWeb ? path.resolve(webSource) : null;
+
+  const files = new Map();
+
+  // 协作台只复制固定白名单文件，目录里的其它临时/敏感文件不会进入站点。
+  for (const rel of HUB_FILES) {
+    const buf = readRegularFile(hubDir, rel, `协作台 ${rel}`);
+    if (SECRET_TEXT_RE.test(buf.toString('utf8'))) fail(`协作台 ${rel} 疑似包含密钥`);
+    files.set(rel, buf);
+  }
+  if (!includeData) {
+    return {
+      manifest: null,
+      files,
+      summary: { version: '', cities: [], stores: 0, boxes: 0, files: files.size },
+    };
+  }
+  if (!fs.existsSync(sourceDir)) fail(`数据源目录不存在: ${source}`);
+
+  const mapChannel = buildChannelData({ sourceDir, dirName: DATA_DIR, sourceLabel: '数据源' });
+  for (const [rel, content] of mapChannel.files) files.set(rel, content);
+
+  let webSummary = null;
+  if (hasWeb) {
+    if (!fs.existsSync(webDir)) fail(`网页数据源目录不存在: ${webSource}`);
+    const webChannel = buildChannelData({
+      sourceDir: webDir,
+      dirName: WEB_DATA_DIR,
+      web: true,
+      sourceLabel: '网页数据源',
+    });
+    for (const [rel, content] of webChannel.files) files.set(rel, content);
+
+    // 独立 web-map-data/index.json：20 城顺序来自城市契约，count 为可见门店数（0 保留），
+    // 版本等于全国 manifest。若源目录自带 index.json（Go build --web 权威产出），必须完整一致并原样采用。
+    const sourceIndexPath = path.join(webDir, 'index.json');
+    let index;
+    if (fs.existsSync(sourceIndexPath)) {
+      const rawIndex = readJsonFile(webDir, 'index.json', '网页索引').value;
+      validateCityIndex(rawIndex, { version: webChannel.manifest.version, manifest: webChannel.manifest });
+      index = rawIndex;
+    } else {
+      index = buildCityIndex({
+        version: webChannel.manifest.version,
+        manifest: webChannel.manifest,
+      });
+    }
+    const indexContent = Buffer.from(JSON.stringify(index, null, 2) + '\n');
+    files.set(`${WEB_DATA_DIR}/index.json`, indexContent);
+
+    // 协作台汇总 data/coverage.json：调用已验收的覆盖统计生成，仅聚合数。
+    const coverage = buildCoverage({
+      root: coverageRoot ? path.resolve(coverageRoot) : undefined,
+      ...(now !== undefined ? { now } : {}),
+    });
+    assertNoSecretsInKeys(coverage, COVERAGE_FILE);
+    assertNoPrivacy(coverage, COVERAGE_FILE);
+    // 覆盖汇总的可见数与全国索引逐城核对（索引 count 为公开可见门店数）。
+    for (const row of coverage.cities) {
+      const entry = index.cities.find((c) => c.id === row.id);
+      if (!entry) fail(`覆盖汇总城市 ${row.id} 不在全国索引中`);
+      if (row.visible !== entry.count) {
+        fail(`覆盖汇总 ${row.id} visible 与全国索引 count 不一致: ${row.visible} != ${entry.count}`);
+      }
+    }
+    files.set(COVERAGE_FILE, Buffer.from(JSON.stringify(coverage, null, 2) + '\n'));
+
+    // 双路一致性：版本由各自内容决定可不同，但同一上海公开门店逐项一致、
+    // 共同城市的可见门店逐项一致、盒号目录内容逐项一致。
+    checkDualConsistency({ mapChannel, webChannel });
+
+    webSummary = {
+      version: webChannel.summary.version,
+      cities: webChannel.summary.cities,
+      stores: webChannel.summary.stores,
+      boxes: webChannel.summary.boxes,
+      indexVersion: index.version,
+      coverageEligible: coverage.totalEligible,
+      coverageTarget: coverage.totalTarget,
+    };
+  }
+
+  return {
+    manifest: mapChannel.manifest,
+    files,
+    summary: {
+      ...mapChannel.summary,
       files: files.size,
+      ...(webSummary ? { web: webSummary } : {}),
     },
   };
 }
@@ -424,8 +534,182 @@ function listRelativeFiles(dir, base = dir) {
   return out;
 }
 
+// 双路一致性：两套 manifest 版本由各自内容决定可不同，但内容必须一致。
+// 同一城市（含上海）的公开可见门店逐项一致、城市包除版本/生成时间等元信息外一致，
+// 共同盒号目录的盒号内容逐项一致。不要求两路版本号或整包 sha256 相同。
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (isPlainObject(value)) {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// 双路盒号目录：旧/微信通道（上海兼容）的每个盒号条目必须在全国目录中逐项一致；
+// 全国目录可额外包含其他城市的合法盒号条目（如北京独有盒号），但不得丢失上海条目。
+function checkCatalogSubset(mapCatalog, webCatalog) {
+  if (!Array.isArray(mapCatalog.boxes) || !Array.isArray(webCatalog.boxes)) {
+    fail('双路盒号目录 boxes 必须是数组');
+  }
+  const webById = new Map();
+  for (const box of webCatalog.boxes) {
+    if (!isPlainObject(box) || typeof box.id !== 'string') fail('全国盒号目录含非法条目');
+    if (webById.has(box.id)) fail(`全国盒号目录含重复盒号: ${box.id}`);
+    webById.set(box.id, box);
+  }
+  const mapIds = new Set();
+  for (const box of mapCatalog.boxes) {
+    if (!isPlainObject(box) || typeof box.id !== 'string') fail('旧通道盒号目录含非法条目');
+    if (mapIds.has(box.id)) fail(`旧通道盒号目录含重复盒号: ${box.id}`);
+    mapIds.add(box.id);
+    const webBox = webById.get(box.id);
+    if (!webBox) fail(`全国盒号目录缺少旧通道盒号: ${box.id}`);
+    if (stableJson(box) !== stableJson(webBox)) {
+      fail(`双路盒号 ${box.id} 内容不一致`);
+    }
+  }
+}
+
+function checkDualConsistency({ mapChannel, webChannel }) {
+  const mapCityNames = Object.keys(mapChannel.manifest.cities);
+  for (const city of mapCityNames) {
+    const webInfo = webChannel.manifest.cities[city];
+    if (!isPlainObject(webInfo)) continue;
+    const mapInfo = mapChannel.manifest.cities[city];
+    if (webInfo.store_count !== mapInfo.store_count) {
+      fail(`双路城市 ${city} 可见门店数量不一致: ${mapInfo.store_count} != ${webInfo.store_count}`);
+    }
+    if (webInfo.file !== mapInfo.file) {
+      fail(`双路城市 ${city} 城市文件路径不一致: ${mapInfo.file} != ${webInfo.file}`);
+    }
+    const mapPkg = JSON.parse(mapChannel.files.get(`${DATA_DIR}/${mapInfo.file}`).toString('utf8'));
+    const webPkg = JSON.parse(webChannel.files.get(`${WEB_DATA_DIR}/${webInfo.file}`).toString('utf8'));
+    if (stableJson(mapPkg.stores) !== stableJson(webPkg.stores)) {
+      fail(`双路城市 ${city} 公开门店数据不一致`);
+    }
+    if (stableJson(mapPkg.observations) !== stableJson(webPkg.observations)) {
+      fail(`双路城市 ${city} 公开目击数据不一致`);
+    }
+    // 逐门店详情：只校验两路共同包含的可见门店。
+    for (const store of mapPkg.stores) {
+      const mapRel = `${DATA_DIR}/stores/${store.id}.json`;
+      const webRel = `${WEB_DATA_DIR}/stores/${store.id}.json`;
+      const mapDetail = mapChannel.files.get(mapRel);
+      const webDetail = webChannel.files.get(webRel);
+      if (!mapDetail || !webDetail) continue;
+      if (stableJson(JSON.parse(mapDetail.toString('utf8'))) !== stableJson(JSON.parse(webDetail.toString('utf8')))) {
+        fail(`双路门店详情 ${store.id} 不一致`);
+      }
+    }
+  }
+  const mapCatalogFile = mapChannel.manifest.catalog.file;
+  const webCatalogFile = webChannel.manifest.catalog.file;
+  if (mapCatalogFile !== webCatalogFile) {
+    fail(`双路盒号目录路径不一致: ${mapCatalogFile} != ${webCatalogFile}`);
+  }
+  const mapCatalog = JSON.parse(mapChannel.files.get(`${DATA_DIR}/${mapCatalogFile}`).toString('utf8'));
+  const webCatalog = JSON.parse(webChannel.files.get(`${WEB_DATA_DIR}/${webCatalogFile}`).toString('utf8'));
+  checkCatalogSubset(mapCatalog, webCatalog);
+  // 两路 catalog sha256 允许不同（版本/条目范围不同），内容一致性由盒子逐项比较保证。
+}
+
+function verifyChannel(root, actual, { dirName, web = false }) {
+  const prefix = `${dirName}/`;
+  const manifestRel = `${dirName}/manifest.json`;
+  if (!actual.includes(manifestRel)) {
+    fail(web ? '站点缺少 web-map-data/manifest.json' : '站点缺少 map-data/manifest.json');
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, manifestRel), 'utf8'));
+  assertNoSecretsInKeys(manifest, 'manifest');
+  assertNoPrivacy(manifest, 'manifest');
+  if (!isPlainObject(manifest.cities)) fail('manifest.cities 缺失');
+  if (typeof manifest.version !== 'string' || !manifest.version) fail('manifest.version 缺失');
+  const cityKeys = Object.keys(manifest.cities).sort();
+  if (cityKeys.length === 0) fail('manifest.cities 为空');
+  const reported = {
+    version: manifest.version,
+    cities: cityKeys,
+    stores: 0,
+    boxes: 0,
+  };
+  const allowedData = new Set([manifestRel]);
+  let totalStoreCount = 0;
+  let observationTotal = 0;
+
+  for (const city of cityKeys) {
+    if (!SAFE_CITY_RE.test(city) || !Object.prototype.hasOwnProperty.call(CITY_NAMES, city)) {
+      fail(`不支持的城市: ${city}`);
+    }
+    const info = manifest.cities[city];
+    if (!isPlainObject(info) || typeof info.file !== 'string' || !SAFE_CITY_FILE_RE.test(info.file)) {
+      fail(`manifest.cities.${city}.file 不合法`);
+    }
+    if (info.file !== `cities/${city}.json`) fail(`manifest.cities.${city}.file 必须为 cities/${city}.json`);
+    if (web && (!Number.isInteger(info.store_count) || info.store_count <= 0)) {
+      fail(`全国 manifest 城市 ${city} 必须含公开门店`);
+    }
+    const rel = `${prefix}${info.file}`;
+    if (!actual.includes(rel)) fail(`站点缺少城市包: ${info.file}`);
+    const cityBuf = fs.readFileSync(path.join(root, rel));
+    if (sha256(cityBuf) !== info.sha256) fail(`城市包校验和不匹配: ${info.file}`);
+    if (info.size !== cityBuf.length) fail(`城市包大小不匹配: ${info.file}`);
+    const pkg = JSON.parse(cityBuf.toString('utf8'));
+    assertNoSecretsInKeys(pkg, rel);
+    assertNoPrivacy(pkg, rel);
+    if (!Array.isArray(pkg.stores) || pkg.stores.length !== info.store_count) fail(`城市包门店数量不匹配: ${info.file}`);
+    if (pkg.city !== city) fail(`城市包 city 字段不匹配: ${info.file}`);
+    if (pkg.version !== manifest.version) fail(`城市包 version 与 manifest 不一致: ${info.file}`);
+    if (pkg.store_count !== undefined && pkg.store_count !== pkg.stores.length) {
+      fail(`城市包 store_count 不匹配: ${info.file}`);
+    }
+    if (Array.isArray(pkg.observations)) observationTotal += pkg.observations.length;
+    totalStoreCount += pkg.stores.length;
+    allowedData.add(rel);
+    for (const store of pkg.stores) {
+      const where = `城市包 ${info.file} 门店 ${store.id}`;
+      assertVisibleStore(store, where, city);
+      const detailRel = `${prefix}stores/${store.id}.json`;
+      if (!actual.includes(detailRel)) fail(`站点缺少门店详情: ${store.id}`);
+      const detail = JSON.parse(fs.readFileSync(path.join(root, detailRel), 'utf8'));
+      if (detail.id !== store.id) fail(`门店详情 id 不匹配: ${store.id}`);
+      assertVisibleStore(detail, `门店详情 ${store.id}`, city);
+      assertNoSecretsInKeys(detail, `门店详情 ${store.id}`);
+      assertNoPrivacy(detail, `门店详情 ${store.id}`);
+      allowedData.add(detailRel);
+      reported.stores += 1;
+    }
+  }
+
+  const catalogInfo = manifest.catalog || {};
+  if (!SAFE_CATALOG_FILE_RE.test(catalogInfo.file || '')) fail('manifest.catalog.file 不合法');
+  const catalogRel = `${prefix}${catalogInfo.file}`;
+  if (!actual.includes(catalogRel)) fail(`站点缺少盒号目录: ${catalogInfo.file}`);
+  const catalogBuf = fs.readFileSync(path.join(root, catalogRel));
+  if (sha256(catalogBuf) !== catalogInfo.sha256) fail('盒号目录校验和不匹配');
+  const catalog = JSON.parse(catalogBuf.toString('utf8'));
+  assertNoSecretsInKeys(catalog, catalogRel);
+  assertNoPrivacy(catalog, catalogRel);
+  if (!Array.isArray(catalog.boxes)) fail('盒号目录 boxes 必须是数组');
+  if (catalog.boxes.length !== catalogInfo.box_count) fail('盒号目录数量不匹配');
+  if (catalog.version !== manifest.version) fail('盒号目录 version 与 manifest 不一致');
+  reported.boxes = catalog.boxes.length;
+  allowedData.add(catalogRel);
+
+  if (isPlainObject(manifest.counts)) {
+    if (manifest.counts.cities !== cityKeys.length) fail('manifest.counts.cities 与城市数量不一致');
+    if (manifest.counts.visible_stores !== totalStoreCount) fail('manifest.counts.visible_stores 与门店总数不一致');
+    if (manifest.counts.boxes !== catalog.boxes.length) fail('manifest.counts.boxes 与盒号数量不一致');
+  }
+
+  return { reported, manifest, allowedData, prefix };
+}
+
 /**
- * 校验已写入的站点目录：文件白名单、manifest 校验和、门店可见性、隐私字段。
+ * 校验已写入的站点目录：文件白名单、manifest 校验和、门店可见性、隐私字段、
+ * 全国索引/覆盖汇总以及双路一致性。
  */
 export function verifyStagedSite(stagingDir, { includeData = true } = {}) {
   const root = path.resolve(stagingDir);
@@ -443,73 +727,114 @@ export function verifyStagedSite(stagingDir, { includeData = true } = {}) {
   const actual = listRelativeFiles(root);
   const expectedHub = new Set(HUB_FILES);
   const dataPrefix = `${DATA_DIR}/`;
-  const extra = actual.filter((rel) => !expectedHub.has(rel) && !rel.startsWith(dataPrefix));
+  const webPrefix = `${WEB_DATA_DIR}/`;
+  const hasCoverage = actual.includes(COVERAGE_FILE);
+  const hasWebDir = actual.some((rel) => rel.startsWith(webPrefix));
+  if (hasCoverage && !hasWebDir) fail('站点缺少 web-map-data 目录');
+  if (hasWebDir && !hasCoverage) fail('站点缺少 data/coverage.json');
+  const dual = hasCoverage && hasWebDir;
+
+  const extra = actual.filter((rel) => {
+    if (expectedHub.has(rel)) return false;
+    if (rel.startsWith(dataPrefix)) return false;
+    if (dual && (rel === COVERAGE_FILE || rel.startsWith(webPrefix))) return false;
+    return true;
+  });
   if (extra.length > 0) fail(`站点含白名单外文件: ${extra.join(', ')}`);
   for (const rel of expectedHub) {
     if (!actual.includes(rel)) fail(`站点缺少协作台文件: ${rel}`);
   }
 
-  const manifestPath = path.join(root, DATA_DIR, 'manifest.json');
-  if (!fs.existsSync(manifestPath)) fail('站点缺少 map-data/manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  assertNoSecretsInKeys(manifest, 'manifest');
-  assertNoPrivacy(manifest, 'manifest');
+  const mapChannel = verifyChannel(root, actual, { dirName: DATA_DIR });
   const reported = {
-    version: manifest.version,
-    cities: Object.keys(manifest.cities || {}).sort(),
-    stores: 0,
-    boxes: 0,
+    ...mapChannel.reported,
     files: actual.length,
   };
 
-  for (const city of reported.cities) {
-    const info = manifest.cities[city];
-    const rel = `${DATA_DIR}/${info.file}`;
-    if (!actual.includes(rel)) fail(`站点缺少城市包: ${info.file}`);
-    const cityBuf = fs.readFileSync(path.join(root, rel));
-    if (sha256(cityBuf) !== info.sha256) fail(`城市包校验和不匹配: ${info.file}`);
-    if (info.size !== cityBuf.length) fail(`城市包大小不匹配: ${info.file}`);
-    const pkg = JSON.parse(cityBuf.toString('utf8'));
-    assertNoSecretsInKeys(pkg, rel);
-    assertNoPrivacy(pkg, rel);
-    if (!Array.isArray(pkg.stores) || pkg.stores.length !== info.store_count) fail(`城市包门店数量不匹配: ${info.file}`);
-    for (const store of pkg.stores) {
-      const where = `城市包 ${info.file} 门店 ${store.id}`;
-      assertVisibleStore(store, where, city);
-      const detailRel = `${DATA_DIR}/stores/${store.id}.json`;
-      if (!actual.includes(detailRel)) fail(`站点缺少门店详情: ${store.id}`);
-      const detail = JSON.parse(fs.readFileSync(path.join(root, detailRel), 'utf8'));
-      if (detail.id !== store.id) fail(`门店详情 id 不匹配: ${store.id}`);
-      assertVisibleStore(detail, `门店详情 ${store.id}`, city);
-      assertNoSecretsInKeys(detail, `门店详情 ${store.id}`);
-      assertNoPrivacy(detail, `门店详情 ${store.id}`);
-      reported.stores += 1;
+  if (dual) {
+    const webChannel = verifyChannel(root, actual, { dirName: WEB_DATA_DIR, web: true });
+
+    const indexRel = `${WEB_DATA_DIR}/index.json`;
+    if (!actual.includes(indexRel)) fail('站点缺少 web-map-data/index.json');
+    const index = JSON.parse(fs.readFileSync(path.join(root, indexRel), 'utf8'));
+    assertNoSecretsInKeys(index, '网页索引');
+    assertNoPrivacy(index, '网页索引');
+    validateCityIndex(index, { version: webChannel.manifest.version, manifest: webChannel.manifest });
+
+    if (!actual.includes(COVERAGE_FILE)) fail('站点缺少 data/coverage.json');
+    const coverage = JSON.parse(fs.readFileSync(path.join(root, COVERAGE_FILE), 'utf8'));
+    assertNoSecretsInKeys(coverage, COVERAGE_FILE);
+    assertNoPrivacy(coverage, COVERAGE_FILE);
+    validateCoverage(coverage);
+    for (const row of coverage.cities) {
+      const entry = index.cities.find((c) => c.id === row.id);
+      if (!entry) fail(`覆盖汇总城市 ${row.id} 不在全国索引中`);
+      if (row.visible !== entry.count) {
+        fail(`覆盖汇总 ${row.id} visible 与全国索引 count 不一致: ${row.visible} != ${entry.count}`);
+      }
     }
+
+    // 双路内容一致性由已校验的公共文件逐项比较；版本可不同。
+    const mapPkgFor = (city, info) => JSON.parse(fs.readFileSync(path.join(root, `${DATA_DIR}/${info.file}`), 'utf8'));
+    const webPkgFor = (city, info) => JSON.parse(fs.readFileSync(path.join(root, `${WEB_DATA_DIR}/${info.file}`), 'utf8'));
+    for (const [city, info] of Object.entries(mapChannel.manifest.cities)) {
+      const webInfo = webChannel.manifest.cities[city];
+      if (!isPlainObject(info) || !isPlainObject(webInfo)) continue;
+      if (webInfo.store_count !== info.store_count) {
+        fail(`双路城市 ${city} 可见门店数量不一致: ${info.store_count} != ${webInfo.store_count}`);
+      }
+      if (webInfo.file !== info.file) {
+        fail(`双路城市 ${city} 城市文件路径不一致: ${info.file} != ${webInfo.file}`);
+      }
+      const mapPkg = mapPkgFor(city, info);
+      const webPkg = webPkgFor(city, webInfo);
+      if (stableJson(mapPkg.stores) !== stableJson(webPkg.stores)) {
+        fail(`双路城市 ${city} 公开门店数据不一致`);
+      }
+      if (stableJson(mapPkg.observations) !== stableJson(webPkg.observations)) {
+        fail(`双路城市 ${city} 公开目击数据不一致`);
+      }
+      for (const store of mapPkg.stores) {
+        const mapRel = `${DATA_DIR}/stores/${store.id}.json`;
+        const webRel = `${WEB_DATA_DIR}/stores/${store.id}.json`;
+        if (!actual.includes(mapRel) || !actual.includes(webRel)) continue;
+        if (
+          stableJson(JSON.parse(fs.readFileSync(path.join(root, mapRel), 'utf8'))) !==
+          stableJson(JSON.parse(fs.readFileSync(path.join(root, webRel), 'utf8')))
+        ) {
+          fail(`双路门店详情 ${store.id} 不一致`);
+        }
+      }
+    }
+    if (mapChannel.manifest.catalog.file !== webChannel.manifest.catalog.file) {
+      fail(`双路盒号目录路径不一致: ${mapChannel.manifest.catalog.file} != ${webChannel.manifest.catalog.file}`);
+    }
+    const mapCatalog = JSON.parse(
+      fs.readFileSync(path.join(root, `${DATA_DIR}/${mapChannel.manifest.catalog.file}`), 'utf8')
+    );
+    const webCatalog = JSON.parse(
+      fs.readFileSync(path.join(root, `${WEB_DATA_DIR}/${webChannel.manifest.catalog.file}`), 'utf8')
+    );
+    checkCatalogSubset(mapCatalog, webCatalog);
+
+    const allowedWeb = new Set([...webChannel.allowedData, indexRel]);
+    const extraWeb = actual.filter((rel) => rel.startsWith(webPrefix) && !allowedWeb.has(rel));
+    if (extraWeb.length > 0) fail(`web-map-data 含白名单外文件: ${extraWeb.join(', ')}`);
+
+    Object.assign(reported, {
+      web: {
+        version: webChannel.reported.version,
+        cities: webChannel.reported.cities,
+        stores: webChannel.reported.stores,
+        boxes: webChannel.reported.boxes,
+        indexVersion: index.version,
+        coverageEligible: coverage.totalEligible,
+        coverageTarget: coverage.totalTarget,
+      },
+    });
   }
 
-  const catalogInfo = manifest.catalog || {};
-  if (!SAFE_CATALOG_FILE_RE.test(catalogInfo.file || '')) fail('manifest.catalog.file 不合法');
-  const catalogRel = `${DATA_DIR}/${catalogInfo.file}`;
-  if (!actual.includes(catalogRel)) fail(`站点缺少盒号目录: ${catalogInfo.file}`);
-  const catalogBuf = fs.readFileSync(path.join(root, catalogRel));
-  if (sha256(catalogBuf) !== catalogInfo.sha256) fail('盒号目录校验和不匹配');
-  const catalog = JSON.parse(catalogBuf.toString('utf8'));
-  assertNoSecretsInKeys(catalog, catalogRel);
-  assertNoPrivacy(catalog, catalogRel);
-  if (!Array.isArray(catalog.boxes)) fail('盒号目录 boxes 必须是数组');
-  if (catalog.boxes.length !== catalogInfo.box_count) fail('盒号目录数量不匹配');
-  reported.boxes = catalog.boxes.length;
-
-  // map-data/ 下只允许 manifest、盒号目录、城市包和已列出的门店详情。
-  const allowedData = new Set([`${DATA_DIR}/manifest.json`, catalogRel]);
-  for (const city of reported.cities) {
-    const cityRel = `${DATA_DIR}/${manifest.cities[city].file}`;
-    allowedData.add(cityRel);
-    for (const store of JSON.parse(fs.readFileSync(path.join(root, cityRel), 'utf8')).stores) {
-      allowedData.add(`${DATA_DIR}/stores/${store.id}.json`);
-    }
-  }
-  const extraData = actual.filter((rel) => rel.startsWith(dataPrefix) && !allowedData.has(rel));
+  const extraData = actual.filter((rel) => rel.startsWith(dataPrefix) && !mapChannel.allowedData.has(rel));
   if (extraData.length > 0) fail(`map-data 含白名单外文件: ${extraData.join(', ')}`);
   return reported;
 }
@@ -543,13 +868,16 @@ function assertNoSymlinkOnPath(target, label) {
 /**
  * 校验输出目录安全性。只做只读检查，失败不会改动任何既存内容。
  */
-function assertSafeOutDir({ out, source, hub }) {
+function assertSafeOutDir({ out, source, webSource, hub }) {
   if (typeof out !== 'string' || !out.trim()) fail('输出目录不能为空');
   if (typeof source !== 'string' || !source.trim()) fail('数据源目录不能为空');
   if (typeof hub !== 'string' || !hub.trim()) fail('协作台目录不能为空');
+  const hasWeb = webSource !== null && webSource !== undefined;
+  if (hasWeb && (typeof webSource !== 'string' || !webSource.trim())) fail('网页数据源目录不能为空');
   const outDir = path.resolve(out);
   const sourceDir = path.resolve(source);
   const hubDir = path.resolve(hub);
+  const webDir = hasWeb ? path.resolve(webSource) : null;
   const cwd = fs.realpathSync(process.cwd());
   let realOut = outDir;
   try {
@@ -584,6 +912,15 @@ function assertSafeOutDir({ out, source, hub }) {
   ) {
     fail(`输出目录不能与协作台目录重叠: ${out}`);
   }
+  if (hasWeb) {
+    const webReal = fs.existsSync(webDir) ? fs.realpathSync(webDir) : webDir;
+    if (
+      isSameOrInside(outDir, webDir) || isSameOrInside(webDir, outDir) ||
+      isSameOrInside(realOut, webReal) || isSameOrInside(webReal, realOut)
+    ) {
+      fail(`输出目录不能与网页数据源目录重叠: ${out}`);
+    }
+  }
   assertNoSymlinkOnPath(outDir, '输出目录');
   let existing = null;
   try {
@@ -605,7 +942,7 @@ function assertSafeOutDir({ out, source, hub }) {
   if (!parentStat.isDirectory()) fail(`输出目录的父目录不是目录: ${parent}`);
   let entries = null;
   if (existing) entries = fs.readdirSync(outDir);
-  return { outDir, sourceDir, hubDir, exists: Boolean(existing), empty: existing ? entries.length === 0 : false };
+  return { outDir, sourceDir, webDir, hubDir, exists: Boolean(existing), empty: existing ? entries.length === 0 : false };
 }
 
 function readPayloadHash(outDir, files) {
@@ -645,10 +982,17 @@ function snapshotDir(dir, base = dir) {
   return out;
 }
 
-export function writeStagedSite({ source, hub, out, includeData = true }) {
-  const safe = assertSafeOutDir({ out, source, hub });
-  const { outDir, sourceDir, hubDir } = safe;
-  const built = buildStagedSite({ source: sourceDir, hub: hubDir, includeData });
+export function writeStagedSite({ source, hub, webSource = null, out, includeData = true, coverageRoot, now }) {
+  const safe = assertSafeOutDir({ out, source, webSource, hub });
+  const { outDir, sourceDir, webDir, hubDir } = safe;
+  const built = buildStagedSite({
+    source: sourceDir,
+    hub: hubDir,
+    webSource: webDir,
+    includeData,
+    coverageRoot,
+    now,
+  });
   for (const content of built.files.values()) {
     if (!Buffer.isBuffer(content)) fail('打包内容不是 Buffer');
   }
@@ -693,21 +1037,42 @@ export function writeStagedSite({ source, hub, out, includeData = true }) {
 
 const VALUE_FLAGS = new Map([
   ['--source', 'source'],
+  ['--web-source', 'webSource'],
   ['--hub', 'hub'],
   ['--out', 'out'],
   ['--verify', 'verify'],
+  ['--coverage-root', 'coverageRoot'],
+  ['--now', 'now'],
 ]);
 
 function parseArgs(argv) {
-  const args = { source: 'dist', hub: 'review', out: '.pages-site', verify: null, hubOnly: false };
+  const args = {
+    source: 'dist',
+    webSource: null,
+    hub: 'review',
+    out: '.pages-site',
+    verify: null,
+    verifyFlag: false,
+    outExplicit: false,
+    hubOnly: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (VALUE_FLAGS.has(arg)) {
+    if (arg === '--verify') {
+      const value = argv[i + 1];
+      if (value !== undefined && typeof value === 'string' && value.trim() && !value.startsWith('-')) {
+        args.verify = value;
+        i += 1;
+      } else {
+        args.verifyFlag = true;
+      }
+    } else if (VALUE_FLAGS.has(arg)) {
       const value = argv[i + 1];
       if (value === undefined || typeof value !== 'string' || !value.trim() || value.startsWith('-')) {
         fail(`参数 ${arg} 缺少有效取值`);
       }
       args[VALUE_FLAGS.get(arg)] = value;
+      if (arg === '--out') args.outExplicit = true;
       i += 1;
     } else if (arg === '--hub-only') args.hubOnly = true;
     else if (arg === '--help' || arg === '-h') args.help = true;
@@ -716,22 +1081,33 @@ function parseArgs(argv) {
   return args;
 }
 
+function formatSummary(report) {
+  const base = `version=${report.version} cities=${report.cities.join(',')} stores=${report.stores} boxes=${report.boxes}`;
+  if (!report.web) return `${base} files=${report.files}`;
+  return `${base} web_version=${report.web.version} web_cities=${report.web.cities.join(',')} web_stores=${report.web.stores} web_boxes=${report.web.boxes} files=${report.files}`;
+}
+
 function main() {
   try {
     const args = parseArgs(process.argv.slice(2));
     if (args.help) {
-      console.log('usage: node scripts/pages-data.mjs [--source dist] [--hub review] [--out .pages-site] [--hub-only]');
+      console.log('usage: node scripts/pages-data.mjs [--source dist] [--web-source dist-web] [--hub review] [--out .pages-site] [--hub-only]');
       console.log('       node scripts/pages-data.mjs --verify <staging-dir> [--hub-only]');
+      console.log('       node scripts/pages-data.mjs --verify --out <staging-dir> [--hub-only]');
       return;
     }
     const includeData = !args.hubOnly;
-    if (args.verify) {
-      const report = verifyStagedSite(args.verify, { includeData });
-      console.log(`verified ${args.verify}: version=${report.version} cities=${report.cities.join(',')} stores=${report.stores} boxes=${report.boxes} files=${report.files}`);
+    if (args.verifyFlag && !args.verify && !args.outExplicit) {
+      fail('参数 --verify 缺少有效取值');
+    }
+    if (args.verify || args.verifyFlag) {
+      const target = args.verify || args.out;
+      const report = verifyStagedSite(target, { includeData });
+      console.log(`verified ${target}: ${formatSummary(report)}`);
       return;
     }
     const result = writeStagedSite({ ...args, includeData });
-    console.log(`packaged ${result.out}: version=${result.version} cities=${result.cities.join(',')} stores=${result.stores} boxes=${result.boxes} files=${result.files}`);
+    console.log(`packaged ${result.out}: ${formatSummary(result)}`);
   } catch (err) {
     console.error('error:', err.message || err);
     process.exit(1);

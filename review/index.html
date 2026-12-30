@@ -3,17 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>arkmap 上海谷店地图</title>
+    <title>arkmap 明日方舟谷店地图</title>
     <meta
       name="description"
-      content="arkmap 上海谷店地图：查询上海明日方舟谷店的门店位置、楼层、地址、盒号目击与公开来源。非官方玩家工具。"
+      content="arkmap 明日方舟谷店地图：按城市查询线下谷店的门店位置、楼层、地址、盒号目击与公开来源。非官方玩家工具。"
     />
     <meta name="theme-color" content="#F7F6F0" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%2730%27%20height%3D%2730%27%20rx%3D%278%27%20fill%3D%27%23106C68%27%2F%3E%3Cpath%20d%3D%27M6.5%2011.2l5.6-2.4%207.8%202.4%205.6-2.4v13.2l-5.6%202.4-7.8-2.4-5.6%202.4V11.2z%27%20fill%3D%27none%27%20stroke%3D%27%23F7F6F0%27%20stroke-width%3D%271.6%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M16%209.6c-2.1%200-3.8%201.7-3.8%203.8%200%202.8%203.8%206.6%203.8%206.6s3.8-3.8%203.8-6.6c0-2.1-1.7-3.8-3.8-3.8z%27%20fill%3D%27%23F66232%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2713.4%27%20r%3D%271.4%27%20fill%3D%27%23F7F6F0%27%2F%3E%3C%2Fsvg%3E" />
     <link rel="stylesheet" href="./guide.css" />
     <link rel="stylesheet" href="./guide-map.css" />
+    <link rel="stylesheet" href="./guide-trips.css" />
     <script src="./guide-data.js" defer></script>
     <script src="./guide-map.js" defer></script>
+    <script src="./guide-trips.js" defer></script>
     <script src="./guide.js" defer></script>
   </head>
   <body>
@@ -48,6 +50,31 @@
         <path d="M3 7l6-2.2L15 7l6-2.2v12.2L15 19.2 9 17 3 19.2V7z" />
         <path d="M9 4.8V17M15 7v12.2" />
       </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="15" rx="2" />
+        <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+        <path d="M20 4v5h-5" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 4.5l8.5 15h-17L12 4.5z" />
+        <path d="M12 10v4.5M12 17.2v.3" />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z" />
+      </symbol>
+      <symbol id="i-route" viewBox="0 0 24 24">
+        <path d="M8 18h7a3 3 0 0 0 0-6h-6a3 3 0 0 1 0-6h7" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+        <path d="M13.5 6.5l4 4" />
+      </symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24">
+        <path d="M5 21V4M5 5h12l-2 4 2 4H5" />
+      </symbol>
     </svg>
 
     <noscript>
@@ -63,7 +90,7 @@
     <div class="app">
       <header class="g-header">
         <div class="header-inner">
-          <a class="brand" href="./" aria-label="arkmap 上海谷店地图首页">
+          <a class="brand" href="./" aria-label="arkmap 谷店地图首页">
             <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
               <rect x="1" y="1" width="30" height="30" rx="8" fill="#106C68" />
               <path
@@ -83,20 +110,18 @@
             <span class="brand-title">
               <strong>arkmap</strong>
               <span class="brand-sep" aria-hidden="true">/</span>
-              <span>上海谷店地图</span>
+              <span id="brand-city" class="brand-city">谷店地图</span>
             </span>
           </a>
           <div class="header-right">
+            <div id="trips-root" class="trips-mount"></div>
             <button type="button" id="more-toggle" class="more-btn" aria-expanded="false" aria-controls="more-panel">
               更多
               <span class="more-caret" aria-hidden="true"></span>
             </button>
             <div class="menu-panel" id="more-panel">
-              <div class="header-status">
-                <span id="data-date" class="data-date">资料日期 —</span>
-                <span id="cache-badge" class="cache-badge" hidden>本地缓存</span>
-              </div>
               <nav class="aux-links" aria-label="辅助入口">
+                <a id="nav-contribute" href="./contribute.html?type=new-store">投稿</a>
                 <a href="./hub.html">协作台</a>
                 <a href="./privacy.html" aria-label="隐私政策"
                   ><span class="link-wide">隐私政策</span><span class="link-narrow">隐私</span></a
@@ -112,7 +137,45 @@
 
       <main class="g-shell" id="shell" data-view="list">
         <section class="panel-left" aria-label="门店搜索与列表">
+          <div class="data-strip" id="data-strip">
+            <div class="data-strip-main">
+              <svg class="icon data-strip-icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+              <span id="data-date" class="data-date">资料日期 —</span>
+              <span id="data-age" class="data-age" hidden></span>
+              <span id="cache-badge" class="cache-badge" hidden>离线缓存</span>
+            </div>
+            <button type="button" id="reload-data" class="text-btn reload-btn" aria-label="重新加载门店资料">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>
+              <span>重新加载</span>
+            </button>
+          </div>
+          <div id="data-warning" class="data-warning" role="status" hidden>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"></use></svg>
+            <span id="data-warning-text"></span>
+          </div>
           <div class="controls">
+            <div class="city-row">
+              <div class="select-wrap city-select">
+                <label class="sr-only" for="f-city">选择城市</label>
+                <select id="f-city" aria-label="选择城市">
+                  <option value="shanghai">上海</option>
+                </select>
+              </div>
+              <button type="button" id="national-toggle" class="chip" aria-pressed="false">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+                <span>全国搜索</span>
+              </button>
+              <button
+                type="button"
+                id="filters-toggle"
+                class="chip"
+                aria-expanded="false"
+                aria-controls="more-filters"
+              >
+                <span>筛选</span>
+                <span id="filters-count" class="chip-count" hidden></span>
+              </button>
+            </div>
             <div class="search-row">
               <div class="search-field">
                 <svg class="icon search-icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
@@ -157,8 +220,53 @@
                 </select>
               </div>
               <button type="button" id="f-obs" class="chip" aria-pressed="false">
-                <span>有目击记录</span>
+                <span>有目击</span>
                 <span id="f-obs-count" class="chip-count"></span>
+              </button>
+            </div>
+            <div class="filters more-filters" id="more-filters" role="group" aria-label="更多筛选与排序" hidden>
+              <div class="select-wrap">
+                <label class="sr-only" for="f-level">按方舟相关度筛选</label>
+                <select id="f-level">
+                  <option value="">全部相关度</option>
+                  <option value="main">主营方舟谷</option>
+                  <option value="many">方舟谷较多</option>
+                  <option value="some">有方舟谷</option>
+                  <option value="formerly">曾经有售</option>
+                  <option value="none">目前无方舟谷</option>
+                  <option value="unknown">相关度待核实</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <label class="sr-only" for="f-product">按商品类型筛选</label>
+                <select id="f-product">
+                  <option value="">全部商品类型</option>
+                  <option value="pass">通行证/通行认证</option>
+                  <option value="official_goods">官方周边</option>
+                  <option value="blind_box">盲抽/盲盒</option>
+                  <option value="second_hand">中古</option>
+                  <option value="other">其他</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <label class="sr-only" for="f-fresh">按最近核对时间筛选</label>
+                <select id="f-fresh">
+                  <option value="">不限核对时间</option>
+                  <option value="7">7 日内核对</option>
+                  <option value="30">30 日内核对</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <label class="sr-only" for="f-sort">排序方式</label>
+                <select id="f-sort">
+                  <option value="">默认排序</option>
+                  <option value="updated">最近更新</option>
+                  <option value="verified">最近核对</option>
+                </select>
+              </div>
+              <button type="button" id="f-verified" class="chip" aria-pressed="false">
+                <span>营业已核实</span>
+                <span id="f-verified-count" class="chip-count"></span>
               </button>
             </div>
           </div>
@@ -166,8 +274,15 @@
           <div class="list-region">
             <div class="list-head">
               <p id="result-count" class="result-count" aria-live="polite">正在读取门店资料…</p>
-              <button type="button" id="reset-filters" class="text-btn" hidden>重置筛选</button>
+              <div class="list-head-actions">
+                <button type="button" id="guide-toggle" class="text-btn" aria-pressed="false" hidden>商场楼层导览</button>
+                <button type="button" id="reset-filters" class="text-btn" hidden>重置筛选</button>
+              </div>
             </div>
+            <p id="national-note" class="data-note" role="status" hidden></p>
+            <p id="catalog-warning" class="data-note" role="status" hidden>
+              盒号目录暂时无法读取，当前仅显示盒号编号，完整盒号以门店详情为准。
+            </p>
 
             <div id="state-loading" class="state-box" role="status">
               <span class="loading-dot" aria-hidden="true"></span>
@@ -180,16 +295,24 @@
             </div>
 
             <div id="state-empty" class="state-box" hidden>
-              <p>没有符合条件的门店。</p>
-              <p class="state-sub">可以换个关键词，或重置筛选查看上海全部门店。</p>
-              <button type="button" id="reset-empty" class="btn small">重置筛选</button>
+              <p id="state-empty-title">没有符合条件的门店。</p>
+              <p id="state-empty-sub" class="state-sub">可以换个关键词，或重置筛选查看当前城市全部门店。</p>
+              <div class="state-actions">
+                <button type="button" id="reset-empty" class="btn small">重置筛选</button>
+                <a id="empty-contribute" class="btn small" href="./contribute.html?type=new-store">投稿新增门店</a>
+              </div>
             </div>
 
+            <div id="national-panel" class="national-panel" hidden>
+              <p id="national-status" class="national-status" role="status" aria-live="polite"></p>
+              <p id="national-failed" class="data-note national-failed" role="status" hidden></p>
+              <ul id="national-list" class="national-list" aria-label="全国搜索结果"></ul>
+            </div>
             <ul id="store-list" class="store-list"></ul>
           </div>
         </section>
 
-        <section class="map-panel" id="map-panel" aria-label="上海门店地图">
+        <section class="map-panel" id="map-panel" aria-label="门店地图">
           <div id="map-canvas" class="map-canvas"></div>
           <div id="map-fallback" class="map-fallback" hidden>
             <svg class="icon fallback-icon" aria-hidden="true" focusable="false"><use href="#i-map"></use></svg>
@@ -203,6 +326,7 @@
       <footer class="g-footer">
         <p>非官方玩家工具，与鹰角网络 / 明日方舟官方无关。记录不代表实时库存，到店前请先确认。</p>
         <nav aria-label="页脚链接">
+          <a href="./contribute.html?type=new-store">投稿</a>
           <a href="./hub.html">协作台</a>
           <a href="./privacy.html">隐私政策</a>
           <a href="./terms.html">用户协议</a>
@@ -216,7 +340,7 @@
       id="detail"
       class="detail"
       role="dialog"
-      aria-modal="false"
+      aria-modal="true"
       aria-labelledby="detail-title"
       tabindex="-1"
       hidden
@@ -244,6 +368,14 @@
         <button type="button" id="detail-share" class="btn">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
           分享链接
+        </button>
+        <button type="button" id="detail-fav" class="btn" aria-pressed="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-star"></use></svg>
+          <span id="detail-fav-text">收藏</span>
+        </button>
+        <button type="button" id="detail-stop" class="btn" aria-pressed="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-route"></use></svg>
+          <span id="detail-stop-text">加入路线</span>
         </button>
       </div>
     </aside>

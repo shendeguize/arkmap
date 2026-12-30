@@ -2,20 +2,17 @@ package arkmap
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 )
 
 // autoReviewGitHubClient builds the real GitHub API client used by the auto
-// channel. GITHUB_API_URL lets tests (and GitHub Enterprise) point the real
-// client at an httptest server without changing production behavior.
+// channel. NewGitHubClientExact pins BaseURL through githubAPIBaseURL(): the
+// production GitHub API, or an explicitly supported loopback mock server.
+// GITHUB_API_URL is never applied verbatim here, so an unexpected environment
+// value cannot redirect a request carrying GITHUB_TOKEN to another host.
 func autoReviewGitHubClient(repo, token string) *GitHubClient {
-	client := NewGitHubClientExact(repo, token)
-	if base := strings.TrimSpace(os.Getenv("GITHUB_API_URL")); base != "" {
-		client.BaseURL = strings.TrimRight(base, "/")
-	}
-	return client
+	return NewGitHubClientExact(repo, token)
 }
 
 // autoSnapshotExpectedFromEvent converts the original event Issue into the

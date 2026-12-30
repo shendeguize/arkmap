@@ -66,6 +66,9 @@ function copyReleaseScripts(repo) {
   ]) {
     fs.cpSync(path.join(ROOT, rel), path.join(repo, rel), { recursive: true });
   }
+  // 城市契约（data/cities.json）是 scripts/lib/cities.mjs 的唯一权威来源，隔离副本需一并携带。
+  fs.mkdirSync(path.join(repo, 'data'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(repo, 'data/cities.json'));
 }
 
 function makeRepo(t, {

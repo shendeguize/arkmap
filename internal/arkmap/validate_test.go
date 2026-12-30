@@ -33,8 +33,9 @@ func TestValidateRepoData(t *testing.T) {
 		res.Stats["boxes"] != len(data.Boxes) {
 		t.Fatalf("unexpected stats: %+v", res.Stats)
 	}
-	if len(data.Stores) < 50 || visible < 30 || len(data.Observations) < 16 || len(data.Boxes) < 7 {
-		t.Fatalf("baseline dataset regressed: stores=%d visible=%d obs=%d boxes=%d", len(data.Stores), visible, len(data.Observations), len(data.Boxes))
+	legacy := filterLegacyShanghaiData(data)
+	if len(legacy.Stores) < 50 || visible < 30 || len(legacy.Observations) < 16 || len(legacy.Boxes) < 7 {
+		t.Fatalf("baseline dataset regressed: stores=%d visible=%d obs=%d boxes=%d", len(legacy.Stores), visible, len(legacy.Observations), len(legacy.Boxes))
 	}
 	var manifest Manifest
 	if err := ReadJSON(root+"/data/manifest/manifest.json", &manifest); err != nil {
@@ -43,8 +44,14 @@ func TestValidateRepoData(t *testing.T) {
 	if errs, err := ValidateManifest(root, manifest); err != nil || len(errs) > 0 {
 		t.Fatalf("manifest validation failed: %v %v", errs, err)
 	}
-	if manifest.Counts.Stores != len(data.Stores) || manifest.Counts.Observations != len(data.Observations) || manifest.Counts.Boxes != len(data.Boxes) {
-		t.Fatalf("manifest counts out of sync: %+v", manifest.Counts)
+	if manifest.Counts.Stores != len(legacy.Stores) || manifest.Counts.Observations != len(legacy.Observations) || manifest.Counts.Boxes != len(legacy.Boxes) || manifest.Counts.Cities != 1 {
+		t.Fatalf("manifest counts out of sync with Shanghai-compatible build: %+v", manifest.Counts)
+	}
+	if _, ok := manifest.Cities["shanghai"]; !ok || len(manifest.Cities) != 1 {
+		t.Fatalf("manifest must contain only shanghai: %+v", manifest.Cities)
+	}
+	if manifest.Catalog.BoxCount != len(legacy.Boxes) {
+		t.Fatalf("manifest catalog count out of sync: %d != %d", manifest.Catalog.BoxCount, len(legacy.Boxes))
 	}
 }
 

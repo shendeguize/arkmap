@@ -1,6 +1,8 @@
-import { CITY_NAMES, CITY_PREFIX, CITY_CENTERS } from './constants.mjs';
+import { CITY_NAMES, CITY_PREFIX, CITY_CENTERS, CITY_BOUNDS } from './constants.mjs';
+import { isKnownCity } from './cities.mjs';
 import { issuePayloadHash } from './issue.mjs';
-import { uniqueSources, stableStringify, sha256 } from './io.mjs';
+import { uniqueSources, stableStringify, sha256, scanObjectForPrivacy } from './io.mjs';
+import { isInBounds } from './geo.mjs';
 import { exactNameKey, shanghaiDayOf, todayString } from './validate.mjs';
 
 export function nextId(prefix, ids) {
@@ -48,7 +50,13 @@ function appendNote(existing, addition) {
 }
 
 function findStore(stores, submission) {
-  if (submission.store_id) return stores.find((s) => s.id === submission.store_id) || null;
+  if (submission.store_id) {
+    const byId = stores.find((s) => s.id === submission.store_id) || null;
+    if (!byId) return null;
+    // 不可跨城绑定：门店所属城市必须与投稿所选城市一致。
+    if (submission.city && byId.city && byId.city !== submission.city) return null;
+    return byId;
+  }
   const key = exactNameKey(submission.name);
   if (!key) return null;
   const matches = stores.filter(
@@ -73,6 +81,39 @@ export function applySubmissionToData(submission, data, options = {}) {
   const today = options.today || todayString(new Date());
   const now = options.now || new Date().toISOString();
   const payloadHash = issuePayloadHash(submission);
+  // 发布前硬门槛：未知/空白城市、未核坐标、敏感字段均不得写入数据。
+  if (!isKnownCity(submission.city)) {
+    return { ok: false, error: `暂不支持的城市: ${submission.city || '（空）'}` };
+  }
+  if (['new-store', 'move'].includes(submission.type)) {
+    if (typeof submission.latitude !== 'number' || typeof submission.longitude !== 'number') {
+      return { ok: false, error: '缺少已核实坐标，不得发布' };
+    }
+  }
+  const bounds = CITY_BOUNDS[submission.city];
+  if (
+    typeof submission.latitude === 'number' &&
+    typeof submission.longitude === 'number' &&
+    bounds &&
+    !isInBounds(submission.latitude, submission.longitude, bounds)
+  ) {
+    return { ok: false, error: '坐标不在所选城市范围内，不得发布' };
+  }
+  if (submission.privacy_ack !== true) {
+    return { ok: false, error: '缺少隐私确认，不得发布' };
+  }
+  const findings = scanObjectForPrivacy({
+    name: submission.name,
+    mall: submission.mall,
+    floor: submission.floor,
+    address: submission.address,
+    notes: submission.notes,
+    source_url: submission.source_url,
+    box_nos: submission.box_nos || [],
+  });
+  if (findings.length > 0) {
+    return { ok: false, error: `疑似包含隐私内容（${findings[0].type}），不得发布` };
+  }
   const stores = structuredClone(data.stores || []);
   const observations = structuredClone(data.observations || []);
   const boxes = structuredClone(data.boxes || []);

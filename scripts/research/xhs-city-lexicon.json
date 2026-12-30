@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "notes": [
+    "多城人工检索词表：北京/上海/深圳为精细商圈（district/mall 映射，无虚构门店），其余 17 城仅基础词表。",
+    "只包含公开商圈/商场名称与通用商品/讨论词；store 关联在运行时按 data/stores 的 city 读取，不在本文件虚构。"
+  ],
+  "cities": {
+    "beijing": {
+      "aliases": ["北京"],
+      "fine": true,
+      "districts": [
+        { "id": "bj-wangfujing", "canonical": "王府井", "aliases": ["王府井", "王府井大街"], "malls": ["王府井百货", "王府井银泰in88", "北京APM", "东方新天地"] },
+        { "id": "bj-xidan", "canonical": "西单", "aliases": ["西单"], "malls": ["西单大悦城", "西单更新场", "西单商场", "西单明珠"] },
+        { "id": "bj-sanlitun", "canonical": "三里屯", "aliases": ["三里屯", "太古里"], "malls": ["三里屯太古里", "三里屯SOHO"] },
+        { "id": "bj-chaoyang-dy", "canonical": "朝阳大悦城", "aliases": ["朝阳大悦城", "青年路大悦城"], "malls": ["朝阳大悦城"] },
+        { "id": "bj-hejie", "canonical": "合生汇", "aliases": ["合生汇", "北京合生汇", "朝阳合生汇"], "malls": ["朝阳合生汇"] },
+        { "id": "bj-wukesong", "canonical": "五棵松", "aliases": ["五棵松", "华熙LIVE"], "malls": ["五棵松华熙LIVE", "华熙LIVE·五棵松"] },
+        { "id": "bj-zhongguancun", "canonical": "中关村", "aliases": ["中关村", "欧美汇"], "malls": ["中关村欧美汇", "中关村领展购物广场"] },
+        { "id": "bj-guomao", "canonical": "国贸", "aliases": ["国贸", "建国门"], "malls": ["国贸商城", "北京SKP", "世贸天阶"] },
+        { "id": "bj-chongwenmen", "canonical": "崇文门", "aliases": ["崇文门", "新世界百货", "国瑞城"], "malls": ["崇文门新世界百货", "国瑞城购物中心"] },
+        { "id": "bj-dongzhimen", "canonical": "东直门", "aliases": ["东直门", "来福士"], "malls": ["东直门来福士", "来福士中心"] },
+        { "id": "bj-wangjing", "canonical": "望京", "aliases": ["望京"], "malls": ["望京凯德MALL", "颐堤港"] }
+      ]
+    },
+    "shenzhen": {
+      "aliases": ["深圳"],
+      "fine": true,
+      "districts": [
+        { "id": "sz-dongmen", "canonical": "东门", "aliases": ["东门", "东门町", "老街"], "malls": ["东门町动漫城", "东门茂业百货", "深圳东门天地"] },
+        { "id": "sz-huaqiangbei", "canonical": "华强北", "aliases": ["华强北"], "malls": ["华强北茂业天地", "华强北赛格广场"] },
+        { "id": "sz-futian-cbd", "canonical": "福田中心区", "aliases": ["福田", "购物公园", "会展中心"], "malls": ["福田星河COCO Park", "卓悦中心", "深业上城", "深圳中心城"] },
+        { "id": "sz-nanshan-houhai", "canonical": "南山后海", "aliases": ["后海", "深圳湾", "南山"], "malls": ["深圳湾万象城", "海岸城", "万象天地", "南山欢乐颂"] },
+        { "id": "sz-luohu", "canonical": "罗湖万象城", "aliases": ["罗湖", "万象城"], "malls": ["深圳万象城", "罗湖万象城"] },
+        { "id": "sz-baoan", "canonical": "宝安", "aliases": ["宝安", "宝安中心"], "malls": ["宝安壹方城", "宝安海雅缤纷城"] }
+      ]
+    }
+  }
+}

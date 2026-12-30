@@ -102,8 +102,9 @@ func RunE2E(root string) ([]string, error) {
 	if err != nil {
 		return steps, err
 	}
-	baseStoreCount := len(initialData.Stores)
-	baseObsCount := len(initialData.Observations)
+	legacyInitial := filterLegacyShanghaiData(initialData)
+	baseStoreCount := len(legacyInitial.Stores)
+	baseObsCount := len(legacyInitial.Observations)
 
 	cloud := NewCloudService()
 	cloud.Now = func() time.Time { return now }

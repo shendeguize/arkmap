@@ -7,7 +7,7 @@ on:
       - "review/**"
       - "data/**"
       - "scripts/**"
-      - "tests/pages-data*"
+      - "tests/pages-*"
       - "tests/helpers/**"
       - ".github/workflows/pages.yml"
       - "cmd/**"
@@ -40,17 +40,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: go run ./cmd/arkmap build
-      - run: node --test tests/pages-data.test.mjs tests/map-endpoint.test.mjs
+      - name: Build Shanghai-compatible data (WeChat / map-data)
+        run: go run ./cmd/arkmap build
+      - name: Build national web data (web-map-data)
+        run: go run ./cmd/arkmap build --web
+      - name: Test pages and workflow contracts
+        env:
+          ARKMAP_EXPECT_DIST_WEB: "1"
+        run: node --test tests/pages-data.test.mjs tests/map-endpoint.test.mjs tests/pages-workflow.test.mjs
       - name: Ensure fresh output directory
         run: |
           if [ -e .pages-site ] || [ -L .pages-site ]; then
             echo "::error::.pages-site already exists; refusing to package into a non-fresh path"
             exit 1
           fi
-      - name: Package public map data (whitelist)
-        run: node scripts/pages-data.mjs --source dist --hub review --out .pages-site
-      - run: node scripts/pages-data.mjs --verify .pages-site
+      - name: Package public map and national web data (whitelist)
+        run: node scripts/pages-data.mjs --source dist --web-source dist-web --hub review --out .pages-site
+      - name: Verify packaged site
+        run: node scripts/pages-data.mjs --verify .pages-site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

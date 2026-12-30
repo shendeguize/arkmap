@@ -156,8 +156,8 @@ ul {
   top: 0;
   z-index: 30;
   height: var(--header-h);
-  background: rgba(247, 246, 240, 0.94);
-  backdrop-filter: blur(8px);
+  /* 保持不透明背景：header 不建立 fixed 包含块，避免裁剪收藏/路线遮罩面板。 */
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 
@@ -282,7 +282,6 @@ ul {
   color: var(--warn);
   border: 1px solid #efd7b6;
 }
-
 .aux-links {
   display: flex;
   align-items: center;
@@ -327,6 +326,107 @@ ul {
   min-height: 0;
   border-right: 1px solid var(--line);
   background: var(--surface);
+}
+
+/* ---------- Data strip ---------- */
+.data-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.data-strip-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.data-strip-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.data-date {
+  font-size: 12px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.data-age {
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #f1f0ea;
+  color: var(--ink-2);
+}
+
+.data-age.is-stale {
+  background: var(--warn-soft);
+  border-color: #efd7b6;
+  color: var(--warn);
+}
+
+.data-age.is-fresh {
+  background: var(--teal-soft);
+  border-color: #c7e0de;
+  color: var(--teal-dark);
+}
+
+.data-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid #efd7b6;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.data-warning .icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+}
+
+.data-note {
+  margin: 0 var(--sp-3) var(--sp-1);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid #efd7b6;
+  border-radius: 6px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--teal);
+}
+
+.reload-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.reload-btn[disabled] {
+  opacity: 0.5;
+  cursor: progress;
 }
 
 /* ---------- Controls ---------- */
@@ -609,6 +709,12 @@ ul {
   border-color: var(--teal);
   background: #f4faf9;
   box-shadow: inset 3px 0 0 var(--orange);
+}
+
+.store-card-wrap .store-card.active {
+  box-shadow: none;
+  border-left: 3px solid var(--orange);
+  padding-left: calc(var(--sp-3) - 2px);
 }
 
 .card-top {
@@ -1195,6 +1301,28 @@ ul {
     gap: var(--sp-2);
   }
 
+  .data-strip {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .data-warning {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .data-note {
+    margin-left: var(--sp-3);
+    margin-right: var(--sp-3);
+  }
+
+  .data-date {
+    font-size: 12px;
+  }
+
+  .reload-btn {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+
   .brand-mark {
     width: 28px;
     height: 28px;
@@ -1214,15 +1342,28 @@ ul {
 
   .brand-title {
     overflow: hidden;
+    min-width: 0;
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .brand-city {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .header-right {
     flex: 0 0 auto;
-    gap: var(--sp-2);
+    gap: 6px;
   }
 
   .more-btn {
     display: inline-flex;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
   .menu-panel {
@@ -1299,8 +1440,8 @@ ul {
   .g-shell[data-view="map"] {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - var(--header-h));
-    height: calc(100dvh - var(--header-h));
+    height: calc(100vh - var(--header-h) - 40px);
+    height: calc(100dvh - var(--header-h) - 40px);
     overflow: hidden;
   }
 
@@ -1309,6 +1450,11 @@ ul {
     flex: 0 0 auto;
     min-height: 0;
     min-height: auto;
+  }
+
+  .g-shell[data-view="map"] .more-filters {
+    max-height: 34vh;
+    overflow-y: auto;
   }
 
   .g-shell[data-view="map"] .list-region {
@@ -1326,8 +1472,7 @@ ul {
   .panel-left {
     border-right: 0;
     background: var(--surface);
-    min-height: calc(100vh - var(--header-h));
-    min-height: calc(100dvh - var(--header-h));
+    min-height: 0;
   }
 
   .controls {
@@ -1345,7 +1490,8 @@ ul {
   }
 
   .controls {
-    padding: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    gap: var(--sp-2);
   }
 
   .search-field input {
@@ -1374,6 +1520,12 @@ ul {
   .store-list {
     overflow-y: visible;
     padding: var(--sp-2) var(--sp-3) var(--sp-5);
+  }
+
+  .g-shell[data-view="list"] {
+    height: auto;
+    min-height: calc(100vh - var(--header-h));
+    min-height: calc(100dvh - var(--header-h));
   }
 
   .detail {
@@ -1414,5 +1566,315 @@ ul {
 
   .more-btn {
     padding: 0 8px;
+  }
+}
+
+/* ---------- City row & extra filters ---------- */
+.city-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.city-select {
+  flex: 0 1 132px;
+  min-width: 104px;
+}
+
+.city-row .chip {
+  gap: 4px;
+}
+
+.city-row .chip .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.more-filters {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.more-filters .select-wrap {
+  flex: 1 1 calc(50% - var(--sp-2));
+  min-width: 132px;
+}
+
+.more-filters .chip {
+  flex: 0 0 auto;
+}
+
+.list-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+}
+
+.text-btn.active,
+.text-btn[aria-pressed="true"] {
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+
+/* ---------- Trips mount (header) ---------- */
+.trips-mount {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.trips-mount .trips-bar {
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  gap: var(--sp-1);
+  flex-wrap: nowrap;
+}
+
+.trips-mount .trips-bar-btn {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.trips-mount .trips-bar-btn .trips-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.trips-mount .trips-notice {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 44;
+  width: min(340px, calc(100vw - 16px));
+  margin: 0;
+  box-shadow: var(--shadow);
+}
+
+/* ---------- Card wrapper & quick actions ---------- */
+.store-card-wrap {
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.store-card-wrap .store-card {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+
+.store-card-wrap.active .store-card {
+  border-color: var(--teal);
+  border-bottom-color: transparent;
+  border-left-color: var(--orange);
+}
+
+.card-actions {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-3) var(--sp-2);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.store-card-wrap.active .card-actions {
+  border-color: var(--teal);
+  border-left-color: var(--orange);
+  background: #f4faf9;
+}
+
+.card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.card-action .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.card-action:hover {
+  border-color: var(--line-strong);
+  color: var(--teal-dark);
+}
+
+.card-action.is-on {
+  color: var(--teal-dark);
+  background: var(--teal-soft);
+  border-color: #c7e0de;
+}
+
+.card-action.is-on .icon {
+  fill: var(--orange);
+  stroke: var(--orange);
+}
+
+/* ---------- Mall/floor guide ---------- */
+.guide-list-root {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--sp-2) var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.guide-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.guide-mall-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-1) 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.guide-count {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.guide-floor-title {
+  padding: 2px var(--sp-1);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-dark);
+  letter-spacing: 0.02em;
+}
+
+.guide-list {
+  overflow: visible;
+  padding: 0;
+  gap: var(--sp-2);
+}
+
+/* ---------- National search ---------- */
+.national-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.national-status {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.national-failed {
+  margin: 0;
+}
+
+.national-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.national-card {
+  display: block;
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.national-card:hover {
+  border-color: var(--teal);
+  background: #f4faf9;
+}
+
+.national-action {
+  display: inline-block;
+  margin-top: var(--sp-2);
+  font-size: 12px;
+  color: var(--teal-dark);
+  font-weight: 500;
+}
+
+/* ---------- Empty state actions & detail contributions ---------- */
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.detail-contrib {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.detail-actions .btn.is-on {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+/* ---------- Responsive tweaks ---------- */
+@media (max-width: 760px) {
+  .trips-mount .trips-bar {
+    padding: 0;
+  }
+
+  .trips-mount .trips-bar-btn {
+    min-height: 30px;
+    padding: 0 7px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .city-row .chip,
+  .more-filters .chip {
+    height: 36px;
+  }
+
+  .national-panel {
+    padding: var(--sp-2) var(--sp-3) var(--sp-5);
+  }
+}
+
+@media (max-width: 360px) {
+  .city-select {
+    min-width: 96px;
+  }
+
+  .card-actions {
+    gap: 0;
   }
 }

@@ -12,3 +12,5 @@ issue-result.json
 coverage.out
 scripts/research/follow-inbox/*.private.json
 .follow-cursor/
+
+dist-web/
