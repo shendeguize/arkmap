@@ -275,6 +275,14 @@
             <div class="list-head">
               <p id="result-count" class="result-count" aria-live="polite">正在读取门店资料…</p>
               <div class="list-head-actions">
+                <button
+                  type="button"
+                  id="box-catalog-toggle"
+                  class="text-btn"
+                  aria-expanded="false"
+                  aria-controls="box-catalog-panel"
+                  hidden
+                >盒号目录</button>
                 <button type="button" id="guide-toggle" class="text-btn" aria-pressed="false" hidden>商场楼层导览</button>
                 <button type="button" id="reset-filters" class="text-btn" hidden>重置筛选</button>
               </div>
@@ -299,9 +307,47 @@
               <p id="state-empty-sub" class="state-sub">可以换个关键词，或重置筛选查看当前城市全部门店。</p>
               <div class="state-actions">
                 <button type="button" id="reset-empty" class="btn small">重置筛选</button>
+                <button type="button" id="empty-box-catalog" class="btn small" hidden>查看盒号目录</button>
                 <a id="empty-contribute" class="btn small" href="./contribute.html?type=new-store">投稿新增门店</a>
               </div>
             </div>
+
+            <section id="box-catalog-panel" class="box-catalog-panel" aria-label="盒号目录" hidden>
+              <div class="box-catalog-head">
+                <button type="button" id="box-catalog-back" class="text-btn box-catalog-back">返回门店结果</button>
+                <p id="box-catalog-scope" class="box-catalog-scope"></p>
+              </div>
+              <div class="box-catalog-search">
+                <div class="search-field">
+                  <svg class="icon search-icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+                  <label class="sr-only" for="box-catalog-q">按商品名、盒号或别名查找盒号</label>
+                  <input
+                    id="box-catalog-q"
+                    name="box-catalog-q"
+                    type="search"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="80"
+                    placeholder="商品名、盒号或别名"
+                    enterkeyhint="search"
+                  />
+                  <button type="button" id="box-catalog-clear" class="clear-btn" aria-label="清空盒号搜索" hidden>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <p id="box-catalog-status" class="box-catalog-status" role="status" aria-live="polite"></p>
+              <div id="box-catalog-empty" class="state-box box-catalog-empty" hidden>
+                <p id="box-catalog-empty-title">盒号目录暂无此号。</p>
+                <p id="box-catalog-empty-sub" class="state-sub"></p>
+                <div class="state-actions">
+                  <button type="button" id="box-catalog-clear-empty" class="btn small">清空搜索</button>
+                  <a id="box-catalog-contribute" class="btn small" href="./contribute.html?type=observation">投稿盒号目击</a>
+                </div>
+              </div>
+              <ul id="box-catalog-list" class="box-catalog-list" aria-label="盒号目录条目"></ul>
+            </section>
 
             <div id="national-panel" class="national-panel" hidden>
               <p id="national-status" class="national-status" role="status" aria-live="polite"></p>

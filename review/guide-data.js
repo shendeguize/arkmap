@@ -37,6 +37,8 @@
   };
 
   var latestVersion = '';
+  var catalogCache = null;
+  var inflightCatalog = {};
   var inflightLoad = null;
   var inflightDetails = {};
   var latestVersions = {};
@@ -631,6 +633,18 @@
     if (dataContexts && data && typeof data === 'object') {
       dataContexts.set(data, context);
     }
+    if (data && typeof data === 'object' && context && typeof context.channel === 'string') {
+      try {
+        Object.defineProperty(data, 'channel', {
+          value: context.channel,
+          enumerable: false,
+          configurable: true,
+          writable: true,
+        });
+      } catch (e) {
+        data.channel = context.channel;
+      }
+    }
     return data;
   }
 
@@ -1111,6 +1125,67 @@
       return Promise.reject(new Error('城市 id 无效'));
     }
     return loadNationalRequestedCity(city);
+  }
+
+  function catalogChannelFor(data) {
+    if (data.channel === CHANNEL_NATIONAL || data.channel === CHANNEL_LEGACY) return data.channel;
+    var ctx = getDataContext(data);
+    if (ctx && (ctx.channel === CHANNEL_NATIONAL || ctx.channel === CHANNEL_LEGACY)) return ctx.channel;
+    return data.cityId && safeCityId(data.cityId) ? CHANNEL_NATIONAL : CHANNEL_LEGACY;
+  }
+
+  function catalogCityIdFor(data) {
+    var ctx = getDataContext(data);
+    if (ctx && ctx.cityId) return ctx.cityId;
+    return typeof data.cityId === 'string' ? data.cityId : '';
+  }
+
+  function catalog(data) {
+    return Promise.resolve().then(function () {
+      if (!isPlainObject(data)) throw new Error('数据对象无效');
+      var version = typeof data.version === 'string' ? data.version : '';
+      if (!version) throw new Error('数据版本无效');
+      var own = Array.isArray(data.boxes) ? data.boxes.filter(isValidBox) : [];
+      if (own.length) return own.slice();
+      var channel = catalogChannelFor(data);
+      var cityId = catalogCityIdFor(data);
+      function readCatalog(ch) {
+        var key = version + '|' + ch;
+        if (catalogCache && catalogCache.version === version && catalogCache.channel === ch) {
+          return Promise.resolve(catalogCache.boxes.slice());
+        }
+        if (inflightCatalog[key]) return inflightCatalog[key];
+        var pending = requestJson(dataUrl(DEFAULT_CATALOG_FILE, ch), timeoutMs()).then(
+          function (value) {
+            if (!isValidCatalog(value) || value.version !== version) {
+              throw versionMismatch('盒号目录与当前数据版本不一致');
+            }
+            catalogCache = { version: version, channel: ch, boxes: value.boxes };
+            return value.boxes.slice();
+          }
+        );
+        var tracked = pending.then(
+          function (boxes) {
+            delete inflightCatalog[key];
+            return boxes;
+          },
+          function (err) {
+            delete inflightCatalog[key];
+            throw err;
+          }
+        );
+        inflightCatalog[key] = tracked;
+        return tracked;
+      }
+      var primary = readCatalog(channel);
+      if (channel === CHANNEL_NATIONAL && cityId === CITY_KEY) {
+        return primary.catch(function (err) {
+          if (isMismatchError(err)) throw err;
+          return readCatalog(CHANNEL_LEGACY);
+        });
+      }
+      return primary;
+    });
   }
 
   function cities() {
@@ -1793,14 +1868,65 @@
         .filter(function (item) { return matchIndex(item.index, normalizedQuery); });
       if (exact.length > 0) return exact.map(function (item) { return item.store; });
     }
-    return indexed
+    var loose = indexed
       .filter(function (item) { return matchIndex(item.index, normalizedQuery); })
       .map(function (item) { return item.store; });
+    if (loose.length > 0) return loose;
+    // 组合查询（盒号 + 商品名）：门店索引不含目录商品名时，用同版本盒号目录匹配盒号再回查门店记录。
+    var catalogBoxes = !Array.isArray(data) && data && Array.isArray(data.boxes) ? data.boxes : [];
+    if (!catalogBoxes.length) return loose;
+    var matchedBoxes = catalogBoxes.filter(function (box) {
+      return isPlainObject(box) && safeId(box.id) && matchIndex(boxCatalogIndex(box), normalizedQuery);
+    });
+    if (!matchedBoxes.length) return loose;
+    var boxIds = Object.create(null);
+    matchedBoxes.forEach(function (box) { boxIds[box.id] = true; });
+    return source
+      .filter(isPlainObject)
+      .filter(function (store) {
+        var ids = effectiveStoreBoxIds(store, brandContext);
+        return ids.some(function (id) { return boxIds[id]; });
+      });
+  }
+
+  function boxCatalogIndex(box) {
+    var boxNo = nonEmptyString(box.box_no) ? box.box_no : '';
+    var name = nonEmptyString(box.name) ? box.name : '';
+    var series = nonEmptyString(box.series) ? box.series : '';
+    var id = nonEmptyString(box.id) ? box.id : '';
+    var productType = nonEmptyString(box.product_type) ? box.product_type : '';
+    var nums = numericTokens(boxNo).concat(numericTokens(id));
+    var parts = [boxNo, name, series, id, productType, PRODUCT_LABELS[productType] || ''];
+    if (series && Object.prototype.hasOwnProperty.call(BOX_SERIES_ALIASES, series)) {
+      parts = parts.concat(BOX_SERIES_ALIASES[series]);
+    }
+    return buildIndex(parts, Array.from(new Set(nums)));
+  }
+
+  function isBoxQuery(query) {
+    var normalized = stripBoxCodePrefix(query);
+    var tokens = splitTokens(normalized);
+    if (!tokens.length) return false;
+    return tokens.some(function (token) { return Boolean(boxTokenInfo(token)); });
+  }
+
+  function searchBoxes(boxes, query) {
+    var list = Array.isArray(boxes)
+      ? boxes.filter(function (b) { return isPlainObject(b) && safeId(b.id); })
+      : [];
+    var normalized = stripBoxCodePrefix(query);
+    if (splitTokens(normalized).length === 0) return list;
+    return list.filter(function (box) {
+      return matchIndex(boxCatalogIndex(box), normalized);
+    });
   }
 
   global.ArkData = {
     load: load,
     search: search,
+    catalog: catalog,
+    searchBoxes: searchBoxes,
+    isBoxQuery: isBoxQuery,
     detail: detail,
     cities: cities,
     national: national,

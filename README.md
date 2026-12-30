@@ -6,6 +6,20 @@
 
 > 非官方玩家工具，与鹰角网络 / 明日方舟官方无关。不承诺实时库存、全国覆盖或所有投稿都会被处理。
 
+## 快速访问与使用步骤
+
+- **地图（全国查店）**：<https://shendeguize.github.io/arkmap/>
+- **网页投稿**：<https://shendeguize.github.io/arkmap/contribute.html>
+- **社区协作台**：<https://shendeguize.github.io/arkmap/hub.html>
+
+1. 打开地图，选择城市或使用全国搜索，点门店查看详情、公开来源与高德地图外跳导航；列表顶部“盒号目录”可按商品名或盒号查看当前城市全部门店的盒号记录，记录不代表实时库存；
+2. 需要补充或纠错时打开投稿页，选城市与类型（新增门店 / 信息修正 / 目击 / 闭店搬迁），本地校验、预览后跳转 GitHub Issue Form；
+3. 协作台只读查看多城进度、待核提示与 GitHub Issues 链接，不提供站内登录或写入。
+
+投稿最终需**登录 GitHub 账号**，提交内容公开可见、不匿名，“隐私确认”须由本人在 GitHub 表单中手动勾选；请勿填写手机号、微信号、邮箱、OpenID 或当前位置等隐私信息。目击与公告均不代表实时库存，坐标多为商场/建筑或大致区域精度。
+
+实时数量以线上文件为准（不在此写死）：[全国索引 index.json](https://shendeguize.github.io/arkmap/web-map-data/index.json)、[覆盖汇总 coverage.json](https://shendeguize.github.io/arkmap/data/coverage.json)、[全国 manifest](https://shendeguize.github.io/arkmap/web-map-data/manifest.json)、[上海兼容 map-data manifest](https://shendeguize.github.io/arkmap/map-data/manifest.json)。以下数字仅为**截至 2026年12月30日版本 `2026.12.30-549ab8f5` 的示例快照**，不代表当前数据：当时全国网页 `web-map-data/` 公开 75 店（上海 51、北京 14、深圳 10），覆盖汇总 `totalEligible=75`，20 城目标合计 540（仅规划，不代表已收录）；其余 17 城在该快照索引中 `count=0`。`map-data/` 为微信/旧渠道的上海兼容数据（同日旧渠道示例快照上海 51 店，版本以线上 `map-data/manifest.json` 为准），与网页全国数据路径独立；当前数量与覆盖城市请以以上实时链接为准。
+
 ## 首版数据（历史记录，2026-12-26）
 
 - 上海 **50** 家门店记录：
@@ -18,12 +32,13 @@
 
 ## 当前数据（本次构建快照）
 
-以 `data/` 与 `miniprogram/data/` 实际数据为准：当前版本、生成时间与门店/目击/盒号统计请查看 `miniprogram/data/manifest.json` 及构建产物（不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。当前客户端版本说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)（生产配置候选，待验证）；[docs/releases/v0.3.4.md](docs/releases/v0.3.4.md) 仅记录云函数打包修复；[docs/releases/v0.3.5.md](docs/releases/v0.3.5.md) 记录 `submitStoreIssue` V2 双实例运行时与依赖更新；2026-12-29 云函数包 `cloud-v0.3.6`（Actions run 52474455525）已生成，北京时间 15:51:33 仅部署 `submitStoreIssue` 代码，回读 7/7 清单一致、timeout=14 秒、Node.js 20.19、环境配置未变；`getMapData` 未重新部署，旧 3 个必需文件也与新包一致（`getMapData` 云端附加的无依赖 `package-lock.json` 不在 tag 内），SDK 版本与锁一致；生产双 SDK v2 尚未完整验收。
+以 `data/` 与构建产物为准：微信/上海兼容数据看 `miniprogram/data/manifest.json` 与 `dist/manifest.json`，网页全国数据看线上 [web-map-data/manifest.json](https://shendeguize.github.io/arkmap/web-map-data/manifest.json) 与 [index.json](https://shendeguize.github.io/arkmap/web-map-data/index.json)（当前版本、生成时间与门店/目击/盒号统计均以这些实时文件为准，不在文档中硬编码，避免过期）。生成时间是数据构建时间，不是门店到货或信息更新时间；各门店最近核对日期以数据内 `last_verified_at` 为准。当前客户端版本说明见 [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md)（生产配置候选，待验证）；[docs/releases/v0.3.4.md](docs/releases/v0.3.4.md) 仅记录云函数打包修复；[docs/releases/v0.3.5.md](docs/releases/v0.3.5.md) 记录 `submitStoreIssue` V2 双实例运行时与依赖更新；2026-12-29 云函数包 `cloud-v0.3.6`（Actions run 52474455525）已生成，北京时间 15:51:33 仅部署 `submitStoreIssue` 代码，回读 7/7 清单一致、timeout=14 秒、Node.js 20.19、环境配置未变；`getMapData` 未重新部署，旧 3 个必需文件也与新包一致（`getMapData` 云端附加的无依赖 `package-lock.json` 不在 tag 内），SDK 版本与锁一致；生产双 SDK v2 尚未完整验收。
 
-- 上海门店记录：多来源印证门店进入正式地图（标记为“社区反馈（多来源）”或“已核实”）；单来源待核只进入社区协作台，等待补充第二独立来源；
-- 商品/盒号目击与通行认证盒号目录以 `data/`、`dist/`、`miniprogram/data/` 实际内容为准；城市包只包含可见门店及其目击；
+- 门店记录：多来源印证门店进入正式地图（标记为“社区反馈（多来源）”或“已核实”）；单来源待核只进入社区协作台，等待补充第二独立来源；上海保留原有 `map-data/` 兼容通道，其他城市仅进入网页全国通道；
+- 商品/盒号目击、品牌公告与通行认证盒号目录以 `data/`、`dist/`、`dist-web/`、`miniprogram/data/` 及线上城市包实际内容为准；城市包只包含可见门店及其目击；
+- 目击数据含不同性质条目：**品牌级公告**不证实具体分店到货，不计作分店目击或门店在售依据；**旧址历史目击**仅指迁址前旧址，不代表现址；并非每个盒号都有目击（截至 2026年12月30日版本 `2026.12.30-549ab8f5` 的示例快照：19 条公开记录含 4 条品牌公告与 1 条旧址历史目击，盒号目录 8 条，仅部分盒号关联到分店级目击；实时数据见 [docs/web-guide.md](docs/web-guide.md) 所列线上链接）；
 - 上海手工核实的公开证据 URL（不含查询参数；`check-links` 全部标记 `manual_review`，不自动抓取）清单见 [docs/research/shanghai-2026-12.md](docs/research/shanghai-2026-12.md)；
-- 商场公告仅记录发布当日信息，不是实时库存，也不代表当前仍有货；微信公众号链接与微信小程序内容需手动复核；
+- 商场/品牌公告仅记录发布当日或品牌层面信息，不是实时库存，也不代表分店当前仍有货；微信公众号链接与微信小程序内容需手动复核；
 - **发布标签**：客户端 `v0.3.3` 已构建并创建 GitHub Release（仅构建包，未上传微信、未提审、未上架）；`v0.3.2` 等旧版本发布说明仅作历史记录。云函数 `cloud-vX.Y.Z` 仅由只读工作流生成 Actions artifact，不创建 Release、不上传微信、不自动部署；`cloud-v0.3.6` 有 Actions 包（run 52474455525）及部署记录：北京时间 2026-12-29 15:51:33 仅部署 `submitStoreIssue` 代码，回读 7/7 清单一致、timeout=14 秒、Node.js 20.19、环境配置未变；`getMapData` 未重新部署，旧 3 个必需文件也与新包一致（`getMapData` 云端附加的无依赖 `package-lock.json` 不在 tag 内），SDK 版本与锁一致。微信小程序尚未提审、尚未上架。生产 `getMapData`、`submitStoreIssue` 当前 Active（7 秒 / 14 秒），`submitStoreIssue` 以双 SDK v2 运行、所需变量已配置（控制面确认 `GITHUB_REPO` 匹配且其余非空）。2026-12-29 13:59 唯一一次真实生产投稿经内容安全检测通过并创建公开 Issue #8，15 秒后以 `NOT_PLANNED` 关闭且未入库（当时为旧版）；不得再发起真实投稿。2026-12-29 15:12 同生产环境、同子账号凭据下用隔离临时函数实际调用 `security.msgSecCheck` 返回 `attempted=true, ok=true, code=0, suggest=pass`，临时函数已回收且未再创建投稿；新版部署后无成功有效投稿，收窄后完整生产投稿链路未重跑。2026-12-29 15:59 开发者工具模拟器对新版 `submitStoreIssue` 做一次严格空输入调用，按预期返回 `VALIDATION_FAILED` 7 条，未入库或新增 Issue（模拟器结果不替代真机）；2026-12-29 15:59 生产地图清单、上海包（38 家可见门店、19 条目击、8 个盒号）与 `store-sh-056` 详情只读核验通过（时点记录，后续数据投影会更新）。生产 PG Document 核实 `submission_limits` 客户端禁止读写，仅有 2 条历史记录（历史 `data` 嵌套），`expireAt` 为写入后 7 天但无 TTL 索引；例行人工核对过期日期，未决记录不能自动删除。限流/幂等/隐私拒绝/5xx pending 联调、完整事务/TTL、权限与内容安全回归、真机仍未验收，不等同可上线。`cloudfunctions/` 打包白名单严格仅含 `getMapData`、`submitStoreIssue` 两项；`cleanupExpiredSubmissionLimits` 位于独立 `maintenance/` 目录不纳入打包，生产 cbf V2 不支持其 `TRIGGER_SRC` 定时清理，不能视为已自动清理（见 [docs/runbook.md](docs/runbook.md)）。
 
 > 区分历史测试与当前构建：`docs/testing.md` 及本仓库历史记录中标注为 2026-12-27 等日期的门店/目击/盒号与详情检查数量（包括首版快照）均为当时的历史测试记录，不代表当前构建；当前口径以上述 `manifest.json` 与构建产物为准。本段不改动任何发布门禁或上线检查标记。
@@ -33,13 +48,13 @@
 完整说明见 [docs/web-guide.md](docs/web-guide.md)。核心边界：
 
 - **微信小程序与 `dist/`、`map-data/` 保持上海兼容**：默认 `go run ./cmd/arkmap build` 仍只生成上海公开数据（`dist/`、`miniprogram/data/`、`review/data/`、`data/manifest/`），供小程序与既有 `map-data/` 链路使用；不改变微信工程、云函数与生产配置。
-- **网页全国通道独立构建**：`go run ./cmd/arkmap build --web` 只写 `dist-web/`（不触碰 `dist/`、小程序数据与 `review/data/`），包含 `index.json`、`manifest.json`、`cities/<id>.json`、`catalog/boxes.json`、`stores/<id>.json`，同根发布到 `web-map-data/`；结构与 `dist/` 同构，`manifest` 只包含有公开店的城市。`index.json` 按 `data/cities.json` 全部 20 城顺序列出 `{version, cities:[{id,name,prefix,bounds,target,count}]}`（`count` 为可见数，0 也保留，版本与全国 manifest 一致）。当前数据仅上海有门店记录，其余 19 城按 0 保留；不表示全国已覆盖或已上线。
+- **网页全国通道独立构建**：`go run ./cmd/arkmap build --web` 只写 `dist-web/`（不触碰 `dist/`、小程序数据与 `review/data/`），包含 `index.json`、`manifest.json`、`cities/<id>.json`、`catalog/boxes.json`、`stores/<id>.json`，同根发布到 `web-map-data/`；结构与 `dist/` 同构，`manifest` 只包含有公开店的城市。`index.json` 按 `data/cities.json` 全部 20 城顺序列出 `{version, cities:[{id,name,prefix,bounds,target,count}]}`（`count` 为公开可见数，0 也保留，版本与全国 manifest 一致）。目标值仅为 20 城规划，**不代表已收录或已覆盖**；实际各城 `count` 以线上 [index.json](https://shendeguize.github.io/arkmap/web-map-data/index.json) 与 [coverage.json](https://shendeguize.github.io/arkmap/data/coverage.json) 为准（截至 2026年12月30日版本 `2026.12.30-549ab8f5` 的示例快照仅上海、北京、深圳有公开门店，其余 17 城为 0；不代表当前覆盖情况）。
 - **协作台聚合统计**：`data/coverage.json`（由 `node scripts/store-coverage.mjs --out ...` 离线生成）固定为 `{cities:[{id,name,target,visible,eligible,pending,stale,duplicates,arknights}], totalEligible, totalTarget}`，仅汇总数，不公开门店明细；缺失时协作台自动降级。相关说明见 [docs/store-coverage.md](docs/store-coverage.md)。
 - **公开网页读取统一使用相对路径**：查店页与投稿页只读同站 `./web-map-data/`（上海旧渠道保留 `./map-data/` 兼容回退）；不引入外部 CDN、不在前端存放任何凭据。
-- **网页投稿与本机收藏**：`review/contribute.html?city=shanghai&type=new-store`（`type` 为 `new-store` / `update-store` / `observation` / `closure-move`，使用 `contribute.js`/`contribute.css`；`store` 仅用于关联已有门店的 `update-store` / `observation` / `closure-move`，新增门店不关联已有门店，误带 `store` 会被忽略并提示）只在浏览器本地整理字段、校验与预览，最终跳转 GitHub Issue Form（如 `https://github.com/shendeguize/arkmap/issues/new?template=new-store.yml&city=上海`，字段按其模板 ID 预填）。**需登录 GitHub 账号并由本人手动确认/勾选隐私确认**，不会自动勾选或自动提交，也不保存草稿。公开查店页的收藏与逛店路线仅保存在浏览器 localStorage（按城市分隔、仅门店 ID），可清理/导出/分享；分享链接会带 `city`、筛选或 `route` 门店 ID，请注意隐私。
+- **网页投稿与本机收藏**：<https://shendeguize.github.io/arkmap/contribute.html>（`type` 为 `new-store` / `update-store` / `observation` / `closure-move`，城市列表来自线上 `web-map-data/index.json`，使用 `contribute.js`/`contribute.css`；`store` 仅用于关联已有门店的 `update-store` / `observation` / `closure-move`，新增门店不关联已有门店，误带 `store` 会被忽略并提示）只在浏览器内存中整理字段、校验与预览，最终跳转 GitHub Issue Form（如 `https://github.com/shendeguize/arkmap/issues/new?template=new-store.yml&city=上海`，字段按其模板 ID 预填）。**需登录 GitHub 账号，内容公开可见、不匿名，并由本人手动确认/勾选隐私确认**；不会自动勾选或自动提交，也不保存草稿。公开查店页的收藏与逛店路线仅保存在浏览器 localStorage（按城市分隔、仅门店 ID），可清理/导出/分享；分享链接会带 `city`、筛选或 `route` 门店 ID，可能暴露行程偏好，请注意隐私。
 - **展示与导航边界**：公开网页地图是基于公开坐标的门店分布示意图（不接在线底图）；门店坐标多为商场/建筑或大致区域精度，到店按楼层/现场核对；导航为高德地图外跳（小程序仍走微信地图能力）；目击记录不代表实时库存；任何投稿均需人工审核，不会自动发布或自动上图。
 - **整站发布流程**：`.github/workflows/pages.yml` 依次执行 `go run ./cmd/arkmap build`（上海兼容 `dist/` → `map-data/`）与 `go run ./cmd/arkmap build --web`（全国 `dist-web/` → `web-map-data/`），再运行 `node scripts/pages-data.mjs --source dist --web-source dist-web --hub review --out .pages-site` 与 `node scripts/pages-data.mjs --verify .pages-site`，仅在 `--verify` 通过后上传 `.pages-site`。发布仍由人工审核（`status/reviewed`）与 `workflow_dispatch` 门禁控制；本地构建/测试通过不等于线上已部署，实际版本以 Actions 运行与线上产物为准。
-- **每周门店复核（只读）**：`.github/workflows/weekly-store-review.yml` 每周一北京时间 09:00 运行并支持手动 `workflow_dispatch`，只产出只读 JSON + Markdown 报告（Job Summary 与 14 天 artifact），不写数据、不建 Issue、不自动发布；说明见 [docs/weekly-store-review.md](docs/weekly-store-review.md)。小红书 20 城人工取证工具为离线只读，见 [docs/research/xhs-national.md](docs/research/xhs-national.md)。
+- **每周门店复核（只读）**：`.github/workflows/weekly-store-review.yml` 每周一北京时间 09:00 运行并支持手动 `workflow_dispatch`，只产出只读 JSON + Markdown 报告（Job Summary 与 14 天 artifact），不写数据、不建 Issue、不自动撤店/上图/发布。在线模式仅访问固定官方白名单（Animate、翻翻动漫/三月兽、三丽鸥中国、阅文好物官网目录），不覆盖小红书/微信等平台，失败或页面变化标“待查”，闭店/搬迁关键词仅提示人工复核，不自动认定；详见 [docs/weekly-store-review.md](docs/weekly-store-review.md)。`scripts/store-coverage.mjs` 为离线只读覆盖汇总（仅聚合数，不联网、不写 `data/`、不改审核状态，`--details` 仅供本地审核）；小红书 20 城人工取证工具为离线只读，不联网不抓取，见 [docs/research/xhs-national.md](docs/research/xhs-national.md)。
 
 ## 架构
 
@@ -132,14 +147,14 @@ go run ./cmd/arkmap serve --addr 127.0.0.1:8787
 
 ### 数据修改
 
-手工或脚本修改 `data/` 后，运行 `npm run check`，再运行 `npm run build` 并提交 `data/`、`miniprogram/data/`、`review/data/` 与 `data/manifest/` 的变更。
+手工或脚本修改 `data/` 后，运行 `npm run check`，再运行 `npm run build` 并提交 `data/`、`miniprogram/data/`、`review/data/` 与 `data/manifest/` 的变更。`npm run build:web` 只生成网页全国通道的 `dist-web/`，不触碰上述上海兼容产物；`data/coverage.json` 由 Pages 打包流程在临时站点中生成，不提交到仓库。
 
 ## 社区协作
 
-- 社区投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。小程序投稿经 `submitStoreIssue` 进入公开 Issue；投稿失败或服务不可用时停留在页内、保留表单并提示稍后重试，不再降级到 GitHub。
-- 网页投稿引导：`contribute.html?city=shanghai&type=new-store`（`store` 仅用于关联已有门店的修正/目击/闭店搬迁；仅本地整理字段并跳转 GitHub Issue Form，需登录 GitHub 并由本人手动勾选隐私确认；不保存草稿、不自动提交/自动发布；详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/web-guide.md](docs/web-guide.md)）。
-- 协作台：https://shendeguize.github.io/arkmap/（GitHub Pages 纯静态，不放任何 Token）
-- 公开地图数据（微信/旧渠道）：https://shendeguize.github.io/arkmap/map-data（由 `.github/workflows/pages.yml` 在 main 按白名单打包 `dist/` 并部署；当前版本以线上 `manifest.json` 为准）。网页全国数据由同一工作流按白名单发布到同根 `web-map-data/`（仅含公开可见门店；其余城市按 `count=0` 保留在 `index.json`），`data/coverage.json` 仅汇总数；说明见 [docs/web-guide.md](docs/web-guide.md)，线上是否已更新以 Actions 运行结果为准。
+- 社区投稿入口：GitHub Issue Forms（新增门店 / 信息修正 / 商品盒号目击 / 闭店搬迁）。小程序投稿经 `submitStoreIssue` 进入公开 Issue；投稿失败或服务不可用时停留在页内、保留表单并提示稍后重试，不再降级到 GitHub。提交/评论需登录 GitHub 账号，内容公开可见、不匿名，“隐私确认”须本人手动勾选。
+- 网页投稿引导（公开入口）：<https://shendeguize.github.io/arkmap/contribute.html>（`type` 为 `new-store` / `update-store` / `observation` / `closure-move`，城市选项来自线上 `web-map-data/index.json`；`store` 仅用于关联已有门店的修正/目击/闭店搬迁，新增门店误带 `store` 会被忽略并提示）。仅在浏览器内存中整理字段、校验与预览并跳转 GitHub Issue Form，不保存草稿、不自动提交/自动发布；最终需登录 GitHub 并由本人手动勾选隐私确认；详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/web-guide.md](docs/web-guide.md)。
+- 协作台：<https://shendeguize.github.io/arkmap/hub.html>（只读；GitHub Pages 纯静态，不放任何 Token，不提供站内登录或写入）
+- 公开地图数据（微信/旧渠道上海兼容）：<https://shendeguize.github.io/arkmap/map-data>（由 `.github/workflows/pages.yml` 在 main 按白名单打包 `dist/` 并部署，仅上海；当前版本以线上 `manifest.json` 为准）。网页全国数据由同一工作流按白名单发布到同根 `web-map-data/`（仅含公开可见门店；含全国索引 `index.json` 及有公开门店城市的城市包，其余城市按 `count=0` 保留在索引中），`data/coverage.json` 仅汇总数；说明见 [docs/web-guide.md](docs/web-guide.md)，线上是否已更新以 Actions 运行结果为准。
 - 隐私政策：https://shendeguize.github.io/arkmap/privacy.html
 - 用户协议：https://shendeguize.github.io/arkmap/terms.html
 - 标签与状态机：[docs/labels.md](docs/labels.md)、[docs/automation.md](docs/automation.md)。

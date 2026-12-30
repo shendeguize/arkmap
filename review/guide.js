@@ -256,6 +256,7 @@
   var reloadData = $('reload-data');
   var catalogWarning = $('catalog-warning');
   var appEl = document.querySelector('.app');
+  var controlsEl = document.querySelector('.controls');
   var viewList = $('view-list');
   var viewMap = $('view-map');
   var mapCanvas = $('map-canvas');
@@ -286,6 +287,20 @@
   var fVerified = $('f-verified');
   var fVerifiedCount = $('f-verified-count');
   var guideToggle = $('guide-toggle');
+  var boxCatalogToggle = $('box-catalog-toggle');
+  var boxCatalogPanel = $('box-catalog-panel');
+  var boxCatalogScope = $('box-catalog-scope');
+  var boxCatalogQ = $('box-catalog-q');
+  var boxCatalogClear = $('box-catalog-clear');
+  var boxCatalogBack = $('box-catalog-back');
+  var boxCatalogStatus = $('box-catalog-status');
+  var boxCatalogEmpty = $('box-catalog-empty');
+  var boxCatalogEmptyTitle = $('box-catalog-empty-title');
+  var boxCatalogEmptySub = $('box-catalog-empty-sub');
+  var boxCatalogClearEmpty = $('box-catalog-clear-empty');
+  var boxCatalogContribute = $('box-catalog-contribute');
+  var boxCatalogList = $('box-catalog-list');
+  var emptyBoxCatalog = $('empty-box-catalog');
   var stateEmptyTitle = $('state-empty-title');
   var stateEmptySub = $('state-empty-sub');
   var emptyContribute = $('empty-contribute');
@@ -329,6 +344,18 @@
     catalogUnavailable: false,
     partialBoxes: false,
     loadToken: 0,
+    boxCatalog: {
+      open: false,
+      query: '',
+      selectedId: '',
+      autoSelected: false,
+      boxes: null,
+      loading: false,
+      error: '',
+      token: 0,
+      prevScroll: 0,
+      prevListScroll: 0,
+    },
     trips: null,
     national: {
       active: false,
@@ -858,6 +885,376 @@
     return best;
   }
 
+  // ---- Box catalog (盒号目录) ----
+  function catalogDisplayBoxes() {
+    var list = Array.isArray(state.boxCatalog.boxes) ? state.boxCatalog.boxes : [];
+    var out = [];
+    list.forEach(function (b) {
+      if (!b || typeof b !== 'object') return;
+      var id = safeText(b.id);
+      var no = safeText(b.box_no);
+      if (!ID_RE.test(id) || !no) return;
+      out.push({
+        id: id,
+        box_no: no,
+        name: safeText(b.name),
+        series: safeText(b.series),
+        status: safeText(b.status),
+      });
+    });
+    return out;
+  }
+
+  function boxEvidenceMap() {
+    var map = {};
+    if (!state.data) return map;
+    state.data.stores.forEach(function (store) {
+      if (!store || !ID_RE.test(safeText(store.id))) return;
+      storeBoxIds(store, branchObservationsForStore(store.id)).forEach(function (id) {
+        if (!map[id]) map[id] = [];
+        if (map[id].indexOf(store) === -1) map[id].push(store);
+      });
+    });
+    return map;
+  }
+
+  function setCatalogMode(open) {
+    if (appEl) appEl.classList.toggle('catalog-open', Boolean(open));
+  }
+
+  function catalogHiddenNodes() {
+    var nodes = [];
+    if (resultCount) nodes.push(resultCount);
+    if (resetFilters) nodes.push(resetFilters);
+    if (guideToggle) nodes.push(guideToggle);
+    if (catalogWarning) nodes.push(catalogWarning);
+    if (nationalNote) nodes.push(nationalNote);
+    if (emptyBoxCatalog) nodes.push(emptyBoxCatalog);
+    return nodes;
+  }
+
+  function syncCatalogChrome() {
+    var open = state.boxCatalog.open;
+    if (!open) return;
+    if (nationalPanelEl) nationalPanelEl.hidden = true;
+    if (controlsEl) controlsEl.hidden = false;
+    catalogHiddenNodes().forEach(function (node) {
+      node.hidden = true;
+    });
+    if (moreFilters) moreFilters.hidden = true;
+    listEl.hidden = true;
+    stateEmpty.hidden = true;
+    if (boxCatalogToggle) {
+      boxCatalogToggle.hidden = false;
+      boxCatalogToggle.setAttribute('aria-expanded', 'true');
+      boxCatalogToggle.classList.add('active');
+    }
+    if (boxCatalogQ) boxCatalogQ.setAttribute('aria-label', '按商品名、盒号或别名查找盒号');
+  }
+
+  function buildBoxCatalogDetail(entry, stores, totalStores) {
+    var wrap = el('div', 'box-catalog-detail');
+    var cityName = state.cityName || '当前城市';
+    if (stores.length) {
+      var ul = el('ul', 'box-catalog-store-list');
+      sortStores(stores).forEach(function (store) {
+        ul.appendChild(buildCard(store));
+      });
+      wrap.appendChild(ul);
+    } else {
+      var box = el('div', 'box-catalog-no-record');
+      box.setAttribute('role', 'status');
+      box.appendChild(el('p', 'box-catalog-no-record-text', '已收录该盒号，暂无' + cityName + '分店记录。'));
+      var actions = el('div', 'state-actions box-catalog-actions');
+      var contrib = el('a', 'btn small', totalStores === 0 ? '投稿新增门店' : '投稿盒号目击');
+      contrib.href = contributeUrl(totalStores === 0 ? 'new-store' : 'observation', '');
+      actions.appendChild(contrib);
+      var switchBtn = el('button', 'btn small box-catalog-switch-city');
+      switchBtn.type = 'button';
+      switchBtn.setAttribute('data-act', 'switch-city');
+      switchBtn.textContent = '切换城市';
+      actions.appendChild(switchBtn);
+      box.appendChild(actions);
+      wrap.appendChild(box);
+    }
+    return wrap;
+  }
+
+  function catalogMatchedEntries(entries, q) {
+    if (!q) return entries;
+    if (window.ArkData && typeof window.ArkData.searchBoxes === 'function') {
+      return window.ArkData.searchBoxes(entries, q);
+    }
+    var needle = q.toLowerCase().replace(/\s+/g, '');
+    return entries.filter(function (e) {
+      return (e.box_no + ' ' + e.name + ' ' + e.id).toLowerCase().replace(/\s+/g, '').indexOf(needle) !== -1;
+    });
+  }
+
+  function isExactBoxQuery(q, matched) {
+    if (!q || matched.length !== 1) return false;
+    var norm = String(q)
+      .replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xfee0); })
+      .replace(/[:：]/g, ':')
+      .toLowerCase()
+      .replace(/\s+/g, '');
+    var num = norm.replace(/^盒号[:：]?/, '').replace(/\.0$/, '');
+    if (!/^\d{1,3}$/.test(num)) return false;
+    return matched[0].box_no.replace(/\.0$/, '') === num;
+  }
+
+  function renderBoxCatalog() {
+    var panel = boxCatalogPanel;
+    if (!panel) return;
+    var bc = state.boxCatalog;
+    if (!bc.open) {
+      panel.hidden = true;
+      setCatalogMode(false);
+      return;
+    }
+    panel.hidden = false;
+    setCatalogMode(true);
+    syncCatalogChrome();
+    if (boxCatalogQ && boxCatalogQ.value !== bc.query) boxCatalogQ.value = bc.query;
+    if (boxCatalogClear) boxCatalogClear.hidden = !bc.query;
+    var totalStores = state.data ? state.data.stores.length : 0;
+    if (boxCatalogScope) {
+      boxCatalogScope.textContent =
+        (state.cityName || '当前城市') + '全部门店 · 记录不代表实时库存' + (state.data && state.data.cached ? ' · 离线缓存' : '');
+    }
+    clear(boxCatalogList);
+    if (boxCatalogEmpty) boxCatalogEmpty.hidden = true;
+    if (boxCatalogStatus) boxCatalogStatus.classList.remove('is-error');
+    if (bc.loading) {
+      if (boxCatalogStatus) boxCatalogStatus.textContent = '正在读取盒号目录…';
+      return;
+    }
+    if (bc.error) {
+      if (boxCatalogStatus) {
+        boxCatalogStatus.textContent = bc.error;
+        boxCatalogStatus.classList.add('is-error');
+      }
+      return;
+    }
+    var entries = catalogDisplayBoxes();
+    var q = bc.query.trim();
+    var matched = catalogMatchedEntries(entries, q);
+    if (q && !bc.autoSelected) {
+      bc.autoSelected = true;
+      if (isExactBoxQuery(q, matched)) bc.selectedId = matched[0].id;
+    }
+    if (boxCatalogStatus) {
+      boxCatalogStatus.textContent = q
+        ? '匹配 ' + matched.length + ' / ' + entries.length + ' 个盒号'
+        : '共 ' + entries.length + ' 个盒号';
+    }
+    if (!matched.length) {
+      var boxLike = false;
+      if (q && window.ArkData && typeof window.ArkData.isBoxQuery === 'function') {
+        boxLike = window.ArkData.isBoxQuery(q);
+      } else if (q) {
+        boxLike = /\d/.test(q);
+      }
+      if (boxCatalogEmpty) {
+        boxCatalogEmpty.hidden = false;
+        if (boxCatalogEmptyTitle) {
+          boxCatalogEmptyTitle.textContent = !entries.length && !q
+            ? '盒号目录暂无可显示的盒号。'
+            : boxLike
+              ? '盒号目录暂无此号。'
+              : '盒号目录没有匹配“' + q + '”的盒号。';
+        }
+        if (boxCatalogEmptySub) {
+          boxCatalogEmptySub.textContent = q
+            ? boxLike
+              ? '当前已验证目录未收录“' + q + '”；可清空搜索查看全部盒号，或通过现有投稿表单补充目击线索（不会自动发布）。'
+              : '可以换个商品名、盒号或“通行证”等别名，或清空搜索查看全部盒号。'
+            : '当前目录未返回任何盒号，请稍后重新加载。';
+        }
+        if (boxCatalogClearEmpty) boxCatalogClearEmpty.hidden = !q;
+        if (boxCatalogContribute) {
+          boxCatalogContribute.hidden = !q;
+          boxCatalogContribute.href = contributeUrl('observation', '');
+        }
+      }
+      return;
+    }
+    var evidence = boxEvidenceMap();
+    var cityName = state.cityName || '当前城市';
+    var frag = document.createDocumentFragment();
+    matched.forEach(function (entry) {
+      var stores = evidence[entry.id] || [];
+      var li = el('li', 'box-catalog-entry');
+      var btn = el('button', 'box-catalog-item');
+      btn.type = 'button';
+      btn.setAttribute('data-box-id', entry.id);
+      var selected = bc.selectedId === entry.id;
+      btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      btn.setAttribute('aria-expanded', selected ? 'true' : 'false');
+      var top = el('div', 'box-catalog-top');
+      top.appendChild(el('span', 'box-catalog-no', '盒号 ' + entry.box_no));
+      top.appendChild(el('span', 'tag soft', BOX_STATUS_LABELS[entry.status] || '状态待确认'));
+      btn.appendChild(top);
+      btn.appendChild(el('p', 'box-catalog-name', entry.name || '商品名待确认'));
+      btn.appendChild(
+        el(
+          'p',
+          'box-catalog-meta' + (stores.length ? '' : ' no-evidence'),
+          stores.length
+            ? stores.length + ' 家有记录'
+            : selected
+              ? '已收录该盒号'
+              : '已收录该盒号，暂无' + cityName + '分店记录'
+        )
+      );
+      li.appendChild(btn);
+      if (selected) li.appendChild(buildBoxCatalogDetail(entry, stores, totalStores));
+      frag.appendChild(li);
+    });
+    boxCatalogList.appendChild(frag);
+  }
+
+  function loadBoxCatalog() {
+    var bc = state.boxCatalog;
+    bc.token += 1;
+    var token = bc.token;
+    bc.loading = true;
+    bc.error = '';
+    renderBoxCatalog();
+    if (!window.ArkData || typeof window.ArkData.catalog !== 'function') {
+      bc.loading = false;
+      bc.error = '当前数据层不支持盒号目录；仍可使用搜索框按盒号数字查找门店。';
+      renderBoxCatalog();
+      return;
+    }
+    Promise.resolve()
+      .then(function () {
+        return window.ArkData.catalog(state.data);
+      })
+      .then(
+        function (boxes) {
+          if (token !== bc.token || !bc.open) return;
+          bc.loading = false;
+          bc.boxes = Array.isArray(boxes) ? boxes : [];
+          bc.error = '';
+          renderBoxCatalog();
+        },
+        function () {
+          if (token !== bc.token || !bc.open) return;
+          bc.loading = false;
+          bc.boxes = null;
+          bc.error = '盒号目录暂时无法读取或与当前数据版本不一致，无法展示目录；仍可使用搜索框按盒号数字查找门店。';
+          renderBoxCatalog();
+        }
+      );
+  }
+
+  function openBoxCatalog(initialQuery) {
+    if (!state.data) return;
+    if (state.national.active) setNationalActive(false);
+    var bc = state.boxCatalog;
+    bc.prevScroll = panelScrollTop();
+    bc.prevListScroll = listEl && typeof listEl.scrollTop === 'number' ? listEl.scrollTop : 0;
+    bc.open = true;
+    bc.selectedId = '';
+    bc.autoSelected = false;
+    if (typeof initialQuery === 'string') {
+      bc.query = initialQuery.slice(0, 80);
+    } else if (state.query && isCatalogLikeQuery(state.query)) {
+      bc.query = state.query.slice(0, 80);
+    }
+    if (boxCatalogToggle) {
+      boxCatalogToggle.hidden = false;
+      boxCatalogToggle.setAttribute('aria-expanded', 'true');
+      boxCatalogToggle.classList.add('active');
+    }
+    loadBoxCatalog();
+  }
+
+  function isCatalogLikeQuery(query) {
+    var text = safeText(query);
+    if (!text) return false;
+    if (window.ArkData && typeof window.ArkData.isBoxQuery === 'function' && window.ArkData.isBoxQuery(text)) return true;
+    return /怪奇|通行证|通行认证|盲盒|亚克力/.test(text);
+  }
+
+  function panelScrollTop() {
+    var elNode = document.scrollingElement || document.documentElement;
+    return elNode ? elNode.scrollTop || 0 : 0;
+  }
+
+  function restorePanelScroll(top) {
+    try {
+      if (window.scrollTo) window.scrollTo(0, top);
+      if (panelScrollTop() !== top) {
+        var scrollers = [listEl, boxCatalogPanel];
+        scrollers.forEach(function (node) {
+          if (node && typeof node.scrollTop === 'number') node.scrollTop = top;
+        });
+      }
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function closeBoxCatalog(restoreFocus) {
+    var bc = state.boxCatalog;
+    if (!bc.open) return;
+    bc.open = false;
+    bc.token += 1;
+    bc.selectedId = '';
+    bc.autoSelected = false;
+    if (boxCatalogPanel) boxCatalogPanel.hidden = true;
+    setCatalogMode(false);
+    if (boxCatalogToggle) {
+      boxCatalogToggle.setAttribute('aria-expanded', 'false');
+      boxCatalogToggle.classList.remove('active');
+    }
+    updateCatalogBanner();
+    if (state.national.active && state.national.query) renderNationalResults();
+    else renderList();
+    restorePanelScroll(bc.prevScroll);
+    if (listEl && typeof listEl.scrollTop === 'number') listEl.scrollTop = bc.prevListScroll;
+    if (restoreFocus && boxCatalogToggle) {
+      try {
+        boxCatalogToggle.focus({ preventScroll: true });
+      } catch (err) {
+        boxCatalogToggle.focus();
+      }
+    }
+  }
+
+  function resetBoxCatalogForLoad() {
+    var bc = state.boxCatalog;
+    bc.open = false;
+    bc.token += 1;
+    bc.query = '';
+    bc.selectedId = '';
+    bc.autoSelected = false;
+    bc.boxes = null;
+    bc.loading = false;
+    bc.error = '';
+    if (boxCatalogPanel) boxCatalogPanel.hidden = true;
+    setCatalogMode(false);
+    if (boxCatalogToggle) {
+      boxCatalogToggle.setAttribute('aria-expanded', 'false');
+      boxCatalogToggle.classList.remove('active');
+      boxCatalogToggle.hidden = true;
+    }
+    if (boxCatalogQ) boxCatalogQ.value = '';
+    if (boxCatalogClear) boxCatalogClear.hidden = true;
+  }
+
+  function clearBoxCatalogQuery() {
+    var bc = state.boxCatalog;
+    bc.query = '';
+    bc.selectedId = '';
+    bc.autoSelected = false;
+    if (boxCatalogQ) boxCatalogQ.value = '';
+    if (boxCatalogClear) boxCatalogClear.hidden = true;
+    renderBoxCatalog();
+  }
+
   function buildGuide() {
     var malls = [];
     var byMall = {};
@@ -921,12 +1318,20 @@
       listEl.appendChild(frag);
     }
     var total = state.data ? state.data.stores.length : 0;
+    resultCount.hidden = false;
     resultCount.textContent = hasActiveFilters()
-      ? '显示 ' + state.filtered.length + ' / 共 ' + total + ' 家门店'
+      ? state.filtered.length + ' / ' + total + ' 家'
       : '共 ' + total + ' 家门店';
+    resultCount.setAttribute(
+      'aria-label',
+      hasActiveFilters()
+        ? '显示 ' + state.filtered.length + ' / 共 ' + total + ' 家门店'
+        : '共 ' + total + ' 家门店'
+    );
     var resetVisible = hasActiveFilters();
     resetFilters.hidden = !resetVisible;
     if (guideToggle) guideToggle.hidden = !(state.data && state.filtered.length > 0);
+    if (boxCatalogToggle) boxCatalogToggle.hidden = !state.data;
     updateEmptyState(total);
     var showEmpty = state.filtered.length === 0 && !(state.national.active && state.national.query);
     stateEmpty.hidden = !showEmpty;
@@ -945,6 +1350,24 @@
       stateEmptyTitle.textContent = '没有符合条件的门店。';
       stateEmptySub.textContent = '可以换个关键词，或重置筛选查看' + cityName + '全部门店。';
       resetEmpty.hidden = false;
+    }
+    var catalogHint = '';
+    var q = safeText(state.query);
+    if (!emptyCity && q && state.data) {
+      if (window.ArkData && typeof window.ArkData.isBoxQuery === 'function' && window.ArkData.isBoxQuery(q)) {
+        catalogHint = '该盒号可能已收录在盒号目录，但' + cityName + '暂无分店记录；可进入盒号目录查看或切换城市。';
+      } else if (isCatalogLikeQuery(q)) {
+        catalogHint = '可在盒号目录中按商品名或盒号查找对应盒号。';
+      }
+    }
+    if (catalogHint) {
+      stateEmptyTitle.textContent = '没有符合条件的门店。';
+      stateEmptySub.textContent = catalogHint;
+    }
+    if (emptyBoxCatalog) {
+      emptyBoxCatalog.hidden = !catalogHint;
+      emptyBoxCatalog.textContent = '查看盒号目录';
+      emptyBoxCatalog.setAttribute('data-catalog-query', catalogHint ? q : '');
     }
     if (emptyContribute) {
       emptyContribute.href = contributeUrl('new-store', '');
@@ -981,6 +1404,11 @@
         return true;
       })
     );
+    if (state.boxCatalog.open) {
+      if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
+      writeUrlState();
+      return;
+    }
     if (state.national.active && state.national.query) {
       renderNationalResults();
     } else {
@@ -1089,11 +1517,14 @@
     if (!panel || !list || !status) return;
     var active = ns.active && Boolean(ns.query);
     panel.hidden = !active;
+    if (boxCatalogPanel) boxCatalogPanel.hidden = !state.boxCatalog.open;
+    if (state.boxCatalog.open) return;
     listEl.hidden = active || state.filtered.length === 0;
     stateEmpty.hidden = active || state.filtered.length !== 0;
     resultCount.hidden = active;
     resetFilters.hidden = active || !hasActiveFilters();
     if (guideToggle) guideToggle.hidden = active || !(state.data && state.filtered.length > 0);
+    if (boxCatalogToggle) boxCatalogToggle.hidden = !state.data;
     if (!active) return;
     clear(list);
     status.textContent = '';
@@ -1686,11 +2117,15 @@
     }
     var card = null;
     if (closedId) {
-      var cards = listEl.querySelectorAll('.store-card');
-      for (var i = 0; i < cards.length; i++) {
-        if (cards[i].getAttribute('data-id') === closedId) {
-          card = cards[i];
-          break;
+      var roots = [listEl];
+      if (boxCatalogList) roots.push(boxCatalogList);
+      for (var r = 0; r < roots.length && !card; r++) {
+        var cards = roots[r].querySelectorAll('.store-card');
+        for (var i = 0; i < cards.length; i++) {
+          if (cards[i].getAttribute('data-id') === closedId) {
+            card = cards[i];
+            break;
+          }
         }
       }
     }
@@ -1806,18 +2241,22 @@
   }
 
   function updateActiveCard() {
-    var wraps = listEl.querySelectorAll('.store-card-wrap');
-    for (var w = 0; w < wraps.length; w++) {
-      var inner = wraps[w].querySelector('.store-card');
-      wraps[w].classList.toggle('active', Boolean(inner && inner.getAttribute('data-id') === state.activeId));
-    }
-    var cards = listEl.querySelectorAll('.store-card');
-    for (var i = 0; i < cards.length; i++) {
-      var active = cards[i].getAttribute('data-id') === state.activeId;
-      cards[i].classList.toggle('active', active);
-      if (active) cards[i].setAttribute('aria-current', 'true');
-      else cards[i].removeAttribute('aria-current');
-    }
+    var roots = [listEl];
+    if (boxCatalogList) roots.push(boxCatalogList);
+    roots.forEach(function (root) {
+      var wraps = root.querySelectorAll('.store-card-wrap');
+      for (var w = 0; w < wraps.length; w++) {
+        var inner = wraps[w].querySelector('.store-card');
+        wraps[w].classList.toggle('active', Boolean(inner && inner.getAttribute('data-id') === state.activeId));
+      }
+      var cards = root.querySelectorAll('.store-card');
+      for (var i = 0; i < cards.length; i++) {
+        var active = cards[i].getAttribute('data-id') === state.activeId;
+        cards[i].classList.toggle('active', active);
+        if (active) cards[i].setAttribute('aria-current', 'true');
+        else cards[i].removeAttribute('aria-current');
+      }
+    });
   }
 
   function syncDetailFromHash(options) {
@@ -1895,21 +2334,25 @@
 
   function syncTripMarkers() {
     if (!state.trips) return;
-    var nodes = listEl.querySelectorAll('.card-action[data-act]');
-    for (var i = 0; i < nodes.length; i++) {
-      var btn = nodes[i];
-      var id = btn.getAttribute('data-id');
-      var act = btn.getAttribute('data-act');
-      var on = act === 'fav' ? state.trips.hasFavorite(id) : state.trips.hasStop(id);
-      btn.classList.toggle('is-on', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      var label = btn.querySelector('span');
-      if (label) {
-        if (act === 'fav') label.textContent = on ? '已收藏' : '收藏';
-        else label.textContent = on ? '已加入路线' : '加入路线';
+    var roots = [listEl];
+    if (boxCatalogList) roots.push(boxCatalogList);
+    roots.forEach(function (root) {
+      var nodes = root.querySelectorAll('.card-action[data-act]');
+      for (var i = 0; i < nodes.length; i++) {
+        var btn = nodes[i];
+        var id = btn.getAttribute('data-id');
+        var act = btn.getAttribute('data-act');
+        var on = act === 'fav' ? state.trips.hasFavorite(id) : state.trips.hasStop(id);
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var label = btn.querySelector('span');
+        if (label) {
+          if (act === 'fav') label.textContent = on ? '已收藏' : '收藏';
+          else label.textContent = on ? '已加入路线' : '加入路线';
+        }
+        btn.setAttribute('aria-label', (on ? (act === 'fav' ? '取消收藏 ' : '从路线移出 ') : act === 'fav' ? '收藏 ' : '加入路线 ') + (safeText(storeById(id) && storeById(id).name) || '门店'));
       }
-      btn.setAttribute('aria-label', (on ? (act === 'fav' ? '取消收藏 ' : '从路线移出 ') : act === 'fav' ? '收藏 ' : '加入路线 ') + (safeText(storeById(id) && storeById(id).name) || '门店'));
-    }
+    });
     updateDetailTripButtons();
   }
 
@@ -1921,6 +2364,7 @@
       stateEmpty.hidden = true;
       listEl.hidden = true;
       if (nationalPanelEl) nationalPanelEl.hidden = true;
+      if (boxCatalogToggle) boxCatalogToggle.hidden = true;
     }
   }
 
@@ -1932,6 +2376,7 @@
     resultCount.textContent = '门店资料暂不可用';
     resultCount.hidden = false;
     resetFilters.hidden = true;
+    if (boxCatalogToggle) boxCatalogToggle.hidden = true;
     var msg = stateError.querySelector('p');
     if (msg) {
       msg.textContent = (cityName || state.cityName || '当前城市') + '门店资料暂时读取失败，请检查网络后重试。';
@@ -2054,6 +2499,7 @@
       cityId: data.cityId || requestedCity,
       cityName: data.cityName || '',
       cityMeta: data.cityMeta || null,
+      channel: typeof data.channel === 'string' ? data.channel : '',
     };
     state.cityId = data.cityId || requestedCity;
     state.cityName = data.cityName || state.cityId;
@@ -2098,6 +2544,7 @@
     var targetCity = CITY_ID_RE.test(cityId || '') ? cityId : state.cityId || 'shanghai';
     state.loadToken += 1;
     var token = state.loadToken;
+    resetBoxCatalogForLoad();
     setLoading(true);
     resultCount.hidden = false;
     resultCount.textContent = '正在读取门店资料…';
@@ -2235,6 +2682,10 @@
   qInput.addEventListener('input', function () {
     state.query = qInput.value.slice(0, 80);
     clearBtn.hidden = !state.query;
+    if (state.boxCatalog.open) {
+      closeBoxCatalog(false);
+      return;
+    }
     if (state.national.active) {
       if (state.query.trim()) runNationalSearch();
       else {
@@ -2251,6 +2702,7 @@
     state.query = '';
     qInput.value = '';
     clearBtn.hidden = true;
+    if (state.boxCatalog.open) closeBoxCatalog(false);
     if (state.national.active) {
       state.national.query = '';
       state.national.token += 1;
@@ -2269,6 +2721,7 @@
 
   if (nationalToggle) {
     nationalToggle.addEventListener('click', function () {
+      if (state.boxCatalog.open) closeBoxCatalog(false);
       setNationalActive(!state.national.active);
     });
   }
@@ -2282,6 +2735,7 @@
 
   if (guideToggle) {
     guideToggle.addEventListener('click', function () {
+      if (state.boxCatalog.open) return;
       state.guide = !state.guide;
       guideToggle.setAttribute('aria-pressed', state.guide ? 'true' : 'false');
       guideToggle.classList.toggle('active', state.guide);
@@ -2366,6 +2820,88 @@
     });
   }
 
+  if (boxCatalogToggle) {
+    boxCatalogToggle.addEventListener('click', function () {
+      if (state.boxCatalog.open) closeBoxCatalog(true);
+      else openBoxCatalog();
+    });
+  }
+  if (boxCatalogBack) {
+    boxCatalogBack.addEventListener('click', function () {
+      closeBoxCatalog(true);
+    });
+  }
+  if (boxCatalogQ) {
+    boxCatalogQ.addEventListener('input', function () {
+      state.boxCatalog.query = boxCatalogQ.value.slice(0, 80);
+      state.boxCatalog.selectedId = '';
+      state.boxCatalog.autoSelected = false;
+      if (boxCatalogClear) boxCatalogClear.hidden = !state.boxCatalog.query;
+      renderBoxCatalog();
+    });
+  }
+  if (boxCatalogClear) {
+    boxCatalogClear.addEventListener('click', function () {
+      clearBoxCatalogQuery();
+      if (boxCatalogQ) boxCatalogQ.focus();
+    });
+  }
+  if (boxCatalogClearEmpty) {
+    boxCatalogClearEmpty.addEventListener('click', function () {
+      clearBoxCatalogQuery();
+      if (boxCatalogQ) boxCatalogQ.focus();
+    });
+  }
+  if (boxCatalogList) {
+    boxCatalogList.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var action = target.closest('.card-action[data-act]');
+      if (action) {
+        event.preventDefault();
+        event.stopPropagation();
+        var actionId = action.getAttribute('data-id');
+        var act = action.getAttribute('data-act');
+        if (!state.trips || !ID_RE.test(actionId)) return;
+        if (act === 'fav') state.trips.toggleFavorite(actionId);
+        else if (act === 'stop') state.trips.toggleStop(actionId);
+        return;
+      }
+      var switchBtn = target.closest('.box-catalog-switch-city');
+      if (switchBtn) {
+        if (fCity) {
+          try {
+            fCity.focus({ preventScroll: true });
+          } catch (err) {
+            fCity.focus();
+          }
+        }
+        toast('可在上方切换城市查看其他范围');
+        return;
+      }
+      var item = target.closest('.box-catalog-item');
+      if (!item) return;
+      var id = item.getAttribute('data-box-id');
+      if (!ID_RE.test(id || '')) return;
+      state.boxCatalog.autoSelected = false;
+      state.boxCatalog.selectedId = state.boxCatalog.selectedId === id ? '' : id;
+      renderBoxCatalog();
+      var again = boxCatalogList.querySelector('.box-catalog-item[data-box-id="' + id + '"]');
+      if (again) {
+        try {
+          again.focus({ preventScroll: true });
+        } catch (err) {
+          again.focus();
+        }
+      }
+    });
+  }
+  if (emptyBoxCatalog) {
+    emptyBoxCatalog.addEventListener('click', function () {
+      var hintQuery = emptyBoxCatalog.getAttribute('data-catalog-query') || '';
+      openBoxCatalog(hintQuery);
+    });
+  }
   resetFilters.addEventListener('click', resetAll);
   resetEmpty.addEventListener('click', function () {
     resetAll();
@@ -2436,6 +2972,11 @@
     if (!detail.hidden) {
       event.preventDefault();
       closeDetail();
+      return;
+    }
+    if (state.boxCatalog.open) {
+      event.preventDefault();
+      closeBoxCatalog(true);
     }
   });
 

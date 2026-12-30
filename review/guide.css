@@ -647,7 +647,8 @@ ul {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-2);
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
   padding: var(--sp-2) var(--sp-4);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
@@ -657,6 +658,8 @@ ul {
   font-size: 12px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .text-btn {
@@ -1604,6 +1607,15 @@ ul {
     padding: var(--sp-2) var(--sp-3) var(--sp-5);
   }
 
+  .box-catalog-panel {
+    overflow-y: visible;
+    padding: var(--sp-2) var(--sp-3) var(--sp-5);
+  }
+
+  .app.catalog-open .controls {
+    padding-bottom: var(--sp-2);
+  }
+
   .g-shell[data-view="list"] {
     height: auto;
     min-height: calc(100vh - var(--header-h));
@@ -1690,8 +1702,10 @@ ul {
 .list-head-actions {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  flex-wrap: nowrap;
+  gap: var(--sp-1) var(--sp-2);
   flex: 0 0 auto;
+  min-width: 0;
 }
 
 .text-btn.active,
@@ -1926,6 +1940,196 @@ ul {
   background: var(--teal-soft);
   border-color: var(--teal);
   color: var(--teal-dark);
+}
+
+/* ---------- Box catalog ---------- */
+.app.catalog-open .search-row,
+.app.catalog-open .filters,
+.app.catalog-open .more-filters {
+  display: none !important;
+}
+
+.app.catalog-open .list-head {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.app.catalog-open .controls {
+  gap: 0;
+  padding-bottom: var(--sp-2);
+  border-bottom: 0;
+}
+
+.box-catalog-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--sp-2) var(--sp-3) var(--sp-5);
+  gap: var(--sp-2);
+}
+
+.box-catalog-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.box-catalog-back {
+  align-self: flex-start;
+  padding: 2px 0;
+}
+
+.box-catalog-scope {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.box-catalog-search {
+  display: flex;
+  min-width: 0;
+}
+
+.box-catalog-status {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.box-catalog-status.is-error {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid #ebc7bd;
+  border-radius: var(--radius);
+  background: #fdf4f0;
+  color: var(--danger);
+}
+
+.box-catalog-empty {
+  margin: var(--sp-1) 0;
+}
+
+.box-catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.box-catalog-entry {
+  min-width: 0;
+}
+
+.box-catalog-item {
+  display: block;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.box-catalog-item:hover {
+  border-color: var(--teal);
+  background: #f4faf9;
+}
+
+.box-catalog-item[aria-expanded="true"] {
+  border-color: var(--teal);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: #f4faf9;
+}
+
+.box-catalog-item:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.box-catalog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.box-catalog-no {
+  font-family: var(--font-num);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--teal-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.box-catalog-name {
+  margin-top: var(--sp-1);
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.box-catalog-meta {
+  margin-top: var(--sp-1);
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.box-catalog-meta.no-evidence {
+  color: var(--muted);
+}
+
+.box-catalog-detail {
+  padding: var(--sp-3);
+  border: 1px solid var(--teal);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.box-catalog-detail .note {
+  margin: 0 0 var(--sp-2);
+}
+
+.box-catalog-store-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.box-catalog-no-record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.box-catalog-no-record-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.box-catalog-no-record .note {
+  margin: 0;
+}
+
+.box-catalog-actions {
+  justify-content: flex-start;
 }
 
 /* ---------- Responsive tweaks ---------- */
