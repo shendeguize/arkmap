@@ -1,0 +1,41 @@
+{
+  "id": "store-bj-004",
+  "name": "三丽鸥 北京汉光百货店",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "汉光百货",
+  "floor": "5F",
+  "address": "北京市西城区西单北大街176号五层",
+  "latitude": 39.9093668,
+  "longitude": 116.3753905,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "accessed_at": "2026-12-30",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "note": "官方现行“线下门店”目录中的分店条目；核对日期 2026-12-30。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 207558089 汉光百货",
+      "url": "https://www.openstreetmap.org/way/207558089",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 207558089（汉光百货）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据三丽鸥官网线下门店目录整理（2026-12-30 核对），未实地到店。楼层以官方目录地址为准。位置为商场建筑级参考，到店前请确认营业情况。位置参考 OpenStreetMap way 207558089（汉光百货），© OpenStreetMap contributors（ODbL）。"
+}

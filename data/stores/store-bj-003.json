@@ -1,0 +1,56 @@
+{
+  "id": "store-bj-003",
+  "name": "animate北京",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "王府井喜悦",
+  "floor": "B2F",
+  "address": "北京市东城区王府井大街301号 王府井喜悦 B2F",
+  "latitude": 39.909896,
+  "longitude": 116.41066,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate 店铺索引（中文简体）",
+      "url": "https://www.animate.co.jp/zh-sc/shop/",
+      "accessed_at": "2026-12-30",
+      "author": "株式会社animate",
+      "note": "官方店铺索引；核对日期 2026-12-30。"
+    },
+    {
+      "type": "official_site",
+      "title": "北京的店铺信息",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:267/",
+      "accessed_at": "2026-12-30",
+      "author": "株式会社animate",
+      "note": "官方分店列表列出 animate北京 的地址与营业时间；核对日期 2026-12-30。"
+    },
+    {
+      "type": "official_site",
+      "title": "animate北京 - 北京的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/beijing/",
+      "accessed_at": "2026-12-30",
+      "author": "株式会社animate",
+      "note": "官方门店页：名称、地址“王府井大街301号 王府井喜悦 B2F”、营业时间 10:00-22:00；核对日期 2026-12-30。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 233692527 王府井喜悦购物中心",
+      "url": "https://www.openstreetmap.org/way/233692527",
+      "accessed_at": "2026-12-30",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 233692527（王府井喜悦购物中心）中心点；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/"
+    }
+  ],
+  "notes": "据 animate 官方中文门店页整理（2026-12-30 核对），未实地到店。门店位于王府井大街301号王府井喜悦 B2F。位置为商场建筑级参考，到店前请确认营业情况。位置参考 OpenStreetMap way 233692527（王府井喜悦购物中心），© OpenStreetMap contributors（ODbL）。"
+}

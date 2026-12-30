@@ -1,0 +1,49 @@
+{
+  "id": "store-bj-002",
+  "name": "三月兽北京中关村大融城店",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "中关村大融城（东区）",
+  "floor": "LG2",
+  "address": "北京市海淀区中关村大街15-11号大融城东区三月兽X-LG2-04号铺",
+  "latitude": 39.980283,
+  "longitude": 116.314918,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "accessed_at": "2026-12-30",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "note": "官网“线下门店”页列出该店名称、地址与导航链接；核对日期 2026-12-30。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（官网“点击导航”链接）",
+      "url": "https://j.map.baidu.com/5a/V7dM",
+      "accessed_at": "2026-12-30",
+      "author": "百度地图",
+      "note": "官网导航短链对应的 POI 名称“三月兽”、地址“中关村ARTPARK大融城(东区)lg2-04三月兽”；BD09MC 坐标换算为 GCJ-02；核对日期 2026-12-30。"
+    },
+    {
+      "type": "official_account",
+      "title": "本周新翻丨三月兽北京新店开业！（12.13-12.19）",
+      "url": "https://mp.weixin.qq.com/s/N9q7bnpYnI--z9pX-yRv0A",
+      "accessed_at": "2026-12-30",
+      "author": "翻翻动漫（公众号）",
+      "published_at": "2025-12-20",
+      "note": "官方开业公告提及“北京中关村大融城店”；正文同段误写“北京西城区”。"
+    }
+  ],
+  "notes": "据翻翻动漫官网线下门店索引与官方导航点整理（2026-12-30 核对），未实地到店。地址为海淀区中关村大街15-11号大融城东区 X-LG2-04；官方开业公告正文误写“西城区”，以官网地址为准。位置为导航点换算参考。"
+}
