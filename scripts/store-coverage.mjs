@@ -11,7 +11,9 @@
  *   { cities:[{id,name,target,visible,eligible,pending,stale,duplicates,arknights}], totalEligible, totalTarget }
  * The full per-store risk detail is written only when --details is passed.
  */
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   analyzeCoverage,
   buildDetailsPayload,
@@ -105,7 +107,16 @@ export function runCoverage(argv = process.argv.slice(2)) {
   return { report, publicMetrics };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+const normalizeLocalPath = (file) => {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+};
+const isMain =
+  Boolean(process.argv[1]) &&
+  normalizeLocalPath(process.argv[1]) === normalizeLocalPath(fileURLToPath(import.meta.url));
 if (isMain) {
   try {
     runCoverage();

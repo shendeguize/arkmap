@@ -1,0 +1,56 @@
+{
+  "id": "store-hz-006",
+  "name": "杭州高达基地·湖滨银泰in77店",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "湖滨银泰in77 B区",
+  "floor": "1F、2F（L1023、L2023）",
+  "address": "杭州市上城区延安路258号 湖滨银泰in77 B区1F L1023、L2023",
+  "latitude": 30.2547956,
+  "longitude": 120.1634483,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-31",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Hangzhou Room L1023, 1st Floor, Area B Room L2023, 2nd Floor, Area B No. 258 Yan'an Road, Shangcheng District, Hangzhou City”；页面无发布日期，2026-12-31 核对 HTTP 200；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "现行中文店铺列表原文：“杭州湖滨银泰in77店 2025年9月开业”，条目链接 ./hang_zhou；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "杭州高达基地·湖滨银泰in77店",
+      "url": "https://bandaihobbysite.cn/gbase/hang_zhou",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页原文：“杭州高达基地·湖滨银泰in77店 杭州市上城区延安路258号 B区1F L1023、L2023 周日-周四 10:00-22:00，周五-周六夏令时 10:00-22:30；冬令时 10:00-22:00”“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；2026-12-31 核对 HTTP 200；仅证明官方现行列示与公开在售说明，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 513389578 湖滨银泰in77 B区",
+      "url": "https://www.openstreetmap.org/way/513389578",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 513389578（name=湖滨银泰in77 B区，landuse=retail）中心点 WGS-84 30.2571325,120.1587659，按标准公式换算 GCJ-02 30.2547956,120.1634483；精度 mall（该元素为零售用地范围而非建筑轮廓，保守按 mall 级区域参考）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright 相邻 C2区（way 260711006，shop=mall，不同分区）中心换算 GCJ 30.2522168,120.1647460，距本点约 200m，本记录按官方地址“B区”取 B区用地中心。"
+    }
+  ],
+  "notes": "据万代拼装模型官网 THE GUNDAM BASE 现行分店目录（INLAND CHINA）、Inland China 中文店铺列表与门店页整理（2026-12-31 核对），未实地到店。官方地址原文“杭州市上城区延安路258号 B区1F L1023、L2023”，楼层按铺位号记 1F、2F（L1023、L2023）。官方门店页写明“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”，为官方公开在售说明，不代表当前库存。同商圈（湖滨银泰in77）另有三丽鸥 杭州IN77店（官方目录，C1区B1层，不同分区）、三月兽杭州IN77店（翻翻动漫官网，C2区B1层，不同分区），为不同品牌、不同分区门店；本记录与三丽鸥 IN77 官方点（OSM C1区建筑）相距约 190m。官方目录与门店页未提明日方舟，arknights_level 保持 unknown。位置为湖滨银泰in77 B区用地级参考（OSM way 513389578，WGS-84→GCJ-02），非铺位级；到店前请以现场与官方信息为准。位置参考 OpenStreetMap way 513389578，© OpenStreetMap contributors（ODbL）。"
+}

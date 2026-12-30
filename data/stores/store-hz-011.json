@@ -1,0 +1,48 @@
+{
+  "id": "store-hz-011",
+  "name": "animate 杭州店",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "杭州工联CC次元站",
+  "floor": "B1层",
+  "address": "浙江省杭州市上城区学士路31号 杭州工联CC次元站 B1层",
+  "latitude": 30.2541059,
+  "longitude": 120.1646517,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate 杭州店 - 杭州的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/hangzhou/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页 h1“animate 杭州店”；地址“浙江省杭州市上城区学士路31号 杭州工联CC次元站 B1层”；营业时间 10:00～22:00；介绍位于工联CC次元站地下1层并设 Gratte 与 animate Cafe；页面无闭店/休业/搬迁公告；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "杭州的店铺信息（animate 店铺索引）",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:306/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方地区分店列表：animate 杭州店，地址“浙江省杭州市上城区学士路31号 杭州工联CC次元站 B1层”，营业时间 10:00～22:00，官方 Google Maps 链接 maps.app.goo.gl/ccFvBo1wH7NBC8AY7；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "官方 Google Maps 链接解析坐标（animate 杭州店）",
+      "url": "https://maps.app.goo.gl/ccFvBo1wH7NBC8AY7",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：animate 官方地区列表页所附 Google Maps 链接（解析为无 POI 名称的坐标点 30.2541059,120.1646517，按 Google Maps 中国区 GCJ-02 原值记录；与 OSM way 29993237 工联CC（WGS 30.2570658,120.1599794→GCJ 30.2547267,120.1646582）相距约 69.0m，若按 WGS-84 原值取则会偏离约 556m，故不视为 WGS-84）；精度 mall。"
+    }
+  ],
+  "notes": "据株式会社animate 官方简体中文门店目录与门店页整理（2026-12-31 核对），未实地到店。官方页无更新时间，常设性仅依据官网仍列示且无闭店公告；非实地核实。坐标为官方地区列表页 Google Maps 链接解析所得 GCJ-02 值，与 OSM 工联CC 建筑点（WGS-84→GCJ-02）相距约 69m，未取得铺位级坐标，精度按 mall；与同建筑宝可梦官方卡牌道馆-杭州 西湖（角金鱼）及万代卡牌官方游戏中心·杭州店共用/相邻坐标（不同品牌、不同楼层）。官方页面未提及明日方舟商品，arknights_level 保持 unknown。到店前请以现场与官方信息为准。坐标来源含 Google Maps 链接与 OpenStreetMap（© OpenStreetMap contributors，ODbL）。"
+}

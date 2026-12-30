@@ -1,0 +1,48 @@
+{
+  "id": "store-gz-013",
+  "name": "THE GUNDAM BASE 高达基地（广州正佳广场店）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "正佳广场",
+  "floor": "5F（501铺 5052、5053、5054号商铺）",
+  "address": "广东省广州市天河区天河路228号501铺5052，5053，5054号商铺",
+  "latitude": 23.1321549,
+  "longitude": 113.327013,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "广州高达基地 | Bandai Hobby Site Inland China",
+      "url": "https://bandaihobbysite.cn/gbase/guang_zhou",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“广州高达基地·正佳广场店 广东省广州市天河区天河路228号501铺5052，5053，5054号商铺 周一至周日10:00-22:00”；页面说明“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”，属常设官方综合零售设施；2026-12-31 HTTP 200，页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "バンダイ ホビーサイト（BANDAI SPIRITS）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行 STORE LIST 的 INLAND CHINA 段原文：“THE GUNDAMBASE Guangzhou 501 Shop, 5052, 5053, 5054 Shops, 5th Floor, 228 Tianhe Road, Tianhe District, Guangzhou, Guangdong Province”；与中文门店页地址一致；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 240402425 正佳广场",
+      "url": "https://www.openstreetmap.org/way/240402425",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 240402425（正佳广场 / Grandview Mall，shop=mall，building=retail）中心点 WGS-84 23.1347508,113.3215958，按标准公式由 WGS-84 换算为国内地图坐标 23.1321549,113.327013，精度为商场级；与同商场宝可梦官方卡牌道馆共用商场锚点。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点现行门店页（bandaihobbysite.cn/gbase/guang_zhou）与 THE GUNDAM BASE WORLD STORE LIST（INLAND CHINA）整理（2026-12-31 核对），未实地到店。官方门店页写明可购买高达基地限定款高达模型；同商场 2F 另有宝可梦官方卡牌道馆，为不同门店。位置为正佳广场建筑级参考坐标（OpenStreetMap way 240402425，由 WGS-84 换算，精度 mall），非铺位坐标。官方页面未提明日方舟，相关度保持未知，不推断具体商品。到店请以现场与官方信息为准。 坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

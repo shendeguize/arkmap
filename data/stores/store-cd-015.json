@@ -1,0 +1,40 @@
+{
+  "id": "store-cd-015",
+  "name": "阅文好物（成都天府红店）",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "天府红购物中心",
+  "floor": "5楼",
+  "address": "四川省成都市锦江区天府红购物中心5楼",
+  "latitude": 30.6559115,
+  "longitude": 104.0668801,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-31",
+      "note": "阅文集团官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“成都市 天府红购物中心5楼”；页面无发布日期，2026-12-31 HTTP 200 核对在线，仅证明官网现行列示，未实地到店。官网未列街道门牌与铺位号。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 652577581 天府红",
+      "url": "https://www.openstreetmap.org/way/652577581",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 652577581（天府红 / alt_name=天府红购物中心，shop=mall，addr:district=锦江区）中心点 WGS-84 30.6583348,104.0643753，按标准公式由 WGS-84 换算为国内地图坐标 30.6559115,104.0668801，精度为商场级；与同商场 animate成都共用商场锚点。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行目录整理（2026-12-31 核对），未实地到店。官网原文“成都市 天府红购物中心5楼”，未列街道门牌与铺位号；门牌“锦江区东御街18号”参考同商场 animate成都官方门店页地址，楼层以官网原文为准。同商场 B1 另有 animate成都，为不同品牌门店。位置为天府红购物中心建筑级参考坐标（OpenStreetMap way 652577581，由 WGS-84 换算，精度 mall），非铺位级；明日方舟商品在售未知。位置参考 OpenStreetMap way 652577581，© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   NEAR_DUPLICATE_KM,
   STALE_STORE_DAYS,
@@ -648,4 +648,48 @@ test('来源规范化：去除参数/片段，拒绝凭据和非法协议', () =
   assert.equal(canonicalSourceUrl('https://user:pw@example.com/a'), null);
   assert.equal(canonicalSourceUrl('ftp://example.com/a'), null);
   assert.equal(canonicalSourceUrl('not a url'), null);
+});
+
+test('CLI 入口判定：含中文/空格的脚本路径与普通路径都能生成 coverage.json，import 不执行 main', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'store-coverage-path-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const base = path.join(tmp, 'arkmap copy 中文 目录');
+  const scriptDir = path.join(base, 'scripts');
+  const libDir = path.join(scriptDir, 'lib');
+  fs.mkdirSync(libDir, { recursive: true });
+  fs.copyFileSync(CLI, path.join(scriptDir, 'store-coverage.mjs'));
+  fs.copyFileSync(path.join(ROOT, 'scripts/lib/store-coverage.mjs'), path.join(libDir, 'store-coverage.mjs'));
+
+  for (const [label, dir] of [
+    ['普通路径', base],
+    ['中文与空格路径', path.join(tmp, '中文 目录', '门店 覆盖')],
+  ]) {
+    const root = path.join(dir, 'repo');
+    const scripts = path.join(root, 'scripts');
+    fs.mkdirSync(path.join(scripts, 'lib'), { recursive: true });
+    fs.copyFileSync(path.join(scriptDir, 'store-coverage.mjs'), path.join(scripts, 'store-coverage.mjs'));
+    fs.copyFileSync(path.join(libDir, 'store-coverage.mjs'), path.join(scripts, 'lib/store-coverage.mjs'));
+    fs.mkdirSync(path.join(root, 'data/stores'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(root, 'data/cities.json'));
+    const out = path.join(root, 'out coverage.json');
+    const text = execFileSync(process.execPath, [path.join(scripts, 'store-coverage.mjs'), '--out', out, '--now', '2026-12-30'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.match(text, /已写入公开汇总/, label);
+    const coverage = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.equal(coverage.cities.length, 20, label);
+    assert.deepEqual(Object.keys(coverage), ['cities', 'totalEligible', 'totalTarget'], label);
+    assert.equal(coverage.totalTarget, 540, label);
+    assert.equal(fs.existsSync(path.join(root, 'data/coverage.json')), false, label);
+
+    // import 该模块不应触发 main（否则无 --out 会报错退出）。
+    const modUrl = pathToFileURL(path.join(scripts, 'store-coverage.mjs')).href;
+    const imported = execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e', `const m = await import(${JSON.stringify(modUrl)}); if (typeof m.runCoverage !== 'function') process.exit(2);`],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    assert.equal(imported, '', label);
+  }
 });

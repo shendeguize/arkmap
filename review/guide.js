@@ -1424,6 +1424,7 @@
         return true;
       })
     );
+    syncMoreControls();
     if (state.boxCatalog.open) {
       if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
       writeUrlState();
@@ -2705,6 +2706,7 @@
     state.verifiedOnly = false;
     state.sort = '';
     state.guide = false;
+    syncMoreControls();
     if (guideToggle) {
       guideToggle.setAttribute('aria-pressed', 'false');
       guideToggle.classList.remove('active');

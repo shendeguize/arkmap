@@ -1,0 +1,48 @@
+{
+  "id": "store-cd-014",
+  "name": "animate成都",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "天府红购物中心",
+  "floor": "B1（B1005）",
+  "address": "成都市锦江区东御街18号1栋-1层1号 B1005",
+  "latitude": 30.6559115,
+  "longitude": 104.0668801,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate成都 - 成都的动画商店与专门店 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/chengdu/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：h1“animate成都”；地址“成都市锦江区东御街18号1栋-1层1号 B1005”；营业时间“10:00～22:00”；介绍位于“天府红购物中心”地下1层，汇集动漫及游戏周边商品；页面无闭店/休业/搬迁标注，无发布日期，2026-12-31 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "成都的店铺信息 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:272/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方成都地区分店列表现行“有 1 条店铺信息”：animate成都，地址成都市锦江区东御街18号1栋-1层1号 B1005，营业时间10:00～22:00；2026-12-31 HTTP 200，页面无发布日期。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 652577581 天府红",
+      "url": "https://www.openstreetmap.org/way/652577581",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 652577581（天府红 / alt_name=天府红购物中心，shop=mall，addr:district=锦江区）中心点 WGS-84 30.6583348,104.0643753，按标准公式由 WGS-84 换算为国内地图坐标 30.6559115,104.0668801，精度为商场级；与同商场阅文好物共用商场锚点。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据株式会社animate 官方中文站门店页与成都地区分店列表整理（2026-12-31 核对），未实地到店。官方地址为“成都市锦江区东御街18号1栋-1层1号 B1005”，商场名“天府红购物中心”与地下1层来自官方详情页介绍文字。同商场 5楼另有阅文好物，为不同品牌门店。位置为天府红购物中心建筑级参考坐标（OpenStreetMap way 652577581，由 WGS-84 换算，精度 mall），非铺位级。官方页面未提明日方舟，相关度保持未知。 坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -228,3 +228,68 @@ test('快照时间稳定性：浅克隆、非数据提交、跨时区、同步�
     assert.match(garbageCheck.stderr, /snapshot stale:/);
   });
 });
+
+test('真实正常提交后 --out 到任意新路径复用默认快照同源时间', async (t) => {
+  const { base, repo } = makeFixture(t);
+  // 真实正常提交：不设置 GIT_AUTHOR_DATE / GIT_COMMITTER_DATE / --date。
+  const stage = (message, files) => {
+    for (const rel of files) git(repo, ['add', '--', rel]);
+    git(repo, ['commit', '-q', '-m', message]);
+    return git(repo, ['rev-parse', 'HEAD']);
+  };
+  const commitTimeIso = (rev) => git(repo, ['show', '-s', '--format=%cI', rev]);
+  const dataRev = stage('data: initial real commit', FIXTURE_COPIES);
+  const dataCommitIso = commitTimeIso(dataRev);
+  const dataCommitUtc = new Date(dataCommitIso).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  // 默认快照时间早于真实数据提交时间（原缺陷触发条件）。
+  const earlier = '2026-12-30T00:00:00Z';
+  assert.ok(Date.parse(dataCommitUtc) > Date.parse(earlier));
+  const initialSync = runBuild(repo, ['--now', earlier]);
+  assert.equal(initialSync.status, 0, initialSync.stderr);
+  assert.equal(readSnapshot(repo).parsed.generated_at, earlier);
+  git(repo, ['add', '--', SNAPSHOT_REL]);
+  git(repo, ['commit', '-q', '-m', 'snapshot: earlier generated_at']);
+  // 再补一条含 data 目录外变更的正常提交（不影响数据提交时间推导）。
+  const notePath = path.join(repo, 'docs-note.txt');
+  fs.writeFileSync(notePath, 'unrelated\n');
+  git(repo, ['add', '--', 'docs-note.txt']);
+  git(repo, ['commit', '-q', '-m', 'docs: unrelated']);
+  assert.ok(Date.parse(dataCommitUtc) > Date.parse(readSnapshot(repo).parsed.generated_at));
+
+  const defaultText = readSnapshot(repo).text;
+  const outNew = path.join(base, 'brand-new', 'nested', 'snapshot.js');
+  assert.equal(fs.existsSync(outNew), false);
+  const outRes = runBuild(repo, ['--out', outNew]);
+  assert.equal(outRes.status, 0, outRes.stderr);
+  assert.match(outRes.stdout, /time_source=已提交快照 generated_at（同源重建一致）/);
+  assert.equal(fs.readFileSync(outNew, 'utf8'), defaultText, '新路径应与默认快照逐字节一致');
+
+  // 完整历史克隆（非浅克隆）与另存位置比对。
+  const fullClone = path.join(base, 'full-clone');
+  git(base, ['clone', '-q', `file://${repo}`, fullClone]);
+  assert.equal(git(fullClone, ['rev-parse', '--is-shallow-repository']), 'false');
+  const cloneOut = path.join(base, 'clone-out.js');
+  const cloneRes = runBuild(fullClone, ['--out', cloneOut]);
+  assert.equal(cloneRes.status, 0, cloneRes.stderr);
+  assert.match(cloneRes.stdout, /time_source=已提交快照 generated_at（同源重建一致）/);
+  assert.equal(fs.readFileSync(cloneOut, 'utf8'), defaultText, '完整克隆 --out 应字节一致');
+  const cloneCheck = runBuild(fullClone, ['--check']);
+  assert.equal(cloneCheck.status, 0, cloneCheck.stderr);
+
+  // 错误来源（篡改已提交快照）不得盲信外部文件：--out 应写现行时间而非篡改时间。
+  const committedPath = path.join(repo, SNAPSHOT_REL);
+  const tampered = defaultText.replace(earlier, '2026-12-30T00:30:00Z');
+  assert.notEqual(tampered, defaultText);
+  fs.writeFileSync(committedPath, tampered);
+  const badOut = path.join(base, 'bad-source-out.js');
+  const badRes = runBuild(repo, ['--out', badOut]);
+  assert.equal(badRes.status, 0, badRes.stderr);
+  assert.doesNotMatch(badRes.stdout, /time_source=已提交快照 generated_at/);
+  const badSnap = readSnapshot(base, path.relative(base, badOut));
+  assert.notEqual(badSnap.parsed.generated_at, '2026-12-30T00:30:00Z');
+  assert.equal(badSnap.parsed.generated_at, dataCommitUtc);
+  // 恢复后 --check 对篡改快照仍失败。
+  const tamperedCheck = runBuild(repo, ['--check']);
+  assert.notEqual(tamperedCheck.status, 0);
+  assert.match(tamperedCheck.stderr, /snapshot stale:/);
+});

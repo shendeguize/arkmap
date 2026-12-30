@@ -1,0 +1,48 @@
+{
+  "id": "store-cd-012",
+  "name": "THE GUNDAM BASE 高达基地（成都大悦城店）",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "成都大悦城",
+  "floor": "2F（2F-067、069、069A、071）",
+  "address": "四川省成都市武侯区大悦路518号大悦城购物中心2F-067、069、069A、071",
+  "latitude": 30.6260821,
+  "longitude": 104.0111456,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "成都高达基地·成都大悦城店 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/cheng_du",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“成都高达基地·成都大悦城店 四川省成都市武侯区大悦路518号大悦城购物中心2F-067、069、069A、071 周一-周四 10:00-22:00， 周五-周日 10:00-22:30”；页面说明“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”，属常设官方综合零售设施；2026-12-31 HTTP 200，页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "バンダイ ホビーサイト（BANDAI SPIRITS）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行 STORE LIST 的 INLAND CHINA 段原文：“THE GUNDAMBASE Chengdu 2F-067, 069, 069A, 071, Joy City Shopping Center, No. 518 Dayue Road, Wuhou District, Chengdu City, Sichuan Province”；与中文门店页一致；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 584724058 大悦城",
+      "url": "https://www.openstreetmap.org/way/584724058",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 584724058（大悦城 / Joy City，shop=mall，addr:street=大悦路）中心点 WGS-84 30.6286522,104.008808，按标准公式由 WGS-84 换算为国内地图坐标 30.6260821,104.0111456，精度为商场级；与同商场宝可梦官方卡牌道馆共用商场锚点。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点现行门店页（bandaihobbysite.cn/gbase/cheng_du）与 THE GUNDAM BASE WORLD STORE LIST（INLAND CHINA）整理（2026-12-31 核对），未实地到店。官方门店页写明可购买高达基地限定款高达模型；同商场 LG 层另有宝可梦官方卡牌道馆，为不同门店。位置为成都大悦城建筑级参考坐标（OpenStreetMap way 584724058，由 WGS-84 换算，精度 mall），非铺位坐标。官方页面未提明日方舟，相关度保持未知。 坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

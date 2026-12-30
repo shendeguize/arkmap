@@ -680,18 +680,11 @@ function buildForSync({ root, outPath, now }) {
   }
   let chosen = null;
   let timeSource = '';
-  const gitTime = deriveNow(root, diagnostics);
-  if (gitTime) {
-    const normalized = normalizeUtcTime(gitTime, 'Git 数据提交时间');
-    if (!previous || Date.parse(normalized) > Date.parse(previous.generated_at)) {
-      chosen = normalized;
-      timeSource = 'git data commit';
-    }
-  }
-  if (!chosen && outPath !== OUTPUT) {
-    // 浅克隆或 data/ 有未提交改动时无法从 Git 取时间；若默认已提交快照
-    // 能按自身 generated_at 同源重建一致，则 --out 直接复用该时间，避免
-    // 同一数据仅因缺历史/工作树脏而写出不同时间戳。
+  // 优先确认默认已提交快照按自身 generated_at 与当前真实源全量重建后逐字节一致；
+  // 一致时无论 --out 指向默认路径还是任意新路径，都复用该时间，避免仅因
+  // Git 数据提交时间晚于快照时间或缺少历史（浅克隆/工作树脏）写出不同时间戳。
+  // 不一致（源已变更或文件被篡改/错误来源）时仍回退到下列时间选择逻辑。
+  if (outPath !== OUTPUT) {
     const committed = readCommittedSnapshot(root, diagnostics);
     if (committed) {
       try {
@@ -710,6 +703,14 @@ function buildForSync({ root, outPath, now }) {
       } catch (err) {
         diagnostics.push(`按已提交快照 generated_at=${committed.parsed.generated_at} 重建失败（${err.message}），写入新时间`);
       }
+    }
+  }
+  const gitTime = deriveNow(root, diagnostics);
+  if (gitTime) {
+    const normalized = normalizeUtcTime(gitTime, 'Git 数据提交时间');
+    if (!previous || Date.parse(normalized) > Date.parse(previous.generated_at)) {
+      chosen = normalized;
+      timeSource = 'git data commit';
     }
   }
   if (!chosen) {

@@ -1,0 +1,48 @@
+{
+  "id": "store-cd-013",
+  "name": "宝可梦官方卡牌道馆-成都 金牛（懒人獭）",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "凯德广场·金牛",
+  "floor": "B1层",
+  "address": "成都市金牛区交大路1834号凯德广场 · 金牛 B1层",
+  "latitude": 30.7030493,
+  "longitude": 104.044364,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-成都 金牛（懒人獭） 营业时间：周一至周日 10:00~22:00 … 地址：成都市金牛区交大路1834号凯德广场 · 金牛 B1层”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2026-12-31 HTTP 200；页面无发布日期，未实地到店。地址门牌按官方原文“交大路1834号”照录。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类，各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；2026-12-31 核对。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 430059276 凯德广场·金牛",
+      "url": "https://www.openstreetmap.org/way/430059276",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 430059276（凯德广场·金牛，landuse=retail）中心点 WGS-84 30.7054947,104.0419119，按标准公式由 WGS-84 换算为国内地图坐标 30.7030493,104.044364，精度为商场级；OSM 该要素为商业用地多边形（非单体建筑轮廓），周边 500 米内未见其他同名凯德广场要素。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录地址原文“成都市金牛区交大路1834号凯德广场 · 金牛 B1层”，门牌“1834号”按官方原文照录，与 OSM 邻近门牌“交大路178号”不同，待现场核实。位置为凯德广场·金牛商业用地多边形中心点（OpenStreetMap way 430059276，由 WGS-84 换算，精度 mall），非铺位级；明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 430059276，© OpenStreetMap contributors（ODbL 1.0）。"
+}

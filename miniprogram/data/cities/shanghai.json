@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.30-9680bc84",
-  "generated_at": "2026-12-30T14:22:43Z",
-  "updated_at": "2026-12-30T06:52:56Z",
-  "store_count": 53,
+  "version": "2026.12.31-faa256c0",
+  "generated_at": "2026-12-30T19:13:13Z",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "store_count": 55,
   "observation_count": 19,
   "stores": [
     {
@@ -1268,6 +1268,52 @@
       "last_verified_at": "2026-12-30",
       "updated_at": "2026-12-30T00:00:00Z",
       "source_count": 5,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-072",
+      "name": "宝可梦官方卡牌道馆-上海 五角场（轻身鳕）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "五角场万达广场",
+      "floor": "B1层",
+      "address": "上海市杨浦区淞沪路77号 五角场万达B1层",
+      "latitude": 31.3012512,
+      "longitude": 121.5136156,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-31",
+      "updated_at": "2026-12-31T00:00:00Z",
+      "source_count": 4,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-073",
+      "name": "三丽鸥 上海万象城店",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "上海万象城",
+      "floor": "待确认",
+      "address": "上海市闵行区吴中路1599号上海万象城LG155",
+      "latitude": 31.1702355,
+      "longitude": 121.369291,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-31",
+      "updated_at": "2026-12-31T00:00:00Z",
+      "source_count": 2,
       "observation_count": 0,
       "box_ids": []
     }

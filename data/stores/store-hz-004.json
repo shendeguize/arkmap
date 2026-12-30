@@ -1,0 +1,74 @@
+{
+  "id": "store-hz-004",
+  "name": "宝可梦官方卡牌道馆-杭州 西湖（角金鱼）",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "杭州工联CC次元站",
+  "floor": "B1层",
+  "address": "浙江省杭州市工联CC次元站B1层",
+  "latitude": 30.2547267,
+  "longitude": 120.1646582,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-杭州 西湖（角金鱼） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e6%9d%ad%e5%b7%9e%ef%bc%88%e8%a7%92%e9%87%91%e9%b1%bc%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页（页面发布 2026-05-06，修改 2026-09-21；2026-12-31 核对 HTTP 200），与官方店铺索引分店名称一致；仅证明官方现行分店页存在，未实地到店。",
+      "published_at": "2026-05-06"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-杭州 西湖（角金鱼）”，营业时间“周一至周日 10:00～22:00”，地址原文“浙江省杭州市工联CC次元站B1层”；2026-12-31 核对 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方线下门店目录（Last-Modified 2026-12-22）同商圈“杭州IN77店”地址“杭州市延安路245号湖滨银泰in77 C1区B1层”；仅用于核对同商圈门牌（in77 为不同商场分区），不证明宝可梦分店存在。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "official_site",
+      "title": "animate 杭州店 - 杭州的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/hangzhou/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页 h1“animate 杭州店”；地址“浙江省杭州市上城区学士路31号 杭州工联CC次元站 B1层”；营业时间 10:00～22:00；介绍位于工联CC次元站地下1层并设 Gratte 与 animate Cafe；页面无闭店/休业/搬迁公告；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 29993237 工联CC",
+      "url": "https://www.openstreetmap.org/way/29993237",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 29993237（name=工联CC，name:en=Gonglian City Centre，shop=mall，building=yes）中心点 WGS-84 30.2570658,120.1599794，按标准公式换算 GCJ-02 30.2547267,120.1646582；与 animate 杭州店官方 Google Maps 链接解析点相距约 69.0m；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页整理（2026-12-31 核对），未实地到店。官方目录地址原文“浙江省杭州市工联CC次元站B1层”，未写门牌；同建筑 animate 官方门店页载工联CC次元站位于学士路31号，三丽鸥官方目录载湖滨银泰in77 C1区为延安路245号（不同商场分区），未据此改写官方地址。官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，该公开零售规则适用于全部官方卡牌道馆，本店无单独开业/消费公告。同建筑另有 animate 杭州店（官方目录，B1层）、万代卡牌官方游戏中心·杭州店（官方店铺列表，地下2层221、222号铺位）、阅文好物（官网“工联CC B2次元站”），为不同品牌门店；本店与 animate 官方坐标相距约 69m、名称不同。位置为工联CC建筑级参考（OSM way 29993237，WGS-84→GCJ-02），非铺位级；到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 29993237，© OpenStreetMap contributors（ODbL）。"
+}

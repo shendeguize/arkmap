@@ -1,0 +1,41 @@
+{
+  "id": "store-sh-073",
+  "name": "三丽鸥 上海万象城店",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "上海万象城",
+  "floor": "待确认",
+  "address": "上海市闵行区吴中路1599号上海万象城LG155",
+  "latitude": 31.1702355,
+  "longitude": 121.369291,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录列示“上海万象城店”，地址“上海市闵行区吴中路1599号上海万象城LG155”；2026-12-31 核对，页面 Last-Modified 2026-12-22，仅证明现行列示。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 7150947670 万象城",
+      "url": "https://www.openstreetmap.org/node/7150947670",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OSM node 7150947670（name=万象城, shop=mall）中心点 WGS-84 31.1721274,121.3646776，按标准公式换算为国内地图坐标 31.1702355,121.369291；精度为商场级；该节点无地址标签。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；署名 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对；页面 Last-Modified 2026-12-22），未实地到店。目录条目为“上海万象城店”，地址“上海市闵行区吴中路1599号上海万象城LG155”；楼层未另行确认，记为待确认。明日方舟/通行认证商品在售未知，保持 unknown。位置为 OpenStreetMap node 7150947670（name=万象城, shop=mall）中心点换算的商场级公开地图坐标；该节点无地址标签，官方门牌为吴中路1599号，周边 OSM 地址标签有吴中路1799号（万象城商务区），门牌差异未消除，到店前请确认。"
+}

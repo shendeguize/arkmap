@@ -1,0 +1,48 @@
+{
+  "id": "store-hz-014",
+  "name": "阅文好物（杭州工联CC次元站店）",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "杭州工联CC次元站",
+  "floor": "B2（次元站）",
+  "address": "浙江省杭州市 工联CC B2次元站",
+  "latitude": 30.2547267,
+  "longitude": 120.1646582,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "STORE 线下门店 — 阅文好物官方线下购买渠道",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-31",
+      "note": "官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列“杭州市 工联CC B2次元站”；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明官网现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "animate 杭州店 - 杭州的动画商店与专门店",
+      "url": "https://www.animate.co.jp/zh-sc/shop/hangzhou/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页 h1“animate 杭州店”；地址“浙江省杭州市上城区学士路31号 杭州工联CC次元站 B1层”；营业时间 10:00～22:00；介绍位于工联CC次元站地下1层并设 Gratte 与 animate Cafe；页面无闭店/休业/搬迁公告；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 29993237 工联CC",
+      "url": "https://www.openstreetmap.org/way/29993237",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 29993237（name=工联CC，name:en=Gonglian City Centre，shop=mall，building=yes）中心点 WGS-84 30.2570658,120.1599794，按标准公式换算 GCJ-02 30.2547267,120.1646582；与 animate 杭州店官方 Google Maps 链接解析点相距约 69.0m；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店”现行目录整理（2026-12-31 核对），未实地到店。官网原文“杭州市 工联CC B2次元站”，楼层 B2 照录原文；门牌“上城区学士路31号”参考同建筑 animate 官方门店页表述，未据此改写官网地址。同建筑另有 animate 杭州店（官方目录，B1层）、宝可梦官方卡牌道馆-杭州 西湖（角金鱼，官方目录，B1层）、万代卡牌官方游戏中心·杭州店（官方店铺列表，地下2层221、222号铺位），为不同品牌门店；本店与宝可梦道馆、万代卡牌共用工联CC建筑级参考坐标（不同楼层）。位置为工联CC建筑级参考（OSM way 29993237，WGS-84→GCJ-02），非铺位级，到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 29993237，© OpenStreetMap contributors（ODbL）。"
+}

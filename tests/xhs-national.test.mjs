@@ -61,6 +61,23 @@ function lead(text, overrides = {}) {
   return { kind: 'player', observed_at: '2026-12-20', text, ...overrides };
 }
 
+// 独立于 loadStores/storesForCity，直接按 data/stores 目录文件名与 JSON city 字段计数，
+// 作为扩店后动态对照基线，避免测试写死某城市门店家数。
+function countStoreFilesByCity() {
+  const dir = path.join(ROOT, 'data/stores');
+  const files = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
+  const byCity = new Map();
+  const byPrefix = new Map();
+  for (const name of files) {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    byCity.set(raw.city, (byCity.get(raw.city) || 0) + 1);
+    const m = name.match(/^store-([a-z]{2,3})-\d{3}\.json$/);
+    assert.ok(m, `门店文件名格式异常: ${name}`);
+    byPrefix.set(m[1], (byPrefix.get(m[1]) || 0) + 1);
+  }
+  return { total: files.length, byCity, byPrefix };
+}
+
 function runCli(args) {
   return execFileSync(process.execPath, [CLI, ...args], { cwd: ROOT, encoding: 'utf8' });
 }
@@ -152,7 +169,32 @@ test('城市归属与跨城检测：门店按 city/前缀归属，南京东路�
   const expectedBeijing = [...realBeijing, beijingStore];
   assert.deepEqual(storesForCity([...STORES, beijingStore], contract.byId.get('beijing')), expectedBeijing);
   assert.ok(expectedBeijing.every((s) => cityIdOfStore(s, contract.cities) === 'beijing'));
-  assert.equal(storesForCity(STORES, contract.byId.get('hangzhou')).length, 0);
+  // 杭州门店数以 data/stores 实际目录为准，不再假设为空城。
+  const dirCounts = countStoreFilesByCity();
+  const hzStores = storesForCity(STORES, contract.byId.get('hangzhou'));
+  assert.equal(hzStores.length, dirCounts.byCity.get('hangzhou') || 0);
+  assert.equal(hzStores.length, dirCounts.byPrefix.get('hz') || 0);
+  assert.ok(hzStores.every((s) => cityIdOfStore(s, contract.cities) === 'hangzhou'));
+  // 全部 20 城：storesForCity 与 data/stores 实际目录计数逐一动态对照（扩店后自动成立）。
+  for (const city of contract.cities) {
+    assert.equal(
+      storesForCity(STORES, city).length,
+      dirCounts.byCity.get(city.id) || 0,
+      `${city.id} 门店数与 data/stores 目录不一致`
+    );
+    assert.equal(dirCounts.byCity.get(city.id) || 0, dirCounts.byPrefix.get(city.prefix) || 0, `${city.id} 文件前缀计数不一致`);
+  }
+  // 独立空城 fixture：合成城市无任何门店时返回空数组，不泄漏真实门店。
+  const emptyCity = { id: 'fixtureempty', name: '夹具空城', prefix: 'fq', bounds: [80, 20, 81, 21], target: 20 };
+  const fixtureStores = [
+    { id: 'store-fq-001', name: '夹具店一', city: 'fixtureempty' },
+    { id: 'store-fq-002', name: '夹具店二', city: 'fixtureempty' },
+  ];
+  assert.equal(storesForCity(STORES, emptyCity).length, 0);
+  assert.equal(storesForCity([...STORES, beijingStore], emptyCity).length, 0);
+  assert.equal(storesForCity([], emptyCity).length, 0);
+  assert.equal(storesForCity(fixtureStores, emptyCity).length, 2);
+  assert.equal(storesForCity([...fixtureStores, ...STORES], emptyCity).length, 2);
   assert.equal(validateStoreCityContract([beijingStore], contract).length, 0);
   const warnings = validateStoreCityContract([{ id: 'store-bj-002', city: 'shanghai' }, { id: 'bad-id' }], contract);
   assert.ok(warnings.some((w) => w.reason === 'store_city_prefix_mismatch'));
@@ -299,20 +341,49 @@ test('多城队列与覆盖摘要：按目标城市读取目标，未知城市�
     assert.deepEqual(queue.queue.map((q) => q.kind), ['announcement', 'mall', 'player']);
     assert.ok(queue.queue.every((q) => q.city === city.id && q.city_name === city.name));
   }
-  const cov = buildCityCoverage(
+  const dirCounts = countStoreFilesByCity();
+  const hzContractCity = CITIES.find((c) => c.id === 'hangzhou');
+  const hzActual = dirCounts.byCity.get('hangzhou') || 0;
+  const hzCov = buildCityCoverage(
     [lead('杭州 明日方舟 通行认证54.0 到货')],
     { city: 'hangzhou', stores: STORES, now: '2026-12-29' }
   );
-  assert.equal(cov.summary.city, 'hangzhou');
-  assert.equal(cov.summary.city_name, '杭州');
-  assert.equal(cov.summary.target, 20);
-  assert.equal(cov.summary.stores_in_data, 0);
-  assert.equal(cov.summary.contract_source, 'file');
-  assert.ok(cov.gaps.some((g) => g.type === 'store_target_gap' && g.count === 20));
-  assert.ok(cov.next_actions.some((a) => a.includes('门店缺口 20 家')));
+  assert.equal(hzCov.summary.city, 'hangzhou');
+  assert.equal(hzCov.summary.city_name, '杭州');
+  assert.equal(hzCov.summary.target, hzContractCity.target);
+  assert.equal(hzCov.summary.stores_in_data, hzActual);
+  assert.equal(hzCov.summary.target_gap, Math.max(0, hzContractCity.target - hzActual));
+  assert.equal(hzCov.summary.contract_source, 'file');
+  assert.equal(STORES.filter((s) => s.city === 'hangzhou').length, hzActual);
+  // 杭州已不是空城时，缺口按目标与实际目录计数动态计算；扩店后两家数同步。
+  if (hzActual < hzContractCity.target) {
+    const expectedGap = hzContractCity.target - hzActual;
+    assert.ok(hzCov.gaps.some((g) => g.type === 'store_target_gap' && g.count === expectedGap && g.current === hzActual));
+    assert.ok(hzCov.next_actions.some((a) => a.includes(`门店缺口 ${expectedGap} 家`)));
+  } else {
+    assert.ok(!hzCov.gaps.some((g) => g.type === 'store_target_gap'));
+  }
+
+  // 独立空城 fixture：合成空城无门店时保护空城契约（0 家、目标缺口 20、提示文案）。
+  const fixtureCity = { id: 'fixtureempty', name: '夹具空城', prefix: 'fq', bounds: [80, 20, 81, 21], target: 20 };
+  const fixtureStores = [{ id: 'store-sh-001', name: '夹具上海店', city: 'shanghai' }];
+  const emptyCov = buildCityCoverage(
+    [lead('夹具空城 明日方舟 通行认证54.0 到货')],
+    { city: 'fixtureempty', stores: fixtureStores, cities: [...CITIES, fixtureCity], now: '2026-12-29' }
+  );
+  assert.equal(emptyCov.summary.city, 'fixtureempty');
+  assert.equal(emptyCov.summary.city_name, '夹具空城');
+  assert.equal(emptyCov.summary.target, 20);
+  assert.equal(emptyCov.summary.stores_in_data, 0);
+  assert.equal(emptyCov.summary.target_gap, 20);
+  assert.equal(emptyCov.summary.contract_source, 'provided');
+  assert.ok(emptyCov.gaps.some((g) => g.type === 'store_target_gap' && g.count === 20 && g.current === 0));
+  assert.ok(emptyCov.next_actions.some((a) => a.includes('门店缺口 20 家')));
+
   const sh = buildCityCoverage([lead('上海 百联ZX创趣场 AKIBA GO 明日方舟 54.0 到货')], { stores: STORES, now: '2026-12-29' });
   assert.equal(sh.summary.city, 'shanghai');
-  assert.equal(sh.summary.target, 100);
+  assert.equal(sh.summary.target, CITIES.find((c) => c.id === 'shanghai').target);
+  assert.equal(sh.summary.stores_in_data, dirCounts.byCity.get('shanghai') || 0);
   assert.ok(sh.summary.stores_in_data > 0);
 
   // 自定义配置应被用作城市词表基础，不被默认配置覆盖。

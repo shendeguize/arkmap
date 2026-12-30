@@ -23,6 +23,7 @@ import {
   htmlToText,
 } from '../scripts/lib/weekly-html.mjs';
 import { runOnlineChecks } from '../scripts/lib/weekly-online.mjs';
+import { collectBaseline } from '../scripts/lib/weekly-review.mjs';
 import { runWeeklyReview } from '../scripts/weekly-store-review.mjs';
 import {
   CLOSURE_KEYWORDS,
@@ -765,11 +766,39 @@ test('多分店同官方来源：关联门店较多时说明不截断“不自�
   }
 });
 
-test('新增官方目录：阅文好物固定单页只核对整页，精确关联 4 家已收录门店；拒绝失效/越界 URL；robots 不可用时人工提示', async () => {
+test('新增官方目录：阅文好物固定单页只核对整页，精确关联来源 URL 一致的全部已收录门店（去重、不写死数量）；拒绝失效/越界 URL；robots 不可用时人工提示', async () => {
   const yuewenRule = ALLOWLIST.filter((r) => r.id === 'yuewen-haowu-stores');
   assert.equal(yuewenRule.length, 1);
   const yuewenUrl = 'https://www.yuewen.com/ip/surrounding';
-  // 真实数据中的 4 家阅文好物门店（来源 URL 与该固定页完全一致）均应精确关联。
+  // 固定小样本强断言：同一官方目录 URL 可被多家分店共享；按门店 ID 去重，只认精确 URL（带斜杠/其他路径不匹配）。
+  const fixtureStores = [
+    { id: 'store-fixture-001', source_urls: [yuewenUrl] },
+    { id: 'store-fixture-002', source_urls: [yuewenUrl, 'https://www.openstreetmap.org/way/1'] },
+    { id: 'store-fixture-003', source_urls: [yuewenUrl, yuewenUrl] },
+    { id: 'store-fixture-004', source_urls: [`${yuewenUrl}/`, 'https://www.yuewen.com/ip/other'] },
+    { id: 'store-fixture-005', source_urls: ['https://www.sanrio.com.cn/store.html'] },
+  ];
+  const fixtureFetch = makeFetch((url) => {
+    if (url === 'https://www.yuewen.com/robots.txt') return response(404, { body: 'not found', contentType: 'text/plain' });
+    if (url === yuewenUrl) return response(200, { body: '<title>阅文集团_周边</title><h1>STORE 线下门店</h1>' });
+    return response(404);
+  });
+  const fixtureOnline = await runOnlineChecks({
+    rules: yuewenRule,
+    fetchImpl: fixtureFetch,
+    sleep: async () => {},
+    minIntervalMs: 0,
+    maxRequests: 16,
+    knownStores: fixtureStores,
+  });
+  assert.deepEqual(fixtureOnline.entries[0].linked_store_ids, ['store-fixture-001', 'store-fixture-002', 'store-fixture-003']);
+  assert.equal(fixtureOnline.entries[0].linked_store_ids.length, 3);
+  assert.ok(fixtureOnline.entries[0].association_note.includes('store-fixture-001'));
+  assert.ok(!fixtureOnline.entries[0].association_note.includes('store-fixture-004'));
+  assert.ok(!fixtureOnline.entries[0].association_note.includes('store-fixture-005'));
+
+  // 真实数据动态对照：所有来源 URL 与该固定页完全一致的门店（按 ID 去重、排序）均应精确关联；
+  // 不写死数量，扩店/共享来源增加时自动跟随，但原有 4 家基线门店必须仍在其中。
   const expectedIds = [];
   for (const name of fs.readdirSync(path.join(ROOT, 'data/stores'))) {
     if (!name.endsWith('.json')) continue;
@@ -781,8 +810,11 @@ test('新增官方目录：阅文好物固定单页只核对整页，精确关�
       }
     }
   }
-  assert.equal(expectedIds.length, 4);
-  const knownStores = expectedIds.map((id) => ({ id, source_urls: [yuewenUrl] }));
+  const uniqueExpectedIds = [...new Set(expectedIds)].sort();
+  for (const baselineId of ['store-bj-009', 'store-bj-010', 'store-sh-063', 'store-sz-007']) {
+    assert.ok(uniqueExpectedIds.includes(baselineId), `基线门店 ${baselineId} 应保留`);
+  }
+  const knownStores = uniqueExpectedIds.map((id) => ({ id, source_urls: [yuewenUrl] }));
   const fetchImpl = makeFetch((url) => {
     if (url === 'https://www.yuewen.com/robots.txt') return response(404, { body: 'not found', contentType: 'text/plain' });
     if (url === yuewenUrl) return response(200, { body: '<title>阅文集团_周边 | 阅文好物 | 正版周边| 衍生品</title><h1>STORE 线下门店</h1><p>华威大厦3楼 荟聚2楼</p><a href="/ip/other">其他</a>' });
@@ -804,9 +836,18 @@ test('新增官方目录：阅文好物固定单页只核对整页，精确关�
   assert.equal(entry.kind, 'official_brand_store_catalog');
   assert.equal(entry.catalog_only, true);
   assert.equal(entry.branch_links, undefined);
-  assert.deepEqual(entry.linked_store_ids, [...expectedIds].sort());
-  assert.equal(entry.linked_store_ids.length, 4);
-  assert.ok(entry.association_note.includes('4 家'));
+  assert.deepEqual(entry.linked_store_ids, uniqueExpectedIds);
+  assert.equal(entry.linked_store_ids.length, uniqueExpectedIds.length);
+  assert.equal(new Set(entry.linked_store_ids).size, entry.linked_store_ids.length);
+  // association_note 遵循既有格式化规则：<=3 家且总长 <=40 时列全 ID，否则显示“N 家（前两家 等）”。
+  const joined = uniqueExpectedIds.join('、');
+  if (uniqueExpectedIds.length <= 3 && joined.length <= 40) {
+    assert.ok(entry.association_note.includes(joined));
+  } else {
+    assert.ok(entry.association_note.includes(`${uniqueExpectedIds.length} 家`));
+    assert.ok(entry.association_note.includes(uniqueExpectedIds[0]));
+    assert.ok(entry.association_note.includes(uniqueExpectedIds[1]));
+  }
   // 单页不扩散站内链接；仅 robots + 固定单页 2 次请求。
   assert.equal(online.stats.requests, 2);
   assert.ok(fetchImpl.calls.every((c) => c.url === yuewenUrl || c.url === 'https://www.yuewen.com/robots.txt'));
@@ -851,6 +892,41 @@ test('新增官方目录：阅文好物固定单页只核对整页，精确关�
   assert.equal(denied.entries[0].reason, 'robots_disallowed');
   assert.equal(robotsDeny.calls.some((c) => c.url === yuewenUrl), false);
 
+  // 业务基线 collectBaseline 与测试逐文件扫描结果一致：真实源动态对照，不写死数量。
+  const baseline = collectBaseline(ROOT, { today: '2026-12-30' });
+  const baselineLinkedIds = baseline.stores
+    .filter((s) => Array.isArray(s.source_urls) && s.source_urls.includes(yuewenUrl))
+    .map((s) => s.id)
+    .sort();
+  assert.deepEqual(baselineLinkedIds, uniqueExpectedIds);
+  // 官方目录页关键词命中只提示人工复核，不向共享来源的多家门店传播闭店/搬迁状态，也不改写门店数据。
+  const linkedFiles = uniqueExpectedIds.map((id) => path.join(ROOT, 'data/stores', `${id}.json`));
+  const beforeHashes = linkedFiles.map((file) => fs.readFileSync(file, 'utf8'));
+  const hitFetch = makeFetch((url) => {
+    if (url === 'https://www.yuewen.com/robots.txt') return response(404, { body: 'not found', contentType: 'text/plain' });
+    if (url === yuewenUrl) return response(200, { body: '<title>阅文集团_周边</title><h1>STORE 线下门店</h1><p>本店已闭店，搬迁至新址</p>' });
+    return response(404);
+  });
+  const hitOnline = await runOnlineChecks({ rules: yuewenRule, fetchImpl: hitFetch, sleep: async () => {}, minIntervalMs: 0, maxRequests: 16, knownStores });
+  const hitEntry = hitOnline.entries[0];
+  assert.equal(hitEntry.check_status, 'ok');
+  assert.ok(hitEntry.closure_keywords.length > 0);
+  assert.deepEqual(hitEntry.linked_store_ids, uniqueExpectedIds);
+  assert.ok(hitEntry.review_note.includes('不自动认定闭店'));
+  assert.ok(hitEntry.review_note.includes('不自动撤店'));
+  if (uniqueExpectedIds.length > 3 || joined.length > 40) {
+    assert.ok(hitEntry.review_note.includes(`${uniqueExpectedIds.length} 家`));
+    assert.ok(hitEntry.review_note.includes(uniqueExpectedIds[0]) && hitEntry.review_note.includes(uniqueExpectedIds[1]));
+  }
+  const afterHashes = linkedFiles.map((file) => fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(afterHashes, beforeHashes, '在线检查不得改写共享来源门店数据或传播闭店状态');
+  const afterHit = collectBaseline(ROOT, { today: '2026-12-30' });
+  assert.deepEqual(
+    afterHit.stores.filter((s) => uniqueExpectedIds.includes(s.id)).map((s) => [s.id, s.status]),
+    baseline.stores.filter((s) => uniqueExpectedIds.includes(s.id)).map((s) => [s.id, s.status]),
+    '在线检查不得自动改写共享来源门店的营业状态'
+  );
+  assert.ok(afterHit.stores.filter((s) => uniqueExpectedIds.includes(s.id)).every((s) => s.status === 'open'));
   // 完整白名单（4 规则）仍不超过 16 次请求预算；原 3 规则与 8 分店全部保留。
   const fullPages = new Map([
     ['https://www.animate.co.jp/robots.txt', [200, { body: ROBOTS_ALLOW_ALL, contentType: 'text/plain' }]],
@@ -873,7 +949,7 @@ test('新增官方目录：阅文好物固定单页只核对整页，精确关�
     minIntervalMs: 0,
     maxBranchPages: 8,
     maxRequests: FETCH_LIMITS.maxRequests,
-    knownStores: expectedIds.map((id) => ({ id, source_urls: [yuewenUrl] })),
+    knownStores: uniqueExpectedIds.map((id) => ({ id, source_urls: [yuewenUrl] })),
   });
   assert.equal(ALLOWLIST.length, 4);
   assert.equal(ALLOWLIST.map((r) => r.id).join(','), 'animate-shop,fanfan-offline-stores,sanrio-cn-stores,yuewen-haowu-stores');
@@ -883,7 +959,7 @@ test('新增官方目录：阅文好物固定单页只核对整页，精确关�
   assert.equal(full.directory_pages, 4);
   assert.equal(full.linked_store_entries, 1);
   const yuewenEntry = full.entries.find((e) => e.url === yuewenUrl);
-  assert.deepEqual(yuewenEntry.linked_store_ids, [...expectedIds].sort());
+  assert.deepEqual(yuewenEntry.linked_store_ids, uniqueExpectedIds);
   assert.ok(full.stats.requests <= FETCH_LIMITS.maxRequests);
   assert.equal(full.stats.requests, 16);
   const hosts = [...new Set(full.entries.map((e) => new URL(e.url).hostname))].sort();

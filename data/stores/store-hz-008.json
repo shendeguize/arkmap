@@ -1,0 +1,49 @@
+{
+  "id": "store-hz-008",
+  "name": "三丽鸥 杭州IN77店",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "湖滨银泰in77 C1区",
+  "floor": "B1",
+  "address": "杭州市延安路245号湖滨银泰in77 C1区B1层 B1003/ B1004",
+  "latitude": 30.2533841,
+  "longitude": 120.1647275,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对）列示分店“杭州IN77店”，地址“杭州市延安路245号湖滨银泰in77 C1区B1层 B1003/ B1004”；仅证明官方现行列示，未实地到店。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "official_site",
+      "title": "杭州高达基地·湖滨银泰in77店",
+      "url": "https://bandaihobbysite.cn/gbase/hang_zhou",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页：杭州高达基地·湖滨银泰in77店，地址“杭州市上城区延安路258号 B区1F L1023、L2023”；仅用于核对同商圈（湖滨银泰in77）门牌表述，不证明本店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 260710901 湖滨银泰in77 C1区",
+      "url": "https://www.openstreetmap.org/way/260710901",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 260710901（name=湖滨银泰in77 C1区，building=commercial）中心点 WGS-84 30.2557235,120.160049，按标准公式换算 GCJ-02 30.2533841,120.1647275；与同商圈工联CC建筑点（OSM way 29993237 换算 GCJ 30.2547267,120.1646582）相距约 149m，与 animate 官方坐标相距约 207m；精度 mall；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网线下门店目录整理（2026-12-31 核对，页面 Last-Modified 2026-12-22），未实地到店。楼层与铺位以官方目录地址为准。官方目录条目名称为“杭州IN77店”，未出现“Sanrio Gift Gate”品牌字样，门店招牌/授权形态未核实。同商圈（湖滨银泰in77）另有杭州高达基地·湖滨银泰in77店（官方目录，B区1F、2F）、三月兽杭州IN77店（翻翻动漫官网，C2区B1层），为不同品牌、不同分区门店；本店按官方地址“C1区”取 OSM C1区建筑点。位置为商场建筑级参考，非铺位级，到店前请以现场与官方信息为准。明日方舟商品在售情况未知。位置参考 OpenStreetMap way 260710901，© OpenStreetMap contributors（ODbL）。"
+}

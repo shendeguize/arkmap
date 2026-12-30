@@ -1,0 +1,40 @@
+{
+  "id": "store-gz-017",
+  "name": "三月兽广州时尚天河店",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "时尚天河商业广场",
+  "floor": "B1（中一街负一楼）",
+  "address": "广东省广州市天河区天河路299号中一街负一楼",
+  "latitude": 23.1352373,
+  "longitude": 113.3248947,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "品牌所属公司官网“线下门店”现行页列出“三月兽广州时尚天河店 地址：广东省广州市天河区天河路299号中一街负一楼”，并附“点击导航”百度地图链接；页面说明三月兽为“二次元潮玩、周边集合店”，销售旗下原创、代理的各类产品；2026-12-31 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 942038806 时尚天河",
+      "url": "https://www.openstreetmap.org/way/942038806",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 942038806（时尚天河 / Fashion Tianhe Plaza，shop=mall，location=underground，layer=-1）中心点 WGS-84 23.1378359,113.3194817，按标准公式由 WGS-84 换算为国内地图坐标 23.1352373,113.3248947，精度为商场级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2026-12-31 核对），未实地到店。官网原文“广东省广州市天河区天河路299号中一街负一楼”；品牌官网说明三月兽为二次元潮玩、周边集合店。位置为时尚天河商业广场建筑级参考坐标（OpenStreetMap way 942038806，由 WGS-84 换算，精度 mall），非铺位级。官方目录未提明日方舟，相关度保持未知，不推断具体商品。 坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T14:22:43Z",
-  "version": "2026.12.30-9680bc84",
+  "generated_at": "2026-12-30T19:13:13Z",
+  "version": "2026.12.31-faa256c0",
   "counts": {
-    "stores": 69,
-    "visible_stores": 53,
+    "stores": 71,
+    "visible_stores": 55,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "10a4b441dd14a4dc3444649e572fdb9b84e5ceef049c1afeefeb9398974ef51f",
-      "size": 53342,
-      "store_count": 53,
-      "updated_at": "2026-12-30T06:52:56Z",
-      "version": "2026.12.30-9680bc84"
+      "sha256": "3ea1100587d3a66937afed256aa0933448a6840418346267dbce38303da32f08",
+      "size": 54753,
+      "store_count": 55,
+      "updated_at": "2026-12-31T00:00:00Z",
+      "version": "2026.12.31-faa256c0"
     }
   },
   "visible_stores": [
@@ -1281,6 +1281,52 @@
       "last_verified_at": "2026-12-30",
       "updated_at": "2026-12-30T00:00:00Z",
       "source_count": 5,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-072",
+      "name": "宝可梦官方卡牌道馆-上海 五角场（轻身鳕）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "五角场万达广场",
+      "floor": "B1层",
+      "address": "上海市杨浦区淞沪路77号 五角场万达B1层",
+      "latitude": 31.3012512,
+      "longitude": 121.5136156,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-31",
+      "updated_at": "2026-12-31T00:00:00Z",
+      "source_count": 4,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-073",
+      "name": "三丽鸥 上海万象城店",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "上海万象城",
+      "floor": "待确认",
+      "address": "上海市闵行区吴中路1599号上海万象城LG155",
+      "latitude": 31.1702355,
+      "longitude": 121.369291,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-31",
+      "updated_at": "2026-12-31T00:00:00Z",
+      "source_count": 2,
       "observation_count": 0,
       "box_ids": []
     }

@@ -1,0 +1,48 @@
+{
+  "id": "store-gz-015",
+  "name": "万代魂 TAMASHII SPOT GUANGZHOU",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "动漫星城",
+  "floor": "东区负一层（E1167-1169、E1159-1163）；西区负二层（W247）",
+  "address": "广州市越秀区吉祥路动漫星城东区负一层自编E1167-1169/E1159-1163商铺、西区负二层自编W247商铺（东、西区两处铺位；另有官方展示W233）",
+  "latitude": 23.1260136,
+  "longitude": 113.2643378,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "TAMASHII SPOT GUANGZHOU | 魂ネイションズの直営オフィシャルショップ | 株式会社BANDAI SPIRITS",
+      "url": "https://tamashiiweb.com/store/spot/guangzhou/",
+      "author": "株式会社BANDAI SPIRITS（魂ウェブ）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“TAMASHII SPOT（魂スポット）は、直営店舗でしか購入できない「魂ストア限定商品」をはじめとした魂ネイションズの商品を展開”；ACCESS：“广州市越秀区吉祥路动漫星城东区负一层自编E1167-1169/E1159-1163商铺 广州市越秀区吉祥路动漫星城西区负二层自编W247商铺 官方展示：广州市越秀区吉祥路动漫星城西区负二层自编W233商铺”；页面无发布日期，2026-12-31 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "TAMASHII SPOT LIST | 魂ウェブ",
+      "url": "https://tamashiiweb.com/store/",
+      "author": "株式会社BANDAI SPIRITS（魂ウェブ）",
+      "accessed_at": "2026-12-31",
+      "note": "官方 SPOT LIST 现行列示 GUANGZHOU 条目，地址与门店页一致（动漫星城东区负一层 E1167-1169/E1159-1163、西区负二层 W247，官方展示 W233）；2026-12-31 HTTP 200，页面无发布日期。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 12986800875 动漫星城",
+      "url": "https://www.openstreetmap.org/node/12986800875",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap node 12986800875（动漫星城 / Comic City，shop=mall，addr:street=吉祥路，addr:housenumber=1）坐标 WGS-84 23.1286928,113.2590113，按标准公式由 WGS-84 换算为国内地图坐标 23.1260136,113.2643378，精度为商场级；因本店横跨东区与西区，采用动漫星城整体节点；OSM way 298784515（动漫星城东翼）距此约57.5米。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据 BANDAI SPIRITS 魂ウェブ官方门店页（tamashiiweb.com/store/spot/guangzhou/）与 SPOT LIST 整理（2026-12-31 核对），未实地到店。官方为直营官方店（直営オフィシャルショップ），销售魂商店限定商品等魂ネイションズ商品。官方地址分两处销售铺位：东区负一层 E1167-1169/E1159-1163 与西区负二层 W247，另列官方展示 W233（西区负二层）；两处铺位位于动漫星城不同区域，到店请按东区/西区分别确认，勿只按单一铺位寻找。位置采用动漫星城整体节点作商场级参考坐标（OpenStreetMap node 12986800875，由 WGS-84 换算，精度 mall），非铺位级，也不是东区或西区单翼坐标。官方页面未提明日方舟，相关度保持未知。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

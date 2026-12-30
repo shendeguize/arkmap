@@ -1,0 +1,48 @@
+{
+  "id": "store-gz-014",
+  "name": "animate广州",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "动漫星城",
+  "floor": "东区B2F（E2048-2049、2053）",
+  "address": "广东省广州市越秀区「动漫星城」东区B2F E2048-2049、2053",
+  "latitude": 23.1258316,
+  "longitude": 113.2648636,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate广州 - 广州的动画商店与专门店 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/guangzhou/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：h1“animate广州”；地址“广东省广州市越秀区「动漫星城」东区B2F E2048-2049、2053”；营业时间“平日 10:00-21:30 假日、周六、周日 10:00-22:00”；介绍位于“动漫星城”内，汇集动漫、漫画与游戏周边商品；页面无闭店/休业/搬迁标注，无发布日期，2026-12-31 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "广州的店铺信息 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:266/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方广州地区分店列表现行“有 2 条店铺信息”：animate广州（东区B2F E2048-2049、2053）与 animate 广州 Gratte 馆（东区负一层 E1107A-A1、ED001-002号商铺），两店官方分列；本条为 animate广州；官方列表另列的 animate 广州 Gratte 馆为东区负一层另一条目，与本店楼层、铺位不同；页面无发布日期，2026-12-31 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 298784515 动漫星城东翼",
+      "url": "https://www.openstreetmap.org/way/298784515",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 298784515（动漫星城东翼 / Comic City East Wing，building=commercial）中心点 WGS-84 23.1285107,113.2595368，按标准公式由 WGS-84 换算为国内地图坐标 23.1258316,113.2648636，精度为商场级；官方地址写“东区B2F”，故采用东翼建筑；OSM node 12986800875（动漫星城，吉祥路1号，shop=mall）距此约57.5米，作交叉参考。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据株式会社animate 官方中文站门店页与广州地区分店列表整理（2026-12-31 核对），未实地到店。官方地址为“动漫星城东区B2F E2048-2049、2053”。官方广州分店列表另列有 animate 广州 Gratte 馆（东区负一层 E1107A-A1、ED001-002号商铺），与本店楼层、铺位不同，为官方分列的另一条目；本记录仅指 animate广州（东区B2F）。位置为动漫星城东翼建筑级参考坐标（OpenStreetMap way 298784515，由 WGS-84 换算，精度 mall），非铺位级。官方页面未提明日方舟，相关度保持未知。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

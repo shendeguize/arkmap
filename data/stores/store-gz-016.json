@@ -1,0 +1,40 @@
+{
+  "id": "store-gz-016",
+  "name": "阅文好物（广州动漫星城店）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "动漫星城（东区）",
+  "floor": "东区负二楼",
+  "address": "广东省广州市越秀区动漫星城东区负二楼",
+  "latitude": 23.1258316,
+  "longitude": 113.2648636,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2026-12-31",
+      "note": "阅文集团官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“广州市 动漫星城东区负二楼”；页面无发布日期，2026-12-31 HTTP 200 核对在线，仅证明官网现行列示，未实地到店。官网未列街道门牌。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 298784515 动漫星城东翼",
+      "url": "https://www.openstreetmap.org/way/298784515",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 298784515（动漫星城东翼 / Comic City East Wing，building=commercial）中心点 WGS-84 23.1285107,113.2595368，按标准公式由 WGS-84 换算为国内地图坐标 23.1258316,113.2648636，精度为商场级；官网地址为东区，采用东翼建筑；OSM node 12986800875（动漫星城，吉祥路1号）距此约57.5米，作交叉参考。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行目录整理（2026-12-31 核对），未实地到店。官网原文“广州市 动漫星城东区负二楼”，未列街道门牌与铺位号；门牌“越秀区吉祥路1号”参考同商场 OSM node 12986800875 地址标签（吉祥路1号），楼层以官网原文为准。同商场另有 animate广州（东区B2F）、万代魂 TAMASHII SPOT GUANGZHOU（东区负一层/西区负二层），为不同品牌门店。位置为动漫星城东翼建筑级参考坐标（OpenStreetMap way 298784515，由 WGS-84 换算，精度 mall），非铺位级；明日方舟商品在售未知。位置参考 OpenStreetMap way 298784515，© OpenStreetMap contributors（ODbL 1.0）。"
+}

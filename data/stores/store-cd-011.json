@@ -1,0 +1,48 @@
+{
+  "id": "store-cd-011",
+  "name": "宝可梦官方卡牌道馆-成都 武侯（晃晃斑）",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "成都大悦城",
+  "floor": "LG层",
+  "address": "四川省成都市武侯区大悦路518号 成都大悦城LG层",
+  "latitude": 30.6260821,
+  "longitude": 104.0111456,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-成都 武侯（晃晃斑） 营业时间：周一至周四10:00～22:00，周五至周日10:00 ~22:30 … 地址：四川省成都市武侯区大悦路518号 成都大悦城LG层”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2026-12-31 HTTP 200；页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类，各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；2026-12-31 核对。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 584724058 大悦城",
+      "url": "https://www.openstreetmap.org/way/584724058",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 584724058（大悦城 / Joy City，shop=mall，addr:street=大悦路）中心点 WGS-84 30.6286522,104.008808，按标准公式由 WGS-84 换算为国内地图坐标 30.6260821,104.0111456，精度为商场级；门牌 518 号取自官方目录与同商场高达基地官方门店页。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道，具体商品与库存以门店现场为准。同商场 2F 另有 THE GUNDAM BASE 高达基地，为不同门店。位置为成都大悦城建筑级参考坐标（OpenStreetMap way 584724058，由 WGS-84 换算，精度 mall），非铺位级；明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 584724058，© OpenStreetMap contributors（ODbL 1.0）。"
+}

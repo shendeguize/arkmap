@@ -1,0 +1,57 @@
+{
+  "id": "store-gz-012",
+  "name": "宝可梦官方卡牌道馆-广州（裙儿小姐）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "正佳广场",
+  "floor": "2F",
+  "address": "广东省广州市天河区天河路228号正佳广场 2F",
+  "latitude": 23.1321549,
+  "longitude": 113.327013,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-广州（裙儿小姐） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%b9%bf%e5%b7%9e%ef%bc%88%e8%a3%99%e5%84%bf%e5%b0%8f%e5%a7%90%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页（页面发布 2026-05-06，修改 2026-07-06；2026-12-31 核对 HTTP 200），标题与官方店铺索引分店名称一致；页面正文为空，仅证明官方现行分店页存在，未实地到店。",
+      "published_at": "2026-05-06"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-广州（裙儿小姐） 营业时间：周日至周四 10:00~22:00，周五及周六 10:00~22:30 … 地址：广东省广州市天河区天河路228号正佳广场 2F”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2026-12-31 HTTP 200；页面无发布日期，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类，各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；2026-12-31 核对。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 240402425 正佳广场",
+      "url": "https://www.openstreetmap.org/way/240402425",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 240402425（正佳广场 / Grandview Mall，shop=mall，building=retail）中心点 WGS-84 23.1347508,113.3215958，按标准公式由 WGS-84 换算为国内地图坐标 23.1321549,113.327013，精度为商场级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道，具体商品与库存以门店现场为准。同商场另有 THE GUNDAM BASE 高达基地（5F），为不同门店。位置为正佳广场建筑级参考坐标（OpenStreetMap way 240402425，由 WGS-84 换算，精度 mall），非铺位级；明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 240402425，© OpenStreetMap contributors（ODbL 1.0）。"
+}
