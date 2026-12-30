@@ -197,10 +197,12 @@ test('门店详情：信任标签不折行、已有目击与盒号详情正常',
 
   const page = await loadDetail('store-sh-001');
   assert.equal(page.data.observations.length, 2);
-  assert.equal(page.data.boxes.length, 1);
-  assert.equal(page.data.boxes[0].box_no, '52.0');
-  assert.equal(page.data.boxes[0].statusLabel, '已发售');
-  assert.equal(page.data.boxes[0].operatorsNoteText, '');
+  assert.equal(page.data.boxes.length, 0, '001 已解除品牌公告 52.0 分店关联，不再展示 52.0 盒号');
+  const page54 = await loadDetail('store-sh-051');
+  assert.equal(page54.data.boxes.length, 1);
+  assert.equal(page54.data.boxes[0].box_no, '54.0');
+  assert.equal(page54.data.boxes[0].statusLabel, '已发售');
+  assert.equal(page54.data.boxes[0].operatorsNoteText, '');
   assert.ok(page.data.observations.every((o) => o.notesText && !/(^|\s)S\d+/.test(o.notesText)));
   assert.ok(page.data.observations.every((o) => !/^称/.test(o.notesText)));
   assert.equal(page.data.verifyLabel, '社区反馈（多来源）');

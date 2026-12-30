@@ -4,22 +4,20 @@
   "city": "shanghai",
   "city_name": "上海",
   "mall": "五角场万达广场",
-  "floor": "待确认",
+  "floor": "B1",
   "address": "上海市杨浦区邯郸路600号五角场万达广场",
   "latitude": 31.300013,
   "longitude": 121.515213,
   "coordinate_system": "GCJ-02",
   "coordinate_precision": "mall",
   "status": "open",
-  "arknights_level": "some",
+  "arknights_level": "unknown",
   "product_types": [
-    "pass",
-    "official_goods",
-    "blind_box"
+    "official_goods"
   ],
   "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-27T18:22:09Z",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "news_article",
@@ -38,7 +36,15 @@
       "published_at": "2024-09-12",
       "accessed_at": "2026-12-26",
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "accessed_at": "2026-12-30",
+      "note": "官网现行“线下门店”目录三月兽分组列“三月兽上海五角场万达店 地址：淞沪路77号五角场万达B1层三月兽”；页面无发布日期（2026-12-30核对），并给出官网导航链接。"
     }
   ],
-  "notes": "S1 称万达广场的三月兽；S3 称五角场万达广场楼下有三月兽。"
+  "notes": "S1 称万达广场的三月兽；S3 称五角场万达广场楼下有三月兽。\n2026-12-30 复核：翻翻动漫官网现行线下门店目录列「三月兽上海五角场万达店」，官网地址淞沪路77号五角场万达B1层，与基准地址邯郸路600号门牌冲突，保留基准地址不改；楼层B1由官网确认。坐标沿用商场级GCJ-02点31.300013,121.515213（precision=mall）。原 arknights_level=some 仅来自品牌官方微博转载「52.0登陆全国线下门店」（obs-sh-015）及泛称笔记，无本店到货证据，按不得以同品牌推断分店商品与方舟未知保持未知改为 unknown；product_types 仅保留 official_goods。"
 }

@@ -1675,9 +1675,65 @@
     return { stores: keptStores, observations: keptObs, hiddenIds: hidden };
   }
 
-  function storeIndex(store) {
+  // 已核对品牌级公告：仅以下受控记录（ID + 门店 + 日期 + 来源路径 + 官方账号类型全部匹配）视为品牌公告，
+  // 不计作分店目击、盒号关联或最近目击；来源仅存主机路径片段，不内置外部协议地址。
+  var BRAND_ANNOUNCEMENTS = {
+    'obs-sh-013': { store_id: 'store-sh-001', observed_at: '2026-08-29', source_path: 'sina.cn/news/detail/5337193763833605.html' },
+    'obs-sh-014': { store_id: 'store-sh-028', observed_at: '2026-08-29', source_path: 'sina.cn/news/detail/5337193763833605.html' },
+    'obs-sh-015': { store_id: 'store-sh-048', observed_at: '2026-08-29', source_path: 'sina.cn/news/detail/5337193763833605.html' },
+    'obs-sh-016': { store_id: 'store-sh-042', observed_at: '2026-08-29', source_path: 'sina.cn/news/detail/5337193763833605.html' },
+  };
+
+  function isBrandAnnouncement(obs) {
+    if (!isPlainObject(obs)) return false;
+    var id = String(obs.id || '');
+    if (!Object.prototype.hasOwnProperty.call(BRAND_ANNOUNCEMENTS, id)) return false;
+    var rule = BRAND_ANNOUNCEMENTS[id];
+    if (String(obs.store_id || '') !== rule.store_id) return false;
+    if (String(obs.observed_at || '').slice(0, 10) !== rule.observed_at) return false;
+    if (String(obs.source_type || '') !== 'official_account') return false;
+    if (String(obs.source_url || '').indexOf(rule.source_path) === -1) return false;
+    return true;
+  }
+
+  function brandBoxContext(observations) {
+    var brand = Object.create(null);
+    var backed = Object.create(null);
+    function add(map, storeId, id) {
+      var key = String(id || '');
+      if (!key) return;
+      if (!map[storeId]) map[storeId] = Object.create(null);
+      map[storeId][key] = true;
+    }
+    (Array.isArray(observations) ? observations : []).forEach(function (obs) {
+      if (!isPlainObject(obs)) return;
+      var storeId = String(obs.store_id || '');
+      if (!storeId) return;
+      var target = isBrandAnnouncement(obs) ? brand : backed;
+      (Array.isArray(obs.box_ids) ? obs.box_ids : []).forEach(function (id) {
+        add(target, storeId, id);
+      });
+    });
+    return { brand: brand, backed: backed };
+  }
+
+  function effectiveStoreBoxIds(store, brandContext) {
+    var ids = Array.isArray(store.box_ids) ? store.box_ids : [];
+    if (!brandContext || !isPlainObject(store)) return ids;
+    var storeId = String(store.id || '');
+    var brand = brandContext.brand[storeId];
+    if (!brand) return ids;
+    var backed = brandContext.backed[storeId] || {};
+    return ids.filter(function (id) {
+      var key = String(id || '');
+      return !(brand[key] && !backed[key]);
+    });
+  }
+
+  function storeIndex(store, brandContext) {
     var boxVariants = [];
-    (store.box_ids || []).forEach(function (id) {
+    var storeBoxIds = effectiveStoreBoxIds(store, brandContext);
+    storeBoxIds.forEach(function (id) {
       boxVariants = boxVariants.concat(boxIdVariants(id));
     });
     var types = Array.isArray(store.product_types) ? store.product_types : [];
@@ -1699,13 +1755,13 @@
         ])
         .concat(types.map(function (p) { return PRODUCT_LABELS[p] || p; }))
         .concat(types.indexOf('pass') !== -1 ? ['通行证'] : [])
-        .concat(Array.isArray(store.box_ids) ? store.box_ids : [])
+        .concat(storeBoxIds)
         .concat(boxVariants)
         .concat([
           store.arknights_level && store.arknights_level !== 'none' ? level || '' : '',
           store.arknights_level && store.arknights_level !== 'none' ? '明日方舟 方舟 舟游 干员 角色' : '',
         ]),
-      boxNumbersOfStore(store)
+      boxNumbersOfStore({ box_ids: storeBoxIds })
     );
   }
 
@@ -1716,13 +1772,14 @@
 
   function search(data, query) {
     var source = Array.isArray(data) ? data : data && Array.isArray(data.stores) ? data.stores : [];
+    var brandContext = Array.isArray(data) ? null : brandBoxContext(data && data.observations);
     var normalizedQuery = stripBoxCodePrefix(query);
     var tokens = splitTokens(normalizedQuery);
     if (tokens.length === 0) return source;
     var indexed = source
       .filter(isPlainObject)
       .map(function (store) {
-        return { store: store, index: storeIndex(store) };
+        return { store: store, index: storeIndex(store, brandContext) };
       });
     var boxNums = tokens
       .map(function (token) { return boxTokenInfo(token); })
@@ -1749,6 +1806,7 @@
     national: national,
     relocation: relocationFor,
     isLegacyObservation: isLegacyObservation,
+    isBrandAnnouncement: isBrandAnnouncement,
     isStaleRelocationStore: isStaleRelocationStore,
   };
 })(typeof window !== 'undefined' ? window : this);

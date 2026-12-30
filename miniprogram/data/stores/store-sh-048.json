@@ -4,22 +4,20 @@
   "city": "shanghai",
   "city_name": "上海",
   "mall": "五角场万达广场",
-  "floor": "待确认",
+  "floor": "B1",
   "address": "上海市杨浦区邯郸路600号五角场万达广场",
   "latitude": 31.300013,
   "longitude": 121.515213,
   "coordinate_system": "GCJ-02",
   "coordinate_precision": "mall",
   "status": "open",
-  "arknights_level": "some",
+  "arknights_level": "unknown",
   "product_types": [
-    "pass",
-    "official_goods",
-    "blind_box"
+    "official_goods"
   ],
   "verification": "corroborated",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-27T18:22:09Z",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "news_article",
@@ -38,9 +36,17 @@
       "published_at": "2024-09-12",
       "accessed_at": "2026-12-26",
       "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "accessed_at": "2026-12-30",
+      "note": "官网现行“线下门店”目录三月兽分组列“三月兽上海五角场万达店 地址：淞沪路77号五角场万达B1层三月兽”；页面无发布日期（2026-12-30核对），并给出官网导航链接。"
     }
   ],
-  "notes": "称万达广场的三月兽； 称五角场万达广场楼下有三月兽。",
+  "notes": "称万达广场的三月兽； 称五角场万达广场楼下有三月兽。\n2026-12-30 复核：翻翻动漫官网现行线下门店目录列「三月兽上海五角场万达店」，官网地址淞沪路77号五角场万达B1层，与基准地址邯郸路600号门牌冲突，保留基准地址不改；楼层B1由官网确认。坐标沿用商场级GCJ-02点31.300013,121.515213（precision=mall）。原 arknights_level=some 仅来自品牌官方微博转载「52.0登陆全国线下门店」（obs-sh-015）及泛称笔记，无本店到货证据，按不得以同品牌推断分店商品与方舟未知保持未知改为 unknown；product_types 仅保留 official_goods。",
   "observations": [
     {
       "id": "obs-sh-009",
@@ -58,14 +64,12 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-27T18:05:56Z",
-      "notes": "称五角场万达广场楼下有三月兽。"
+      "notes": "称五角场万达广场楼下有三月兽。\n2026-12-30 复核：2024-09-12历史目击；官方目录确认五角场万达店B1在列（地址门牌待核），本条仅作历史线索，非当前库存。"
     },
     {
       "id": "obs-sh-015",
       "store_id": "store-sh-048",
-      "box_ids": [
-        "box-pass-52"
-      ],
+      "box_ids": [],
       "product_types": [
         "pass",
         "blind_box"
@@ -78,31 +82,8 @@
       "verification": "community-reported",
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。"
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；五角场万达店为三月兽分店，到货/库存以现场为准。\n2026-12-30 复核：来源为品牌官方微博转载（新浪）称52.0登陆三月兽全国线下门店，品牌公告未证实本分店到货（五角场万达店），无分店级到货/库存证据；按不得以同品牌推断分店商品，仅作历史线索，不作本店在售依据，已解除对 box-pass-52 的分店关联。"
     }
   ],
-  "boxes": [
-    {
-      "id": "box-pass-52",
-      "series": "通行认证",
-      "box_no": "52.0",
-      "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
-      "product_type": "pass",
-      "status": "on_sale",
-      "release_date": "2026-08-29",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "sources": [
-        {
-          "type": "official_account",
-          "title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
-          "url": "https://www.sina.cn/news/detail/5337193763833605.html",
-          "author": "三月兽MARCHMONSTER（新浪微博转载）",
-          "published_at": "2026-08-29",
-          "accessed_at": "2026-12-26",
-          "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
-        }
-      ]
-    }
-  ]
+  "boxes": []
 }

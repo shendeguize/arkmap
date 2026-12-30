@@ -37,6 +37,8 @@ test('小程序本地搜索门店、盒号与盒号关联门店', () => {
   const boxHits = search.searchBoxes(boxes, '52.0');
   assert.equal(boxHits.length, 1);
   assert.equal(boxHits[0].id, 'box-pass-52');
-  const boxStores = search.storesForBox(bundled.cities.shanghai, 'box-pass-52');
-  assert.ok(boxStores.some((s) => s.id === 'store-sh-001'));
+  const boxStores52 = search.storesForBox(bundled.cities.shanghai, 'box-pass-52');
+  assert.deepEqual(boxStores52, [], '52.0 仅为品牌公告，无分店级证据，不关联门店');
+  const boxStores54 = search.storesForBox(bundled.cities.shanghai, 'box-pass-54');
+  assert.ok(boxStores54.some((s) => s.id === 'store-sh-051'));
 });

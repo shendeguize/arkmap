@@ -4,22 +4,20 @@
   "city": "shanghai",
   "city_name": "上海",
   "mall": "美罗城",
-  "floor": "待确认",
-  "address": "上海市徐汇区肇嘉浜路1111号美罗城",
+  "floor": "B1",
+  "address": "上海市徐汇区肇嘉浜路1111号美罗城B1层",
   "latitude": 31.19351,
   "longitude": 121.43966,
   "coordinate_system": "GCJ-02",
   "coordinate_precision": "mall",
   "status": "open",
-  "arknights_level": "some",
+  "arknights_level": "unknown",
   "product_types": [
-    "pass",
-    "official_goods",
-    "blind_box"
+    "official_goods"
   ],
-  "verification": "community-reported",
-  "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "news_article",
@@ -29,7 +27,15 @@
       "published_at": "2024-11-14",
       "accessed_at": "2026-12-26",
       "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "accessed_at": "2026-12-30",
+      "note": "官网现行“线下门店”目录三月兽分组列“三月兽上海美罗城店 地址：上海市徐汇区肇嘉浜路1111号美罗城B1层三月兽”；页面无发布日期（2026-12-30核对）。仅采信目录B1层。"
     }
   ],
-  "notes": "S1 称美罗城入驻三月兽；S3 提到徐家汇美罗城摆摊。"
+  "notes": "S1 称美罗城入驻三月兽；S3 提到徐家汇美罗城摆摊。\n2026-12-30 复核：翻翻动漫官网现行线下门店目录列「三月兽上海美罗城店」，地址美罗城B1层；仅采信官方目录B1层，不猜铺位/店号。坐标沿用美罗城商场级GCJ-02点31.19351,121.43966（precision=mall）。原 arknights_level=some 仅来自品牌官方微博转载「52.0登陆全国线下门店」（obs-sh-016），无本店到货证据，按不得以同品牌推断分店商品改为 unknown；product_types 仅保留 official_goods。"
 }

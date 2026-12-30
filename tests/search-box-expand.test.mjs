@@ -172,10 +172,7 @@ test('搜索页盒号展开：54.0 与 52.0 精确关联可见门店，收起后
   const expected54 = deriveBoxStoreIds('box-pass-54');
   const expected52 = deriveBoxStoreIds('box-pass-52');
   assert.ok(expected54.includes('store-sh-051') && expected54.includes('store-sh-054'), '真实数据 54.0 应包含已验证门店 051 与 054');
-  assert.ok(
-    expected52.includes('store-sh-001') && expected52.includes('store-sh-028') && expected52.includes('store-sh-048'),
-    '真实数据 52.0 应包含已验证门店 001、028、048'
-  );
+  assert.deepEqual(expected52, [], '真实数据 52.0 仅为品牌公告、无分店级证据，不应派生门店');
 
   const { page, calls } = await loadSearchPage();
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
@@ -339,9 +336,7 @@ test('盒号关联门店：真实数据从原始门店与目击独立派生精�
   assert.equal(new Set(expected54).size, expected54.length, '真实数据 54.0 派生的可见门店不应重复');
   assert.deepEqual([...expected54].sort(), expected54, '真实数据 54.0 派生集合应按门店 ID 排序且稳定');
   const expected52 = deriveBoxStoreIds('box-pass-52');
-  assert.ok(
-    expected52.includes('store-sh-001') && expected52.includes('store-sh-028') && expected52.includes('store-sh-048')
-  );
+  assert.deepEqual(expected52, [], '真实数据 52.0 无分店级证据，不应派生可见门店');
   assert.equal(new Set(expected52).size, expected52.length, '真实数据 52.0 派生的可见门店不应重复');
   assert.deepEqual(deriveBoxStoreIds('box-pass-24'), []);
   assert.deepEqual(deriveBoxStoreIds('box-pass-55'), []);

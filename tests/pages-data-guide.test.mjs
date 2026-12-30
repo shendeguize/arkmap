@@ -314,8 +314,15 @@ test('search：复用小程序同义词/拼音/全半角/多词/盒号规则，�
   assert.equal(ArkData.search(data, '').length, data.stores.length);
   assert.equal(ArkData.search(data, '无结果xxyyzz').length, 0);
   assert.ok(ArkData.search(data, '百联ZX').length > 0);
-  assert.ok(ArkData.search(data, '52.0').length > 0);
   assert.ok(ArkData.search(data, '54').length > 0);
+  // 真实反例：52.0 仅为品牌公告，无分店级证据，门店搜索不再命中；合成正例保留别名能力。
+  assert.equal(ArkData.search(data, '52.0').length, 0, '真实数据 52.0 不应再命中门店');
+  assert.deepEqual(ArkData.search(data, '通行证 52').map((s) => s.id), [], '无分店级 52.0 关联，门店侧为空');
+  assert.ok(ArkData.search(data, '通行证').some((s) => s.id === 'store-sh-028'), '028 独立 product_types=pass 仍被通行证泛词命中');
+  const syntheticStores = data.stores.map((s) =>
+    s.id === 'store-sh-001' ? { ...s, box_ids: ['box-pass-52'] } : s
+  );
+  assert.ok(miniSearch.searchStores(syntheticStores, '52.0').some((s) => s.id === 'store-sh-001'), '合成正例保留盒号关联检索');
   assert.ok(ArkData.search(data, '百联 五角场').length > 0);
   assert.ok(ArkData.search(data, '三月兽 百联').length > 0);
   assert.equal(ArkData.search(data.stores, '').length, data.stores.length, '也支持直接传入门店数组');
@@ -327,14 +334,26 @@ test('search：中文盒号前缀、全半角、空白冒号与小数写法应�
   const ids = (query) => ArkData.search(data, query).map((s) => s.id).sort();
 
   const plain54 = ids('54');
-  const plain52 = ids('52.0');
   assert.ok(plain54.length > 0, '本地数据应能命中 54，避免空结果形成假通过');
-  assert.ok(plain52.length > 0, '本地数据应能命中 52.0，避免空结果形成假通过');
-
+  // 真实反例：52.0 仅为品牌公告，无分店级证据，门店查询应为空（不形成假通过）。
+  assert.deepEqual(ids('52.0'), [], '真实数据 52.0 不应再命中门店');
   for (const query of ['盒号54', '盒号 54.0', '盒号：５４', '盒号: 54', '盒号：54.0', '盒号 ５４']) {
     assert.deepEqual(ids(query), plain54, `查询“${query}”应与“54”命中相同门店`);
   }
+  // 合成正例：保留 52.0 中文盒号前缀/全半角/小数写法命中的能力（不依赖真实分店证据）。
+  const synthetic = {
+    ...data,
+    stores: data.stores.map((s) =>
+      s.id === 'store-sh-001' ? { ...s, box_ids: [...(s.box_ids || []), 'box-pass-52'] } : s
+    ),
+  };
+  const syntheticPlain52 = ArkData.search(synthetic, '52.0').map((s) => s.id).sort();
+  assert.ok(syntheticPlain52.includes('store-sh-001'), '合成正例 52.0 应命中 001');
   for (const query of ['盒号52.0', '盒号 52.0', '盒号：５２', '盒号: 52']) {
-    assert.deepEqual(ids(query), plain52, `查询“${query}”应与“52.0”命中相同门店`);
+    assert.deepEqual(
+      ArkData.search(synthetic, query).map((s) => s.id).sort(),
+      syntheticPlain52,
+      `合成正例查询“${query}”应与“52.0”命中相同门店`
+    );
   }
 });

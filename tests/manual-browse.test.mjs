@@ -308,7 +308,7 @@ test('手动浏览：搜索页门店/盒号/空态建议/最近搜索/清除与�
   assert.doesNotMatch(wxml, /在售\/已上架/);
   page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
   assert.equal(page.data.selectedBox.id, 'box-pass-52');
-  assert.ok(page.data.boxStores.some((s) => s.id === 'store-sh-001'));
+  assert.deepEqual(page.data.boxStores, [], '52.0 仅为品牌公告，不关联分店');
   // 盒号空态建议
   page.onInput({ detail: { value: '不存在盒号xyz' } });
   assert.equal(page.data.boxes.length, 0);
@@ -320,10 +320,11 @@ test('手动浏览：搜索页门店/盒号/空态建议/最近搜索/清除与�
   assert.equal(page.data.selectedBox, null);
   assert.equal(page.data.boxStores.length, 0);
 
-  // 门店详情跳转与最近搜索
-  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
-  page.openStore({ currentTarget: { dataset: { id: 'store-sh-001' } } });
-  assert.match(calls.navigateTo[0].url, /store-sh-001/);
+  // 门店详情跳转与最近搜索（使用有分店级 54.0 证据的 051）
+  page.onInput({ detail: { value: '54.0' } });
+  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-54' } } });
+  page.openStore({ currentTarget: { dataset: { id: 'store-sh-051' } } });
+  assert.match(calls.navigateTo[0].url, /store-sh-051/);
   assert.ok(storage.get('arkmap:recentSearches').includes('52.0'));
   page.clearRecent();
   assert.deepEqual(page.data.recentSearches, []);

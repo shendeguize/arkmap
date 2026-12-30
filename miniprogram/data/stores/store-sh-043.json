@@ -1,0 +1,62 @@
+{
+  "id": "store-sh-043",
+  "name": "JUMP SHOP（美罗城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "美罗城",
+  "floor": "1F",
+  "address": "上海市徐汇区肇嘉浜路1111号美罗城1楼",
+  "latitude": 31.19351,
+  "longitude": 121.43966,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "news_article",
+      "title": "7月市调日记（中）|太古汇|美罗城|恒隆广场",
+      "url": "https://www.163.com/dy/article/K501REKL0514B5UQ.html",
+      "author": "网易号·商业咔",
+      "published_at": "2025-07-21",
+      "accessed_at": "2026-12-30",
+      "note": "称原先位于美罗城1层的SHONEN JUMP SHOP完成全面升级，拿下原MLB双层店铺，另在户外区域打造SHONEN JUMP CAFE STATION。"
+    },
+    {
+      "type": "news_article",
+      "title": "美罗城，上海商场“人气王”",
+      "url": "https://www.thepaper.cn/newsDetail_forward_32054003",
+      "author": "澎湃新闻·湃客",
+      "published_at": "2025-11-27",
+      "accessed_at": "2026-12-30",
+      "note": "称美罗城移位后新开的拥有整面JUMP漫画墙的SHONEN JUMP SHOP & CAFE（未写楼层）。"
+    },
+    {
+      "type": "news_article",
+      "title": "徐汇新地标！全球首家「三合一」旗舰店！",
+      "url": "https://www.sohu.com/a/993613026_391486",
+      "author": "搜狐号·魔都吃货小分队",
+      "published_at": "2026-03-07",
+      "accessed_at": "2026-12-30",
+      "note": "“JUMP SHOP 地址：美罗城1楼 营业时间10:00-22:00”；同篇JUMP CAFE为美罗城A段2层2-18单元，零售与咖啡区分开列址。"
+    }
+  ],
+  "notes": "称美罗城入驻JUMP SHOP。\n2026-12-30 复核：商业咔2025-07-21（美罗城1层SHONEN JUMP SHOP升级）、澎湃2025-11-27（移位后新开SHONEN JUMP SHOP & CAFE）、魔都吃货小分队2026-03-07（JUMP SHOP地址美罗城1楼，JUMP CAFE为A段2层2-18）三独立来源互证；主零售为1楼JUMP SHOP（2026-03-07正文列JUMP SHOP地址美罗城1楼、营业10:00-22:00），2楼JUMP CAFE为A段2层2-18另址咖啡区，不并入本零售店；product_types 仅保留 official_goods。最近来源2026-03，无2026H2更新；未查得集英社官方现行目录；arknights 保持 unknown。",
+  "observations": [],
+  "boxes": []
+}

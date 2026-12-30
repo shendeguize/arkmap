@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T10:59:51Z",
-  "version": "2026.12.30-ccb4dee8",
+  "generated_at": "2026-12-30T11:54:20Z",
+  "version": "2026.12.30-742ea255",
   "counts": {
     "stores": 67,
-    "visible_stores": 48,
+    "visible_stores": 51,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "6d522dc58ba0e2c0d0798ff86620f57b9ab2ad668a7dd8ce305d347307d97547",
-      "size": 47815,
-      "store_count": 48,
+      "sha256": "e01c678c47d8afe379c111a81e093c2c88cc947537a8bdc7b42087455f75bbf9",
+      "size": 51778,
+      "store_count": 51,
       "updated_at": "2026-12-30T06:52:56Z",
-      "version": "2026.12.30-ccb4dee8"
+      "version": "2026.12.30-742ea255"
     }
   },
   "visible_stores": [
@@ -34,18 +34,14 @@
       "status": "open",
       "arknights_level": "some",
       "product_types": [
-        "pass",
-        "official_goods",
-        "blind_box"
+        "official_goods"
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
+      "updated_at": "2026-12-30T00:00:00Z",
       "source_count": 2,
       "observation_count": 2,
-      "box_ids": [
-        "box-pass-52"
-      ]
+      "box_ids": []
     },
     {
       "id": "store-sh-002",
@@ -192,6 +188,29 @@
       "last_verified_at": "2026-12-28",
       "updated_at": "2026-12-27T17:14:18Z",
       "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-009",
+      "name": "Yooooshop（百联ZX店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "百联ZX创趣场",
+      "floor": "4F",
+      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+      "latitude": 31.2370814,
+      "longitude": 121.4832523,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 4,
       "observation_count": 0,
       "box_ids": []
     },
@@ -578,12 +597,10 @@
       ],
       "verification": "corroborated",
       "last_verified_at": "2026-12-28",
-      "updated_at": "2026-12-27T17:14:18Z",
+      "updated_at": "2026-12-30T00:00:00Z",
       "source_count": 3,
       "observation_count": 1,
-      "box_ids": [
-        "box-pass-52"
-      ]
+      "box_ids": []
     },
     {
       "id": "store-sh-030",
@@ -607,6 +624,52 @@
       "last_verified_at": "2026-12-26",
       "updated_at": "2026-12-26T00:00:00Z",
       "source_count": 2,
+      "observation_count": 0,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-042",
+      "name": "三月兽（美罗城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "美罗城",
+      "floor": "B1",
+      "address": "上海市徐汇区肇嘉浜路1111号美罗城B1层",
+      "latitude": 31.19351,
+      "longitude": 121.43966,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 2,
+      "observation_count": 1,
+      "box_ids": []
+    },
+    {
+      "id": "store-sh-043",
+      "name": "JUMP SHOP（美罗城店）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "美罗城",
+      "floor": "1F",
+      "address": "上海市徐汇区肇嘉浜路1111号美罗城1楼",
+      "latitude": 31.19351,
+      "longitude": 121.43966,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "corroborated",
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 4,
       "observation_count": 0,
       "box_ids": []
     },
@@ -712,26 +775,22 @@
       "city": "shanghai",
       "city_name": "上海",
       "mall": "五角场万达广场",
-      "floor": "待确认",
+      "floor": "B1",
       "address": "上海市杨浦区邯郸路600号五角场万达广场",
       "latitude": 31.300013,
       "longitude": 121.515213,
       "coordinate_precision": "mall",
       "status": "open",
-      "arknights_level": "some",
+      "arknights_level": "unknown",
       "product_types": [
-        "pass",
-        "official_goods",
-        "blind_box"
+        "official_goods"
       ],
       "verification": "corroborated",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-27T18:22:09Z",
-      "source_count": 2,
+      "last_verified_at": "2026-12-30",
+      "updated_at": "2026-12-30T00:00:00Z",
+      "source_count": 3,
       "observation_count": 2,
-      "box_ids": [
-        "box-pass-52"
-      ]
+      "box_ids": []
     },
     {
       "id": "store-sh-049",
@@ -1180,7 +1239,7 @@
       "box_ids": []
     }
   ],
-  "pending_store_count": 19,
+  "pending_store_count": 16,
   "freshness": {
     "confirm-before-visit": 3,
     "historical": 17,

@@ -195,7 +195,7 @@ test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及�
   );
   assert.deepEqual(catalog.boxes.map((b) => b.id).sort(), boxes.map((b) => b.id).sort());
 
-  // 具体数据锚点：store-sh-051 关联 54.0；52.0 关联 3 家可见门店。
+  // 具体数据锚点：store-sh-051 关联 54.0；52.0 为品牌公告，无分店级证据，当前无可见门店关联。
   const visibleIds = new Set(visibleStores.map((s) => s.id));
   const boxByNo = new Map(boxes.map((b) => [b.box_no, b]));
   const obsWithBox = (boxId) => observations.filter((o) => (o.box_ids || []).includes(boxId));
@@ -214,11 +214,20 @@ test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及�
   const box52 = boxByNo.get('52.0');
   assert.ok(box52, '52.0 盒号应存在');
   const visibleStores52 = [...new Set(obsWithBox(box52.id).map((o) => o.store_id))].filter((id) => visibleIds.has(id)).sort();
-  assert.equal(visibleStores52.length, 3);
-  for (const id of ['store-sh-001', 'store-sh-028', 'store-sh-048']) {
-    assert.ok(visibleStores52.includes(id), `${id} 应为 52.0 可见关联门店`);
+  assert.deepEqual(visibleStores52, [], '52.0 仅品牌公告、无分店级证据，不再关联可见门店');
+  const obs52 = obsWithBox(box52.id);
+  assert.equal(obs52.length, 0, '52.0 不应保留任何分店目击关联');
+  // 品牌公告记录仍保留真实日期、来源与历史备注，仅解除盒号关联。
+  const rawObs52 = ['obs-sh-013', 'obs-sh-014', 'obs-sh-015', 'obs-sh-016'].map((id) =>
+    readJson(path.join(SOURCE_DATA, 'observations', `${id}.json`))
+  );
+  for (const obs of rawObs52) {
+    assert.deepEqual(obs.box_ids, [], `${obs.id} 应解除 box-pass-52 关联`);
+    assert.equal(obs.observed_at, '2026-08-29', `${obs.id} 保留真实日期`);
+    assert.equal(obs.source_url, 'https://www.sina.cn/news/detail/5337193763833605.html', `${obs.id} 保留公告来源`);
+    assert.match(obs.notes, /未证实本分店/, `${obs.id} 备注写明品牌公告`);
+    assert.match(obs.notes, /52\.0/, `${obs.id} 备注保留盒号`);
   }
-  assert.ok(obsWithBox(box52.id).some((o) => !visibleIds.has(o.store_id)), '52.0 应含待核门店关联记录');
 });
 
 test('pages 数据打包：临时目录生成站点、manifest/城市/详情可用且只含白名单文件', (t) => {

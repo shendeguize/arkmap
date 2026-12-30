@@ -275,8 +275,8 @@ test('时效展示：搜索页与盒号关联门店保留核验日期数据，�
   assert.equal(page.data.stale, false);
   assert.ok(page.data.stores.every((s) => s.verifyDateText === EXPECTED_VERIFY_DATES[s.id]));
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
-  page.onInput({ detail: { value: '52.0' } });
-  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
+  page.onInput({ detail: { value: '54.0' } });
+  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-54' } } });
   assert.ok(page.data.boxStores.length > 0);
   assert.ok(page.data.boxStores.every((s) => s.verifyDateText === EXPECTED_VERIFY_DATES[s.id]));
 

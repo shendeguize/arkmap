@@ -16,7 +16,7 @@ const bundled = require('../miniprogram/data/bundled.js');
 const stores = bundled.cities.shanghai.stores;
 const boxes = bundled.catalog.boxes;
 const cityPkg = bundled.cities.shanghai;
-const BOX52_STORE_IDS = ['store-sh-001', 'store-sh-028', 'store-sh-048'];
+const BOX52_STORE_IDS = [];
 const PASS_BOX_COUNT = boxes.filter((b) => b.series === '通行认证').length;
 
 function storeIds(query) {
@@ -26,17 +26,28 @@ function boxIds(query) {
   return search.searchBoxes(boxes, query).map((b) => b.id).sort();
 }
 
-test('52.0 与第52弹两家门店', () => {
+test('52.0 品牌公告不关联分店：盒号可检索，门店侧仅真实反例', () => {
   for (const q of ['52.0', '第52弹', '52弹', '５２．０', 'box-pass-52', '通行证 52.0', '通行认证第52弹']) {
     const hits = search.searchBoxes(boxes, q).map((b) => b.id);
     assert.deepEqual(hits, ['box-pass-52'], '盒号查询 ' + q);
   }
   assert.ok(boxIds('52').includes('box-pass-52'));
   const boxStores = search.storesForBox(cityPkg, 'box-pass-52').map((s) => s.id).sort();
-  assert.deepEqual(boxStores, BOX52_STORE_IDS);
-  for (const q of ['52.0', '第52弹', '52弹', '通行证 52.0', '通行认证52.0', '三月兽 52.0', '52.0 三月兽']) {
-    assert.deepEqual(storeIds(q), BOX52_STORE_IDS, '门店查询 ' + q);
+  assert.deepEqual(boxStores, BOX52_STORE_IDS, '52.0 为品牌公告，无分店级证据，不关联门店');
+  // “通行证 52.0”含精确盒号语义，真实数据无分店级 52.0 关联，门店侧应为空；盒号侧仍命中 box-pass-52。
+  assert.deepEqual(storeIds('通行证 52.0'), []);
+  // 028 仍有独立玩家通行证目击（product_types=pass），可用“通行证”泛词命中。
+  assert.ok(storeIds('通行证').includes('store-sh-028'));
+  // 真实反例：无分店级盒号关联时，“三月兽 52.0”不得由搜索把分店绑到 52.0。
+  for (const q of ['52.0', '第52弹', '52弹', '通行认证52.0', '三月兽 52.0', '52.0 三月兽']) {
+    assert.deepEqual(storeIds(q), [], '门店查询 ' + q);
   }
+  // 合成正例：保留固定 52.0 盒号关联的检索/展开能力（不依赖真实数据）。
+  const synthetic = [
+    { id: 'store-synthetic-1', name: '三月兽（合成测试店）', mall: '测试商场', floor: '1F', address: '测试路 1 号', arknights_level: 'unknown', product_types: ['official_goods'], box_ids: ['box-pass-52'] },
+  ];
+  assert.deepEqual(search.searchStores(synthetic, '52.0').map((s) => s.id), ['store-synthetic-1']);
+  assert.deepEqual(search.searchStores(synthetic, '三月兽 52.0').map((s) => s.id), ['store-synthetic-1']);
 });
 
 test('第52弹等盒号与通行证别名', () => {
@@ -104,6 +115,7 @@ test('多词查询 AND 与顺序无关', () => {
 test('全半角与标点归一', () => {
   assert.deepEqual(storeIds('百联ＺＸ'), storeIds('百联ZX'));
   assert.deepEqual(storeIds('５２．０'), BOX52_STORE_IDS);
+  assert.deepEqual(storeIds('通行证 ５２．０'), []);
   assert.deepEqual(boxIds('５２．０'), ['box-pass-52']);
   assert.deepEqual(boxIds('（通行认证）５２．０'), ['box-pass-52']);
   assert.equal(search.normalize('ＡＢＣ　１２３（测试）'), 'abc123测试');
@@ -149,14 +161,23 @@ test('盒号状态统一为已发售：共享常量与搜索/门店详情两页�
   assert.equal(box52.statusLabel, '已发售');
   assert.ok(searchPage.data.allBoxes.every((b) => b.statusLabel !== '在售/已上架'));
 
+  // 真实反例：001 已解除品牌公告 52.0 分店关联，详情不再展示 52.0 盒号。
   const storePage = loadPage('pages/store/store.js', {
     wxMock: createWxMock({}),
     config: { dataBaseUrl: '' },
   }).page;
   storePage.onLoad({ id: 'store-sh-001' });
   await flush(4);
-  const storeBox = storePage.data.boxes.find((b) => b.id === 'box-pass-52');
-  assert.ok(storeBox, '门店详情应展示 52.0 盒号');
+  assert.equal(storePage.data.boxes.length, 0, '001 不应再把品牌公告 52.0 展示为门店盒号');
+  // 合成正例：带真实盒号关联的 051 仍展示 54.0 及已发售状态。
+  const storePage54 = loadPage('pages/store/store.js', {
+    wxMock: createWxMock({}),
+    config: { dataBaseUrl: '' },
+  }).page;
+  storePage54.onLoad({ id: 'store-sh-051' });
+  await flush(4);
+  const storeBox = storePage54.data.boxes.find((b) => b.id === 'box-pass-54');
+  assert.ok(storeBox, '门店详情应展示 54.0 盒号');
   assert.equal(storeBox.statusLabel, '已发售');
 });
 
@@ -180,16 +201,20 @@ test('数字查询避免误匹配，地址搜索保留且精确盒号优先', ()
     'store-sh-005',
     'store-sh-006',
     'store-sh-008',
+    'store-sh-009',
   ]);
   assert.deepEqual(storeIds('5F'), ['store-sh-003', 'store-sh-064']);
   // 精确盒号优先于地址/门店名称中的数字
   assert.deepEqual(storeIds('三月兽 52.0'), BOX52_STORE_IDS);
   assert.deepEqual(storeIds('52.0 三月兽'), BOX52_STORE_IDS);
   // 52 变体在盒号与门店两侧保持同一组结果
-  for (const q of ['52', '52.0', '第52弹', '52弹', '５２．０', 'box-pass-52', '通行证 52.0', '通行认证第52弹']) {
+  for (const q of ['52', '52.0', '第52弹', '52弹', '５２．０', 'box-pass-52', '通行认证第52弹']) {
     assert.deepEqual(boxIds(q), ['box-pass-52'], '盒号查询 ' + q);
     assert.deepEqual(storeIds(q), BOX52_STORE_IDS, '门店查询 ' + q);
   }
+  assert.deepEqual(boxIds('通行证 52.0'), ['box-pass-52'], '盒号查询 通行证 52.0');
+  assert.deepEqual(storeIds('通行证 52.0'), [], '门店查询 通行证 52.0（无分店级 52.0 关联）');
+  assert.ok(storeIds('通行证').includes('store-sh-028'), '028 独立 product_types=pass 仍可被通行证泛词命中');
 });
 
 test('批量样例覆盖（≥50 条）', () => {
@@ -203,11 +228,12 @@ test('批量样例覆盖（≥50 条）', () => {
     ['八吉岛', 'store-sh-030'], ['TPY中心', 'store-sh-044'], ['大胶布', 'store-sh-045'],
     ['谷GO', 'store-sh-046'], ['howo', 'store-sh-047'], ['五角场万达', 'store-sh-048'],
     ['百联ZX造趣场', 'store-sh-049'], ['上海五角场', 'store-sh-049'], ['迪美', 'store-sh-050'], ['m3', 'store-sh-050'],
-    ['中古', 'store-sh-017'], ['二手', 'store-sh-050'], ['盲盒', 'store-sh-001'],
+    ['中古', 'store-sh-017'], ['二手', 'store-sh-050'], ['盲盒', 'store-sh-002'],
     ['黄浦区', 'store-sh-001'], ['徐汇区', 'store-sh-044'], ['杨浦区', 'store-sh-048'],
     ['普陀区', 'store-sh-050'], ['上海市', 'store-sh-001'], ['5F', 'store-sh-003'],
     ['6F', 'store-sh-022'], ['B2', 'store-sh-044'], ['1F', 'store-sh-001'],
     ['san', 'store-sh-001'], ['maoshouwu', 'store-sh-004'], ['manhun', 'store-sh-014'],
+    ['官方周边', 'store-sh-001'], ['官方周边', 'store-sh-028'], ['盲盒', 'store-sh-028'],
   ];
   for (const [q, id] of storeCases) {
     assert.ok(storeIds(q).includes(id), '门店 ' + q + ' 应命中 ' + id);

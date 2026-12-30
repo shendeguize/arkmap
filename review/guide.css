@@ -1211,6 +1211,34 @@ ul {
   border-color: #efd7b6;
 }
 
+.card-obs.brand-obs {
+  color: var(--warn);
+}
+
+.obs-item.is-brand-obs {
+  border-left: 2px solid #efd7b6;
+  padding-left: var(--sp-2);
+}
+
+.obs-brand-note {
+  margin-top: var(--sp-1);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+.obs-group-title {
+  margin-top: var(--sp-3);
+  font-size: 13px;
+  color: var(--warn);
+}
+
+.tag.brand-tag {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: #efd7b6;
+}
+
 .meta-row {
   display: flex;
   justify-content: space-between;

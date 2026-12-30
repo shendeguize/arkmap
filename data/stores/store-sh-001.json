@@ -13,13 +13,11 @@
   "status": "open",
   "arknights_level": "some",
   "product_types": [
-    "pass",
-    "official_goods",
-    "blind_box"
+    "official_goods"
   ],
   "verification": "corroborated",
   "last_verified_at": "2026-12-26",
-  "updated_at": "2026-12-26T00:00:00Z",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "web_note",
@@ -40,5 +38,5 @@
       "note": "公开笔记，列出百联ZX各楼层部分谷店。"
     }
   ],
-  "notes": "S3/S4 列于百联ZX 1F；三月兽官方微博称通行认证52.0已登陆全国线下门店。"
+  "notes": "2026-12-30 复核：S3《🎉上海明日方舟吃谷全攻略🎉》（2024-09-12，https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592 ）明确将百联ZX 1F三月兽列为原价谷子/立牌色纸等，为点名本店的独立方舟攻略来源，据此保留 arknights_level=some 与 official_goods；S4（2025-01-06）为百联ZX综合购物攻略，仅印证门店与楼层，不能作方舟依据。三月兽官方微博通行认证52.0为品牌公告，未证实本分店到货，不作本店在售依据，已解除 obs-sh-013 对 box-pass-52 的分店关联；pass/blind_box 无独立分店证据，已移除。翻翻动漫官网现行目录未列本店，不能据此判闭店，列下轮复核。"
 }

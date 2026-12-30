@@ -19,7 +19,7 @@
   ],
   "verification": "corroborated",
   "last_verified_at": "2026-12-28",
-  "updated_at": "2026-12-27T17:14:18Z",
+  "updated_at": "2026-12-30T00:00:00Z",
   "sources": [
     {
       "type": "web_note",
@@ -46,14 +46,12 @@
       "note": "独立玩家笔记称在静安大悦城三月兽和南京东路百联摩多摩多抽通行证。"
     }
   ],
-  "notes": "称南座B1有三月兽；三月兽官方微博称通行认证52.0登陆全国线下门店（ 作为目击来源）；另有 2026-10-31 编辑的小红书笔记与 2026-09-27 独立玩家笔记作为近期公开来源（编辑日不等同精确到店日，库存以现场为准）。",
+  "notes": "2026-12-30 复核： 称南座B1有三月兽（仅证门店）；2026-09-27 独立玩家笔记（https://www.xiaohongshu.com/explore/6ab8970c000000000b004fef ）原话“在静安大悦城三月兽和南京东路百联摩多摩多抽通行证”，2026-10-31 编辑的小红书笔记（https://www.xiaohongshu.com/explore/6ae5beb9000000001802bc64 ）称在店内见到明日方舟通行证，两条均为分店级独立方舟商品证据（编辑日不等同精确到店日，库存以现场为准），据此保留 arknights_level=some 与 pass/official_goods/blind_box。三月兽官方微博通行认证52.0为品牌公告，未证实本分店到货，不作本店在售依据，已解除 obs-sh-014 对 box-pass-52 的分店关联。翻翻动漫官网现行目录未列本店，不能据此判闭店，列下轮复核。",
   "observations": [
     {
       "id": "obs-sh-014",
       "store_id": "store-sh-028",
-      "box_ids": [
-        "box-pass-52"
-      ],
+      "box_ids": [],
       "product_types": [
         "pass",
         "blind_box"
@@ -65,32 +63,9 @@
       "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
       "verification": "community-reported",
       "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。"
+      "updated_at": "2026-12-30T00:00:00Z",
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；静安大悦城店为三月兽分店，到货/库存以现场为准。\n2026-12-30 复核：品牌公告，未证实本分店到货（静安大悦城店）；原盒号 52.0（box-pass-52）仅见品牌官方微博 2026-08-29 公告，无分店级到货/库存证据，已解除对 box-pass-52 的分店关联。本条仅作历史线索，不代表本店当前在售。"
     }
   ],
-  "boxes": [
-    {
-      "id": "box-pass-52",
-      "series": "通行认证",
-      "box_no": "52.0",
-      "name": "明日方舟 盲盒亚克力挂件-通行认证52.0",
-      "product_type": "pass",
-      "status": "on_sale",
-      "release_date": "2026-08-29",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；各门店到货时间与库存以现场为准。",
-      "sources": [
-        {
-          "type": "official_account",
-          "title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
-          "url": "https://www.sina.cn/news/detail/5337193763833605.html",
-          "author": "三月兽MARCHMONSTER（新浪微博转载）",
-          "published_at": "2026-08-29",
-          "accessed_at": "2026-12-26",
-          "note": "三月兽官方微博：通行认证52.0已登陆三月兽线下门店，各门店到货时间/库存以现场为准。"
-        }
-      ]
-    }
-  ]
+  "boxes": []
 }

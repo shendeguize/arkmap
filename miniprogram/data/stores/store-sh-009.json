@@ -1,0 +1,62 @@
+{
+  "id": "store-sh-009",
+  "name": "Yooooshop（百联ZX店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "百联ZX创趣场",
+  "floor": "4F",
+  "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
+  "latitude": 31.2370814,
+  "longitude": 121.4832523,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "web_note",
+      "title": "🎉上海明日方舟吃谷全攻略🎉",
+      "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
+      "author": "有志气常笑的插画狮",
+      "published_at": "2024-09-12",
+      "accessed_at": "2026-12-26",
+      "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
+    },
+    {
+      "type": "official_account",
+      "title": "YOOOOSHOP官方微博：樱花初音痛包上新（门店地址）",
+      "url": "https://www.sina.cn/news/detail/4902764917818138.html",
+      "author": "YOOOOSHOP官方微博（新浪新闻镜像）",
+      "published_at": "2023-05-18",
+      "accessed_at": "2026-12-30",
+      "note": "YOOOOSHOP官方微博写门店地址：上海市黄浦区南京东路340号百联ZX创趣场4F YOOOOSHOP；较早，仅作一致性辅助。"
+    },
+    {
+      "type": "official_account",
+      "title": "YOOOOSHOP官方微博：洛天依无尽蓝联动参与门店",
+      "url": "https://www.sina.cn/news/detail/5119895843118102.html",
+      "author": "YOOOOSHOP官方微博（新浪新闻镜像）",
+      "published_at": "2025-01-06",
+      "accessed_at": "2026-12-30",
+      "note": "YOOOOSHOP官方微博列“上海南京东路百联店：上海市南京东路340号百联ZX创趣场4楼YOOOOSHOP”；同帖另列美罗城2楼、造趣场B1为不同分店。官方帖门牌340号与基准340-372号表述不同，未改地址。"
+    },
+    {
+      "type": "official_account",
+      "title": "My Sweet Azukisan 系列盲盒线下发售",
+      "url": "https://www.sina.cn/news/detail/5339141778181893.html",
+      "author": "天闻角川官方微博（新浪新闻镜像）",
+      "published_at": "2026-09-03",
+      "accessed_at": "2026-12-30",
+      "note": "独立合作方天闻角川官方微博列“YOOOOSHOP 上海南京东路百联ZX店”（未写楼层），证明2026-09仍列名；合作方官方帖，非门店自身目录。"
+    }
+  ],
+  "notes": "列于百联ZX 4F。\n2026-12-30 复核：YOOOOSHOP官方微博（2023-05-18、2025-01-06）均写百联ZX创趣场4楼；独立合作方天闻角川官方微博2026-09-03列「YOOOOSHOP 上海南京东路百联ZX店」（未写楼层），两独立来源。官方帖门牌写南京东路340号，与基准340-372号表述不同，保留基准地址。原 arknights_level=some 仅来自基线泛称4F有舟谷笔记（未点名本店；本次重取S3为空壳未复核），无分店级方舟商品证据，按方舟未知保持未知改为 unknown。",
+  "observations": [],
+  "boxes": []
+}

@@ -396,8 +396,7 @@ test('小程序模拟：门店详情展示来源/目击/盒号，支持导航与
   assert.ok(page.data.store.name.includes('三月兽'));
   assert.ok(page.data.observations.length >= 2);
   assert.ok(page.data.sources.length >= 2);
-  assert.equal(page.data.boxes.length, 1);
-  assert.equal(page.data.boxes[0].box_no, '52.0');
+  assert.equal(page.data.boxes.length, 0, '001 已解除品牌公告 52.0 分店关联');
 
   page.openLocation();
   assert.equal(calls.openLocation.length, 1);
@@ -407,14 +406,31 @@ test('小程序模拟：门店详情展示来源/目击/盒号，支持导航与
   page.copyAddress();
   assert.equal(calls.setClipboardData[0].data, page.data.store.address);
 
-  page.openBox({ currentTarget: { dataset: { boxno: '52.0' } } });
-  assert.equal(storage.get('arkmap:searchQuery'), '52.0');
-  assert.equal(calls.switchTab[0].url, '/pages/search/search');
-
   page.submitObservation();
   assert.match(calls.navigateTo[0].url, /type=observation/);
   page.submitCorrection();
   assert.match(calls.navigateTo[1].url, /type=update/);
+
+  // 真实商品盒号 54.0（051）：详情展示盒号并支持 openBox 跳转搜索页
+  const mock54 = createWxMock({});
+  const { page: page54, calls: calls54, storage: storage54 } = loadPage('pages/store/store.js', { wxMock: mock54 });
+  page54.onLoad({ id: 'store-sh-051' });
+  await flush(4);
+  assert.equal(page54.data.boxes.length, 1);
+  assert.equal(page54.data.boxes[0].box_no, '54.0');
+  page54.openBox({ currentTarget: { dataset: { boxno: '54.0' } } });
+  assert.equal(storage54.get('arkmap:searchQuery'), '54.0');
+  assert.equal(calls54.switchTab.length, 1);
+  assert.equal(calls54.switchTab[0].url, '/pages/search/search');
+  // 目标搜索页读取 searchQuery 后进入盒号模式并命中 54.0
+  const { page: search54 } = loadPage('pages/search/search.js', { wxMock: mock54 });
+  search54.onLoad();
+  await flush(4);
+  search54.onShow();
+  assert.equal(search54.data.mode, 'box');
+  assert.equal(search54.data.query, '54.0');
+  assert.equal(search54.data.boxes.length, 1);
+  assert.equal(search54.data.boxes[0].id, 'box-pass-54');
 });
 
 test('小程序模拟：搜索页按门店与盒号搜索并关联门店', async () => {
@@ -431,16 +447,16 @@ test('小程序模拟：搜索页按门店与盒号搜索并关联门店', async
   assert.ok(page.data.stores.every((s) => s.mall.includes('百联ZX') || s.address.includes('百联')));
 
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
-  page.onInput({ detail: { value: '52.0' } });
+  page.onInput({ detail: { value: '54.0' } });
   assert.equal(page.data.boxes.length, 1);
-  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
-  assert.equal(page.data.selectedBox.id, 'box-pass-52');
-  assert.ok(page.data.boxStores.some((s) => s.id === 'store-sh-001'));
+  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-54' } } });
+  assert.equal(page.data.selectedBox.id, 'box-pass-54');
+  assert.ok(page.data.boxStores.some((s) => s.id === 'store-sh-051'));
 
-  page.openStore({ currentTarget: { dataset: { id: 'store-sh-001' } } });
-  assert.match(calls.navigateTo[0].url, /store-sh-001/);
+  page.openStore({ currentTarget: { dataset: { id: 'store-sh-051' } } });
+  assert.match(calls.navigateTo[0].url, /store-sh-051/);
   const recent = mock.storage.get('arkmap:recentSearches');
-  assert.ok(Array.isArray(recent) && recent.includes('52.0'));
+  assert.ok(Array.isArray(recent) && recent.includes('54.0'));
 });
 
 test('小程序模拟：搜索页最近搜索记录与快捷复用', async () => {

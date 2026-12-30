@@ -161,7 +161,8 @@
 
   function levelLabel(store) {
     var label = LEVEL_LABELS[store.arknights_level] || '';
-    return !label || label === '方舟相关度待核实' ? '待核实' : label;
+    // 头部展示层区分“方舟状态”与“门店核验”，避免与“门店已核实”并排时歧义；底层枚举与筛选不变。
+    return !label || label === '方舟相关度待核实' ? '方舟待核实' : label;
   }
 
   function statusLabel(store) {
@@ -172,7 +173,9 @@
   }
 
   function verificationLabel(store) {
-    return VERIFY_LABELS[store.verification] || '';
+    var label = VERIFY_LABELS[store.verification] || '';
+    // 仅头部展示层加“门店”定语，与“方舟待核实”区分；不改底层枚举。
+    return label === '已核实' ? '门店已核实' : label;
   }
 
   function relocationOf(store) {
@@ -188,6 +191,25 @@
       return window.ArkData.isLegacyObservation(store, obs) === true;
     }
     return false;
+  }
+
+  function isBrandAnnouncement(obs) {
+    if (window.ArkData && typeof window.ArkData.isBrandAnnouncement === 'function') {
+      return window.ArkData.isBrandAnnouncement(obs) === true;
+    }
+    return false;
+  }
+
+  function branchObservationsForStore(storeId) {
+    return obsForStore(storeId).filter(function (o) {
+      return o && !isBrandAnnouncement(o);
+    });
+  }
+
+  function brandObservationsForStore(storeId) {
+    return obsForStore(storeId).filter(function (o) {
+      return o && isBrandAnnouncement(o);
+    });
   }
 
   function oldNamesText(rel) {
@@ -579,7 +601,7 @@
   function storeHasObs(store) {
     var id = store.id;
     return state.data.observations.some(function (o) {
-      return o && o.store_id === id;
+      return o && o.store_id === id && !isBrandAnnouncement(o);
     });
   }
 
@@ -705,7 +727,8 @@
     if (verified) meta.appendChild(el('span', 'meta-date', '核对于 ' + verified));
     card.appendChild(meta);
 
-    var obs = obsForStore(store.id);
+    var obs = branchObservationsForStore(store.id);
+    var brandObs = brandObservationsForStore(store.id);
     var tags = el('div', 'card-tags');
     var boxNums = boxNumbersForStore(store, obs);
     if (boxNums.length) {
@@ -747,6 +770,9 @@
     } else {
       card.appendChild(el('p', 'card-obs muted', '暂无公开目击记录'));
     }
+    if (brandObs.length) {
+      card.appendChild(el('p', 'card-obs brand-obs', '含 ' + brandObs.length + ' 条品牌公告 · 未证实本店到货（不计分店目击）'));
+    }
 
     wrap.appendChild(card);
     wrap.appendChild(renderCardActions(store));
@@ -777,6 +803,25 @@
     return digits;
   }
 
+  function effectiveStoreBoxIds(store) {
+    var raw = Array.isArray(store.box_ids) ? store.box_ids : [];
+    if (!state.data || !Array.isArray(state.data.observations)) return raw;
+    var brandRefs = {};
+    var backed = {};
+    state.data.observations.forEach(function (o) {
+      if (!o || o.store_id !== store.id) return;
+      var target = isBrandAnnouncement(o) ? brandRefs : backed;
+      (Array.isArray(o.box_ids) ? o.box_ids : []).forEach(function (id) {
+        var key = safeText(id);
+        if (key) target[key] = true;
+      });
+    });
+    return raw.filter(function (id) {
+      var key = safeText(id);
+      return !(brandRefs[key] && !backed[key]);
+    });
+  }
+
   function storeBoxIds(store, obs) {
     var ids = [];
     var seen = {};
@@ -786,8 +831,9 @@
       seen[key] = true;
       ids.push(key);
     }
-    if (Array.isArray(store.box_ids)) store.box_ids.forEach(add);
+    effectiveStoreBoxIds(store).forEach(add);
     obs.forEach(function (o) {
+      if (isBrandAnnouncement(o)) return;
       (Array.isArray(o.box_ids) ? o.box_ids : []).forEach(add);
     });
     return ids;
@@ -1236,34 +1282,44 @@
 
   function renderObservation(obs, detailBoxes, store) {
     var item = el('article', 'obs-item');
-    var legacy = store ? isLegacyObservation(store, obs) : false;
+    var brand = isBrandAnnouncement(obs);
+    var legacy = !brand && store ? isLegacyObservation(store, obs) : false;
     if (legacy) item.classList.add('is-legacy-obs');
+    if (brand) item.classList.add('is-brand-obs');
     var head = el('div', 'obs-head');
     var date = safeDate(obs.observed_at);
-    head.appendChild(el('span', 'obs-date', '记录日期 ' + (date || '未知')));
+    head.appendChild(el('span', 'obs-date', (brand ? '公告日期 ' : '记录日期 ') + (date || '未知')));
     var when = freshnessLabel(date, obs.freshness);
     if (when) head.appendChild(el('span', 'tag ' + (when === '历史' ? 'soft' : 'warn'), when));
     if (legacy) head.appendChild(el('span', 'tag legacy-tag', '仅限旧址'));
+    if (brand) head.appendChild(el('span', 'tag brand-tag', '品牌公告 · 未证实本店到货'));
     item.appendChild(head);
     if (legacy) {
       item.appendChild(
         el('p', 'obs-legacy-note', '旧址历史目击：发生于迁址前的旧址，仅限旧址记录，不代表现址或当前库存。')
       );
     }
-
-    var parts = [];
-    (Array.isArray(obs.product_types) ? obs.product_types : []).forEach(function (p) {
-      if (PRODUCT_LABELS[p]) parts.push(PRODUCT_LABELS[p]);
-    });
-    var boxIds = Array.isArray(obs.box_ids) ? obs.box_ids : [];
-    if (boxIds.length) {
-      var lookup = boxLookup(detailBoxes);
-      boxIds.forEach(function (id) {
-        var no = boxLabelForId(id, lookup);
-        if (no) parts.push('盒号 ' + no + (lookup[safeText(id)] ? '' : '（编号）'));
-      });
+    if (brand) {
+      item.appendChild(
+        el('p', 'obs-brand-note', '品牌级公告，未证实本店到货；不计作分店目击、门店盒号或本店在售依据。')
+      );
     }
-    if (parts.length) item.appendChild(el('p', 'obs-products', parts.join(' · ')));
+
+    if (!brand) {
+      var parts = [];
+      (Array.isArray(obs.product_types) ? obs.product_types : []).forEach(function (p) {
+        if (PRODUCT_LABELS[p]) parts.push(PRODUCT_LABELS[p]);
+      });
+      var boxIds = Array.isArray(obs.box_ids) ? obs.box_ids : [];
+      if (boxIds.length) {
+        var lookup = boxLookup(detailBoxes);
+        boxIds.forEach(function (id) {
+          var no = boxLabelForId(id, lookup);
+          if (no) parts.push('盒号 ' + no + (lookup[safeText(id)] ? '' : '（编号）'));
+        });
+      }
+      if (parts.length) item.appendChild(el('p', 'obs-products', parts.join(' · ')));
+    }
 
     var title = safeText(obs.source_title);
     var sourceType = SOURCE_TYPE_LABELS[obs.source_type] || '公开来源';
@@ -1346,12 +1402,13 @@
     infoSec.appendChild(metaRow('商品类型', products.join(' / ') || '待核实'));
     detailBody.appendChild(infoSec);
 
-    // Observations block (from list data)
-    var obs = obsForStore(store.id);
+    // Observations block (from list data)：分店记录与品牌公告分开呈现，品牌公告不计作分店目击。
+    var obs = branchObservationsForStore(store.id);
+    var brandObs = brandObservationsForStore(store.id);
     var obsSec = section(obs.length ? '公开记录（' + obs.length + '）' : '公开记录');
     obsSec.id = 'detail-observations';
     if (!obs.length) {
-      obsSec.appendChild(el('p', 'note', '暂无公开目击或相关记录。'));
+      obsSec.appendChild(el('p', 'note', '暂无分店目击或相关记录。'));
     } else {
       var hasLegacyObs = obs.some(function (o) {
         return isLegacyObservation(store, o);
@@ -1371,12 +1428,13 @@
         obsSec.appendChild(renderObservation(o, [], store));
       });
     }
+    appendBrandObservations(obsSec, brandObs, [], store);
     detailBody.appendChild(obsSec);
 
     var lookup0 = boxLookup([]);
     var holder = el('div', 'detail-boxes');
     holder.id = 'detail-boxes';
-    renderAssociatedBoxes(holder, store, obs, [], lookup0);
+    renderAssociatedBoxes(holder, store, branchObservationsForStore(store.id), [], lookup0);
     detailBody.appendChild(holder);
 
     var contribSec = section('投稿补充');
@@ -1448,31 +1506,51 @@
     holder.appendChild(boxSec);
   }
 
-  function renderObservationBoxes(store, detailData) {
-    var obsSec = $('detail-observations');
-    if (!obsSec) return;
-    var obs = obsForStore(store.id);
-    if (!obs.length) return;
-    var detailBoxes = Array.isArray(detailData.boxes) ? detailData.boxes : [];
-    while (obsSec.firstChild) obsSec.removeChild(obsSec.firstChild);
-    obsSec.appendChild(el('h3', 'section-title', '公开记录（' + obs.length + '）'));
-    var hasLegacyObs = obs.some(function (o) {
-      return isLegacyObservation(store, o);
-    });
+  function appendBrandObservations(obsSec, brandObs, detailBoxes, store) {
+    if (!brandObs.length) return;
+    var groupTitle = el('h4', 'obs-group-title', '品牌公告 · 未证实本店到货（不计分店目击）');
+    obsSec.appendChild(groupTitle);
     obsSec.appendChild(
-      el(
-        'p',
-        'note',
-        hasLegacyObs
-          ? '迁址前的目击发生在旧址，以下旧址历史目击仅限旧址，不代表现址或当前库存。'
-          : '记录按日期展示，只代表当时的情况，不代表当前库存。'
-      )
+      el('p', 'note', '以下为品牌级公开公告，保留原日期与来源；不能证明本店到货或在售。')
     );
-    obs.slice().sort(function (a, b) {
+    brandObs.slice().sort(function (a, b) {
       return String(b.observed_at || '').localeCompare(String(a.observed_at || ''));
     }).forEach(function (o) {
       obsSec.appendChild(renderObservation(o, detailBoxes, store));
     });
+  }
+
+  function renderObservationBoxes(store, detailData) {
+    var obsSec = $('detail-observations');
+    if (!obsSec) return;
+    var obs = branchObservationsForStore(store.id);
+    var brandObs = brandObservationsForStore(store.id);
+    if (!obs.length && !brandObs.length) return;
+    var detailBoxes = Array.isArray(detailData.boxes) ? detailData.boxes : [];
+    while (obsSec.firstChild) obsSec.removeChild(obsSec.firstChild);
+    obsSec.appendChild(el('h3', 'section-title', obs.length ? '公开记录（' + obs.length + '）' : '公开记录'));
+    if (obs.length) {
+      var hasLegacyObs = obs.some(function (o) {
+        return isLegacyObservation(store, o);
+      });
+      obsSec.appendChild(
+        el(
+          'p',
+          'note',
+          hasLegacyObs
+            ? '迁址前的目击发生在旧址，以下旧址历史目击仅限旧址，不代表现址或当前库存。'
+            : '记录按日期展示，只代表当时的情况，不代表当前库存。'
+        )
+      );
+      obs.slice().sort(function (a, b) {
+        return String(b.observed_at || '').localeCompare(String(a.observed_at || ''));
+      }).forEach(function (o) {
+        obsSec.appendChild(renderObservation(o, detailBoxes, store));
+      });
+    } else {
+      obsSec.appendChild(el('p', 'note', '暂无分店目击或相关记录。'));
+    }
+    appendBrandObservations(obsSec, brandObs, detailBoxes, store);
   }
 
   function renderDetailExtra(store, detailData) {
@@ -1516,7 +1594,7 @@
     if (detailBoxes.length) {
       var holder = $('detail-boxes');
       if (holder && state.activeId === store.id) {
-        renderAssociatedBoxes(holder, store, obsForStore(store.id), detailBoxes);
+        renderAssociatedBoxes(holder, store, branchObservationsForStore(store.id), detailBoxes);
       }
       renderObservationBoxes(store, detailData);
       var detailSec = section('盒号详情');

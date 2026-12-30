@@ -103,9 +103,9 @@ test('搜索页列表卡片：门店结果与盒号关联门店展示“N 条记
   assert.equal(hitZero.observationText, '暂无记录');
 
   page.switchMode({ currentTarget: { dataset: { mode: 'box' } } });
-  page.onInput({ detail: { value: '52.0' } });
+  page.onInput({ detail: { value: '54.0' } });
   assert.equal(page.data.boxes.length, 1);
-  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-52' } } });
+  page.selectBox({ currentTarget: { dataset: { id: 'box-pass-54' } } });
   assert.ok(page.data.boxStores.length > 0);
   assert.ok(
     page.data.boxStores.every(

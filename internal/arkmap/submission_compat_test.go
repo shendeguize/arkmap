@@ -283,10 +283,13 @@ func TestCompatRealFormCounterExamples(t *testing.T) {
 	}
 
 	// 5) True duplicate observation (same store/date/source/product/box) -> manual.
-	dupObsPayload := compatObservationPayload(store)
-	dupObsPayload["product_types"] = []string{"pass", "blind_box"}
-	dupObsPayload["visited_at"] = "2026-08-29"
-	dupObsPayload["source_url"] = "https://www.sina.cn/news/detail/5337193763833605.html"
+	// 使用真实分店级 54.0 目击 obs-sh-018（051）；52.0 为品牌公告、无分店级盒号关联，不再作为重复基线。
+	dupStore := autoTestStore(t, data, "store-sh-051")
+	dupObsPayload := compatObservationPayload(dupStore)
+	dupObsPayload["product_types"] = []string{"pass", "official_goods"}
+	dupObsPayload["box_nos"] = []string{"54.0"}
+	dupObsPayload["visited_at"] = "2026-12-14"
+	dupObsPayload["source_url"] = "https://www.xiaohongshu.com/explore/6b1f6bbf000000000e000890"
 	dupObsPayload["source_type"] = "official_account"
 	dupObsJS := compatBuildViaJS(t, root, dupObsPayload)
 	dupObsIssue := compatIssueFromJS(t, 967, dupObsJS)

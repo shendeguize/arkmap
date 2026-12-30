@@ -1,0 +1,62 @@
+{
+  "id": "store-sh-042",
+  "name": "三月兽（美罗城店）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "美罗城",
+  "floor": "B1",
+  "address": "上海市徐汇区肇嘉浜路1111号美罗城B1层",
+  "latitude": 31.19351,
+  "longitude": 121.43966,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-30",
+  "updated_at": "2026-12-30T00:00:00Z",
+  "sources": [
+    {
+      "type": "news_article",
+      "title": "数千家谷子店主要布局在哪些城市商场？",
+      "url": "https://www.jiemian.com/article/11984362.html",
+      "author": "雷报 田野（界面新闻转载）",
+      "published_at": "2024-11-14",
+      "accessed_at": "2026-12-26",
+      "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司）",
+      "accessed_at": "2026-12-30",
+      "note": "官网现行“线下门店”目录三月兽分组列“三月兽上海美罗城店 地址：上海市徐汇区肇嘉浜路1111号美罗城B1层三月兽”；页面无发布日期（2026-12-30核对）。仅采信目录B1层。"
+    }
+  ],
+  "notes": "称美罗城入驻三月兽； 提到徐家汇美罗城摆摊。\n2026-12-30 复核：翻翻动漫官网现行线下门店目录列「三月兽上海美罗城店」，地址美罗城B1层；仅采信官方目录B1层，不猜铺位/店号。坐标沿用美罗城商场级GCJ-02点31.19351,121.43966（precision=mall）。原 arknights_level=some 仅来自品牌官方微博转载「52.0登陆全国线下门店」（obs-sh-016），无本店到货证据，按不得以同品牌推断分店商品改为 unknown；product_types 仅保留 official_goods。",
+  "observations": [
+    {
+      "id": "obs-sh-016",
+      "store_id": "store-sh-042",
+      "box_ids": [],
+      "product_types": [
+        "pass",
+        "blind_box"
+      ],
+      "observed_at": "2026-08-29",
+      "source_type": "official_account",
+      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
+      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
+      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
+      "verification": "community-reported",
+      "freshness": "historical",
+      "updated_at": "2026-12-26T11:21:51.362Z",
+      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；美罗城店为三月兽分店，到货/库存以现场为准。\n2026-12-30 复核：来源为品牌官方微博转载（新浪）称52.0登陆三月兽全国线下门店，品牌公告未证实本分店到货（美罗城店），无分店级到货/库存证据；按不得以同品牌推断分店商品，仅作历史线索，不作本店在售依据，已解除对 box-pass-52 的分店关联。"
+    }
+  ],
+  "boxes": []
+}

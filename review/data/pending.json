@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T10:59:51Z",
-  "version": "2026.12.30-ccb4dee8",
+  "generated_at": "2026-12-30T11:54:20Z",
+  "version": "2026.12.30-742ea255",
   "stores": [
     {
       "id": "store-sh-007",
@@ -35,40 +35,6 @@
         }
       ],
       "notes": "摘要称B1墟弥Goods； 称B1有少量舟谷但未点名店铺，待补充第二来源。",
-      "observations": []
-    },
-    {
-      "id": "store-sh-009",
-      "name": "Yooooshop（百联ZX店）",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "百联ZX创趣场",
-      "floor": "4F",
-      "address": "上海市黄浦区南京东路340-372号百联ZX创趣场",
-      "latitude": 31.2370814,
-      "longitude": 121.4832523,
-      "coordinate_system": "GCJ-02",
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "some",
-      "product_types": [
-        "official_goods"
-      ],
-      "verification": "community-reported",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-27T18:22:09Z",
-      "sources": [
-        {
-          "type": "web_note",
-          "title": "🎉上海明日方舟吃谷全攻略🎉",
-          "url": "https://mbd.baidu.com/newspage/data/dtlandingsuper?nid=dt_4877131903020906592",
-          "author": "有志气常笑的插画狮",
-          "published_at": "2024-09-12",
-          "accessed_at": "2026-12-26",
-          "note": "按商场/楼层列出明日方舟相关谷店的公开笔记；时效有限，到店前需再次确认。"
-        }
-      ],
-      "notes": "列于百联ZX 4F。",
       "observations": []
     },
     {
@@ -621,98 +587,6 @@
       ],
       "notes": "称百米香榭有JUNGLE上海店。",
       "observations": []
-    },
-    {
-      "id": "store-sh-042",
-      "name": "三月兽（美罗城店）",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "美罗城",
-      "floor": "待确认",
-      "address": "上海市徐汇区肇嘉浜路1111号美罗城",
-      "latitude": 31.19351,
-      "longitude": 121.43966,
-      "coordinate_system": "GCJ-02",
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "some",
-      "product_types": [
-        "pass",
-        "official_goods",
-        "blind_box"
-      ],
-      "verification": "community-reported",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "sources": [
-        {
-          "type": "news_article",
-          "title": "数千家谷子店主要布局在哪些城市商场？",
-          "url": "https://www.jiemian.com/article/11984362.html",
-          "author": "雷报 田野（界面新闻转载）",
-          "published_at": "2024-11-14",
-          "accessed_at": "2026-12-26",
-          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
-        }
-      ],
-      "notes": "称美罗城入驻三月兽； 提到徐家汇美罗城摆摊。",
-      "observations": [
-        {
-          "id": "obs-sh-016",
-          "store_id": "store-sh-042",
-          "box_ids": [
-            "box-pass-52"
-          ],
-          "product_types": [
-            "pass",
-            "blind_box"
-          ],
-          "observed_at": "2026-08-29",
-          "source_type": "official_account",
-          "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
-          "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
-          "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
-          "verification": "community-reported",
-          "freshness": "historical",
-          "updated_at": "2026-12-26T11:21:51.362Z",
-          "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；美罗城店为三月兽分店，到货/库存以现场为准。"
-        }
-      ]
-    },
-    {
-      "id": "store-sh-043",
-      "name": "JUMP SHOP（美罗城店）",
-      "city": "shanghai",
-      "city_name": "上海",
-      "mall": "美罗城",
-      "floor": "待确认",
-      "address": "上海市徐汇区肇嘉浜路1111号美罗城",
-      "latitude": 31.19351,
-      "longitude": 121.43966,
-      "coordinate_system": "GCJ-02",
-      "coordinate_precision": "mall",
-      "status": "open",
-      "arknights_level": "unknown",
-      "product_types": [
-        "official_goods",
-        "other"
-      ],
-      "verification": "community-reported",
-      "last_verified_at": "2026-12-26",
-      "updated_at": "2026-12-26T00:00:00Z",
-      "sources": [
-        {
-          "type": "news_article",
-          "title": "数千家谷子店主要布局在哪些城市商场？",
-          "url": "https://www.jiemian.com/article/11984362.html",
-          "author": "雷报 田野（界面新闻转载）",
-          "published_at": "2024-11-14",
-          "accessed_at": "2026-12-26",
-          "note": "列出上海主要商圈与商场谷店品牌，是首版门店清单的主干来源之一。"
-        }
-      ],
-      "notes": "称美罗城入驻JUMP SHOP。",
-      "observations": []
     }
   ],
   "observations": [
@@ -732,26 +606,6 @@
       "freshness": "historical",
       "updated_at": "2026-12-26T11:21:51.362Z",
       "notes": "称潮玩星球餐厅有柯南主题和舟主题。"
-    },
-    {
-      "id": "obs-sh-016",
-      "store_id": "store-sh-042",
-      "box_ids": [
-        "box-pass-52"
-      ],
-      "product_types": [
-        "pass",
-        "blind_box"
-      ],
-      "observed_at": "2026-08-29",
-      "source_type": "official_account",
-      "source_title": "明日方舟通行认证52.0 盲盒亚克力挂件上架",
-      "source_url": "https://www.sina.cn/news/detail/5337193763833605.html",
-      "source_author": "三月兽MARCHMONSTER（新浪微博转载）",
-      "verification": "community-reported",
-      "freshness": "historical",
-      "updated_at": "2026-12-26T11:21:51.362Z",
-      "notes": "三月兽官方微博称通行认证52.0已登陆三月兽全国线下门店；美罗城店为三月兽分店，到货/库存以现场为准。"
     }
   ]
 }
