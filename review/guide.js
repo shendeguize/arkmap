@@ -367,6 +367,8 @@
     activeId: '',
     map: null,
     mapOk: false,
+    pendingMapView: false,
+    loading: false,
     detailToken: 0,
     detailAnchorSuspended: false,
     savedScrollRestoration: null,
@@ -826,13 +828,23 @@
   function setView(view) {
     setMenuOpen(false);
     cancelPendingNationalRestore();
+    initialView = 'list';
     if (view === 'map' && !state.mapOk) {
+      if (state.loading) {
+        state.pendingMapView = true;
+        state.view = 'map';
+        applyView();
+        writeUrlState();
+        return;
+      }
+      state.pendingMapView = false;
       state.view = 'list';
       applyView();
       writeUrlState();
       toast('地图暂时不可用，已切换为列表查店');
       return;
     }
+    state.pendingMapView = false;
     state.view = view === 'map' ? 'map' : 'list';
     applyView();
     writeUrlState();
@@ -3383,6 +3395,7 @@
 
   // ---- Data loading ----
   function setLoading(isLoading) {
+    state.loading = Boolean(isLoading);
     stateLoading.hidden = !isLoading;
     if (isLoading) {
       stateError.hidden = true;
@@ -3398,6 +3411,7 @@
   }
 
   function showLoadError(cityName) {
+    state.loading = false;
     stateLoading.hidden = true;
     stateError.hidden = false;
     stateEmpty.hidden = true;
@@ -3540,6 +3554,7 @@
     writeRecentCity(state.cityId);
     renderCityOptions();
     updateBrandCity();
+    state.loading = false;
     stateLoading.hidden = true;
     stateError.hidden = true;
 
@@ -3551,10 +3566,20 @@
     populateFilters();
     syncControls();
     applyFilters();
+    var wantMapView = initialView === 'map' || state.pendingMapView;
+    state.pendingMapView = false;
+    initialView = 'list';
     initMap();
     if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
-    if (initialView === 'map' && state.mapOk) state.view = 'map';
-    initialView = 'list';
+    if (wantMapView) {
+      if (state.mapOk) state.view = 'map';
+      else {
+        state.view = 'list';
+        applyView();
+        writeUrlState();
+        toast('地图暂时不可用，已切换为列表查店');
+      }
+    }
     applyView();
     if (state.trips) {
       state.trips.update(state.cityId, data.stores, {
@@ -3710,6 +3735,7 @@
       },
       function () {
         if (token !== state.loadToken) return;
+        state.loading = false;
         state.data = null;
         state.filtered = [];
         state.cityId = targetCity;
@@ -3718,6 +3744,14 @@
         renderCityOptions();
         updateBrandCity();
         showLoadError(state.cityName);
+        var hadMapIntent = state.pendingMapView || initialView === 'map' || state.view === 'map';
+        state.pendingMapView = false;
+        initialView = 'list';
+        if (hadMapIntent) {
+          state.view = 'list';
+          applyView();
+          writeUrlState();
+        }
         if (state.map && state.mapOk) state.map.update([], '', state.cityMeta);
         if (state.trips) state.trips.update('', []);
         if (nationalPanelEl) nationalPanelEl.hidden = true;
