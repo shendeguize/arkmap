@@ -385,7 +385,8 @@ test('pages.yml：保留原触发/权限/部署目标，发布前只读校验小
   assert.match(pagesText, /^    environment:\n      name: github-pages\n/m);
   assert.doesNotMatch(pagesText, /secrets\.|contents:\s*write|ARKMAP_CLOUD_STORAGE|gh workflow|git push/);
 
-  const steps = parseSteps(pagesText, 'deploy');
+  const steps = parseSteps(pagesText, 'build');
+  const deploySteps = parseSteps(pagesText, 'deploy');
   const checkout = stepByUse(steps, 'actions/checkout@v4');
   assert.notEqual(checkout.with && checkout.with['fetch-depth'], 0, 'Pages 不应依赖 fetch-depth: 0');
   const go = stepByUse(steps, 'actions/setup-go@v5');
@@ -407,11 +408,20 @@ test('pages.yml：保留原触发/权限/部署目标，发布前只读校验小
   const packageIdx = stepIndex(steps, '--out .pages-site');
   const verifyIdx = stepIndex(steps, '--verify .pages-site');
   const uploadIdx = stepIndex(steps, 'actions/upload-pages-artifact@v3');
-  const deployIdx = stepIndex(steps, 'actions/deploy-pages@v4');
   assert.ok(bundledIdx < miniIdx, 'Pages 应在已提交快照预检后校验全国快照');
   assert.ok(miniIdx < buildIdx, 'Pages 应在构建前校验小程序全国快照');
   assert.ok(buildIdx < webBuildIdx && webBuildIdx < testsIdx);
   assert.ok(testsIdx < packageIdx && packageIdx < verifyIdx);
-  assert.ok(verifyIdx < uploadIdx && uploadIdx < deployIdx, '仅在 verify 后上传并部署');
+  assert.ok(verifyIdx < uploadIdx, '仅在 verify 后上传');
+
+  // deploy 只负责发布，且显式依赖 build；不得重新构建、打包或上传。
+  assert.match(pagesText, /^  deploy:\n    needs: build\n/m, 'deploy 必须显式 needs: build');
+  assert.equal(deploySteps.length, 1, 'deploy job 只应包含现有部署步骤');
+  assert.equal(deploySteps[0].uses, 'actions/deploy-pages@v4');
+  assert.doesNotMatch(
+    pagesText.slice(pagesText.indexOf('\n  deploy:\n')),
+    /upload-pages-artifact|checkout|setup-go|setup-node|go run|pages-data|configure-pages/,
+    'deploy 不得重新构建、打包或上传产物'
+  );
   assertNodeGoOnlyWorkflow('pages.yml', pagesText);
 });

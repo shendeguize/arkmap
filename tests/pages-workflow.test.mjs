@@ -21,6 +21,16 @@ function stepIndex(workflow, needle) {
   return idx;
 }
 
+function jobBlock(workflow, name) {
+  const header = new RegExp(`^  ${name}:\\n`, 'm').exec(workflow);
+  assert.ok(header, `缺少 job: ${name}`);
+  const rest = workflow.slice(header.index + header[0].length);
+  const next = rest.search(/^  [A-Za-z0-9_-]+:\n/m);
+  return next < 0
+    ? workflow.slice(header.index)
+    : workflow.slice(header.index, header.index + header[0].length + next);
+}
+
 test('pages.yml：双路构建后打包整站并仅在 verify 后上传 .pages-site', () => {
   const order = [
     'go run ./cmd/arkmap build\n',
@@ -47,6 +57,73 @@ test('pages.yml：双路构建后打包整站并仅在 verify 后上传 .pages-s
   assert.match(PAGES, /if \[ -e \.pages-site \] \|\| \[ -L \.pages-site \]/);
   assert.match(PAGES, /upload-pages-artifact@v3\n\s+with:\n\s+path: \.pages-site/);
   assert.doesNotMatch(PAGES, /upload-pages-artifact@v3\n\s+with:\n\s+path: (?!\.pages-site)/);
+
+  // 构建阶段严格位于 build job 内，且 build 不执行部署；deploy 不重复构建或上传。
+  const build = jobBlock(PAGES, 'build');
+  const deploy = jobBlock(PAGES, 'deploy');
+  let lastBuild = -1;
+  for (const needle of order.slice(0, -1)) {
+    const idx = stepIndex(build, needle);
+    assert.ok(idx > lastBuild, `build 步骤顺序不符: ${needle}`);
+    lastBuild = idx;
+  }
+  assert.doesNotMatch(build, /deploy-pages/);
+  assert.match(deploy, /actions\/deploy-pages@v4/);
+  assert.doesNotMatch(
+    deploy,
+    /upload-pages-artifact|checkout|setup-go|setup-node|go run|pages-data|configure-pages|pages-data\.mjs/,
+    'deploy 不得重新构建、打包或上传产物'
+  );
+  assert.equal(stepIndex(build, '--verify .pages-site') < stepIndex(build, 'actions/upload-pages-artifact@v3'), true);
+});
+
+test('pages.yml：build→deploy 拆分，deploy 显式 needs: build，构建失败不部署', () => {
+  const build = jobBlock(PAGES, 'build');
+  const deploy = jobBlock(PAGES, 'deploy');
+  assert.match(PAGES, /^jobs:\n  build:\n/m);
+  assert.ok(PAGES.indexOf('  build:\n') < PAGES.indexOf('  deploy:\n'), 'build job 应在 deploy 之前');
+  assert.match(deploy, /^  deploy:\n    needs: build\n/m, 'deploy 必须显式 needs: build');
+  assert.doesNotMatch(build, /^    needs:/m, 'build 不应依赖其他 job');
+  assert.doesNotMatch(build, /continue-on-error:\s*true|if:\s*always\(\)/, '构建失败不得被忽略');
+  assert.doesNotMatch(deploy, /continue-on-error:\s*true|if:\s*always\(\)/, '构建失败后不得仍执行部署');
+
+  // 环境与发布保护留在 deploy；build 不持有发布写权限。
+  assert.match(
+    deploy,
+    /^    environment:\n      name: github-pages\n      url: \$\{\{ steps\.deployment\.outputs\.page_url \}\}$/m
+  );
+  assert.doesNotMatch(build, /environment:/);
+  assert.match(build, /^  build:\n    permissions:\n      contents: read\n      pages: read\n    runs-on: ubuntu-latest$/m);
+  assert.doesNotMatch(build, /pages:\s*write|id-token:\s*write/);
+  assert.match(deploy, /^    permissions:\n      contents: read\n      pages: write\n      id-token: write\n/m);
+  assert.doesNotMatch(PAGES, /actions:\s*write|issues:\s*write|pull-requests:\s*write/);
+  assert.match(PAGES, /^permissions:\n  contents: read\n  pages: write\n  id-token: write$/m, '顶层权限声明保持原契约，不扩大');
+  // job 级 permissions 覆盖顶层：只有 deploy 实际持有发布写权限。
+  assert.equal((PAGES.match(/^      pages: write$/gm) || []).length, 1);
+  assert.equal((PAGES.match(/^      id-token: write$/gm) || []).length, 1);
+  // build job 的 permissions 块严格只读，不含任何 write 权限。
+  const buildPerms = /^  build:\n    permissions:\n((?:      .*\n)+)/m.exec(PAGES);
+  assert.ok(buildPerms, '缺少 build job permissions');
+  assert.doesNotMatch(buildPerms[1], /write/, 'build job 的 permissions 不得包含任何写权限');
+  assert.deepEqual(
+    buildPerms[1].trim().split('\n').map((line) => line.trim()),
+    ['contents: read', 'pages: read']
+  );
+
+  // deploy 仅保留原部署步骤，不新增 action 或重跑打包。
+  assert.equal((deploy.match(/^      - /gm) || []).length, 1, 'deploy job 只应包含现有部署步骤');
+  assert.match(deploy, /- id: deployment\n        uses: actions\/deploy-pages@v4\n$/);
+  assert.ok((build.match(/^      - /gm) || []).length >= 13, 'build 应保留全部构建与上传步骤');
+  const uses = [...PAGES.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(uses, [
+    'actions/checkout@v4',
+    'actions/configure-pages@v5',
+    'actions/deploy-pages@v4',
+    'actions/setup-go@v5',
+    'actions/setup-node@v4',
+    'actions/upload-pages-artifact@v3',
+  ]);
+  assert.doesNotMatch(PAGES, /\bsleep\b|secrets\./);
 });
 
 test('pages.yml：手动门禁/权限不扩大，保持 workflow_dispatch 与原有最小权限', () => {
