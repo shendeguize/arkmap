@@ -270,6 +270,241 @@ function storeEvidenceText(store, observations) {
   return '';
 }
 
+// 品牌别名组：仅用于明确店名匹配，不扩展到地址、商圈或目击正文。
+// 多词品牌（AKIBA GO）必须排在单组匹配之前整体识别。
+const BRAND_NAME_GROUPS = [
+  ['akiba go', 'akibago'],
+  ['sanrio', '三丽鸥'],
+  ['pokemon', '宝可梦'],
+  ['animate', '安利美特'],
+];
+
+function foldBrandText(value) {
+  return aliases
+    .toHalfWidth(value)
+    .toLowerCase()
+    .replace(/[éèêë]/g, 'e')
+    .replace(/\s+/g, '');
+}
+
+function brandAliasHit(text, alias) {
+  const hay = foldBrandText(text);
+  const needle = foldBrandText(alias);
+  if (!hay || !needle) return false;
+  let from = 0;
+  while (true) {
+    const at = hay.indexOf(needle, from);
+    if (at === -1) return false;
+    const before = at > 0 ? hay.charAt(at - 1) : '';
+    const after = hay.charAt(at + needle.length);
+    if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+    from = at + 1;
+  }
+}
+
+function brandNameAliases(name) {
+  const out = [];
+  for (const group of BRAND_NAME_GROUPS) {
+    if (!group.some((alias) => brandAliasHit(name, alias))) continue;
+    for (const alias of group) {
+      out.push(alias);
+      const folded = foldBrandText(alias);
+      if (folded !== alias) out.push(folded);
+    }
+  }
+  return out;
+}
+
+function brandAliasToken(token) {
+  const norm = foldBrandText(token);
+  if (!norm) return '';
+  for (const group of BRAND_NAME_GROUPS) {
+    const members = group.map(foldBrandText);
+    if (members.indexOf(norm) !== -1) return norm;
+  }
+  return '';
+}
+
+function brandTokenMatches(text, token) {
+  const brandTok = brandAliasToken(token);
+  if (!brandTok) return false;
+  const hay = foldBrandText(text);
+  let from = 0;
+  while (true) {
+    const at = hay.indexOf(brandTok, from);
+    if (at === -1) return false;
+    const before = at > 0 ? hay.charAt(at - 1) : '';
+    const after = hay.charAt(at + brandTok.length);
+    if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+    from = at + 1;
+  }
+}
+
+// 判断词中是否出现未按字母数字边界完整的品牌片段（如 Animated 不是 animate）。
+function brandBoundaryViolation(token) {
+  const folded = foldBrandText(token);
+  if (!folded) return false;
+  for (const group of BRAND_NAME_GROUPS) {
+    for (const alias of group) {
+      const needle = foldBrandText(alias);
+      if (!needle) continue;
+      let from = 0;
+      while (true) {
+        const at = folded.indexOf(needle, from);
+        if (at === -1) break;
+        const before = at > 0 ? folded.charAt(at - 1) : '';
+        const after = folded.charAt(at + needle.length);
+        if (/[a-z0-9]/.test(before) || /[a-z0-9]/.test(after)) return true;
+        from = at + 1;
+      }
+    }
+  }
+  return false;
+}
+
+// 城市显示名（含“市”后缀）与规范城市表合并；仅返回完整城市名，不做子串拆分。
+function buildCityLookup(stores) {
+  const names = Object.create(null);
+  const list = [];
+  function add(name, id) {
+    const key = normalizeCityName(name);
+    const cityId = id || (names[key] || '');
+    if (!key) return;
+    if (!names[key]) list.push({ key, id: '' });
+    names[key] = cityId || names[key] || '';
+    if (cityId) {
+      for (const entry of list) {
+        if (entry.key === key) entry.id = cityId;
+      }
+    }
+  }
+  const source = Array.isArray(stores) ? stores : [];
+  for (const store of source) {
+    if (!isPlainObject(store)) continue;
+    const id = String(store.city || '');
+    add(store.city_name, id);
+    add(store.cityName, id);
+  }
+  for (const id of Object.keys(aliases.CITY_NAMES)) add(aliases.CITY_NAMES[id], id);
+  for (const entry of list) {
+    if (!entry.id) entry.id = entry.key;
+  }
+  list.sort((a, b) => b.key.length - a.key.length);
+  return { names, list };
+}
+
+function normalizeCityName(value) {
+  return aliases.toHalfWidth(value).toLowerCase().trim().replace(/市$/, '');
+}
+
+function cityIdForToken(token, lookup) {
+  const key = normalizeCityName(token);
+  if (!key || !lookup || !lookup.names) return '';
+  return lookup.names[key] || '';
+}
+
+function cityPrefixMatch(text, lookup) {
+  if (!lookup || !lookup.list) return null;
+  for (const entry of lookup.list) {
+    const key = entry.key;
+    const withSuffix = key + '市';
+    if (text.indexOf(withSuffix) === 0) {
+      return { city: withSuffix, id: entry.id, rest: text.slice(withSuffix.length) };
+    }
+    if (text.indexOf(key) === 0) {
+      return { city: key, id: entry.id, rest: text.slice(key.length) };
+    }
+  }
+  return null;
+}
+
+function findBrandCompact(text) {
+  const compact = foldBrandText(text);
+  for (const group of BRAND_NAME_GROUPS) {
+    for (const alias of group) {
+      if (foldBrandText(alias) === compact) return compact;
+    }
+  }
+  return '';
+}
+
+// 整个查询仅由「完整城市名 + 完整品牌别名」组成（可无空格连写、可调换顺序）时拆分。
+function splitCityBrandQuery(query, lookup) {
+  const compact = foldBrandText(query);
+  if (!compact) return null;
+  for (const group of BRAND_NAME_GROUPS) {
+    const members = group.map(foldBrandText).sort((a, b) => b.length - a.length);
+    for (const member of members) {
+      if (compact.indexOf(member) === 0) {
+        const rest = compact.slice(member.length);
+        if (!rest) continue;
+        const cityId = cityIdForToken(rest, lookup);
+        if (cityId) return { brand: member, city: normalizeCityName(rest), cityId };
+      }
+    }
+  }
+  const prefixed = cityPrefixMatch(compact, lookup);
+  if (prefixed && prefixed.rest) {
+    const brand = findBrandCompact(prefixed.rest);
+    if (brand) return { brand, city: prefixed.city, cityId: prefixed.id };
+  }
+  return null;
+}
+
+function splitCityBrandToken(token, lookup) {
+  const raw = aliases.toHalfWidth(token).toLowerCase().trim();
+  if (!raw || /\s/.test(raw)) return null;
+  if (brandAliasToken(raw) || cityIdForToken(raw, lookup)) return null;
+  for (const group of BRAND_NAME_GROUPS) {
+    const members = group.map(foldBrandText).sort((a, b) => b.length - a.length);
+    for (const member of members) {
+      if (raw.indexOf(member) === 0) {
+        const rest = raw.slice(member.length);
+        const cityId = cityIdForToken(rest, lookup);
+        if (cityId) return { brand: member, cityId };
+      }
+    }
+  }
+  const prefixed = cityPrefixMatch(raw, lookup);
+  if (prefixed && prefixed.rest) {
+    const brand = brandAliasToken(prefixed.rest);
+    if (brand) return { brand, cityId: prefixed.id };
+  }
+  return null;
+}
+
+// 返回与查询等价的分词结果：无空格城市+品牌组合拆成完整品牌词与完整城市词，
+// 多词品牌（如 AKIBA GO）整体识别，其余查询词保持原交集逻辑。
+function parseStoreQuery(query, lookup) {
+  const combo = splitCityBrandQuery(query, lookup);
+  if (combo) {
+    return { tokens: [combo.brand], cityIds: [combo.cityId], matchQuery: combo.brand };
+  }
+  const compact = foldBrandText(query);
+  const wholeBrand = findBrandCompact(compact);
+  if (wholeBrand) {
+    return { tokens: [wholeBrand], cityIds: [], matchQuery: wholeBrand };
+  }
+  const rawTokens = splitTokens(query);
+  const tokens = [];
+  const cityIds = [];
+  for (const token of rawTokens) {
+    const cityId = cityIdForToken(token, lookup);
+    if (cityId) {
+      if (cityIds.indexOf(cityId) === -1) cityIds.push(cityId);
+      continue;
+    }
+    const split = splitCityBrandToken(token, lookup);
+    if (split) {
+      tokens.push(split.brand);
+      if (cityIds.indexOf(split.cityId) === -1) cityIds.push(split.cityId);
+    } else {
+      tokens.push(token);
+    }
+  }
+  return { tokens, cityIds, matchQuery: tokens.join(' ') };
+}
+
 function splitTokens(value) {
   return aliases
     .toHalfWidth(value)
@@ -328,6 +563,10 @@ function buildIndex(parts, boxNumbers, opts) {
 function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
+  const brandTok = brandAliasToken(token);
+  if (brandTok && typeof index.brandText === 'string') {
+    return brandTokenMatches(index.brandText, token);
+  }
   if (joined) return index.extended.indexOf(qNorm) !== -1;
   const expanded = aliases.aliasExpand(token, opts).map(normalize).filter(Boolean);
   const candidates = [qNorm, ...expanded].filter(Boolean);
@@ -347,6 +586,7 @@ function matchToken(index, token, joined, opts) {
   for (let i = 0; i < candidates.length; i++) {
     if (index.extended.indexOf(candidates[i]) !== -1) return true;
   }
+  if (brandBoundaryViolation(token)) return false;
   const isAsciiWord = /^[a-z0-9]+$/.test(qNorm);
   if (isAsciiWord && /[a-z]/.test(qNorm)) {
     const py = aliases.pinyinFull(token).replace(/\s+/g, '');
@@ -421,7 +661,7 @@ function storeIndex(store, storeBoxIds, evidence) {
   const level = evidence ? LEVEL_LABELS[store.arknights_level] : '';
   const rel = relocation(store);
   const relocationParts = rel ? rel.oldNames : [];
-  return buildIndex(
+  const index = buildIndex(
     [
       store.name,
       store.mall,
@@ -442,6 +682,8 @@ function storeIndex(store, storeBoxIds, evidence) {
     boxNumbersOfIds(storeBoxIds),
     { skipOperators: true, skipArkGroups: true }
   );
+  index.brandText = brandNameAliases(store.name).map(foldBrandText).join('|');
+  return index;
 }
 
 function boxCatalogIndex(box) {
@@ -484,13 +726,15 @@ function searchStores(stores, boxes, observations, query) {
   if (rawTokens.length === 0) return source;
   const obsList = Array.isArray(observations) ? observations : [];
   const catalogBoxes = Array.isArray(boxes) ? boxes : [];
-  const cityIds = aliases.queryCityIds(normalizedQuery);
+  const lookup = buildCityLookup(source);
+  const parsed = parseStoreQuery(normalizedQuery, lookup);
+  const cityIds = parsed.cityIds;
   const arkInfo = aliases.arkQueryInfo(normalizedQuery);
   // 干员/角色词与拼音简称只用于盒号目录，不把路名/拼音子串当门店命中；
   // 完整街道路名（如“陈翔公路”）不是干员词，仍按原路名匹配。
   if (aliases.isOperatorQuery(normalizedQuery)) return [];
-  const matchQuery = stripCityTokens(normalizedQuery);
-  const tokens = splitTokens(matchQuery);
+  const matchQuery = parsed.matchQuery;
+  const tokens = parsed.tokens;
   const base = source.filter((store) => {
     if (!isPlainObject(store)) return false;
     if (isStaleRelocationStore(store)) return false;
@@ -575,7 +819,7 @@ module.exports = {
   storeEvidenceText,
   arkQueryInfo: aliases.arkQueryInfo,
   isOperatorQuery: aliases.isOperatorQuery,
-  queryCityIds: aliases.queryCityIds,
+  queryCityIds: (query) => parseStoreQuery(stripBoxCodePrefix(query), buildCityLookup([])).cityIds,
   matchCityToken: aliases.matchCityToken,
   searchStores,
   searchBoxes,

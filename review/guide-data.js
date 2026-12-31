@@ -1497,6 +1497,187 @@
     ['亚克力', 'acrylic', '亚克力挂件', '挂件'],
   ];
 
+  // 明确店名品牌别名：仅依据 store.name 注入索引（不展开商场/地址/目击正文），
+  // 让同一品牌的中英文/全角/重音写法互为等价，且不波及其他品牌。
+  var BRAND_ALIAS_GROUPS = [
+    ['sanrio', '三丽鸥'],
+    ['pokemon', 'pokémon', '宝可梦'],
+    ['animate', '安利美特'],
+    ['akiba go', 'akibago'],
+  ];
+
+  function brandFold(value) {
+    return toHalfWidth(value).toLowerCase().replace(/[éèêë]/g, 'e').replace(/\s+/g, '');
+  }
+
+  function brandAliasFoldedList() {
+    var out = [];
+    for (var i = 0; i < BRAND_ALIAS_GROUPS.length; i++) {
+      var group = BRAND_ALIAS_GROUPS[i];
+      for (var j = 0; j < group.length; j++) {
+        var folded = brandFold(group[j]);
+        if (folded && out.indexOf(folded) === -1) out.push(folded);
+      }
+    }
+    return out;
+  }
+
+  // 品牌词整体匹配：字母数字边界（Animated 不算 animate），允许品牌词内部空白差异（AKIBA GO / akibago）。
+  function brandAliasHit(text, alias) {
+    var hay = toHalfWidth(text).toLowerCase().replace(/[éèêë]/g, 'e');
+    var folded = brandFold(alias);
+    if (!hay || !folded) return false;
+    var pattern = folded
+      .split('')
+      .map(function (ch) { return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); })
+      .join('\\s*');
+    return new RegExp('(^|[^a-z0-9])' + pattern + '(?![a-z0-9])').test(hay);
+  }
+
+  // 仅返回店名中明确出现品牌别名时的全部等价写法（含原写法）。
+  function brandNameAliases(name) {
+    var out = [];
+    for (var i = 0; i < BRAND_ALIAS_GROUPS.length; i++) {
+      var group = BRAND_ALIAS_GROUPS[i];
+      if (!group.some(function (alias) { return brandAliasHit(name, alias); })) continue;
+      out = out.concat(group);
+    }
+    return out;
+  }
+
+  function brandAliasToken(token) {
+    var norm = brandFold(token);
+    if (!norm) return '';
+    var folded = brandAliasFoldedList();
+    return folded.indexOf(norm) !== -1 ? norm : '';
+  }
+
+  // 判断词中是否出现未按字母数字边界完整的品牌片段（如 Animated 不是 animate）。
+  function brandBoundaryViolation(token) {
+    var folded = brandFold(token);
+    if (!folded) return false;
+    var aliases = brandAliasFoldedList();
+    for (var i = 0; i < aliases.length; i++) {
+      var alias = aliases[i];
+      if (!alias) continue;
+      var from = 0;
+      while (true) {
+        var at = folded.indexOf(alias, from);
+        if (at === -1) break;
+        var before = at > 0 ? folded.charAt(at - 1) : '';
+        var after = folded.charAt(at + alias.length);
+        if (/[a-z0-9]/.test(before) || /[a-z0-9]/.test(after)) return true;
+        from = at + 1;
+      }
+    }
+    return false;
+  }
+
+  function brandMultiWordFoldedList() {
+    var out = [];
+    for (var i = 0; i < BRAND_ALIAS_GROUPS.length; i++) {
+      var group = BRAND_ALIAS_GROUPS[i];
+      for (var j = 0; j < group.length; j++) {
+        var alias = toHalfWidth(group[j]).trim();
+        if (!/\s/.test(alias)) continue;
+        var folded = brandFold(alias);
+        if (folded && out.indexOf(folded) === -1) out.push(folded);
+      }
+    }
+    return out;
+  }
+
+  function brandCityNames() {
+    var out = [];
+    var ids = Object.keys(CITY_NAMES);
+    for (var i = 0; i < ids.length; i++) {
+      var name = toHalfWidth(CITY_NAMES[ids[i]]).toLowerCase();
+      if (!name) continue;
+      if (out.indexOf(name) === -1) out.push(name);
+      if (name.charAt(name.length - 1) !== '市' && out.indexOf(name + '市') === -1) out.push(name + '市');
+    }
+    out.sort(function (a, b) { return b.length - a.length; });
+    return out;
+  }
+
+  function brandPhraseFrom(rest, tokens, nextIndex, brands, multiBrands) {
+    var folded = brandFold(rest);
+    if (brands.indexOf(folded) !== -1) return { brand: folded, consumed: 1 };
+    var combined = rest;
+    for (var n = 1; n <= 2 && nextIndex + n - 1 < tokens.length; n++) {
+      combined += tokens[nextIndex + n - 1];
+      folded = brandFold(combined);
+      if (multiBrands.indexOf(folded) !== -1) return { brand: folded, consumed: 1 + n };
+    }
+    return null;
+  }
+
+  // 仅在完整城市名与完整品牌词组合（可有/无空格）时拆分，输出等价的分词结果；
+  // 不改动原查询，也不拆“北京路”“南京东路”等街道或 Animated 等非完整品牌词。
+  function normalizeBrandCityQuery(value) {
+    var raw = toHalfWidth(value).toLowerCase();
+    var tokens = raw.split(/\s+/).filter(Boolean);
+    if (!tokens.length) return value;
+    var brands = brandAliasFoldedList();
+    var multiBrands = brandMultiWordFoldedList();
+    var cities = brandCityNames();
+    var out = [];
+    var i = 0;
+    while (i < tokens.length) {
+      var tok = tokens[i];
+      var matched = false;
+      for (var c = 0; c < cities.length && !matched; c++) {
+        var city = cities[c];
+        if (tok.length > city.length && tok.indexOf(city) === 0) {
+          var phrase = brandPhraseFrom(tok.slice(city.length), tokens, i + 1, brands, multiBrands);
+          if (phrase) {
+            out.push(city);
+            out.push(phrase.brand);
+            i += phrase.consumed;
+            matched = true;
+          }
+        }
+      }
+      if (matched) continue;
+      for (var k = 1; k <= 3 && i + k <= tokens.length && !matched; k++) {
+        var last = tokens[i + k - 1];
+        for (var c2 = 0; c2 < cities.length && !matched; c2++) {
+          var city2 = cities[c2];
+          if (last.length > city2.length && last.slice(last.length - city2.length) === city2) {
+            var prefixOfLast = last.slice(0, last.length - city2.length);
+            var combined = '';
+            for (var t = 0; t < k - 1; t++) combined += tokens[i + t];
+            combined += prefixOfLast;
+            var folded = brandFold(combined);
+            var valid = k === 1 ? brands.indexOf(folded) !== -1 : multiBrands.indexOf(folded) !== -1;
+            if (valid) {
+              out.push(folded);
+              out.push(city2);
+              i += k;
+              matched = true;
+            }
+          }
+        }
+      }
+      if (matched) continue;
+      for (var k2 = 1; k2 <= 3 && i + k2 <= tokens.length && !matched; k2++) {
+        var combined2 = '';
+        for (var t2 = 0; t2 < k2; t2++) combined2 += tokens[i + t2];
+        var folded2 = brandFold(combined2);
+        var valid2 = k2 === 1 ? brands.indexOf(folded2) !== -1 : multiBrands.indexOf(folded2) !== -1;
+        if (valid2) {
+          out.push(folded2);
+          i += k2;
+          matched = true;
+        }
+      }
+      if (matched) continue;
+      out.push(tok);
+      i += 1;
+    }
+    return out.join(' ');
+  }
+
   // 干员/角色词本身只命中盒号目录（不命中门店）；门店仅在店名/地址完整出现时才命中。
   var OPERATOR_ALIAS_GROUPS = [
     ['拉普兰德', '拉狗', '拉普', 'lapulande', 'lpld'],
@@ -1859,9 +2040,15 @@
       }
       return true;
     }
+    var brandTok = brandAliasToken(token);
+    if (brandTok) {
+      if (typeof index.brandText !== 'string' || !index.brandText) return false;
+      return brandAliasHit(index.brandText, brandTok);
+    }
     for (var i = 0; i < candidates.length; i++) {
       if (index.extended.indexOf(candidates[i]) !== -1) return true;
     }
+    if (brandBoundaryViolation(token)) return false;
     var isAsciiWord = /^[a-z0-9]+$/.test(qNorm);
     if (isAsciiWord && /[a-z]/.test(qNorm)) {
       var py = pinyinFull(token).replace(/\s+/g, '');
@@ -1872,7 +2059,7 @@
   }
 
   function matchIndex(index, query, opts) {
-    var tokens = splitTokens(query);
+    var tokens = splitTokens(normalizeBrandCityQuery(query));
     if (tokens.length === 0) return true;
     if (tokens.every(function (token) { return matchToken(index, token, false, opts); })) return true;
     if (tokens.some(function (token) { return boxTokenInfo(token); })) return false;
@@ -2147,7 +2334,7 @@
     var level = evidence ? LEVEL_LABELS[store.arknights_level] : '';
     var relocation = relocationFor(store);
     var relocationParts = relocation ? relocation.oldNames : [];
-    return buildIndex(
+    var index = buildIndex(
       [
         store.name,
         store.mall,
@@ -2168,6 +2355,8 @@
       boxNumbersOfStore({ box_ids: storeBoxIds }),
       { skipOperators: true, skipArkGroups: true }
     );
+    index.brandText = brandNameAliases(store.name).map(brandFold).join('|');
+    return index;
   }
 
   // 仅去掉“盒号”引导前缀（紧接数字或空格/全半角冒号+数字），不改原查询值。
@@ -2193,12 +2382,13 @@
     var normalizedQuery = stripBoxCodePrefix(query);
     var rawTokens = splitTokens(normalizedQuery);
     if (rawTokens.length === 0) return source;
-    var cityIds = queryCityIds(normalizedQuery);
+    var brandCityQuery = normalizeBrandCityQuery(normalizedQuery);
+    var cityIds = queryCityIds(brandCityQuery);
     var arkInfo = arkQueryInfo(normalizedQuery);
     // 干员/角色词与拼音简称只用于盒号目录，不把路名/拼音子串当门店命中；
     // 完整街道路名（如“陈翔公路”）不是干员词，仍按原路名匹配。
     if (isOperatorQuery(normalizedQuery)) return [];
-    var matchQuery = stripCityTokens(normalizedQuery);
+    var matchQuery = stripCityTokens(brandCityQuery);
     var tokens = splitTokens(matchQuery);
     var base = source.filter(function (store) {
       if (!isPlainObject(store)) return false;
@@ -2286,7 +2476,7 @@
 
   // 门店结果里的唯一盒号上下文：与门店检索一样忽略完整独立城市词，仅当盒号目录恰好命中 1 个盒号时返回该盒号。
   function singleBoxForQuery(boxes, query) {
-    var normalized = stripCityTokens(stripBoxCodePrefix(query));
+    var normalized = stripCityTokens(normalizeBrandCityQuery(stripBoxCodePrefix(query)));
     if (splitTokens(normalized).length === 0) return null;
     var matched = searchBoxes(boxes, normalized);
     return matched.length === 1 ? matched[0] : null;
