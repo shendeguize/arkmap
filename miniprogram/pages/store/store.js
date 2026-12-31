@@ -338,6 +338,36 @@ function shouldUseNational(id) {
   return Boolean(cityId && cityId !== 'shanghai');
 }
 
+
+// 读取当前浏览城市（只读，不写存储、不改全局状态）；用于判断门店是否异地。
+function readCurrentCity() {
+  try {
+    const app = getApp();
+    if (app && app.globalData && typeof app.globalData.city === 'string' && app.globalData.city) {
+      return app.globalData.city;
+    }
+  } catch (err) {
+    // ignore
+  }
+  try {
+    const saved = wx.getStorageSync('arkmap:currentCity');
+    if (typeof saved === 'string' && saved) return saved;
+  } catch (err) {
+    // ignore
+  }
+  return config.defaultCity || 'shanghai';
+}
+
+function citySwitchName(cityId) {
+  if (!cityId) return '';
+  try {
+    const pkg = national.city(cityId);
+    return (pkg && pkg.cityPkg && pkg.cityPkg.city_name) || '';
+  } catch (err) {
+    return '';
+  }
+}
+
 Page({
   data: {
     id: '',
@@ -345,6 +375,8 @@ Page({
     error: '',
     emptyCity: false,
     cityName: '',
+    crossCity: false,
+    canSwitchCity: false,
     store: null,
     cityId: '',
     observations: [],
@@ -393,6 +425,25 @@ Page({
       this.createTrips(this._tripCity, this._tripStores);
       this.refreshTripState();
     }
+    // 其他页面可能已切换全局城市：回到详情时按当前城市只读重算跨城提示/切城按钮。
+    this.refreshCrossCityState();
+  },
+
+  refreshCrossCityState() {
+    const cityId = this.data.cityId;
+    const cityName = this.data.cityName;
+    if (!cityId || !cityName) return;
+    const currentCity = readCurrentCity();
+    const crossCity = Boolean(currentCity && currentCity !== cityId);
+    let cityPkg = null;
+    try {
+      cityPkg = national.city(cityId).cityPkg;
+    } catch (err) {
+      cityPkg = null;
+    }
+    const canSwitchCity = Boolean(crossCity && cityPkg && citySwitchName(cityId));
+    if (crossCity === this.data.crossCity && canSwitchCity === this.data.canSwitchCity) return;
+    this.setData({ crossCity, canSwitchCity });
   },
 
   handleMissingId(cityOption) {
@@ -516,6 +567,10 @@ Page({
         }
       })();
       const cityName = detail.city_name || (cityPkg && cityPkg.city_name) || '';
+      // 仅展示与切换入口；打开详情不写当前城市、不自动跳转。
+      const currentCity = readCurrentCity();
+      const crossCity = Boolean(cityId && cityName && currentCity && currentCity !== cityId);
+      const canSwitchCity = Boolean(crossCity && cityPkg && citySwitchName(cityId));
 
       let observations = [];
       let brandAnnouncements = [];
@@ -591,6 +646,8 @@ Page({
         store: detail,
         cityId,
         cityName,
+        crossCity,
+        canSwitchCity,
         observations,
         observationsTitle,
         observationsMixed,
@@ -720,6 +777,89 @@ Page({
     wx.navigateTo({
       url: '/pages/trips/trips?city=' + encodeURIComponent(city) + '&tab=favorites',
     });
+  },
+
+  // 明确点击后复用现有城市切换方式（globalData.city + arkmap:currentCity + 附近页），
+  // 任意失败均恢复原城市状态并提示，可重试。
+  switchCityMap() {
+    if (this._switchingCity) return;
+    const city = this.data.cityId;
+    const cityName = citySwitchName(city) || this.data.cityName || '';
+    if (!this.data.crossCity || !this.data.canSwitchCity || !city || !cityName) {
+      wx.showToast({ title: '暂不支持切换到这个城市', icon: 'none' });
+      return;
+    }
+    let prevGlobalCity = '';
+    let hasGlobalData = false;
+    try {
+      const app = getApp();
+      if (app && app.globalData) {
+        hasGlobalData = true;
+        prevGlobalCity = app.globalData.city;
+      }
+    } catch (err) {
+      hasGlobalData = false;
+    }
+    let prevSaved = '';
+    let hadSaved = false;
+    try {
+      const raw = wx.getStorageSync('arkmap:currentCity');
+      if (typeof raw === 'string' && raw) {
+        hadSaved = true;
+        prevSaved = raw;
+      }
+    } catch (err) {
+      hadSaved = false;
+    }
+    const restore = () => {
+      if (hasGlobalData) {
+        try {
+          const app = getApp();
+          if (app && app.globalData) app.globalData.city = prevGlobalCity;
+        } catch (err) {
+          // ignore
+        }
+      }
+      try {
+        if (hadSaved) wx.setStorageSync('arkmap:currentCity', prevSaved);
+        else wx.removeStorageSync('arkmap:currentCity');
+      } catch (err) {
+        // ignore
+      }
+    };
+    this._switchingCity = true;
+    try {
+      if (hasGlobalData) {
+        const app = getApp();
+        if (app && app.globalData) app.globalData.city = city;
+      }
+      wx.setStorageSync('arkmap:currentCity', city);
+    } catch (err) {
+      restore();
+      this._switchingCity = false;
+      wx.showToast({ title: '切换失败，请重试', icon: 'none' });
+      return;
+    }
+    let settled = false;
+    const onFail = () => {
+      if (settled) return;
+      settled = true;
+      this._switchingCity = false;
+      restore();
+      wx.showToast({ title: '切换失败，请重试', icon: 'none' });
+    };
+    try {
+      wx.switchTab({
+        url: '/pages/nearby/nearby',
+        success: () => {
+          settled = true;
+          this._switchingCity = false;
+        },
+        fail: onFail,
+      });
+    } catch (err) {
+      onFail();
+    }
   },
 
   goCities() {

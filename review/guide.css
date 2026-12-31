@@ -1929,6 +1929,17 @@ ul {
 }
 
 /* ---------- National search ---------- */
+.national-scope-note {
+  margin: 0;
+  font-size: 12px;
+}
+
+.select-wrap select[disabled],
+.select-wrap select[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .national-panel {
   flex: 1 1 auto;
   min-height: 0;

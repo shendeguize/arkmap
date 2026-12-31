@@ -31,6 +31,23 @@ function safeName(store, id) {
   return id || '未命名门店';
 }
 
+function makeOtherCityList(city, savedCities, metaByName) {
+  const list = [];
+  (savedCities || []).forEach((entry) => {
+    if (!entry || !trips.validCity(entry.id) || entry.id === city) return;
+    if (!entry.favorites && !entry.route) return;
+    list.push({
+      id: entry.id,
+      name: metaByName[entry.id] || entry.id,
+      favorites: entry.favorites || 0,
+      route: entry.route || 0,
+      favoritesText: (entry.favorites || 0) + ' 收藏',
+      routeText: (entry.route || 0) + ' 路线',
+    });
+  });
+  return list;
+}
+
 function makeCityList(current) {
   let list = [];
   try {
@@ -58,6 +75,9 @@ Page({
     noticeKind: 'info',
     storageOk: true,
     cities: [],
+    otherCities: [],
+    originCity: '',
+    originCityName: '',
     cityPickerOpen: false,
     directoryQuery: '',
     directory: [],
@@ -83,14 +103,20 @@ Page({
   onLoad(options) {
     const opts = options || {};
     this._routeCity = trips.validCity(opts.city) ? opts.city : '';
-    this._routeCityPinned = Boolean(this._routeCity);
     this._routeParam = typeof opts.route === 'string' ? opts.route : '';
+    this._routeCityPinned = Boolean(this._routeCity && this._routeParam);
+    this._entryGlobalCity = this.currentCity();
     this._handledShareKey = '';
     this._shareDismissed = false;
     this._shareApplied = false;
     this._importPreview = null;
     this._sharePreview = null;
+    this._cityMetaById = {};
+    this._viewCityOverride = '';
+    this._viewCityBaseGlobal = '';
     this._loadSeq = 0;
+    this._pendingCity = '';
+    this._pendingPromise = null;
     this.city = '';
     this._loaded = false;
     const tab = opts.tab === 'route' ? 'route' : opts.tab === 'favorites' ? 'favorites' : (this._routeParam ? 'route' : 'favorites');
@@ -99,13 +125,57 @@ Page({
   },
 
   onShow() {
+    const globalCity = this.currentCity();
+    if (trips.validCity(this._viewCityOverride)) {
+      const base = trips.validCity(this._viewCityBaseGlobal) ? this._viewCityBaseGlobal : '';
+      if (!base && trips.validCity(globalCity)) {
+        this._viewCityBaseGlobal = globalCity;
+      } else if (base && trips.validCity(globalCity) && globalCity !== base) {
+        this.releaseViewCityOverride();
+        let city = globalCity;
+        if (this._routeCityPinned && trips.validCity(this._routeCity)) city = this._routeCity;
+        return this.load(city);
+      }
+    }
     if (!this._loaded) return;
     let city = this.city;
-    if (!this._routeCityPinned) {
-      const next = this.currentCity();
-      if (trips.validCity(next)) city = next;
+    if (trips.validCity(this._viewCityOverride)) {
+      city = this._viewCityOverride;
+    } else if (!this._routeCityPinned) {
+      const next = globalCity;
+      const entryBase = trips.validCity(this._entryGlobalCity) ? this._entryGlobalCity : '';
+      if (trips.validCity(next) && (!entryBase || next !== entryBase)) city = next;
     }
     return this.load(city);
+  },
+
+  clearCityViewState() {
+    this._routeParam = '';
+    this._sharePreview = null;
+    this._handledShareKey = '';
+    this._shareDismissed = false;
+    this._shareApplied = false;
+    this._importPreview = null;
+    this.setData({
+      sharePreview: null,
+      shareError: '',
+      importOpen: false,
+      importText: '',
+      importPreview: null,
+      importError: '',
+      exportOpen: false,
+      exportText: '',
+      sharePath: '',
+      notice: '',
+      noticeKind: 'info',
+    });
+  },
+
+  releaseViewCityOverride() {
+    this._viewCityOverride = '';
+    this._viewCityBaseGlobal = '';
+    this._originCity = '';
+    this.clearCityViewState();
   },
 
   currentCity() {
@@ -129,8 +199,24 @@ Page({
     return 'shanghai';
   },
 
+  buildCityMetaMap() {
+    const map = {};
+    let list = [];
+    try {
+      list = national.listCities();
+    } catch (err) {
+      list = [];
+    }
+    (Array.isArray(list) ? list : []).forEach((item) => {
+      if (item && trips.validCity(item.id)) map[item.id] = item.name || item.id;
+    });
+    return map;
+  },
+
   resolveCity() {
+    if (trips.validCity(this._viewCityOverride)) return this._viewCityOverride;
     if (trips.validCity(this.city)) return this.city;
+    if (trips.validCity(this._routeCity)) return this._routeCity;
     if (this._routeCityPinned && trips.validCity(this._routeCity)) return this._routeCity;
     return this.currentCity();
   },
@@ -143,8 +229,16 @@ Page({
     return data.loadCityData(city);
   },
 
-  async load(cityOverride) {
+  load(cityOverride) {
     const city = trips.validCity(cityOverride) ? cityOverride : this.resolveCity();
+    if (this._pendingCity === city && this._pendingPromise) return this._pendingPromise;
+    const promise = this.doLoad(city);
+    this._pendingCity = city;
+    this._pendingPromise = promise;
+    return promise;
+  },
+
+  async doLoad(city) {
     if (this.city && this.city !== city) {
       this._routeParam = '';
       this._sharePreview = null;
@@ -180,8 +274,13 @@ Page({
       });
       const updateResult = this.trips.update(city, this.currentStores, { staleIds: staleIds });
       const cityMeta = this.findCityMeta(city);
+      if (!this._cityMetaById || !Object.keys(this._cityMetaById).length) {
+        this._cityMetaById = this.buildCityMetaMap();
+      }
       this._loaded = true;
       this._importPreview = null;
+      this._loadedCity = city;
+      if (!trips.validCity(this._originCity)) this._originCity = city;
       this.setData({
         city: city,
         cityName: cityMeta ? cityMeta.name : (cityPkg.city_name || city),
@@ -214,8 +313,14 @@ Page({
         directory: [],
         directoryCount: 0,
         totalStoreCount: 0,
+        otherCities: [],
         cities: makeCityList(city),
       });
+    } finally {
+      if (seq === this._loadSeq) {
+        this._pendingCity = '';
+        this._pendingPromise = null;
+      }
     }
   },
 
@@ -324,6 +429,16 @@ Page({
     }
     const summary = route.map((item, i) => (i + 1) + '. ' + item.name).join(' → ');
     const directory = this.buildDirectory(this.data.directoryQuery);
+    const stateCity = trips.validCity(state.city) ? state.city : '';
+    let savedCities = [];
+    try {
+      savedCities = this.trips.listSavedCities ? this.trips.listSavedCities() : [];
+    } catch (err) {
+      savedCities = [];
+    }
+    const metaById = this._cityMetaById || {};
+    const viewCity = stateCity || this.city;
+    if (stateCity && !metaById[stateCity]) metaById[stateCity] = this.data.cityName || stateCity;
     this.setData({
       favorites: favorites,
       favoriteCount: favorites.length,
@@ -334,7 +449,67 @@ Page({
       directoryCount: directory.length,
       totalStoreCount: this.currentStores.length,
       storageOk: state.storageOk,
+      otherCities: makeOtherCityList(viewCity, savedCities, metaById),
+      isViewingOther: Boolean(stateCity && this._originCity && stateCity !== this._originCity),
+      viewingCityName: metaById[stateCity] || this.data.cityName || stateCity,
+      originCity: this._originCity || '',
+      originCityName: this._originCity ? (metaById[this._originCity] || this._originCity) : '',
     });
+  },
+
+  selectViewCity(e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const city = dataset.city;
+    if (!trips.validCity(city)) {
+      this.setNotice('城市参数无效。', 'error');
+      return;
+    }
+    if (!this._cityMetaById || !Object.keys(this._cityMetaById).length) {
+      this._cityMetaById = this.buildCityMetaMap();
+    }
+    if (!trips.validCity(this._viewCityOverride)) {
+      this._viewCityBaseGlobal = this.currentCity();
+    } else if (!trips.validCity(this._viewCityBaseGlobal)) {
+      this._viewCityBaseGlobal = this.currentCity();
+    }
+    this._routeParam = '';
+    this._sharePreview = null;
+    this._handledShareKey = '';
+    this._shareDismissed = false;
+    this._shareApplied = false;
+    this._importPreview = null;
+    if (!this._viewCityOverride || !trips.validCity(this._originCity)) {
+      this._originCity = this._loadedCity || this.city || '';
+    }
+    this._viewCityOverride = city;
+    this.setData({
+      city: city,
+      cityName: this._cityMetaById[city] || city,
+      sharePreview: null,
+      shareError: '',
+      importOpen: false,
+      importText: '',
+      importPreview: null,
+      importError: '',
+      exportOpen: false,
+      exportText: '',
+      sharePath: '',
+      notice: '',
+      noticeKind: 'info',
+    });
+    if (this.trips && this._loadedCity === city) {
+      this._loadSeq += 1;
+      this._pendingCity = '';
+      this._pendingPromise = null;
+      this.city = city;
+      this._loaded = true;
+      const staleIds = Object.keys(this.staleIds || {});
+      const result = this.trips.update(city, this.currentStores, { staleIds: staleIds });
+      this.setData({ city: city, loading: false, error: '', storageOk: Boolean(result && result.storageOk) });
+      this.refreshView();
+      return;
+    }
+    return this.load(city);
   },
 
   setNotice(text, kind) {
@@ -375,6 +550,9 @@ Page({
     }
     this._routeCityPinned = false;
     this._routeCity = '';
+    this._viewCityOverride = '';
+    this._viewCityBaseGlobal = '';
+    this._originCity = '';
     this._routeParam = '';
     this._sharePreview = null;
     this._handledShareKey = '';
@@ -469,12 +647,14 @@ Page({
 
   clearRoute() {
     if (!this.trips || this.data.routeCount === 0) return;
+    const cityAtOpen = this.city;
     wx.showModal({
       title: '清除路线',
       content: '确认清除当前城市的全部路线站点？',
       confirmText: '清除',
       success: (res) => {
         if (!res || !res.confirm) return;
+        if (cityAtOpen !== this.city) return;
         const result = this.trips.clearRoute();
         if (!result.ok) {
           this.setNotice(result.error || '清除失败，请稍后重试。', 'error');
@@ -489,12 +669,14 @@ Page({
 
   clearFavorites() {
     if (!this.trips || this.data.favoriteCount === 0) return;
+    const cityAtOpen = this.city;
     wx.showModal({
       title: '清除收藏',
       content: '确认清除当前城市的全部收藏门店？',
       confirmText: '清除',
       success: (res) => {
         if (!res || !res.confirm) return;
+        if (cityAtOpen !== this.city) return;
         const result = this.trips.clearFavorites();
         if (!result.ok) {
           this.setNotice(result.error || '清除失败，请稍后重试。', 'error');

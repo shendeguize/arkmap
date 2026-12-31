@@ -960,6 +960,27 @@ function createTrips(options) {
     return state.favorites.slice();
   }
 
+  function listSavedCities() {
+    const out = [];
+    Object.keys(state.cities)
+      .sort()
+      .forEach((cityId) => {
+        if (!validCity(cityId)) return;
+        const entry = state.cities[cityId];
+        if (!isPlainObject(entry)) return;
+        const favorites = normalizeList(entry.favorites, MAX_ITEMS).length;
+        const route = normalizeList(entry.route, MAX_ITEMS).length;
+        if (!favorites && !route) return;
+        out.push({
+          id: cityId,
+          favorites: favorites,
+          route: route,
+          total: favorites + route,
+        });
+      });
+    return out;
+  }
+
   function getRoute() {
     return state.route.slice();
   }
@@ -1013,6 +1034,7 @@ function createTrips(options) {
     getState: getState,
     getFavorites: getFavorites,
     getRoute: getRoute,
+    listSavedCities: listSavedCities,
   };
 }
 

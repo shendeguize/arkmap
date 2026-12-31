@@ -1341,6 +1341,8 @@
           var box = lastBoxCtx;
           for (var j = 0; j < matched.length; j++) {
             var item = { cityId: metas[i].id, cityName: cityName, store: matched[j] };
+            // 全国筛选“有目击”仅统计本城包内真实分店记录：排除品牌公告与旧址历史目击。
+            item.hasObs = branchObservations(matched[j], data.observations).length > 0;
             if (box && nonEmptyString(box.id) && nonEmptyString(box.box_no)) {
               var boxDate = latestBoxObservedAt(matched[j], box.id, data.observations, nowDate);
               if (boxDate) {

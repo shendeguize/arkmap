@@ -40,6 +40,10 @@
           {{verifyLabel}}
         </view>
       </view>
+      <view wx:if="{{crossCity}}" class="city-switch-row">
+        <view class="city-switch-label">所在城市：<text class="city-switch-name">{{cityName}}</text></view>
+        <button wx:if="{{canSwitchCity}}" class="btn btn-small city-switch-btn" bindtap="switchCityMap">切换到{{cityName}}地图</button>
+      </view>
       <view wx:if="{{store.mall || store.floor}}" class="store-location">{{store.mall}}{{store.floor ? ' · ' + store.floor : ''}}</view>
       <view wx:if="{{store.address}}" class="small store-address">{{store.address}}</view>
       <view wx:else class="small store-address">暂无地址</view>

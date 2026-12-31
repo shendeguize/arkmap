@@ -1,0 +1,62 @@
+{
+  "id": "store-gz-023",
+  "name": "宝可梦官方卡牌道馆-广州 番禺（兰螳花）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "番禺天河城（粤海·天河城(番禺)）",
+  "floor": "B1层",
+  "address": "广东省广州市番禺区汉溪大道东366号番禺天河城B1层",
+  "latitude": 23.003627,
+  "longitude": 113.3484155,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": ["official_goods"],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-广州 番禺（兰螳花） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%b9%bf%e5%b7%9e-%e7%95%aa%e7%a6%ba%ef%bc%88%e5%85%b0%e8%9e%b3%e8%8a%b1%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方分店详情页，标题“宝可梦官方卡牌道馆-广州 番禺（兰螳花）”，与官方店铺索引分店名称一致。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引第 2 页“官方卡牌道馆”栏目现行列示本店，营业时间“周一至周日 10:00~22:00”，地址“广东省广州市番禺区汉溪大道东366号番禺天河城B1层”。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "official_site",
+      "title": "项目概况-番禺天河城 | 广东粤海天河城（集团）股份有限公司",
+      "url": "https://www.teemall.com.cn/gzthcgwzx/yhthc/xmgk/pythc/index.html",
+      "author": "广东粤海天河城（集团）股份有限公司官网",
+      "accessed_at": "2026-12-31",
+      "note": "天河城集团官网番禺天河城项目页：番禺天河城于2020年12月25日开业，位于番禺区万博商务区、地铁南村万博站上盖；用于核对商场名称与区位。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 899401645 粤海·天河城(番禺)",
+      "url": "https://www.openstreetmap.org/way/899401645",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 899401645（name=粤海·天河城(番禺)，landuse=retail），范围中心 WGS-84 23.0062367,113.3429637，按标准公式换算 GCJ-02 23.003627,113.3484155；仅商场用地中心，无法确认具体楼栋，精度 area；邻近南村万博地铁站，与商场项目页“地铁南村万博站上盖”一致；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "宝可梦官方卡牌道馆-广州 番禺（兰螳花）见于宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页；官方目录地址为“广东省广州市番禺区汉溪大道东366号番禺天河城B1层”，营业时间周一至周日 10:00~22:00。官方“商品一览”购买渠道列有“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为全部官方卡牌道馆的公开零售说明，非单店库存。商场信息参考天河城集团官网番禺天河城项目页（2020年12月25日开业，地铁南村万博站上盖）。位置取 OpenStreetMap way 899401645“粤海·天河城(番禺)”（landuse=retail）范围中心，WGS-84 23.0062367,113.3429637 按标准公式换算 GCJ-02；仅商场用地中心，无法确认具体楼栋与铺位，精度为 area，请按 B1 层实际店址查找。明日方舟商品在售情况未知，arknights_level 保持 unknown，不推断具体 SKU。位置参考 OpenStreetMap way 899401645，© OpenStreetMap contributors（ODbL 1.0）。"
+}

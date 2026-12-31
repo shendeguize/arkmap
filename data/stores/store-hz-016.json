@@ -1,0 +1,63 @@
+{
+  "id": "store-hz-016",
+  "name": "宝可梦官方卡牌道馆-杭州 滨康（莲叶童子）",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "龙湖杭州滨康天街",
+  "floor": "B1",
+  "address": "浙江省杭州市滨江区滨安路33号龙湖杭州滨康天街B1",
+  "latitude": 30.1837933,
+  "longitude": 120.2312481,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": ["official_goods"],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-杭州 滨康（莲叶童子） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e6%9d%ad%e5%b7%9e-%e6%bb%a8%e5%ba%b7%ef%bc%88%e8%8e%b2%e5%8f%b6%e7%ab%a5%e5%ad%90%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方分店详情页，标题“宝可梦官方卡牌道馆-杭州 滨康（莲叶童子）”，与官方店铺索引分店名称一致。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引第 2 页“官方卡牌道馆”栏目现行列示本店，营业时间“周一至周日 10:00~22:00”，地址“浙江省杭州市滨江区滨安路33号龙湖杭州滨康天街B1”。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "official_site",
+      "title": "龙湖杭州滨康天街盛大启幕 杭州迎来第十座天街 | 龙湖集团官网",
+      "url": "https://www.longfor.com/detail/220_c9bb18a9a4ed16b543fa111a0f19adaf.html",
+      "author": "龙湖集团官网",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-18",
+      "note": "龙湖集团官网新闻（2026-12-18）：“龙湖杭州滨康天街正式开门迎客”，项目位于滨江区西兴板块，地铁1号线、5号线双轨上盖；用于核对商场名称、开业状态与区位。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 621567561 龙湖杭州滨康天街",
+      "url": "https://www.openstreetmap.org/way/621567561",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 621567561（name=龙湖杭州滨康天街，alt_name=龙湖坤和·滨康天曜城，landuse=construction），范围中心 WGS-84 30.1862425,120.2267506，按标准公式换算 GCJ-02 30.1837933,120.2312481；landuse=construction 为较早标签，与龙湖官网开业新闻不一致，以官网现行开业为准；仅商场用地中心，无法确认具体楼栋，精度 area；邻近滨康路地铁站（1/5号线）与滨安路；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "宝可梦官方卡牌道馆-杭州 滨康（莲叶童子）见于宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页；官方目录地址为“浙江省杭州市滨江区滨安路33号龙湖杭州滨康天街B1”，营业时间周一至周日 10:00~22:00。官方“商品一览”购买渠道列有“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为全部官方卡牌道馆的公开零售说明，非单店库存。龙湖集团官网新闻（2026-12-18）载龙湖杭州滨康天街已正式开门迎客，位于滨江区西兴板块、地铁1号线和5号线双轨上盖。位置取 OpenStreetMap way 621567561“龙湖杭州滨康天街”（alt_name=龙湖坤和·滨康天曜城，landuse=construction）范围中心，WGS-84 30.1862425,120.2267506 按标准公式换算 GCJ-02；OSM 的 landuse=construction 为较早标签，商场已按龙湖官网新闻开业；仅商场用地中心，无法确认具体楼栋与铺位，精度为 area，请按 B1 层实际店址查找。明日方舟商品在售情况未知，arknights_level 保持 unknown，不推断具体 SKU。位置参考 OpenStreetMap way 621567561，© OpenStreetMap contributors（ODbL 1.0）。"
+}

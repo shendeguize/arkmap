@@ -221,43 +221,53 @@ Page({
   onShow() {
     this.loadRecent();
     const hintedScope = this.consumeScopeHint();
-    if (hintedScope && hintedScope !== this.data.scope) {
-      this.setData(
-        {
-          scope: hintedScope,
-          selectedBox: null,
-          boxStores: [],
-          selectedBoxEmptyNote: '',
-        },
-        () => {
-          if (this.loaded) this.runSearch();
-        }
-      );
+    const scopeChanged = Boolean(hintedScope) && hintedScope !== this.data.scope;
+    if (scopeChanged) {
+      this.setData({
+        scope: hintedScope,
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      });
     }
-    const city = currentCity();
-    if (this.loaded && city !== this.city) {
-      this.setData({ selectedBox: null, boxStores: [], selectedBoxEmptyNote: '' });
-      this.load();
-    }
+    let incomingQuery = '';
     try {
       const q = wx.getStorageSync('arkmap:searchQuery');
       if (q) {
         wx.removeStorageSync('arkmap:searchQuery');
-        this.setData(
-          {
-            query: q,
-            mode: 'box',
-            selectedBox: null,
-            boxStores: [],
-            selectedBoxEmptyNote: '',
-          },
-          () => {
-            if (this.loaded) this.runSearch();
-          }
-        );
+        incomingQuery = String(q);
       }
     } catch (err) {
-      // ignore
+      incomingQuery = '';
+    }
+    const queryChanged = Boolean(incomingQuery);
+    if (queryChanged) {
+      this.setData({
+        query: incomingQuery,
+        mode: 'box',
+        selectedBox: null,
+        boxStores: [],
+        selectedBoxEmptyNote: '',
+      });
+    }
+    const city = currentCity();
+    const knownCity = this.loaded ? this.loadedCity : this.loadingCity;
+    // 已加载城市后切往他城又回到当前城市：取消未完成的旧城加载，避免 loading 卡住或旧响应回写。
+    if (this.loaded && this.loadingCity && this.loadingCity !== city) {
+      this.loadToken = (this.loadToken || 0) + 1;
+      this.loadingCity = '';
+      this.setData({ loading: false, error: '' });
+    }
+    if (knownCity && city !== knownCity) {
+      // 同一城市加载中重复 onShow 不重复发起请求。
+      if (this.loadingCity !== city) {
+        this.setData({ selectedBox: null, boxStores: [], selectedBoxEmptyNote: '' });
+        this.load();
+      }
+      return;
+    }
+    if (scopeChanged || queryChanged) {
+      if (this.loaded) this.runSearch();
     }
   },
 
@@ -295,9 +305,12 @@ Page({
   },
 
   async load() {
+    const city = currentCity();
+    const token = (this.loadToken || 0) + 1;
+    this.loadToken = token;
+    this.loadingCity = city;
     this.setData({ loading: true, error: '' });
     try {
-      const city = currentCity();
       let nationalData = null;
       try {
         nationalData = readNationalData();
@@ -312,6 +325,8 @@ Page({
       } else {
         result = national.city(city);
       }
+      // 异步加载不串：仅最新一次加载可回写页面，过期或城市已变的结果直接丢弃。
+      if (token !== this.loadToken || currentCity() !== city) return;
       const cityName =
         (result.cityPkg && result.cityPkg.city_name) ||
         nationalData.nameMap[city] ||
@@ -320,6 +335,7 @@ Page({
         withDates(store, nationalData.nameMap, cityName)
       );
       const allBoxes = ((result.catalog && result.catalog.boxes) || []).map(withBox);
+      const cityChanged = Boolean(this.loaded && this.loadedCity !== city);
       this.cityPkg = result.cityPkg;
       this.cityObservations =
         result.cityPkg && Array.isArray(result.cityPkg.observations)
@@ -327,30 +343,36 @@ Page({
           : [];
       this.nationalData = nationalData;
       this.loaded = true;
-      this.setData(
-        {
-          loading: false,
-          error: '',
-          allStores,
-          allBoxes,
-          nationalStores: nationalData.stores,
-          nationalBoxes: nationalData.boxes,
-          city,
-          cityName,
-          selectedBox: null,
-          boxStores: [],
-          selectedBoxEmptyNote: '',
-          version: (result.manifest && result.manifest.version) || nationalData.version || '',
-          updatedAt:
-            dateText(result.cityPkg && result.cityPkg.updated_at) ||
-            dateText(result.manifest && result.manifest.generated_at) ||
-            '未知',
-          source: result.source,
-          stale: Boolean(result.stale),
-        },
-        () => this.runSearch()
-      );
+      this.loadedCity = city;
+      this.loadingCity = '';
+      const patch = {
+        loading: false,
+        error: '',
+        allStores,
+        allBoxes,
+        nationalStores: nationalData.stores,
+        nationalBoxes: nationalData.boxes,
+        city,
+        cityName,
+        version: (result.manifest && result.manifest.version) || nationalData.version || '',
+        updatedAt:
+          dateText(result.cityPkg && result.cityPkg.updated_at) ||
+          dateText(result.manifest && result.manifest.generated_at) ||
+          '未知',
+        source: result.source,
+        stale: Boolean(result.stale),
+      };
+      // 仅首次加载或切换城市时重置展开态；同城重载（如重新进入页面）保留展开盒号。
+      if (cityChanged || !this.dataApplied) {
+        patch.selectedBox = null;
+        patch.boxStores = [];
+        patch.selectedBoxEmptyNote = '';
+      }
+      this.dataApplied = true;
+      this.setData(patch, () => this.runSearch());
     } catch (err) {
+      if (token !== this.loadToken) return;
+      if (this.loadingCity === city) this.loadingCity = '';
       this.setData({ loading: false, error: '搜索信息暂时无法加载，请检查网络后重试' });
     }
   },

@@ -341,6 +341,8 @@
       notice: '',
       lastFocus: null,
       tab: 'favorites',
+      trustedCities: [],
+      pendingSwitchCity: '',
     };
 
     function loadStorage() {
@@ -525,6 +527,89 @@
       notify();
     }
 
+    function setCities(list) {
+      var out = [];
+      if (Array.isArray(list)) {
+        for (var i = 0; i < list.length && out.length < 64; i++) {
+          var c = list[i];
+          if (!isPlainObject(c) || !validCity(c.id)) continue;
+          var name = safeText(c.name, 40);
+          if (!name) continue;
+          var dup = false;
+          for (var j = 0; j < out.length; j++) {
+            if (out[j].id === c.id) {
+              dup = true;
+              break;
+            }
+          }
+          if (!dup) out.push({ id: c.id, name: name });
+        }
+      }
+      state.trustedCities = out;
+      if (state.cityId || state.view) render();
+    }
+    function trustedCityName(cityId) {
+      if (!validCity(cityId)) return '';
+      for (var i = 0; i < state.trustedCities.length; i++) {
+        if (state.trustedCities[i].id === cityId) return state.trustedCities[i].name;
+      }
+      return '';
+    }
+    function otherCityEntries() {
+      var out = [];
+      var ids = Object.keys(state.cities || {});
+      ids.forEach(function (cid) {
+        if (cid === state.cityId || !validCity(cid)) return;
+        var name = trustedCityName(cid);
+        if (!name) return;
+        var entry = state.cities[cid];
+        var favCount = normalizeList(entry && entry.favorites).length;
+        var routeCount = normalizeList(entry && entry.route).length;
+        if (!favCount && !routeCount) return;
+        out.push({ id: cid, name: name, favorites: favCount, route: routeCount });
+      });
+      out.sort(function (a, b) {
+        return compareText(a.name, b.name);
+      });
+      return out;
+    }
+    function clearCityScopedUi() {
+      state.pendingShare = null;
+      state.shareOpen = false;
+      state.preview = null;
+      state.confirm = null;
+      state.importText = '';
+      state.importError = '';
+      state.showImport = false;
+      state.showExport = false;
+      state.notice = '';
+    }
+    function switchToCity(cid) {
+      if (!validCity(cid) || cid === state.cityId || !trustedCityName(cid)) return false;
+      if (typeof opts.onSwitchCity !== 'function') {
+        state.notice = '请使用页面上的城市选择切换后查看。';
+        render('city-switch:' + cid);
+        return false;
+      }
+      // 切城前丢弃原城的导入/分享状态，且不把原城路线参数带到新城市。
+      clearCityScopedUi();
+      removeRouteParam();
+      state.pendingSwitchCity = cid;
+      var result;
+      try {
+        result = opts.onSwitchCity(cid);
+      } catch (e) {
+        result = false;
+      }
+      if (result === false) {
+        state.pendingSwitchCity = '';
+        state.notice = '切换城市失败，请稍后重试。';
+        render('city-switch:' + cid);
+        return false;
+      }
+      return true;
+    }
+
     function open(view) {
       var next = view === 'route' ? 'route' : 'favorites';
       if (!state.view) {
@@ -595,6 +680,7 @@
       if (/^fav-remove:/.test(key)) return ['fav-open:' + key.slice(11), 'tab-favorites', 'panel-close'];
       if (/^fav-route:/.test(key)) return ['fav-open:' + key.slice(10), 'tab-favorites', 'panel-close'];
       if (/^stop-remove:/.test(key)) return ['tab-route', 'panel-close'];
+      if (/^city-switch:/.test(key)) return ['panel-close', 'tab-' + state.tab];
       if (key === 'confirm-cancel') return ['panel-close'];
       if (key === 'share-ignore' || key === 'share-apply') return ['tab-route', 'panel-close'];
       if (key === 'import-preview' || key === 'import-apply' || key === 'import-cancel' || key === 'import-text') {
@@ -1438,6 +1524,40 @@
       return box;
     }
 
+    function renderOtherCities() {
+      var list = otherCityEntries();
+      if (!list.length) return null;
+      var section = el('section', 'trips-other');
+      section.setAttribute('aria-label', '其他城市的收藏与路线');
+      section.appendChild(el('h3', 'trips-subtitle', '其他城市'));
+      section.appendChild(
+        el('p', 'trips-note', '以下仅显示本机已保存的其他城市数据。切换城市会同步改变地图上的当前城市。')
+      );
+      var ul = el('ul', 'trips-other-list');
+      list.forEach(function (item) {
+        var li = el('li', 'trips-other-item');
+        li.setAttribute('data-city', item.id);
+        var info = el('div', 'trips-other-info');
+        info.appendChild(el('p', 'trips-other-name', item.name));
+        info.appendChild(el('p', 'trips-other-count', '收藏 ' + item.favorites + ' · 路线 ' + item.route));
+        li.appendChild(info);
+        li.appendChild(
+          button({
+            className: 'trips-btn trips-btn-small',
+            text: '切换到' + item.name + '查看',
+            label: '切换到' + item.name + '查看，将同步改变地图城市',
+            focusKey: 'city-switch:' + item.id,
+            onClick: function () {
+              switchToCity(item.id);
+            },
+          })
+        );
+        ul.appendChild(li);
+      });
+      section.appendChild(ul);
+      return section;
+    }
+
     function renderPanel() {
       if (!state.view) return null;
       var view = state.view;
@@ -1458,8 +1578,13 @@
       title.setAttribute('data-focus', 'panel-title');
       title.setAttribute('tabindex', '-1');
       headText.appendChild(title);
+      var cityLabel = trustedCityName(state.cityId) || '当前城市';
       headText.appendChild(
-        el('p', 'trips-panel-sub', view === 'route' ? '当前城市 · ' + state.route.length + ' 站' : '当前城市 · ' + state.favorites.length + ' 家')
+        el(
+          'p',
+          'trips-panel-sub',
+          view === 'route' ? cityLabel + ' · 路线 ' + state.route.length + ' 站' : cityLabel + ' · 收藏 ' + state.favorites.length + ' 家'
+        )
       );
       head.appendChild(headText);
       head.appendChild(
@@ -1511,6 +1636,8 @@
       }
       if (view === 'route') scroll.appendChild(renderRouteView());
       else scroll.appendChild(renderFavoritesView());
+      var otherBox = renderOtherCities();
+      if (otherBox) scroll.appendChild(otherBox);
       panel.appendChild(scroll);
 
       var frag = document.createDocumentFragment();
@@ -1588,7 +1715,10 @@
       (Array.isArray(opts.staleIds) ? opts.staleIds : []).forEach(function (id) {
         if (validId(id) && !state.stores[id]) state.staleIds[id] = true;
       });
+      var skipShareCheck = false;
       if (cityChanged) {
+        if (cid && cid === state.pendingSwitchCity) skipShareCheck = true;
+        state.pendingSwitchCity = '';
         state.pendingShare = null;
         state.handledShareRaw = null;
         state.shareOpen = false;
@@ -1604,12 +1734,13 @@
       state.favorites = normalizeList(saved.favorites);
       state.route = normalizeList(saved.route);
       sanitizeCurrentLists();
-      checkRouteParam();
+      if (!skipShareCheck) checkRouteParam();
       render();
     }
 
     return {
       update: update,
+      setCities: setCities,
       hasFavorite: hasFavorite,
       toggleFavorite: toggleFavorite,
       hasStop: hasStop,

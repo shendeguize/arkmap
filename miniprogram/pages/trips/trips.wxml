@@ -23,8 +23,24 @@
       </view>
       <button class="btn btn-small city-page-btn" bindtap="goCities">打开城市页</button>
     </view>
+    <view wx:if="{{isViewingOther}}" class="view-city-note" role="status">正在查看 {{viewingCityName}} 的收藏与路线（仅本页查看，不改其他页面城市）</view>
+    <view wx:if="{{isViewingOther && originCity && originCity !== city}}" class="row wrap head-links">
+      <button class="btn btn-small" data-city="{{originCity}}" bindtap="selectViewCity">返回{{originCityName}}</button>
+    </view>
     <view class="row wrap head-links">
       <text class="link small" bindtap="goCities">按城市页切换</text>
+    </view>
+    <view wx:if="{{otherCities.length > 0}}" class="other-cities" role="region">
+      <view class="small other-cities-title">其他有记录的城市（仅本页查看）</view>
+      <view class="row wrap other-city-row">
+        <button
+          wx:for="{{otherCities}}"
+          wx:key="id"
+          class="btn btn-small other-city-btn {{item.id === city ? 'btn-active' : ''}}"
+          data-city="{{item.id}}"
+          bindtap="selectViewCity"
+        >{{item.name}} · {{item.favoritesText}} · {{item.routeText}}</button>
+      </view>
     </view>
   </view>
 
