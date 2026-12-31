@@ -3,9 +3,12 @@
 const aliases = require('./search-aliases.js');
 const { normalize } = require('./search.js');
 const { PRODUCT_LABELS, LEVEL_LABELS } = require('./constants.js');
+const geo = require('./geo.js');
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// 标准 ISO 8601 时间戳（带时区，秒与小数秒可选），避免非法后缀/本地时间歧义。
+const ISO_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})$/;
 
 // 与 review/guide-data.js 中 STORE_RELOCATIONS 保持一致的受控迁址元数据。
 const STORE_RELOCATIONS = {
@@ -148,6 +151,77 @@ function branchObservations(store, obsList) {
     if (isLegacyObservation(store, obs)) return false;
     return true;
   });
+}
+
+function twoDigit(value) {
+  return value < 10 ? '0' + value : String(value);
+}
+
+// 北京时间（UTC+8）的“今天”，复用 geo.todayString 口径；now 支持 Date/时间戳/日期字符串，非法值回退当前时间。
+function beijingToday(now) {
+  if (!now) return geo.todayString();
+  const base = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(base.getTime())) return geo.todayString();
+  return geo.todayString(base);
+}
+
+// 标准 ISO 时间戳按绝对时刻换算为北京时间（UTC+8）自然日；格式或日期/时间/时区非法返回空串。
+function beijingDateOfTimestamp(text) {
+  const m = ISO_TIMESTAMP_RE.exec(text);
+  if (!m) return '';
+  if (!isoDateValid(m[1] + '-' + m[2] + '-' + m[3])) return '';
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = m[6] ? Number(m[6]) : 0;
+  if (hour > 23 || minute > 59 || second > 59) return '';
+  const zone = m[8];
+  let offsetMinutes = 0;
+  if (zone !== 'Z') {
+    const oh = Number(zone.slice(1, 3));
+    const om = Number(zone.slice(4, 6));
+    if (oh > 14 || om > 59 || (oh === 14 && om > 0)) return '';
+    offsetMinutes = (zone[0] === '-' ? -1 : 1) * (oh * 60 + om);
+  }
+  const millis = m[7] ? Number((m[7] + '000').slice(0, 3)) : 0;
+  const utcMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), hour, minute, second, millis) - offsetMinutes * 60000;
+  const shifted = new Date(utcMs + 8 * 3600000);
+  if (Number.isNaN(shifted.getTime())) return '';
+  const date = shifted.getUTCFullYear() + '-' + twoDigit(shifted.getUTCMonth() + 1) + '-' + twoDigit(shifted.getUTCDate());
+  return isoDateValid(date) ? date : '';
+}
+
+// 仅接受完整合法 YYYY-MM-DD 或标准 ISO 时间戳；按北京时间计日，拒绝非法后缀、无效日期与未来日期。
+function isValidObservedDate(value, today) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return '';
+  let date = '';
+  if (DATE_RE.test(raw)) {
+    if (!isoDateValid(raw)) return '';
+    date = raw;
+  } else if (raw.indexOf('T') !== -1) {
+    date = beijingDateOfTimestamp(raw);
+    if (!date) return '';
+  } else {
+    return '';
+  }
+  if (today && date > today) return '';
+  return date;
+}
+
+// 本店该盒号在真实分店记录中的最新有效 observed_at；排除品牌公告、旧址历史、其他门店、
+// 其他盒号/无盒号记录、非法与未来日期。无证据返回空串，不编造。
+function latestBoxObservedAt(store, boxId, obsList, now) {
+  if (!isPlainObject(store) || !nonEmptyString(boxId)) return '';
+  const today = beijingToday(now);
+  const branch = branchObservations(store, obsList);
+  let latest = '';
+  for (const obs of branch) {
+    if (!Array.isArray(obs.box_ids) || obs.box_ids.indexOf(boxId) === -1) continue;
+    const date = isValidObservedDate(obs.observed_at, today);
+    if (!date) continue;
+    if (!latest || date > latest) latest = date;
+  }
+  return latest;
 }
 
 // 明确方舟相关度枚举（来自 constants/LEVEL_LABELS）：仅这些等级视为有明确方舟相关度证据。
@@ -482,12 +556,21 @@ function searchBoxes(boxes, query) {
   );
 }
 
+// 门店结果里的唯一盒号上下文：与门店检索一样忽略完整独立城市词，仅当盒号目录恰好命中 1 个盒号时返回该盒号。
+function singleBoxForQuery(boxes, query) {
+  const normalized = stripCityTokens(stripBoxCodePrefix(query));
+  if (splitTokens(normalized).length === 0) return null;
+  const matched = searchBoxes(boxes, normalized);
+  return matched.length === 1 ? matched[0] : null;
+}
+
 module.exports = {
   isBrandAnnouncement,
   relocation,
   isLegacyObservation,
   isStaleRelocationStore,
   branchObservations,
+  latestBoxObservedAt,
   hasArknightsEvidence,
   storeEvidenceText,
   arkQueryInfo: aliases.arkQueryInfo,
@@ -496,5 +579,6 @@ module.exports = {
   matchCityToken: aliases.matchCityToken,
   searchStores,
   searchBoxes,
+  singleBoxForQuery,
   isBoxQuery,
 };

@@ -212,6 +212,25 @@
     });
   }
 
+  // 单个盒号日期：仅在明确盒号上下文（唯一命中盒号或展开的盒号目录条目）且本店有该盒号真实分店记录时展示，
+  // 不编造、不借用全店其他记录或他店日期。
+  function boxDateTextFor(store, box) {
+    if (!box || !safeText(box.id) || !safeText(box.box_no)) return '';
+    if (!window.ArkData || typeof window.ArkData.latestBoxObservedAt !== 'function') return '';
+    var observations = state.data && Array.isArray(state.data.observations) ? state.data.observations : [];
+    var date = window.ArkData.latestBoxObservedAt(store, safeText(box.id), observations);
+    if (!date) return '';
+    return '盒号 ' + safeText(box.box_no) + ' · 分店记录 ' + date + '（非实时库存）';
+  }
+
+  function queryBoxContext() {
+    var q = safeText(state.query);
+    if (!q || !window.ArkData || typeof window.ArkData.singleBoxForQuery !== 'function') return null;
+    var boxes = state.data && Array.isArray(state.data.boxes) && state.data.boxes.length ? state.data.boxes : emptyCatalogBoxes();
+    if (!Array.isArray(boxes) || !boxes.length) return null;
+    return window.ArkData.singleBoxForQuery(boxes, q);
+  }
+
   function oldNamesText(rel) {
     if (!rel || !Array.isArray(rel.oldNames)) return '';
     return rel.oldNames.map(safeText).filter(Boolean).join('、');
@@ -745,7 +764,7 @@
     return actions;
   }
 
-  function buildCard(store) {
+  function buildCard(store, boxContext) {
     var li = el('li', 'store-item');
     var wrap = el('div', 'store-card-wrap');
     if (store.id === state.activeId) wrap.classList.add('active');
@@ -803,7 +822,10 @@
     });
     if (tags.childNodes.length) card.appendChild(tags);
 
-    if (obs.length) {
+    var boxDateText = boxDateTextFor(store, boxContext);
+    if (boxDateText) {
+      card.appendChild(el('p', 'card-obs box-date', boxDateText));
+    } else if (obs.length) {
       var latest = latestObservationDate(obs);
       var when = latest ? freshnessLabel(latest, '') : '';
       var legacyCount = 0;
@@ -991,7 +1013,7 @@
     if (stores.length) {
       var ul = el('ul', 'box-catalog-store-list');
       sortStores(stores).forEach(function (store) {
-        ul.appendChild(buildCard(store));
+        ul.appendChild(buildCard(store, entry));
       });
       wrap.appendChild(ul);
     } else {
@@ -1514,8 +1536,9 @@
         var fhead = el('p', 'guide-floor-title', f.floor);
         sec.appendChild(fhead);
         var ul = el('ul', 'store-list guide-list');
+        var guideBoxContext = queryBoxContext();
         f.stores.forEach(function (store) {
-          ul.appendChild(buildCard(store));
+          ul.appendChild(buildCard(store, guideBoxContext));
         });
         sec.appendChild(ul);
       });
@@ -1532,8 +1555,9 @@
     } else {
       listEl.className = 'store-list';
       var frag = document.createDocumentFragment();
+      var listBoxContext = queryBoxContext();
       state.filtered.forEach(function (store) {
-        frag.appendChild(buildCard(store));
+        frag.appendChild(buildCard(store, listBoxContext));
       });
       listEl.appendChild(frag);
     }
@@ -1831,6 +1855,11 @@
       var verified = safeDate(store.last_verified_at);
       if (verified) meta.appendChild(el('span', 'meta-date', '核对于 ' + verified));
       btn.appendChild(meta);
+      if (safeText(item.boxNo) && safeDate(item.boxDate)) {
+        btn.appendChild(
+          el('p', 'card-obs box-date', '盒号 ' + safeText(item.boxNo) + ' · 分店记录 ' + safeDate(item.boxDate) + '（非实时库存）')
+        );
+      }
       btn.appendChild(el('span', 'national-action', '切换到' + item.cityName + '并查看详情'));
       li.appendChild(btn);
       frag.appendChild(li);

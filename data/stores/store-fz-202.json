@@ -1,0 +1,40 @@
+{
+  "id": "store-fz-202",
+  "name": "三月兽福州苏宁广场店",
+  "city": "fuzhou",
+  "city_name": "福州",
+  "mall": "福州苏宁广场",
+  "floor": "1层（C座103）",
+  "address": "福建省福州市台江区工业路233号福州苏宁广场1层C座103号",
+  "latitude": 26.0611215,
+  "longitude": 119.2869795,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "品牌所属公司官网“线下门店”现行页“三月兽”分组列“三月兽福州苏宁广场店 地址：福建省福州市台江区工业路233号福州苏宁广场1层C座103号”，附“点击导航”百度地图链接 https://j.map.baidu.com/b8/9zPh；官网说明三月兽为“二次元潮玩、周边集合店”；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1417142909 苏宁广场",
+      "url": "https://www.openstreetmap.org/way/1417142909",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1417142909（name=苏宁广场，landuse=retail）中心点 WGS-84 26.064236,119.2822001，按标准公式换算 GCJ-02 26.0611215,119.2869795；该要素为商场零售用地多边形，精度 area（商场用地范围参考点，非铺位级），到店请前往C座1层103。官方导航百度 POI“福州苏宁广场-C区”换算 26.059928,119.286092，落在该用地范围内（距边界约63m、距中心约160m）；OSM 未单独标注 C 座楼体或233号门牌要素。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”目录整理（2026-12-31 核对），未实地到店。官方地址“福建省福州市台江区工业路233号福州苏宁广场1层C座103号”，位于C座1层103，楼层/铺位照录。坐标取 OSM way 1417142909“苏宁广场”零售用地中心（WGS-84→GCJ-02，精度 area），为商场用地范围参考点，非 C 座楼体、非铺位级，到店请找C座1层103。同城另有三月兽CAFE福州X188店（大洋 B1，咖啡业态，不属本店、未收录）。明日方舟商品在售情况未知（arknights_level=unknown），无目击记录。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -106,6 +106,19 @@
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+.box-date {
+  margin-top: 4rpx;
+  color: #096D66;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.store-relocation {
+  margin-top: 8rpx;
+  color: #984309;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .store-title,
 .card-title {
   min-width: 0;

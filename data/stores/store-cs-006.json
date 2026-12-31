@@ -1,0 +1,64 @@
+{
+  "id": "store-cs-006",
+  "name": "宝可梦官方卡牌道馆-长沙 洋湖（火红不倒翁）",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "长沙荟聚（荟聚商业中心一、二期）",
+  "floor": "L2层（2F11T号商铺）",
+  "address": "湖南省长沙市岳麓区洋湖路253号荟聚商业中心一、二期101 L2层2F11T号商铺",
+  "latitude": 28.1173113,
+  "longitude": 112.9374559,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-长沙 洋湖（火红不倒翁） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e9%95%bf%e6%b2%99-%e6%b4%8b%e6%b9%96%ef%bc%88%e7%81%ab%e7%ba%a2%e4%b8%8d%e5%80%92%e7%bf%81%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页标题与官方店铺索引分店名称一致；2026-12-31 核对 HTTP 200，正文为空，仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-长沙 洋湖（火红不倒翁）”，营业时间“周一至周日 10:00~22:00”，地址原文“湖南省长沙市岳麓区洋湖路253号荟聚商业中心一、二期101 L2层2F11T号商铺”；2026-12-31 核对现行页面快照，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "official_site",
+      "title": "长沙荟聚 | 荟聚 Livat",
+      "url": "https://www.livat.cn/zh-cn/changsha",
+      "author": "荟聚（英格卡购物中心，www.livat.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "荟聚官网长沙项目页载“地址：湖南省长沙市岳麓区洋湖路253号（宜家家居旁）”；2026-12-31 核对 HTTP 200；仅用于核对商场名称与门牌，不证明分店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 14894376 长沙荟聚（购物中心）",
+      "url": "https://www.openstreetmap.org/relation/14894376",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap relation 14894376（name=长沙荟聚（购物中心），name:en=Livat Changsha，shop=mall，building=yes，type=multipolygon，addr:street=洋湖大道、addr:housenumber=253，website=https://www.livat.cn/zh-cn/changsha），要素范围中心 WGS-84 28.1208237,112.9320281，按标准公式换算 GCJ-02 28.1173113,112.9374559；精度 mall；门牌 253 与官方目录“洋湖路253号荟聚商业中心”及荟聚官网一致（OSM 道路标签写“洋湖大道”，属写法差异）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明，以及荟聚官网长沙项目页整理（2026-12-31 核对），未实地到店。官方目录地址原文“湖南省长沙市岳麓区洋湖路253号荟聚商业中心一、二期101 L2层2F11T号商铺”，营业时间周一至周日 10:00~22:00；荟聚官网长沙项目页“地址：湖南省长沙市岳麓区洋湖路253号（宜家家居旁）”。OSM relation 14894376 为“长沙荟聚（购物中心）”multipolygon（shop=mall），addr:housenumber=253、addr:street=洋湖大道（与官方/官网“洋湖路”为同一道路，门牌 253 与官网一致），与 Livat 官网链接一致；官方写“一、二期”，OSM 为单一 multipolygon 商场范围，精度取 mall，非铺位级。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同城已收录 store-cs-001 宝可梦长沙天心（国金街）相距约 8km，无同商场已收录门店。明日方舟商品在售情况未知，arknights_level 保持 unknown，不推断具体 SKU。位置参考 OpenStreetMap relation 14894376（长沙荟聚），© OpenStreetMap contributors（ODbL 1.0）。"
+}

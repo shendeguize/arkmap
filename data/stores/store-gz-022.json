@@ -1,0 +1,62 @@
+{
+  "id": "store-gz-022",
+  "name": "宝可梦官方卡牌道馆-广州 荔湾（甜舞妮）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "领展购物广场·广州（广州荔湾领展广场）",
+  "floor": "L1层",
+  "address": "广东省广州市荔湾区黄沙大道8号领展购物广场L1层",
+  "latitude": 23.1105203,
+  "longitude": 113.2401535,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": ["official_goods"],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-广州 荔湾（甜舞妮） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%b9%bf%e5%b7%9e-%e8%8d%94%e6%b9%be%ef%bc%88%e7%94%9c%e8%88%9e%e5%a6%ae%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页标题与官方店铺索引分店名称一致；2026-12-31 核对 HTTP 200，正文为空，仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-广州 荔湾（甜舞妮）”，营业时间“周一至周日 10:00~22:00”，地址原文“广东省广州市荔湾区黄沙大道路8号领展购物广场 L1层”；2026-12-31 核对现行页面快照，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "official_site",
+      "title": "荔湾领展广场 | 领展",
+      "url": "https://www.linkreit.com/sc/business/properties/link-plaza-guangzhou/",
+      "author": "领展房地产投资信托基金（Link REIT）官网",
+      "accessed_at": "2026-12-31",
+      "note": "领展官网项目页载“荔湾领展广场”“荔湾区黄沙大道8号”“商场坐落于广州地铁一号线及六号线交汇的黄沙站上盖”；2026-12-31 核对 HTTP 200；仅用于核对商场名称与门牌，不证明分店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 298062052 广州荔湾领展广场",
+      "url": "https://www.openstreetmap.org/way/298062052",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 298062052（name=广州荔湾领展广场，name:en=Link Plaza Guangzhou，shop=mall，building=yes，addr:street=黃沙大道、addr:housenumber=8，addr:district=荔湾区），公开要素几何中心 WGS-84 23.1132032,113.2348275，按标准公式换算 GCJ-02 23.1105203,113.2401535；精度 mall；与官方目录地址门牌“黄沙大道路8号领展购物广场”一致；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明，以及领展官网荔湾领展广场项目页整理（2026-12-31 核对），未实地到店。官方目录地址原文“广东省广州市荔湾区黄沙大道路8号领展购物广场 L1层”，营业时间周一至周日 10:00~22:00；领展官网项目页“荔湾领展广场”“荔湾区黄沙大道8号”，OSM way 298062052 同名且 addr:housenumber=8、addr:street=黃沙大道，门牌一致。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。位置为商场建筑级参考（OSM way 298062052 中心点 WGS-84→GCJ-02 换算，precision=mall），非铺位级；与同城已收录 store-gz-020 三丽鸥广州永庆坊相距约 498m、无同商场已收录门店。明日方舟商品在售情况未知，arknights_level 保持 unknown，不推断具体 SKU。位置参考 OpenStreetMap way 298062052（广州荔湾领展广场），© OpenStreetMap contributors（ODbL 1.0）。"
+}

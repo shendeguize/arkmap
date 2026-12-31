@@ -1,0 +1,41 @@
+{
+  "id": "store-fz-201",
+  "name": "三丽鸥 福州烟台山店",
+  "city": "fuzhou",
+  "city_name": "福州",
+  "mall": "烟台山商业漫步街区",
+  "floor": "待确认（亭下路75号）",
+  "address": "福建省福州市仓山区仓前街道仓前路烟台山商业漫步街区亭下路75号",
+  "latitude": 26.0433161,
+  "longitude": 119.3101332,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、39032 字节；非注释可见条目）列示“福州烟台山店 / 福建省福州市仓山区仓前街道仓前路烟台山商业漫步街区亭下路75号”；未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1057913003 亭下路75号",
+      "url": "https://www.openstreetmap.org/way/1057913003",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：官方门牌“亭下路75号”；OpenStreetMap way 1057913003（addr:street=亭下路，addr:housenumber=75，addr:district=仓山区，building=yes，building:levels=3，historic=building，name=福州市仓山水电设备安装公司旧址）中心点 WGS-84 26.0463849,119.3053209，按标准公式换算 GCJ-02 26.0433161,119.3101332，精度 mall（门牌建筑参考点）；同街区范围要素 way 1180695468（福州烟台山商业漫步街区，换算 26.0446149,119.3122262，相距约254m）未采用。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网“线下门店”目录整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方地址“福建省福州市仓山区仓前街道仓前路烟台山商业漫步街区亭下路75号”，楼层未写明，floor 标“待确认”。坐标取 OSM 门牌一致建筑 way 1057913003（亭下路75号，building=yes，3层；WGS-84→GCJ-02，精度 mall）；该建筑同时带 historic=building 历史建筑标签“福州市仓山水电设备安装公司旧址”，门牌与官方地址一致，门店实际占用范围/楼层请以现场为准，非铺位级。官方目录未出现“Sanrio Gift Gate”字样，招牌形态未核实；未逐店列 SKU。同城另有 store-fz-002（约 4.9km 外）。明日方舟商品在售情况未知（arknights_level=unknown），无目击记录。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

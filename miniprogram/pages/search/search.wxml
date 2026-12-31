@@ -119,7 +119,9 @@
           <view wx:if="{{scope === 'national' && item.cityText}}" class="tag city-tag">{{item.cityText}}</view>
         </view>
         <view class="card-sub">{{item.locationText}}</view>
-        <view wx:if="{{item.evidenceText}}" class="small store-evidence">{{item.evidenceText}}</view>
+        <view wx:if="{{item.boxDateText}}" class="small box-date">{{item.boxDateText}}</view>
+        <view hidden="{{item.boxDateText}}" wx:if="{{item.evidenceText}}" class="small store-evidence">{{item.evidenceText}}</view>
+        <view wx:if="{{item.boxDateText && item.relocationText}}" class="small store-relocation">{{item.relocationText}}</view>
         <!-- 兼容旧数据字段 observationText：原始 observation_count 不再作为记录展示。
              <view class="small store-meta">{{item.observationText}}</view> -->
         <view class="store-actions">
@@ -184,7 +186,9 @@
             </view>
             <view wx:if="{{scope === 'national' && item.cityText}}" class="small box-city">城市：{{item.cityText}}</view>
             <view class="small box-location">{{item.locationText}}</view>
-            <view wx:if="{{item.evidenceText}}" class="small store-evidence">{{item.evidenceText}}</view>
+            <view wx:if="{{item.boxDateText}}" class="small box-date">{{item.boxDateText}}</view>
+            <view hidden="{{item.boxDateText}}" wx:if="{{item.evidenceText}}" class="small store-evidence">{{item.evidenceText}}</view>
+            <view wx:if="{{item.boxDateText && item.relocationText}}" class="small store-relocation">{{item.relocationText}}</view>
             <!-- 兼容旧数据字段 observationText：原始 observation_count 不再作为记录展示。
                  {{item.locationText}} · {{item.observationText}} -->
             <view class="box-store-actions">

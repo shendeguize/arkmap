@@ -1311,6 +1311,16 @@
       return Promise.all(workers).then(function () {
         var results = [];
         var failedIds = [];
+        var catalogBoxes = [];
+        for (var c = 0; c < loaded.length; c++) {
+          if (loaded[c] && Array.isArray(loaded[c].boxes) && loaded[c].boxes.length) {
+            catalogBoxes = loaded[c].boxes;
+            break;
+          }
+        }
+        var nowDate = new Date();
+        var lastBoxesRef = null;
+        var lastBoxCtx = null;
         for (var i = 0; i < metas.length; i++) {
           if (failed[i]) {
             failedIds.push(failed[i]);
@@ -1323,8 +1333,22 @@
           }
           var matched = search(data, query);
           var cityName = metas[i].name;
+          var cityBoxes = Array.isArray(data.boxes) && data.boxes.length ? data.boxes : catalogBoxes;
+          if (cityBoxes !== lastBoxesRef) {
+            lastBoxesRef = cityBoxes;
+            lastBoxCtx = singleBoxForQuery(cityBoxes, query);
+          }
+          var box = lastBoxCtx;
           for (var j = 0; j < matched.length; j++) {
-            results.push({ cityId: metas[i].id, cityName: cityName, store: matched[j] });
+            var item = { cityId: metas[i].id, cityName: cityName, store: matched[j] };
+            if (box && nonEmptyString(box.id) && nonEmptyString(box.box_no)) {
+              var boxDate = latestBoxObservedAt(matched[j], box.id, data.observations, nowDate);
+              if (boxDate) {
+                item.boxNo = box.box_no;
+                item.boxDate = boxDate;
+              }
+            }
+            results.push(item);
           }
         }
         return { results: results, failed: failedIds };
@@ -1874,6 +1898,56 @@
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
   }
 
+  // 与 review/guide.js、review/contribute.js 一致的北京 UTC+8 口径。
+  var BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
+  var ISO_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+  function beijingDateFromMs(ms) {
+    return new Date(ms + BEIJING_OFFSET_MS).toISOString().slice(0, 10);
+  }
+
+  // 北京 UTC+8 计日（不依赖运行环境本地时区）；保留 now 参数契约：Date/可解析时间值/缺省当前时间。
+  function localTodayDate(now) {
+    try {
+      var d = now instanceof Date ? now : now ? new Date(now) : new Date();
+      if (isNaN(d.getTime())) d = new Date();
+      return beijingDateFromMs(d.getTime());
+    } catch (e) {
+      return '1970-01-01';
+    }
+  }
+
+  // 仅接受完整合法 YYYY-MM-DD 或带时区的标准 ISO 时间戳，并拒绝非法日期与晚于参考日（默认今天）的日期。
+  function validObservedDate(value, today) {
+    var raw = typeof value === 'string' ? value.trim() : '';
+    if (!raw) return '';
+    var date = '';
+    if (DATE_RE.test(raw)) {
+      if (!isoDateValid(raw)) return '';
+      date = raw;
+    } else {
+      var m = ISO_TIMESTAMP_RE.exec(raw);
+      if (!m) return '';
+      if (!isoDateValid(m[1] + '-' + m[2] + '-' + m[3])) return '';
+      var hh = Number(m[4]);
+      var mi = Number(m[5]);
+      var ss = m[6] === undefined ? 0 : Number(m[6]);
+      if (hh > 23 || mi > 59 || ss > 59) return '';
+      var tz = m[7];
+      // 与小程序 record-scope.js 对齐：仅接受 ±14:00 边界内的偏移（±14:01 起拒绝）。
+      if (tz !== 'Z') {
+        var tzH = Number(tz.slice(1, 3));
+        var tzM = Number(tz.slice(4, 6));
+        if (tzH > 14 || tzM > 59 || (tzH === 14 && tzM > 0)) return '';
+      }
+      var ms = Date.parse(raw);
+      if (!isFinite(ms)) return '';
+      date = beijingDateFromMs(ms);
+    }
+    if (today && date > today) return '';
+    return date;
+  }
+
   function validRelocationRule(rule) {
     if (!isPlainObject(rule)) return false;
     if (!isoDateValid(rule.moved_on)) return false;
@@ -1981,6 +2055,34 @@
     if (String(obs.source_type || '') !== 'official_account') return false;
     if (String(obs.source_url || '').indexOf(rule.source_path) === -1) return false;
     return true;
+  }
+
+  // 本店真实分店级记录：同店且不是品牌公告、不是仅限旧址的历史目击。
+  function branchObservations(store, obsList) {
+    if (!isPlainObject(store) || !safeId(store.id) || !Array.isArray(obsList)) return [];
+    return obsList.filter(function (obs) {
+      if (!isPlainObject(obs) || obs.store_id !== store.id) return false;
+      if (isBrandAnnouncement(obs)) return false;
+      if (isLegacyObservation(store, obs)) return false;
+      return true;
+    });
+  }
+
+  // 本店该盒号在真实分店记录中的最新有效 observed_at；排除品牌公告、旧址历史、其他门店、
+  // 其他盒号/无盒号记录、非法与未来日期。无证据返回空串，不编造。
+  function latestBoxObservedAt(store, boxId, obsList, now) {
+    if (!isPlainObject(store) || !nonEmptyString(boxId)) return '';
+    var today = localTodayDate(now);
+    var branch = branchObservations(store, obsList);
+    var latest = '';
+    for (var i = 0; i < branch.length; i++) {
+      var obs = branch[i];
+      if (!Array.isArray(obs.box_ids) || obs.box_ids.indexOf(boxId) === -1) continue;
+      var date = validObservedDate(obs.observed_at, today);
+      if (!date) continue;
+      if (!latest || date > latest) latest = date;
+    }
+    return latest;
   }
 
   function brandBoxContext(observations) {
@@ -2180,6 +2282,14 @@
     });
   }
 
+  // 门店结果里的唯一盒号上下文：与门店检索一样忽略完整独立城市词，仅当盒号目录恰好命中 1 个盒号时返回该盒号。
+  function singleBoxForQuery(boxes, query) {
+    var normalized = stripCityTokens(stripBoxCodePrefix(query));
+    if (splitTokens(normalized).length === 0) return null;
+    var matched = searchBoxes(boxes, normalized);
+    return matched.length === 1 ? matched[0] : null;
+  }
+
   global.ArkData = {
     load: load,
     search: search,
@@ -2192,6 +2302,9 @@
     relocation: relocationFor,
     isLegacyObservation: isLegacyObservation,
     isBrandAnnouncement: isBrandAnnouncement,
+    branchObservations: branchObservations,
+    latestBoxObservedAt: latestBoxObservedAt,
+    singleBoxForQuery: singleBoxForQuery,
     isStaleRelocationStore: isStaleRelocationStore,
     resolveStore: resolveStore,
   };

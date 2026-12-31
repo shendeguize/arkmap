@@ -897,6 +897,11 @@ ul {
   color: var(--muted);
 }
 
+.card-obs.box-date {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 /* ---------- States ---------- */
 .state-box {
   margin: var(--sp-4);

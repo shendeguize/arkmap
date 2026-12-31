@@ -102,6 +102,26 @@ function withBranchMeta(store, observations) {
   };
 }
 
+// 迁址独立提示：不含分店计数，盒号日期命中时替代证据行显示，保证迁址提醒不被隐藏。
+function relocationOnlyText(store) {
+  const rel = recordScope.relocation(store);
+  if (!rel) return '';
+  return '旧址已由' + rel.fromLabel + '迁至' + rel.toArea + '（' + rel.toMall + ' ' + rel.toFloor + '），旧址历史不计入（非实时库存）';
+}
+
+// 紧凑盒号日期：仅在明确单个盒号上下文且本店有该盒号真实分店记录时展示，不编造、不取全店其他记录或他店日期。
+// 命中日期时模板隐藏原证据行（含全店计数），只显示盒号日期行，并单独保留迁址提示，避免两行被误读为“该盒有两条/两条库存提醒”。
+function withBoxDate(store, box, observations) {
+  if (!box || !box.id || !box.box_no) return { ...store, boxDateText: '' };
+  const date = recordScope.latestBoxObservedAt(store, box.id, observations);
+  if (!date) return { ...store, boxDateText: '' };
+  return {
+    ...store,
+    boxDateText: '盒号 ' + box.box_no + ' · 分店记录 ' + date + '（非实时库存）',
+    relocationText: relocationOnlyText(store),
+  };
+}
+
 function currentCity() {
   let app = null;
   try {
@@ -478,9 +498,12 @@ Page({
         selectedBoxEmptyNote: selectedStillVisible ? this.data.selectedBoxEmptyNote : '',
       });
     } else {
+      const boxContext = recordScope.singleBoxForQuery(dataset.boxes, query);
       const stores = recordScope
         .searchStores(dataset.stores, dataset.boxes, dataset.observations, query)
-        .map((store) => withBranchMeta(store, dataset.observations));
+        .map((store) =>
+          withBoxDate(withBranchMeta(store, dataset.observations), boxContext, dataset.observations)
+        );
       const arkInfo = recordScope.arkQueryInfo(query);
       this.setData({
         stores,
@@ -607,7 +630,9 @@ Page({
     // 复用受控检索：品牌公告与旧址历史目击不会派生为分店盒号记录。
     const boxStores = recordScope
       .searchStores(dataset.stores, dataset.boxes, dataset.observations, box.box_no || box.id)
-      .map((store) => withBranchMeta(store, dataset.observations));
+      .map((store) =>
+        withBoxDate(withBranchMeta(store, dataset.observations), box, dataset.observations)
+      );
     const scope = this.data.scope;
     this.setData({
       selectedBox: box,
