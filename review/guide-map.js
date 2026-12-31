@@ -976,10 +976,14 @@
       for (var g = 0; g < cluster.groups.length; g++) {
         var group = cluster.groups[g];
         if (cluster.groups.length > 1) {
-          var gh = document.createElement('div');
-          gh.className = 'am-pop-group';
-          gh.textContent = group.name + (group.stores.length > 1 ? '（' + group.stores.length + ' 家）' : '');
-          list.appendChild(gh);
+          var repeatsItemName = group.stores.length === 1 &&
+            shortName(group.stores[0]) === group.name;
+          if (!repeatsItemName) {
+            var gh = document.createElement('div');
+            gh.className = 'am-pop-group';
+            gh.textContent = group.name + (group.stores.length > 1 ? '（' + group.stores.length + ' 家）' : '');
+            list.appendChild(gh);
+          }
         }
         for (var s = 0; s < group.stores.length; s++) {
           var st = group.stores[s];

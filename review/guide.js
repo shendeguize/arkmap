@@ -930,13 +930,58 @@
     return Boolean(safeDate(store.last_verified_at));
   }
 
+  function cnFloorNumber(text) {
+    if (!text) return NaN;
+    if (/^\d+$/.test(text)) return Number(text);
+    var digits = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    if (text === '十') return 10;
+    var ten = text.indexOf('十');
+    if (ten !== -1) {
+      if (text.indexOf('十', ten + 1) !== -1) return NaN;
+      var tensPart = text.slice(0, ten);
+      var onesPart = text.slice(ten + 1);
+      if (tensPart.length > 1 || onesPart.length > 1) return NaN;
+      var tens = tensPart ? digits[tensPart] : 1;
+      var ones = onesPart ? digits[onesPart] : 0;
+      if (tens === undefined || ones === undefined) return NaN;
+      return tens * 10 + ones;
+    }
+    if (text.length === 1 && digits[text] !== undefined) return digits[text];
+    return NaN;
+  }
+
+  // 楼层排序值：地下负层为负、地上层为正，未知/夹层为 900 排末尾；只影响排序，不改展示原文。
   function floorRank(floor) {
-    var text = safeText(floor).toUpperCase();
-    var b = /^B\s*(\d+)/.exec(text);
-    if (b) return -Number(b[1]);
-    var m = /^L?(\d+)/.exec(text);
-    if (m) return Number(m[1]);
-    return 900;
+    var raw = safeText(floor).toUpperCase();
+    if (!raw || /待确认/.test(raw) || /夹层|夹楼/.test(raw)) return 900;
+    var text = raw.replace(/[（(【\[][^）)】\]]*[）)】\]]/g, ' ');
+    if (!text.trim()) return 900;
+    var found = [];
+    var m;
+    var undergroundRe = /(?:^|[^A-Z0-9])(B|负|地下)\s*(\d+|[零〇一二两三四五六七八九十]+)\s*(?:F|层|楼)?/g;
+    while ((m = undergroundRe.exec(text))) {
+      var under = cnFloorNumber(m[2]);
+      if (isFinite(under) && under > 0) {
+        found.push({ index: m.index + m[0].indexOf(m[1]), rank: -under });
+      }
+    }
+    var floorRe = /(?:^|[^A-Z0-9])(?:L\s*)?(\d+|[零〇一二两三四五六七八九十]+)\s*(?:F|层|楼)/g;
+    while ((m = floorRe.exec(text))) {
+      var token = m[0].replace(/^[^A-Z0-9]/, '');
+      var above = cnFloorNumber(m[1]);
+      if (isFinite(above)) found.push({ index: m.index + m[0].length - token.length, rank: above });
+    }
+    var lRe = /(?:^|[^A-Z0-9])L\s*(\d+)(?![A-Z0-9])/g;
+    while ((m = lRe.exec(text))) {
+      var tokenL = m[0].replace(/^[^A-Z0-9]/, '');
+      var lNum = Number(m[1]);
+      if (isFinite(lNum)) found.push({ index: m.index + m[0].length - tokenL.length, rank: lNum });
+    }
+    if (!found.length) return 900;
+    found.sort(function (a, b) {
+      return a.index - b.index;
+    });
+    return found[0].rank;
   }
 
   function compareText(a, b) {

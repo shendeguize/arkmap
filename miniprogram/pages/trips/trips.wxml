@@ -130,6 +130,23 @@
           <view class="small">全程顺序预览</view>
           <view class="route-summary-text">{{routeSummary}}</view>
         </view>
+        <view wx:if="{{showFloorOverview}}" class="floor-overview">
+          <view class="row-between floor-overview-head">
+            <view class="small floor-overview-title">按楼层查看（仅供查看，路线顺序不变）</view>
+            <button class="btn btn-small floor-overview-btn" bindtap="toggleFloorOverview">{{floorOverviewOpen ? '收起' : '展开'}}</button>
+          </view>
+          <view wx:if="{{floorOverviewOpen}}" class="floor-overview-body">
+            <view wx:for="{{routeGroups}}" wx:key="mall" class="floor-mall">
+              <view class="item-name floor-mall-name">{{item.mall}} · {{item.count}} 家</view>
+              <view wx:for="{{item.floors}}" wx:for-item="floorItem" wx:key="floor" class="floor-row">
+                <text class="floor-tag">{{floorItem.floor}}</text>
+                <view class="floor-stops">
+                  <text wx:for="{{floorItem.stops}}" wx:for-item="stop" wx:key="order" class="floor-stop">{{stop.order}}. {{stop.name}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
         <view wx:for="{{route}}" wx:key="id" class="item-card {{item.stale ? 'item-stale' : ''}}">
           <view class="item-order">{{item.order}}</view>
           <view class="item-body">

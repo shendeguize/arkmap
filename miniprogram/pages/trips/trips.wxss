@@ -299,6 +299,66 @@ page {
   color: #142c34;
   word-break: break-all;
 }
+.floor-overview {
+  margin-top: 8rpx;
+  padding: 10rpx 12rpx;
+  border: 1rpx solid #dfe6df;
+  border-radius: 8rpx;
+  background: #ffffff;
+}
+.floor-overview-head {
+  align-items: center;
+  gap: 8rpx;
+}
+.floor-overview-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.floor-overview-btn {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8rpx 16rpx;
+  font-size: 22rpx;
+}
+.floor-overview-body {
+  margin-top: 8rpx;
+  padding-top: 8rpx;
+  border-top: 1rpx solid #eef2ee;
+}
+.floor-mall {
+  padding: 6rpx 0;
+}
+.floor-mall-name {
+  font-size: 24rpx;
+}
+.floor-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8rpx;
+  margin-top: 4rpx;
+}
+.floor-tag {
+  flex: 0 0 auto;
+  max-width: 45%;
+  padding: 2rpx 8rpx;
+  border-radius: 6rpx;
+  background: #e6f2ef;
+  color: #096d66;
+  font-size: 20rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.floor-stops {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.floor-stop {
+  display: block;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #142c34;
+  word-break: break-all;
+}
 .search-row {
   display: flex;
   align-items: center;

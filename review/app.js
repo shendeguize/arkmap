@@ -62,6 +62,11 @@
     "closure-move": "[闭店/搬迁]",
   };
   const QUICK_FILTERS = ["all", "need-source", "need-confirmation", "freshness", "duplicate"];
+  const DUPLICATE_HINT_LABEL = "近名提示（含已核实分店）";
+  const DUPLICATE_HINT_NOTE =
+    "近名提示包含已核实的不同分店，不代表待处理重复。新投稿仍会单独查重，必要时转人工核对。";
+  const DUPLICATE_ISSUE_HINT_NOTE =
+    "以下投稿存在重复风险，仍需人工确认。近名汇总仅供统计，不在此重复列出。";
 
   const state = {
     overview: null,
@@ -402,8 +407,8 @@
       });
       alerts.push({
         key: "duplicate",
-        label: `重名 ${fmtNum(duplicates)}`,
-        tone: duplicates == null ? "muted-tag" : duplicates > 0 ? "danger" : "good",
+        label: `${DUPLICATE_HINT_LABEL} ${fmtNum(duplicates)}`,
+        tone: duplicates == null ? "muted-tag" : "muted-tag",
       });
       alerts.push({
         key: "arknights",
@@ -505,6 +510,9 @@
     const hints = [];
     if (labels.some((l) => l.name === "help/need-source")) hints.push("需要补充一条公开来源");
     if (labels.some((l) => l.name === "help/duplicate-check")) hints.push("需要判断是否重复");
+    if (labels.some((l) => l.name === "risk/duplicate") && !labels.some((l) => l.name === "help/duplicate-check")) {
+      hints.push("被自动标记为重复风险，需要人工确认是否重复");
+    }
     if (labels.some((l) => l.name === "help/freshness-check")) hints.push("信息可能过期，需要更新");
     if (labels.some((l) => l.name === "help/need-confirmation")) hints.push("等待有人顺手确认");
     const type = issueTypeFromLabels(issue);
@@ -879,7 +887,7 @@
     }
     if (state.selectedCity !== "all" && model.byId.has(state.selectedCity)) {
       const c = model.byId.get(state.selectedCity);
-      el.textContent = `${c.name}：地图公开 ${fmtNum(c.visible)} 家 · 核实营业 ${fmtNum(c.eligible)} 家 · 目标 ${fmtNum(c.target)} 家 · 方舟相关 ${fmtNum(c.arknights)} 家（单独计数，不参与核实营业口径） · 待核 ${fmtNum(c.pending)} · 缺证 ${fmtNum(c.evidenceGap)} · 过期 ${fmtNum(c.stale)} · 重名 ${fmtNum(c.duplicates)}`;
+      el.textContent = `${c.name}：地图公开 ${fmtNum(c.visible)} 家 · 核实营业 ${fmtNum(c.eligible)} 家 · 目标 ${fmtNum(c.target)} 家 · 方舟相关 ${fmtNum(c.arknights)} 家（单独计数，不参与核实营业口径） · 待核 ${fmtNum(c.pending)} · 缺证 ${fmtNum(c.evidenceGap)} · 过期 ${fmtNum(c.stale)} · ${DUPLICATE_HINT_LABEL} ${fmtNum(c.duplicates)}（含已核实分店，非待办）`;
       return;
     }
     el.textContent = `共 ${model.cities.length} 城 · 地图公开 ${fmtNum(model.totalVisible)} 家 · 核实营业 ${fmtNum(model.totalEligible)} 家 · 目标合计 ${fmtNum(model.totalTarget)} 家 · 方舟相关 ${fmtNum(model.totalArknights)} 家（单独计数） · 待核 ${fmtNum(model.totalPending)}`;
@@ -928,7 +936,7 @@
           ["待核", fmtNum(c.pending)],
           ["缺证", fmtNum(c.evidenceGap)],
           ["过期", fmtNum(c.stale)],
-          ["重名", fmtNum(c.duplicates)],
+          [DUPLICATE_HINT_LABEL, fmtNum(c.duplicates)],
         ];
       } else {
         const freshness = (state.overview && state.overview.freshness) || {};
@@ -1019,22 +1027,33 @@
     setHidden("source-empty", stores.length > 0);
   }
 
-  function renderDuplicates() {
-    const issues = state.issues.filter((issue) =>
+  function renderDuplicatePanel({ issues = [], totalDuplicates = null } = {}) {
+    const dupIssues = (Array.isArray(issues) ? issues : []).filter((issue) =>
       issueLabels(issue).some((l) => ["risk/duplicate", "help/duplicate-check"].includes(l.name))
     );
-    const list = $("duplicate-list");
+    const hasHint = totalDuplicates != null && totalDuplicates > 0;
+    const issueCards = dupIssues.slice(0, 6).map(issueCard).join("");
+    const hintCard = hasHint
+      ? `<article class="card" data-duplicate-hint="true">
+          <div class="card-top"><h3>${esc(DUPLICATE_HINT_LABEL)}：原始 ${esc(fmtNum(totalDuplicates))} 对</h3><span class="card-meta">仅汇总数 · 非待办</span></div>
+          <p class="card-text">${esc(DUPLICATE_HINT_NOTE)}</p>
+        </article>`
+      : "";
+    const parts = [];
+    if (issueCards) parts.push(issueCards);
+    if (hintCard) {
+      if (issueCards) parts.push(`<p class="card-note">${esc(DUPLICATE_ISSUE_HINT_NOTE)}</p>`);
+      parts.push(hintCard);
+    }
+    return { html: parts.join(""), hasItems: dupIssues.length > 0 || hasHint, issueCount: dupIssues.length, hasHint };
+  }
+
+  function renderDuplicates() {
     const model = cityModel();
-    const dupTotal = model.totalDuplicates;
-    const extra =
-      issues.length === 0 && dupTotal != null && dupTotal > 0
-        ? `<article class="card">
-            <div class="card-top"><h3>统计汇总提示：疑似重复 ${esc(dupTotal)} 对</h3><span class="card-meta">仅汇总数</span></div>
-            <p class="card-text">来自只读统计脚本的汇总计数，不包含具体门店明细，也不会自动合并；请结合每周复核周报与本地详情人工确认。</p>
-          </article>`
-        : "";
-    if (list) list.innerHTML = issues.slice(0, 6).map(issueCard).join("") + extra;
-    setHidden("duplicate-empty", issues.length > 0 || extra !== "");
+    const panel = renderDuplicatePanel({ issues: state.issues, totalDuplicates: model.totalDuplicates });
+    const list = $("duplicate-list");
+    if (list) list.innerHTML = panel.html;
+    setHidden("duplicate-empty", panel.hasItems);
   }
 
   function publishedStoresForView() {
@@ -1386,6 +1405,7 @@
     renderCityGrid,
     renderCityAlerts,
     renderWeeklyBody,
+    renderDuplicatePanel,
     issueTypeFromLabels,
     issueFormLink,
     contributeUrl,

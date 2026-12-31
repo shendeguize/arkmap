@@ -83,7 +83,7 @@
           <a href="#submit">网页投稿</a>
           <a href="#quick">可以顺手确认</a>
           <a href="#sources">缺少来源</a>
-          <a href="#duplicates">可能重复</a>
+          <a href="#duplicates">近名提示/可能重复</a>
           <a href="#published">最近数据</a>
           <a href="#about">协作规则</a>
         </nav>
@@ -160,7 +160,7 @@
         <div id="city-progress" class="city-grid" aria-label="各城市进度"></div>
         <p class="muted city-definition">
           口径：<strong>地图公开</strong>为正式地图可见门店（含历史降级）；<strong>核实营业</strong>为审核资格、当前营业、未过期、来源证据充分、无隐私或重复风险的门店（仅取汇总数，方舟相关度不参与剔除）；<strong>方舟相关</strong>只统计核实营业门店中有方舟分店正向依据的数量，<strong>单独计数</strong>，不参与核实营业或目标口径；<strong>目标</strong>为城市约定目标数。
-          待核、缺证、过期、重名来自统计汇总与每周复核周报；周报尚未发布时“缺证”显示“—”。
+          待核、缺证、过期、近名提示（含已核实分店）来自统计汇总与每周复核周报；周报尚未发布时“缺证”显示“—”。近名提示保留原始计数（含已复核为不同分店的门店），仅作提示，不代表待处理重复。
         </p>
       </section>
 
@@ -242,12 +242,12 @@
         <section class="panel" id="duplicates">
           <div class="panel-head">
             <div>
-              <h2>可能是同一家店</h2>
-              <p class="muted">距离很近、名称相似，或者投稿里被自动标记为重复风险。看一眼就能判断，也可以选“不确定”。</p>
+              <h2>近名提示与可能重复</h2>
+              <p class="muted">距离很近、名称相似，或者投稿里被自动标记为重复风险。近名提示保留原始计数（含已复核为不同分店的门店），仅作提示；被自动标记重复风险的投稿仍作为待确认项单独展示。</p>
             </div>
           </div>
           <div id="duplicate-list" class="card-list"></div>
-          <p class="empty" id="duplicate-empty" hidden>当前没有疑似重复项。</p>
+          <p class="empty" id="duplicate-empty" hidden>当前没有近名提示或疑似重复项。</p>
         </section>
       </div>
 
@@ -296,7 +296,7 @@
           </div>
           <div class="rule">
             <h3>多城进度口径</h3>
-            <p>公开、核实营业、方舟相关与目标分开计数（方舟相关单独统计，不参与核实营业口径）；待核、缺证、过期、重名来自只读统计汇总与每周复核周报，只作为复核提示，不自动去重、不自动改数据。</p>
+            <p>公开、核实营业、方舟相关与目标分开计数（方舟相关单独统计，不参与核实营业口径）；待核、缺证、过期、近名提示（含已核实分店）来自只读统计汇总与每周复核周报，只作为复核提示，不自动去重、不自动改数据。近名提示包含已核实的不同分店，仅供统计。新投稿仍会单独查重，必要时转人工核对。</p>
           </div>
           <div class="rule">
             <h3>网页投稿入口</h3>

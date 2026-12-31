@@ -1,5 +1,7 @@
 'use strict';
 
+const floorOrder = require('./floor-order.js');
+
 /*
  * 收藏与按城市逛店路线的本地逻辑层（CommonJS、纯本地、无网络、不读写剪贴板）。
  *
@@ -69,6 +71,62 @@ function normalizeList(list, max) {
     if (validId(id) && out.indexOf(id) === -1) out.push(id);
   }
   return out;
+}
+
+function storeLookup(stores) {
+  if (Array.isArray(stores)) {
+    const map = Object.create(null);
+    for (let i = 0; i < stores.length; i++) {
+      const store = stores[i];
+      if (store && validId(store.id) && !map[store.id]) map[store.id] = store;
+    }
+    return map;
+  }
+  if (!isPlainObject(stores)) return null;
+  const map = Object.create(null);
+  Object.keys(stores).forEach((id) => {
+    const store = stores[id];
+    if (store && isPlainObject(store)) map[id] = store;
+  });
+  return map;
+}
+
+// 按商场与楼层整理路线/收藏 ID，仅供只读概览；组内保持传入 ID 的原始顺序。
+function groupByMallFloor(ids, stores) {
+  const groups = [];
+  const byMall = Object.create(null);
+  const floorsByMall = Object.create(null);
+  const lookup = storeLookup(stores);
+  if (!lookup) return groups;
+  const list = Array.isArray(ids) ? ids : [];
+  list.forEach((id) => {
+    if (typeof id !== 'string') return;
+    const store = lookup[id];
+    if (!store) return;
+    const rawMall = typeof store.mall === 'string' ? store.mall.trim() : '';
+    const mall = rawMall || '商场待确认';
+    let group = byMall[mall];
+    if (!group) {
+      group = { mall: mall, floors: [], count: 0 };
+      byMall[mall] = group;
+      floorsByMall[mall] = Object.create(null);
+      groups.push(group);
+    }
+    const floor = floorOrder.floorText(store);
+    let floorGroup = floorsByMall[mall][floor];
+    if (!floorGroup) {
+      floorGroup = { floor: floor, ids: [] };
+      floorsByMall[mall][floor] = floorGroup;
+      group.floors.push(floorGroup);
+    }
+    floorGroup.ids.push(id);
+    group.count += 1;
+  });
+  groups.sort((a, b) => floorOrder.compareText(a.mall, b.mall));
+  groups.forEach((group) => {
+    group.floors.sort((a, b) => floorOrder.compareFloor(a.floor, b.floor));
+  });
+  return groups;
 }
 
 function cloneCities(cities) {
@@ -985,6 +1043,14 @@ function createTrips(options) {
     return state.route.slice();
   }
 
+  function getRouteGroups() {
+    return groupByMallFloor(state.route, state.stores);
+  }
+
+  function getFavoriteGroups() {
+    return groupByMallFloor(state.favorites, state.stores);
+  }
+
   state.cities = loadCities();
   if (
     opts.city !== undefined ||
@@ -1034,6 +1100,8 @@ function createTrips(options) {
     getState: getState,
     getFavorites: getFavorites,
     getRoute: getRoute,
+    getRouteGroups: getRouteGroups,
+    getFavoriteGroups: getFavoriteGroups,
     listSavedCities: listSavedCities,
   };
 }
@@ -1047,6 +1115,7 @@ module.exports = {
   MAX_SHARE_LENGTH: MAX_SHARE_LENGTH,
   validId: validId,
   validCity: validCity,
+  groupByMallFloor: groupByMallFloor,
   create: createTrips,
   createTrips: createTrips,
   createMemoryStorage: createMemoryStorage,

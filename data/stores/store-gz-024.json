@@ -1,0 +1,64 @@
+{
+  "id": "store-gz-024",
+  "name": "animate 广州 Gratte 馆（animate Guangzhou Gratte）",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "动漫星城",
+  "floor": "东区负一层（E1107A-A1、ED001-002号商铺）",
+  "address": "广东省广州市越秀区吉祥路1号动漫星城东区负一层E1107A-A1、ED001-002号商铺",
+  "latitude": 23.1258316,
+  "longitude": 113.2648636,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-01",
+  "updated_at": "2027-01-01T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate 广州 Gratte 馆 - 广州的动画商店与专门店 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/guangzhou02/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2027-01-01",
+      "note": "官方门店页现行原文：h1“animate 广州 Gratte 馆”；地址“广东省广州市越秀区吉祥路1号动漫星城东区负一层E1107A-A1、ED001-002号商铺”；营业时间“平日 10:00–21:30／周末及法定节假日 10:00–22:00 ※Gratte 全日 12:00–20:00”；介绍“馆内设有能将喜爱的角色印在饮品与饼干上品尝的‘Gratte’”；页面未列关闭/休业/搬迁标注，无发布日期，2027-01-01 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "animate Guangzhou Gratte - Guangzhou’s anime shop and specialty store | animate Co.,Ltd. Official Corporate Site",
+      "url": "https://www.animate.co.jp/en/shop/guangzhou02/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2027-01-01",
+      "note": "官方英文门店页现行原文：h1“animate Guangzhou Gratte”；地址“Shops E1107A-A1 & ED001-002, B1F, East Zone, Comic City (Dongman Xingcheng), No. 1 Jixiang Road, Yuexiu District, Guangzhou, Guangdong Province”；营业时间“Weekdays: 10:00–21:30／Weekends & Holidays: 10:00–22:00 *Gratte: 12:00–20:00 daily”；页面无发布日期，2027-01-01 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "楼层指南 | animate 广州 Gratte 馆 | 店铺 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/guangzhou02/floor/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2027-01-01",
+      "note": "官方楼层指南列两个常设专区：其一“角色周边专区”——“我们定期更换专区陈列，全面涵盖从最新作品到怀旧动画的丰富内容！一整年之中，每次光临都能体验到全新的卖场氛围。欢迎前来看逛，寻找您最心仪的商品！”；其二“Gratte”——“在‘Cafe Gratte’专区，尽情享用印有鲜艳角色图案的人气‘印花拿铁’与糖霜饼干！”。页面无发布日期，2027-01-01 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "广州的店铺信息 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:266/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2027-01-01",
+      "note": "官方广州地区分店列表现行“有 2 条店铺信息”：animate广州（广东省广州市越秀区「动漫星城」东区B2F E2048-2049、2053）与 animate 广州 Gratte 馆（广东省广州市越秀区吉祥路1号动漫星城东区负一层E1107A-A1、ED001-002号商铺）分列两条，楼层与铺号不同；Gratte 馆条目营业时间含“※Gratte 全日 12:00–20:00”。页面无发布日期，2027-01-01 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 298784515 动漫星城东翼",
+      "url": "https://www.openstreetmap.org/way/298784515",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-01",
+      "note": "位置参考：OpenStreetMap way 298784515（动漫星城东翼 / Comic City East Wing，building=commercial）中心点 WGS-84 23.1285107,113.2595368，按标准公式由 WGS-84 换算为国内地图坐标 23.1258316,113.2648636，精度为商场级；官方地址写“动漫星城东区负一层”，沿用同商场东翼建筑级参考坐标；OSM node 12986800875（动漫星城，吉祥路1号，shop=mall）距此约57.5米，作交叉参考。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "animate 广州 Gratte 馆位于动漫星城东区负一层（E1107A-A1、ED001-002号商铺），馆内设角色周边专区，并设 Gratte 专区（印花拿铁与糖霜饼干）。官方广州分店目录另列 animate广州（动漫星城东区 B2F，E2048-2049、2053），为同商场另一家分店。本店商品库存未核实，不作实时库存承诺；具体营业与到货信息以 animate 官网及门店现场为准。信息据 animate 官方门店页与分店目录（2027-01-01 核对）。地图位置为商场级参考坐标，© OpenStreetMap contributors（ODbL 1.0）。"
+}

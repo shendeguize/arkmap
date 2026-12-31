@@ -260,7 +260,8 @@ test('多城模型：20 城顺序来自 index，count=0 保留，版本沿用全
   assert.match(html, /待核 31/);
   assert.match(html, /缺证 7/);
   assert.match(html, /过期 2/);
-  assert.match(html, /重名 1/);
+  assert.match(html, /近名提示（含已核实分店） 1/);
+  assert.doesNotMatch(html, /class="tag danger">近名提示/);
   assert.match(html, /闭店\/搬迁词 1/);
   assert.match(html, /contribute\.html\?city=shanghai&amp;type=new-store/);
   assert.doesNotMatch(html, /完成率|排名|逾期/);
@@ -813,7 +814,7 @@ test('运行时：加载合成 coverage/index/weekly 后展示多城进度与周
   assert.equal(elements.get('stat-issues').textContent, '1');
   assert.match(elements.get('city-progress').innerHTML, /待核 31/);
   assert.match(elements.get('city-progress').innerHTML, /缺证 7/);
-  assert.match(elements.get('city-progress').innerHTML, /重名 1/);
+  assert.match(elements.get('city-progress').innerHTML, /近名提示（含已核实分店） 1/);
   assert.equal(elements.get('city-select').value, 'all');
   assert.match(elements.get('city-select').innerHTML, /<option value="beijing">北京<\/option>/);
   assert.match(elements.get('weekly-body').innerHTML, /证据缺失/);
@@ -849,4 +850,155 @@ test('运行时：加载合成 coverage/index/weekly 后展示多城进度与周
   assert.equal(elements.get('published-empty').hidden, false);
   assert.match(elements.get('published-note').textContent, /城市公开数据包暂时读取失败|正在读取/);
   assert.match(elements.get('published-note').textContent, /该城市公开数据包暂时读取失败/);
+});
+
+test('近名提示文案：不再承诺不会触发投稿限制，明确新投稿仍单独查重、必要时转人工核对', () => {
+  for (const source of [APP_JS, HUB_HTML]) {
+    assert.doesNotMatch(source, /不会触发投稿限制|不会影响用户投稿|仍可正常投稿|不影响用户投稿/);
+    assert.match(source, /新投稿仍会单独查重，必要时转人工核对/);
+  }
+  // 协作台静态页保留原口径，协作台运行时脚本改为去重、无分号的两段说明
+  assert.match(HUB_HTML, /近名提示包含已核实的不同分店，仅供统计/);
+  assert.match(APP_JS, /"近名提示包含已核实的不同分店，不代表待处理重复。新投稿仍会单独查重，必要时转人工核对。"/);
+  assert.match(APP_JS, /"以下投稿存在重复风险，仍需人工确认。近名汇总仅供统计，不在此重复列出。"/);
+  assert.doesNotMatch(APP_JS, /原始近名计数|两类分开看待|以下为投稿中被自动标记为重复风险的条目/);
+  // 其余说明仍保留近名提示仅作提示、非待处理的原始口径
+  assert.match(HUB_HTML, /近名提示保留原始计数（含已复核为不同分店的门店），仅作提示，不代表待处理重复/);
+  assert.match(APP_JS, /近名提示包含已核实的不同分店，不代表待处理重复/);
+  assert.match(APP_JS, /以下投稿存在重复风险，仍需人工确认/);
+});
+
+test('近名提示：原始计数 1 含已核实分店，标为非待办且不标红，普通待处理项仍保留', () => {
+  // 覆盖字段仍为 9 字段结构，duplicates 保留原始计数（不因已复核而改写为 0）
+  const cov = ArkHub.parseCoverage(coverageFixture());
+  const row = cov.byId.get('shanghai');
+  assert.deepEqual(
+    Object.keys(row).sort(),
+    ['arknights', 'duplicates', 'eligible', 'id', 'name', 'pending', 'stale', 'target', 'visible']
+  );
+  assert.equal(row.duplicates, 1);
+
+  // 原始近名提示 1 但没有重复风险 Issue：仅展示“近名提示（含已核实分店）”，不当作待处理
+  const noIssue = ArkHub.renderDuplicatePanel({ issues: [], totalDuplicates: 1 });
+  assert.equal(noIssue.hasHint, true);
+  assert.equal(noIssue.hasItems, true);
+  assert.equal(noIssue.issueCount, 0);
+  assert.match(noIssue.html, /近名提示（含已核实分店）：原始 1 对/);
+  assert.match(noIssue.html, /非待办/);
+  assert.match(noIssue.html, /近名提示包含已核实的不同分店，不代表待处理重复/);
+  assert.match(noIssue.html, /新投稿仍会单独查重，必要时转人工核对/);
+  assert.match(noIssue.html, /近名提示包含已核实的不同分店，不代表待处理重复。新投稿仍会单独查重，必要时转人工核对。/);
+  assert.doesNotMatch(noIssue.html, /原始近名计数|仅供统计。|；/);
+  assert.doesNotMatch(noIssue.html, /不会触发投稿限制|不会影响用户投稿|仍可正常投稿|不影响用户投稿/);
+  assert.doesNotMatch(noIssue.html, /class="tag danger"/);
+  assert.doesNotMatch(noIssue.html, /去 GitHub 查看\/确认/);
+
+  // 普通待处理（重复风险 Issue）仍展示并提示人工确认，与原始近名提示区分
+  const dupIssue = {
+    number: 21,
+    title: '[新增门店] 待确认是否重复',
+    html_url: 'https://github.com/shendeguize/arkmap/issues/21',
+    labels: [{ name: 'type/new-store' }, { name: 'risk/duplicate' }],
+    created_at: '2026-12-29T00:00:00Z',
+  };
+  const withIssue = ArkHub.renderDuplicatePanel({ issues: [dupIssue], totalDuplicates: 1 });
+  assert.equal(withIssue.issueCount, 1);
+  assert.equal(withIssue.hasHint, true);
+  assert.match(withIssue.html, /待确认是否重复/);
+  assert.match(withIssue.html, /需要人工确认是否重复/);
+  assert.match(withIssue.html, /仍需人工确认/);
+  assert.match(withIssue.html, /以下投稿存在重复风险，仍需人工确认。近名汇总仅供统计，不在此重复列出。/);
+  assert.match(withIssue.html, /近名提示（含已核实分店）：原始 1 对/);
+  assert.ok(withIssue.html.indexOf('待确认是否重复') < withIssue.html.indexOf('近名提示（含已核实分店）'));
+
+  // 原始计数为 0 且无 Issue 时才是空态
+  const none = ArkHub.renderDuplicatePanel({ issues: [], totalDuplicates: 0 });
+  assert.equal(none.hasItems, false);
+  assert.equal(none.html, '');
+});
+
+test('运行时：原始近名提示 1 但无重复 Issue 时展示非待办提示，普通待处理消息仍出现在微任务', async () => {
+  const routes = {
+    'data/overview.json': {
+      version: '2026.12.30-abcdef12',
+      counts: { visible_stores: 0 },
+      visible_stores: [],
+      pending_store_count: 0,
+      freshness: {},
+    },
+    'data/pending.json': { stores: [] },
+    'data/coverage.json': coverageFixture(),
+    'web-map-data/index.json': indexFixture('2026.12.30-abcdef12'),
+    'data/cities.json': CITIES,
+    'https://api.github.com/repos/shendeguize/arkmap/issues?state=open&per_page=100&sort=updated&direction=desc': [
+      {
+        number: 31,
+        title: '[信息修正] 普通待处理',
+        html_url: 'https://github.com/shendeguize/arkmap/issues/31',
+        labels: [{ name: 'type/update' }, { name: 'help/need-source' }],
+        created_at: '2026-12-29T00:00:00Z',
+      },
+    ],
+  };
+  const { elements } = await runHub({ routes });
+  assert.equal(elements.get('duplicate-empty').hidden, true);
+  const dupHtml = elements.get('duplicate-list').innerHTML;
+  assert.match(dupHtml, /近名提示（含已核实分店）：原始 1 对/);
+  assert.match(dupHtml, /非待办/);
+  assert.match(dupHtml, /近名提示包含已核实的不同分店，不代表待处理重复/);
+  assert.match(dupHtml, /新投稿仍会单独查重，必要时转人工核对/);
+  assert.doesNotMatch(dupHtml, /原始近名计数|仅供统计。|；/);
+  assert.doesNotMatch(dupHtml, /不会触发投稿限制|不会影响用户投稿|仍可正常投稿|不影响用户投稿/);
+  assert.doesNotMatch(dupHtml, /class="tag danger"/);
+  // 普通待处理仍在微任务里提示
+  assert.match(elements.get('quick-list').innerHTML, /普通待处理/);
+  assert.match(elements.get('quick-list').innerHTML, /需要补充一条公开来源/);
+  // 城市卡片提示使用近名提示含义且不标红
+  assert.match(elements.get('city-progress').innerHTML, /近名提示（含已核实分店） 1/);
+  assert.doesNotMatch(elements.get('city-progress').innerHTML, /class="tag danger">近名提示/);
+});
+
+test('运行时：重复风险 Issue 与原始近名提示同时存在时分别展示，普通 Issue 仍提示', async () => {
+  const routes = {
+    'data/overview.json': {
+      version: '2026.12.30-abcdef12',
+      counts: { visible_stores: 0 },
+      visible_stores: [],
+      pending_store_count: 0,
+      freshness: {},
+    },
+    'data/pending.json': { stores: [] },
+    'data/coverage.json': coverageFixture(),
+    'web-map-data/index.json': indexFixture('2026.12.30-abcdef12'),
+    'data/cities.json': CITIES,
+    'https://api.github.com/repos/shendeguize/arkmap/issues?state=open&per_page=100&sort=updated&direction=desc': [
+      {
+        number: 41,
+        title: '[新增门店] 重复风险投稿',
+        html_url: 'https://github.com/shendeguize/arkmap/issues/41',
+        labels: [{ name: 'type/new-store' }, { name: 'risk/duplicate' }],
+        created_at: '2026-12-29T00:00:00Z',
+      },
+      {
+        number: 42,
+        title: '[目击记录] 普通目击待确认',
+        html_url: 'https://github.com/shendeguize/arkmap/issues/42',
+        labels: [{ name: 'type/observation' }, { name: 'help/need-confirmation' }],
+        created_at: '2026-12-29T00:00:00Z',
+      },
+    ],
+  };
+  const { elements } = await runHub({ routes });
+  const dupHtml = elements.get('duplicate-list').innerHTML;
+  assert.equal(elements.get('duplicate-empty').hidden, true);
+  assert.match(dupHtml, /重复风险投稿/);
+  assert.match(dupHtml, /近名提示（含已核实分店）：原始 1 对/);
+  assert.match(dupHtml, /仍需人工确认/);
+  assert.match(dupHtml, /以下投稿存在重复风险，仍需人工确认。近名汇总仅供统计，不在此重复列出。/);
+  assert.doesNotMatch(dupHtml, /原始近名计数|两类分开看待/);
+  assert.match(elements.get('quick-list').innerHTML, /普通目击待确认/);
+  assert.match(elements.get('quick-list').innerHTML, /等待有人顺手确认/);
+  // 不在 UI 中硬编码具体城市或复核数量
+  assert.doesNotMatch(APP_JS, /广州|guangzhou/);
+  assert.doesNotMatch(HUB_HTML, /广州|guangzhou/);
 });

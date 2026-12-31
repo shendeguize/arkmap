@@ -20,6 +20,7 @@ import {
   buildPublicMetrics,
   defaultRoot,
   readJsonFile,
+  storeFingerprint,
   writeJsonFile,
 } from './lib/store-coverage.mjs';
 
@@ -31,6 +32,7 @@ export function parseArgs(argv) {
     batches: [],
     now: null,
     pretty: false,
+    fingerprints: [],
   };
   const takeValue = (name, i) => {
     const value = argv[i + 1];
@@ -53,6 +55,10 @@ export function parseArgs(argv) {
       i++;
       if (!value) throw new Error('--batch 需要文件路径');
       args.batches.push(value);
+    } else if (arg === '--fingerprint') {
+      const value = takeValue(arg, i);
+      i++;
+      args.fingerprints.push(value);
     } else if (arg === '--pretty') args.pretty = true;
     else if (arg === '--help' || arg === '-h') args.help = true;
     else throw new Error(`未知参数: ${arg}`);
@@ -76,6 +82,8 @@ export function runCoverage(argv = process.argv.slice(2)) {
         '  --out <file>       写入公开汇总 JSON（固定字段，仅汇总数）',
         '  --details <file>   写入本地审核用详情 JSON（门店风险、重复警报；不要公开）',
         '  --batches <files>  逗号分隔的批次 JSON，用于跨批去重提示（只读，不导入）',
+        '  --fingerprint <file> 计算门店内容指纹（可重复；只读，不要求 --out）',
+        '                     用于填写 data/reviews/distinct-stores.json 的 stores[].fingerprint',
         '  --root <dir>       指定仓库根目录（默认脚本所在仓库）',
         '  --now <ISO>        覆盖当前时间（测试/复现用）',
         '  --pretty           人类可读缩进输出（仍为合法 JSON）',
@@ -84,8 +92,23 @@ export function runCoverage(argv = process.argv.slice(2)) {
     );
     return null;
   }
-  if (!args.out) throw new Error('缺少 --out <coverage.json> 输出路径');
   const root = args.root ? path.resolve(args.root) : defaultRoot();
+  if (args.fingerprints.length > 0 && !args.out) {
+    const rows = args.fingerprints.map((file) => {
+      const resolved = path.isAbsolute(file) ? file : path.resolve(root, file);
+      const store = readJsonFile(resolved);
+      return {
+        id: store.id,
+        name: store.name,
+        floor: store.floor,
+        address: store.address,
+        fingerprint: storeFingerprint(store),
+      };
+    });
+    console.log(JSON.stringify(rows, null, args.pretty ? 2 : 0));
+    return { fingerprints: rows };
+  }
+  if (!args.out) throw new Error('缺少 --out <coverage.json> 输出路径');
   const batches = loadBatchFiles(args.batches, root);
   const report = analyzeCoverage({
     root,

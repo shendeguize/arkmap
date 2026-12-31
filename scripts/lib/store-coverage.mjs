@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 export const STALE_STORE_DAYS = 90;
 export const NEAR_DUPLICATE_KM = 0.08; // 80m
@@ -507,7 +508,10 @@ function isClosedStatus(status) {
   return status === 'closed' || status === 'moved';
 }
 
-export function analyzeStore(store, { city, now = new Date(), duplicate = false } = {}) {
+export function analyzeStore(
+  store,
+  { city, now = new Date(), duplicate = false, distinctReview = false, distinctReviewId = null } = {}
+) {
   const day = nowDay(now);
   const verification = store.verification || 'community-reported';
   const status = store.status || 'unknown';
@@ -600,6 +604,8 @@ export function analyzeStore(store, { city, now = new Date(), duplicate = false 
     id_prefix_mismatch: !idPrefixOk,
     city_mismatch: !cityMatches,
     duplicate,
+    distinct_review: Boolean(distinctReview),
+    distinct_review_id: distinctReview ? distinctReviewId : null,
     category,
     eligible,
     reasons,
@@ -618,17 +624,20 @@ export function loadStores(root = defaultRoot()) {
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 }
 
-function citySummaryFromAnalysis(city, analyses, dataDataAlerts) {
+function citySummaryFromAnalysis(city, analyses, dataDataAlerts, resolvedPairs = []) {
   const visible = analyses.filter((a) => a.visible).length;
   const eligible = analyses.filter((a) => a.eligible).length;
   const pending = analyses.filter((a) => a.category === 'questionable').length;
   const closed = analyses.filter((a) => a.category === 'closed').length;
   const stale = analyses.filter((a) => a.stale && a.category !== 'closed').length;
   const arknights = analyses.filter((a) => a.eligible && a.arknights_confirmed).length;
-  const duplicates = dataDataAlerts.filter((alert) => {
+  const cityAlerts = dataDataAlerts.filter((alert) => {
     const cities = [alert.a.city, alert.b.city];
     return cities.includes(city.id);
-  }).length;
+  });
+  const duplicates = cityAlerts.length;
+  const resolvedDuplicatePairs = resolvedPairs.filter((p) => p.city === city.id).length;
+  const unresolvedDuplicatePairs = Math.max(0, duplicates - resolvedDuplicatePairs);
   return {
     id: city.id,
     name: city.name,
@@ -638,6 +647,8 @@ function citySummaryFromAnalysis(city, analyses, dataDataAlerts) {
     pending,
     stale,
     duplicates,
+    resolved_duplicate_pairs: resolvedDuplicatePairs,
+    unresolved_duplicate_pairs: unresolvedDuplicatePairs,
     arknights,
     closed,
   };
@@ -649,6 +660,7 @@ export function analyzeCoverage({
   stores = null,
   now = new Date(),
   batches = [],
+  distinctReviewTable = undefined,
 } = {}) {
   const cityConfig = cities ?? loadCityConfig(root);
   const cityCheck = validateCityConfig(cityConfig);
@@ -672,9 +684,32 @@ export function analyzeCoverage({
   const combinedAlerts = [...dataDataAlerts, ...batchOnlyAlerts];
 
   const dataDuplicateKeys = new Set();
+  const dataAlertPairs = new Set();
   for (const alert of dataDataAlerts) {
     if (alert.a.origin === 'data') dataDuplicateKeys.add(alert.a.key);
     if (alert.b.origin === 'data') dataDuplicateKeys.add(alert.b.key);
+    if (alert.a.origin === 'data' && alert.b.origin === 'data' && alert.a.id && alert.b.id) {
+      dataAlertPairs.add(pairKey(alert.a.id, alert.b.id));
+    }
+  }
+
+  // 同名不同分店复核：仅区分已查明与未解重复，原始告警全部保留；
+  // 生效条件严格、失败即按原逻辑（重复告警仍导致不合格）。
+  const table =
+    distinctReviewTable !== undefined
+      ? distinctReviewTable
+      : loadDistinctReviewTable(root);
+  const distinctEvaluation = evaluateDistinctReviews({
+    reviews: table && Array.isArray(table.reviews) ? table.reviews : [],
+    stores: storeList,
+    cityById,
+    alertPairs: dataAlertPairs,
+    day,
+    reviewEligibleVerifications: REVIEW_ELIGIBLE_VERIFICATIONS,
+  });
+  const distinctByPair = new Map();
+  for (const pair of distinctEvaluation.activePairs) {
+    distinctByPair.set(pairKey(pair.a.id, pair.b.id), pair);
   }
 
   const analyses = dataRecords.map((record) => {
@@ -687,12 +722,41 @@ export function analyzeCoverage({
     analysis.source_store = record.store;
     return analysis;
   });
+  const alertPairsByStore = new Map();
+  for (const alert of dataDataAlerts) {
+    const aId = alert.a && alert.a.id;
+    const bId = alert.b && alert.b.id;
+    if (!aId || !bId) continue;
+    const key = pairKey(aId, bId);
+    for (const id of [aId, bId]) {
+      if (!alertPairsByStore.has(id)) alertPairsByStore.set(id, new Set());
+      alertPairsByStore.get(id).add(key);
+    }
+  }
+  for (const analysis of analyses) {
+    const pairs = alertPairsByStore.get(analysis.id);
+    if (!pairs || pairs.size === 0) continue;
+    // 按告警对逐条判断：门店只要仍有关联的未解告警，就保留 duplicate_alert 且不豁免。
+    if ([...pairs].some((key) => !distinctByPair.has(key))) continue;
+    const review = distinctEvaluation.activePairs.find(
+      (pair) => pair.a.id === analysis.id || pair.b.id === analysis.id
+    );
+    if (!review) continue;
+    analysis.distinct_review = true;
+    analysis.distinct_review_id = review.review_id;
+    // 仅移除重复告警这一项阻碍；其他不合格原因（过期、缺证、隐私等）仍按原逻辑保留。
+    analysis.reasons = analysis.reasons.filter((r) => r !== 'duplicate_alert');
+    if (analysis.reasons.length === 0) {
+      analysis.eligible = true;
+      analysis.category = 'trusted';
+    }
+  }
 
   const assignedCities = [];
   const unassigned = [];
   for (const city of cityConfig) {
     const cityAnalyses = analyses.filter((a) => a.city === city.id);
-    const summary = citySummaryFromAnalysis(city, cityAnalyses, dataDataAlerts);
+    const summary = citySummaryFromAnalysis(city, cityAnalyses, dataDataAlerts, distinctEvaluation.activePairs);
     assignedCities.push({
       city,
       metrics: summary,
@@ -741,10 +805,22 @@ export function analyzeCoverage({
       pending: acc.pending + c.pending,
       stale: acc.stale + c.stale,
       duplicates: acc.duplicates + c.duplicates,
+      resolved_duplicate_pairs: acc.resolved_duplicate_pairs + (c.resolved_duplicate_pairs || 0),
+      unresolved_duplicate_pairs: acc.unresolved_duplicate_pairs + (c.unresolved_duplicate_pairs || 0),
       arknights: acc.arknights + c.arknights,
       closed: acc.closed + c.closed,
     }),
-    { visible: 0, eligible: 0, pending: 0, stale: 0, duplicates: 0, arknights: 0, closed: 0 }
+    {
+      visible: 0,
+      eligible: 0,
+      pending: 0,
+      stale: 0,
+      duplicates: 0,
+      resolved_duplicate_pairs: 0,
+      unresolved_duplicate_pairs: 0,
+      arknights: 0,
+      closed: 0,
+    }
   );
 
   const visibleNotEligibleReasons = {};
@@ -760,11 +836,34 @@ export function analyzeCoverage({
 
   const summary = formatSummary({
     publicMetrics,
+    metrics: cityMetrics,
     totals,
     day,
     unassignedCount: unassigned.length,
     batches: batchResult,
     visibleGap,
+  });
+
+  const distinctReviewAudit = {
+    source: table && table.source !== undefined ? table.source : 'inline',
+    errors: table && Array.isArray(table.errors) ? table.errors : [],
+    entries: distinctEvaluation.audit,
+    resolved_pairs: distinctEvaluation.activePairs,
+  };
+  const duplicateAlerts = combinedAlerts.map((alert) => {
+    if (alert.a.origin !== 'data' || alert.b.origin !== 'data') return alert;
+    const pair = distinctByPair.get(pairKey(alert.a.id, alert.b.id));
+    if (!pair) return alert;
+    return {
+      ...alert,
+      distinct_review: {
+        review_id: pair.review_id,
+        status: 'resolved_distinct',
+        reviewed_at: pair.reviewed_at,
+        verified_at: pair.verified_at,
+        note: pair.note,
+      },
+    };
   });
 
   return {
@@ -773,8 +872,9 @@ export function analyzeCoverage({
     cities: assignedCities,
     metrics: cityMetrics,
     public_metrics: publicMetrics,
-    duplicate_alerts: combinedAlerts,
+    duplicate_alerts: duplicateAlerts,
     data_duplicate_alerts: dataDataAlerts,
+    distinct_reviews: distinctReviewAudit,
     batch_summary: {
       batches: batchResult.batches,
       batch_item_count: batchResult.batch_item_count,
@@ -790,6 +890,9 @@ export function analyzeCoverage({
   };
 }
 
+// 公开汇总固定旧结构（Pages 校验要求字段恰为 id/name/target/visible/eligible/
+// pending/stale/duplicates/arknights）；已查明/未解重复数保留在 report.metrics、
+// report.totals、report.distinct_reviews 与公开摘要文本中，不改变 JSON 契约。
 export function buildPublicMetrics(report) {
   const cities = report.cities.map(({ city, metrics }) => ({
     id: city.id,
@@ -809,18 +912,32 @@ export function buildPublicMetrics(report) {
   };
 }
 
-export function formatSummary({ publicMetrics, totals, day, unassignedCount, batches, visibleGap }) {
+export function formatSummary({
+  publicMetrics,
+  metrics = null,
+  totals,
+  day,
+  unassignedCount,
+  batches,
+  visibleGap,
+}) {
   const lines = [];
+  const metricById = new Map(
+    (Array.isArray(metrics) ? metrics : publicMetrics.cities).map((m) => [m.id, m])
+  );
   lines.push(
     `store-coverage ${day}: ${publicMetrics.cities.length} 城，目标合计 ${publicMetrics.totalTarget}，达标合计 ${publicMetrics.totalEligible}`
   );
   for (const c of publicMetrics.cities) {
+    const internal = metricById.get(c.id) || c;
+    const resolved = internal.resolved_duplicate_pairs || 0;
+    const unresolved = internal.unresolved_duplicate_pairs ?? internal.duplicates ?? c.duplicates ?? 0;
     lines.push(
-      `  ${c.name}(${c.id}): visible=${c.visible} eligible=${c.eligible} pending=${c.pending} stale=${c.stale} duplicates=${c.duplicates} arknights=${c.arknights} / target=${c.target}`
+      `  ${c.name}(${c.id}): visible=${c.visible} eligible=${c.eligible} pending=${c.pending} stale=${c.stale} duplicates=${c.duplicates} resolved_duplicate_pairs=${resolved} unresolved_duplicate_pairs=${unresolved} arknights=${c.arknights} / target=${c.target}`
     );
   }
   lines.push(
-    `原 ${totals.visible} 家可见门店中实际达标 ${totals.eligible} 家；待核/存疑 pending=${totals.pending}，歇业/搬迁 closed=${totals.closed}，过期 stale=${totals.stale}，疑似重复对 duplicates=${totals.duplicates}，达标且方舟有分店正向依据 arknights=${totals.arknights}（独立信息，不等同当前库存，不参与目标口径）。`
+    `原 ${totals.visible} 家可见门店中实际达标 ${totals.eligible} 家；待核/存疑 pending=${totals.pending}，歇业/搬迁 closed=${totals.closed}，过期 stale=${totals.stale}，疑似重复对 duplicates=${totals.duplicates}（已查明同名不同分店 resolved=${totals.resolved_duplicate_pairs || 0}，未解重复 unresolved=${totals.unresolved_duplicate_pairs ?? totals.duplicates}），达标且方舟有分店正向依据 arknights=${totals.arknights}（独立信息，不等同当前库存，不参与目标口径）。`
   );
   if (visibleGap && visibleGap.count > 0) {
     const parts = Object.entries(visibleGap.reasons)
@@ -861,6 +978,7 @@ export function buildDetailsPayload(report) {
       stores,
     })),
     duplicate_alerts: report.duplicate_alerts.map(sanitizeAlert),
+    distinct_reviews: report.distinct_reviews,
     batch_summary: {
       ...report.batch_summary,
       alerts: report.batch_summary.alerts.map(sanitizeAlert),
@@ -879,4 +997,378 @@ function sanitizeAlert(alert) {
     a: { ...alert.a, name: redactPrivacyText(alert.a.name), mall: redactPrivacyText(alert.a.mall) },
     b: { ...alert.b, name: redactPrivacyText(alert.b.name), mall: redactPrivacyText(alert.b.mall) },
   };
+}
+
+// ---- distinct-store reviews (same-name different-branch) ----------------
+
+export const DISTINCT_REVIEWS_RELATIVE_PATH = 'data/reviews/distinct-stores.json';
+
+export const REVIEW_KEYS = ['id', 'city', 'mall', 'stores', 'evidence', 'note', 'reviewed_at'];
+export const STORE_REF_KEYS = ['id', 'floor', 'address', 'fingerprint'];
+export const EVIDENCE_KEYS = ['a_detail_url', 'b_detail_url', 'branch_directory_urls', 'verified_at'];
+
+// 指纹覆盖门店记录的全部原始字段（含 notes、coordinate_system 及未知新增字段），
+// 递归按键名排序后稳定序列化；字段顺序无关，任一字段变化都会令复核失效。
+// FINGERPRINT_KEYS 仅保留已知字段清单供既有接入点参考，指纹计算不再按白名单裁剪。
+export const FINGERPRINT_KEYS = [
+  'id',
+  'name',
+  'city',
+  'city_name',
+  'mall',
+  'floor',
+  'address',
+  'latitude',
+  'longitude',
+  'coordinate_system',
+  'coordinate_precision',
+  'status',
+  'arknights_level',
+  'product_types',
+  'verification',
+  'last_verified_at',
+  'updated_at',
+  'sources',
+  'review',
+  'notes',
+];
+
+const DISTINCT_STRONG_OFFICIAL_TYPES = new Set(['official_account', 'official_site']);
+const DISTINCT_ISSUE_FORM_URL_RE = /^https?:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+(?:[/?#]|$)/i;
+const DEFAULT_REVIEW_ELIGIBLE = new Set(['corroborated', 'reviewed', 'published']);
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sameKeys(obj, keys) {
+  if (!isPlainObject(obj)) return false;
+  return Object.keys(obj).sort().join(',') === [...keys].sort().join(',');
+}
+
+function canonicalValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      if (value[key] !== undefined) out[key] = canonicalValue(value[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** 门店内容指纹：对全部原始字段做稳定（键名递归排序）JSON 序列化后取 SHA-256。 */
+export function storeFingerprint(store) {
+  if (!isPlainObject(store)) throw new Error('门店记录必须是对象');
+  return crypto.createHash('sha256').update(JSON.stringify(canonicalValue(store))).digest('hex');
+}
+
+export function pairKey(aId, bId) {
+  const ids = [String(aId || ''), String(bId || '')].sort();
+  return ids.join('|');
+}
+
+export function canonicalReviewUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let url;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  url.hash = '';
+  url.hostname = url.hostname.toLowerCase();
+  if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, '');
+  return url.href;
+}
+
+function strongOfficialUrls(store) {
+  const urls = new Set();
+  for (const source of Array.isArray(store.sources) ? store.sources : []) {
+    if (!source || !DISTINCT_STRONG_OFFICIAL_TYPES.has(source.type)) continue;
+    const url = canonicalReviewUrl(source.url);
+    if (!url || DISTINCT_ISSUE_FORM_URL_RE.test(url)) continue;
+    urls.add(url);
+  }
+  return urls;
+}
+
+function validDay(value) {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(new Date(value + 'T00:00:00Z').getTime())
+  );
+}
+
+function nonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function checkEntryShape(entry) {
+  const reasons = [];
+  if (!sameKeys(entry, REVIEW_KEYS)) {
+    return ['invalid_record_shape'];
+  }
+  if (!nonEmptyString(entry.id)) reasons.push('invalid_review_id');
+  if (!nonEmptyString(entry.city)) reasons.push('invalid_city');
+  if (!nonEmptyString(entry.mall)) reasons.push('invalid_mall');
+  if (!nonEmptyString(entry.note) || entry.note.trim().length < 4) reasons.push('missing_note');
+  if (!validDay(entry.reviewed_at)) reasons.push('invalid_reviewed_at');
+  if (!Array.isArray(entry.stores) || entry.stores.length !== 2) {
+    reasons.push('invalid_store_pair');
+  } else {
+    entry.stores.forEach((ref, i) => {
+      if (!sameKeys(ref, STORE_REF_KEYS)) {
+        reasons.push(`invalid_store_ref_shape_${i}`);
+        return;
+      }
+      if (!nonEmptyString(ref.id)) reasons.push(`invalid_store_id_${i}`);
+      if (!nonEmptyString(ref.floor)) reasons.push(`missing_store_floor_${i}`);
+      if (!nonEmptyString(ref.address)) reasons.push(`missing_store_address_${i}`);
+      if (typeof ref.fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(ref.fingerprint)) {
+        reasons.push(`invalid_fingerprint_${i}`);
+      }
+    });
+    if (
+      entry.stores.every((r) => isPlainObject(r) && nonEmptyString(r.id)) &&
+      entry.stores[0].id === entry.stores[1].id
+    ) {
+      reasons.push('same_store_id');
+    }
+  }
+  if (!sameKeys(entry.evidence, EVIDENCE_KEYS)) {
+    reasons.push('invalid_evidence_shape');
+  } else {
+    const ev = entry.evidence;
+    if (!canonicalReviewUrl(ev.a_detail_url)) reasons.push('missing_a_detail_url');
+    if (!canonicalReviewUrl(ev.b_detail_url)) reasons.push('missing_b_detail_url');
+    if (
+      !Array.isArray(ev.branch_directory_urls) ||
+      ev.branch_directory_urls.length === 0 ||
+      !ev.branch_directory_urls.every((u) => canonicalReviewUrl(u))
+    ) {
+      reasons.push('missing_branch_directory_url');
+    }
+    if (!validDay(ev.verified_at)) reasons.push('invalid_verified_at');
+  }
+  return reasons;
+}
+
+/**
+ * 读取复核表。文件缺失或整体损坏时按空表处理（fail-closed：不产生任何豁免），
+ * 并把结构诊断放入 errors 供审计。
+ */
+export function loadDistinctReviewTable(root) {
+  const file = path.join(root, DISTINCT_REVIEWS_RELATIVE_PATH);
+  if (!fs.existsSync(file)) {
+    return { source: 'missing', reviews: [], errors: [] };
+  }
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    return { source: 'invalid', reviews: [], errors: [{ index: -1, id: null, reasons: ['invalid_json'] }] };
+  }
+  if (!sameKeys(raw, ['reviews']) || !Array.isArray(raw.reviews)) {
+    return {
+      source: 'invalid',
+      reviews: [],
+      errors: [{ index: -1, id: null, reasons: ['invalid_table_shape'] }],
+    };
+  }
+  return { source: DISTINCT_REVIEWS_RELATIVE_PATH, reviews: raw.reviews, errors: [] };
+}
+
+function pairAlertExists(alertPairs, aId, bId) {
+  if (!alertPairs) return true;
+  return alertPairs.has(pairKey(aId, bId));
+}
+
+/**
+ * 校验并评估复核表。返回 activePairs（可生效的已核实对）与 audit（逐条状态）。
+ * 输入均为只读；不会修改任何门店、复核条目或告警。
+ */
+export function evaluateDistinctReviews({
+  reviews = [],
+  stores = [],
+  cityById = new Map(),
+  alertPairs = null,
+  day,
+  reviewEligibleVerifications = DEFAULT_REVIEW_ELIGIBLE,
+} = {}) {
+  const storeList = Array.isArray(stores) ? stores : [];
+  const storeById = new Map();
+  for (const store of storeList) {
+    if (store && typeof store.id === 'string') storeById.set(store.id, store);
+  }
+  const audit = [];
+  const shapeValid = [];
+
+  (Array.isArray(reviews) ? reviews : []).forEach((entry, index) => {
+    const reasons = checkEntryShape(entry);
+    if (reasons.length > 0) {
+      audit.push({
+        index,
+        review_id: isPlainObject(entry) && typeof entry.id === 'string' ? entry.id : null,
+        a_id: null,
+        b_id: null,
+        status: 'invalid',
+        reasons,
+      });
+      return;
+    }
+    shapeValid.push({ entry, index });
+  });
+
+  // 同一门店不得同时出现在多条复核记录中，避免一个 ID 被交叉豁免。
+  const idEntries = new Map();
+  for (const { entry, index } of shapeValid) {
+    for (const ref of entry.stores) {
+      if (!idEntries.has(ref.id)) idEntries.set(ref.id, new Set());
+      idEntries.get(ref.id).add(index);
+    }
+  }
+  const conflictIds = new Set([...idEntries.entries()].filter(([, set]) => set.size > 1).map(([id]) => id));
+
+  const activePairs = [];
+  for (const { entry, index } of shapeValid) {
+    const reasons = [];
+    const [refA, refB] = entry.stores;
+    const storeA = storeById.get(refA.id) || null;
+    const storeB = storeById.get(refB.id) || null;
+    if (!storeA) reasons.push('unknown_store_a');
+    if (!storeB) reasons.push('unknown_store_b');
+    if (conflictIds.has(refA.id) || conflictIds.has(refB.id)) reasons.push('conflicting_review_for_store');
+    if (reasons.length === 0) {
+      if (!pairAlertExists(alertPairs, storeA.id, storeB.id)) reasons.push('no_duplicate_alert');
+      if (storeA.city !== entry.city || storeB.city !== entry.city) reasons.push('city_mismatch');
+      if (!cityById.has(entry.city)) reasons.push('unknown_city');
+      const mallKey = normalizeText(entry.mall);
+      if (!mallKey || mallKey !== normalizeText(storeA.mall) || mallKey !== normalizeText(storeB.mall)) {
+        reasons.push('mall_mismatch');
+      }
+      if (storeA.status !== 'open' || storeB.status !== 'open') reasons.push('not_open');
+      if (
+        !reviewEligibleVerifications.has(storeA.verification) ||
+        !reviewEligibleVerifications.has(storeB.verification)
+      ) {
+        reasons.push('not_reviewed');
+      }
+      if (
+        refA.fingerprint !== storeFingerprint(storeA) ||
+        refB.fingerprint !== storeFingerprint(storeB) ||
+        refA.floor !== storeA.floor ||
+        refB.floor !== storeB.floor ||
+        refA.address !== storeA.address ||
+        refB.address !== storeB.address
+      ) {
+        reasons.push('store_changed');
+      }
+      const floorA = normalizeText(storeA.floor);
+      const floorB = normalizeText(storeB.floor);
+      const addressA = normalizeText(storeA.address);
+      const addressB = normalizeText(storeB.address);
+      if (!floorA || !floorB || floorA === floorB || floorA.includes(floorB) || floorB.includes(floorA)) {
+        reasons.push('same_floor');
+      }
+      if (!addressA || !addressB || addressA === addressB) reasons.push('same_address');
+
+      const detailA = canonicalReviewUrl(entry.evidence.a_detail_url);
+      const detailB = canonicalReviewUrl(entry.evidence.b_detail_url);
+      const officialA = strongOfficialUrls(storeA);
+      const officialB = strongOfficialUrls(storeB);
+      if (!detailA || !officialA.has(detailA)) reasons.push('a_detail_url_not_official');
+      if (!detailB || !officialB.has(detailB)) reasons.push('b_detail_url_not_official');
+      if (detailA && detailB && detailA === detailB) reasons.push('detail_urls_not_distinct');
+
+      const directoryUrls = (Array.isArray(entry.evidence.branch_directory_urls)
+        ? entry.evidence.branch_directory_urls
+        : []
+      )
+        .map(canonicalReviewUrl)
+        .filter(Boolean);
+      const sharedDirectory = directoryUrls.filter((u) => officialA.has(u) && officialB.has(u));
+      if (sharedDirectory.length === 0) reasons.push('branch_directory_url_not_on_both');
+      if (sharedDirectory.length > 0 && sharedDirectory.every((u) => u === detailA || u === detailB)) {
+        reasons.push('branch_directory_url_not_independent');
+      }
+
+      if (!validDay(entry.reviewed_at) || (validDay(day) && entry.reviewed_at > day)) {
+        reasons.push('reviewed_at_in_future');
+      }
+      if (!validDay(entry.evidence.verified_at) || (validDay(day) && entry.evidence.verified_at > day)) {
+        reasons.push('verified_at_in_future');
+      }
+
+      const placeA = `${floorA}\u0000${addressA}`;
+      const placeB = `${floorB}\u0000${addressB}`;
+      const thirdConflict = storeList.some(
+        (other) =>
+          other &&
+          other.id &&
+          other.id !== storeA.id &&
+          other.id !== storeB.id &&
+          other.city === storeA.city &&
+          normalizeText(other.mall) === mallKey &&
+          (() => {
+            const place = `${normalizeText(other.floor)}\u0000${normalizeText(other.address)}`;
+            return place === placeA || place === placeB;
+          })()
+      );
+      if (thirdConflict) reasons.push('third_store_same_place');
+    }
+
+    if (reasons.length > 0) {
+      audit.push({
+        index,
+        review_id: entry.id,
+        a_id: refA.id,
+        b_id: refB.id,
+        status: 'rejected',
+        reasons,
+      });
+      continue;
+    }
+
+    const active = {
+      review_id: entry.id,
+      city: entry.city,
+      mall: entry.mall,
+      a: {
+        id: storeA.id,
+        floor: storeA.floor,
+        address: storeA.address,
+        detail_url: canonicalReviewUrl(entry.evidence.a_detail_url),
+        fingerprint: refA.fingerprint,
+      },
+      b: {
+        id: storeB.id,
+        floor: storeB.floor,
+        address: storeB.address,
+        detail_url: canonicalReviewUrl(entry.evidence.b_detail_url),
+        fingerprint: refB.fingerprint,
+      },
+      branch_directory_urls: (entry.evidence.branch_directory_urls || [])
+        .map(canonicalReviewUrl)
+        .filter(Boolean),
+      note: entry.note,
+      reviewed_at: entry.reviewed_at,
+      verified_at: entry.evidence.verified_at,
+    };
+    activePairs.push(active);
+    audit.push({
+      index,
+      review_id: entry.id,
+      a_id: refA.id,
+      b_id: refB.id,
+      status: 'applied',
+      reasons: [],
+    });
+  }
+
+  return { activePairs, audit };
 }

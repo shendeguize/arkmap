@@ -3,6 +3,7 @@ const data = require('../../utils/data.js');
 const national = require('../../utils/national.js');
 const recordScope = require('../../utils/record-scope.js');
 const previewMode = require('../../utils/preview-mode.js');
+const floorOrder = require('../../utils/floor-order.js');
 const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
@@ -122,27 +123,12 @@ function districtOf(store) {
   return match ? match[1] : '';
 }
 
-function floorRank(floor) {
-  const text = String(floor || '').trim().toUpperCase();
-  const basement = /^B\s*(\d+)/.exec(text);
-  if (basement) return -Number(basement[1]);
-  const upper = /^L?(\d+)/.exec(text);
-  if (upper) return Number(upper[1]);
-  return 900;
-}
-
 function compareText(a, b) {
   try {
     return a.localeCompare(b, 'zh-Hans-CN');
   } catch (err) {
     return a < b ? -1 : a > b ? 1 : 0;
   }
-}
-
-function floorText(store) {
-  const raw = String((store && store.floor) || '').trim();
-  if (!raw || raw === '待确认') return '楼层待确认';
-  return raw;
 }
 
 // 商场 → 楼层导览分组；商场按名称排序，楼层按地下到地上排序，未知楼层放最后
@@ -157,7 +143,7 @@ function buildFloorGuide(stores) {
       byMall[mall] = group;
       malls.push(group);
     }
-    const floor = floorText(store);
+    const floor = floorOrder.floorText(store);
     let floorGroup = group.byFloor[floor];
     if (!floorGroup) {
       floorGroup = { floor, stores: [], count: 0 };
@@ -171,12 +157,7 @@ function buildFloorGuide(stores) {
   }
   malls.sort((a, b) => compareText(a.mall, b.mall));
   for (const group of malls) {
-    group.floors.sort((a, b) => {
-      const ra = floorRank(a.floor);
-      const rb = floorRank(b.floor);
-      if (ra !== rb) return ra - rb;
-      return compareText(a.floor, b.floor);
-    });
+    group.floors.sort((a, b) => floorOrder.compareFloor(a.floor, b.floor));
   }
   return malls;
 }

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { expectedBrandStoreIds, baselineBrandStoreIds } from './helpers/brand-store-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUIDE_SOURCE = fs.readFileSync(path.join(ROOT, 'review/guide-data.js'), 'utf8');
@@ -49,46 +50,42 @@ const storeHits = (q) => ArkData.search(DATA, q);
 const storeIds = (q) => storeHits(q).map((s) => s.id);
 const boxIds = (q) => ArkData.searchBoxes(DATA.boxes, q).map((b) => b.id);
 
-test('三丽鸥品牌别名同集 42 家，全角与大小写等价且保留原顺序', () => {
-  const expected = DATA.stores
-    .filter((s) => /sanrio|三丽鸥/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(expected.length, 42, '全国快照三丽鸥门店应为 42 家');
+test('三丽鸥品牌别名同集，全角与大小写等价且保留原顺序', () => {
+  const expected = expectedBrandStoreIds('sanrio');
+  const baseline = baselineBrandStoreIds('sanrio');
+  assert.ok(expected.length >= baseline.length, '全国快照三丽鸥门店不得少于基准门店');
+  for (const id of baseline) assert.ok(expected.includes(id), '既有三丽鸥基准门店保留: ' + id);
   for (const q of ['Sanrio', 'ＳＡＮＲＩＯ', 'sanrio', '三丽鸥']) {
     const hits = storeHits(q);
-    assert.deepEqual(hits.map((s) => s.id).sort(), expected, q + ' 应命中同一组 42 家门店');
+    assert.deepEqual(hits.map((s) => s.id).sort(), expected, q + ' 应命中同一组三丽鸥门店');
     assert.deepEqual(hits.map((s) => s.id), storeIds('三丽鸥'), q + ' 不改变排序');
   }
 });
 
-test('宝可梦 / Pokémon 别名同集 29 家，含重音与全角写法', () => {
-  const expected = DATA.stores
-    .filter((s) => /pok[eé]mon|宝可梦/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(expected.length, 29, '全国快照宝可梦门店应为 29 家');
+test('宝可梦 / Pokémon 别名同集，含重音与全角写法', () => {
+  const expected = expectedBrandStoreIds('pokemon');
+  const baseline = baselineBrandStoreIds('pokemon');
+  assert.ok(expected.length >= baseline.length, '全国快照宝可梦门店不得少于基准门店');
+  for (const id of baseline) assert.ok(expected.includes(id), '既有宝可梦基准门店保留: ' + id);
   for (const q of ['Pokémon', 'Pokemon', 'ＰＯＫＥＭＯＮ', 'pokemon', '宝可梦']) {
-    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), expected, q + ' 应命中同一组 29 家门店');
+    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), expected, q + ' 应命中同一组宝可梦门店');
   }
 });
 
-test('animate / 安利美特同集 7 家；AKIBA GO 全半角与 akibago 同集 2 家', () => {
-  const animateExpected = DATA.stores
-    .filter((s) => /animate|安利美特/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(animateExpected.length, 7);
+test('animate / 安利美特同集；AKIBA GO 全半角与 akibago 同集', () => {
+  const animateExpected = expectedBrandStoreIds('animate');
+  const animateBaseline = baselineBrandStoreIds('animate');
+  assert.ok(animateExpected.length >= animateBaseline.length, 'animate 门店不得少于基准门店');
+  for (const id of animateBaseline) assert.ok(animateExpected.includes(id), '既有 animate 基准门店保留: ' + id);
   for (const q of ['animate', 'Animate', '安利美特']) {
-    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), animateExpected, q + ' 应命中同一组 7 家门店');
+    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), animateExpected, q + ' 应命中同一组 animate 门店');
   }
-  const akibaExpected = DATA.stores
-    .filter((s) => /akiba\s*go/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(akibaExpected.length, 2);
+  const akibaExpected = expectedBrandStoreIds('akiba');
+  const akibaBaseline = baselineBrandStoreIds('akiba');
+  assert.ok(akibaExpected.length >= akibaBaseline.length, 'AKIBA GO 门店不得少于基准门店');
+  for (const id of akibaBaseline) assert.ok(akibaExpected.includes(id), '既有 AKIBA GO 基准门店保留: ' + id);
   for (const q of ['AKIBA GO', 'ＡＫＩＢＡ　ＧＯ', 'akibago']) {
-    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), akibaExpected, q + ' 应命中同一组 2 家门店');
+    assert.deepEqual(storeHits(q).map((s) => s.id).sort(), akibaExpected, q + ' 应命中同一组 AKIBA GO 门店');
   }
 });
 
@@ -103,18 +100,19 @@ test('全角盒号 ５４．０　怪奇 与 54.0 怪奇 一致，不误匹配 5
   assert.equal(ArkData.latestBoxObservedAt(DATA.stores.find((s) => s.id === 'store-sh-054'), 'box-pass-54', DATA.observations), '2026-11-08');
 });
 
-test('品牌别名与城市组合：Sanrio 北京 与 北京 三丽鸥 同集 5 家，不串其他城市', () => {
-  const expected = DATA.stores
-    .filter((s) => s.city === 'beijing' && /sanrio|三丽鸥/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(expected.length, 5);
+test('品牌别名与城市组合：Sanrio 北京 与 北京 三丽鸥 同集，不串其他城市', () => {
+  const expected = expectedBrandStoreIds('sanrio', { city: 'beijing' });
+  const baseline = baselineBrandStoreIds('sanrio', { city: 'beijing' });
+  assert.ok(expected.length >= baseline.length, '北京三丽鸥门店不得少于基准门店');
+  for (const id of baseline) assert.ok(expected.includes(id), '既有北京三丽鸥基准门店保留: ' + id);
   assert.deepEqual(storeIds('Sanrio 北京').slice().sort(), expected);
   assert.deepEqual(storeIds('北京 三丽鸥').slice().sort(), expected);
   assert.deepEqual(storeIds('Sanrio 北京'), storeIds('北京 三丽鸥'), '组合查询顺序一致');
-  assert.deepEqual(storeIds('安利美特 北京'), ['store-bj-003']);
-  assert.deepEqual(storeIds('animate 北京'), ['store-bj-003']);
-  assert.deepEqual(storeIds('宝可梦 上海').length, 3);
+  const bjAnimateExpected = expectedBrandStoreIds('animate', { city: 'beijing' });
+  assert.ok(bjAnimateExpected.includes('store-bj-003'), '北京 animate 基准门店保留');
+  assert.deepEqual(storeIds('安利美特 北京').slice().sort(), bjAnimateExpected);
+  assert.deepEqual(storeIds('animate 北京').slice().sort(), bjAnimateExpected);
+  assert.deepEqual(storeIds('宝可梦 上海').slice().sort(), expectedBrandStoreIds('pokemon', { city: 'shanghai' }));
 });
 
 test('品牌别名不误匹配地址、商场、目击正文或其他品牌', () => {
@@ -174,36 +172,30 @@ test('品牌别名不误匹配地址、商场、目击正文或其他品牌', ()
 });
 
 test('无空格城市与品牌连写：真实快照数量与等价查询', () => {
-  const beijingSanrio = DATA.stores
-    .filter((s) => s.city === 'beijing' && /sanrio|三丽鸥/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(beijingSanrio.length, 5, '北京三丽鸥应为 5 家');
+  const beijingSanrio = expectedBrandStoreIds('sanrio', { city: 'beijing' });
+  for (const id of baselineBrandStoreIds('sanrio', { city: 'beijing' })) {
+    assert.ok(beijingSanrio.includes(id), '既有北京三丽鸥基准门店保留: ' + id);
+  }
   for (const q of ['北京Sanrio', 'Sanrio北京', '北京三丽鸥', '三丽鸥北京', '北京市Sanrio', 'Sanrio北京市']) {
     assert.deepEqual(storeIds(q).slice().sort(), beijingSanrio, q + ' 应等同城市+品牌分词');
     assert.deepEqual(storeIds(q), storeIds('北京 三丽鸥'), q + ' 不改变排序');
   }
-  const shanghaiPokemon = DATA.stores
-    .filter((s) => s.city === 'shanghai' && /pok[eé]mon|宝可梦/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(shanghaiPokemon.length, 3, '上海宝可梦应为 3 家');
+  const shanghaiPokemon = expectedBrandStoreIds('pokemon', { city: 'shanghai' });
+  for (const id of baselineBrandStoreIds('pokemon', { city: 'shanghai' })) {
+    assert.ok(shanghaiPokemon.includes(id), '既有上海宝可梦基准门店保留: ' + id);
+  }
   for (const q of ['Pokémon上海', 'Pokemon上海', '上海Pokémon', '上海宝可梦', '宝可梦上海', '上海POKEMON']) {
     assert.deepEqual(storeIds(q).slice().sort(), shanghaiPokemon, q + ' 应等同上海+宝可梦分词');
   }
-  const gzAnimate = DATA.stores
-    .filter((s) => s.city === 'guangzhou' && /animate|安利美特/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(gzAnimate.length, 1, '广州安利美特应为 1 家');
+  const gzAnimate = expectedBrandStoreIds('animate', { city: 'guangzhou' });
+  assert.ok(gzAnimate.includes('store-gz-014'), '广州 animate 基准门店保留');
   for (const q of ['安利美特广州', '广州安利美特', 'animate广州', '广州animate']) {
     assert.deepEqual(storeIds(q).slice().sort(), gzAnimate, q + ' 应等同广州+animate 分词');
   }
-  const shAngo = DATA.stores
-    .filter((s) => s.city === 'shanghai' && /akiba\s*go/i.test(s.name))
-    .map((s) => s.id)
-    .sort();
-  assert.equal(shAngo.length, 2, '上海 AKIBA GO 应为 2 家');
+  const shAngo = expectedBrandStoreIds('akiba', { city: 'shanghai' });
+  for (const id of baselineBrandStoreIds('akiba', { city: 'shanghai' })) {
+    assert.ok(shAngo.includes(id), '既有上海 AKIBA GO 基准门店保留: ' + id);
+  }
   for (const q of ['上海AKIBA GO', 'AKIBA GO上海', '上海akibago', 'akibago上海', '上海 akiba go']) {
     assert.deepEqual(storeIds(q).slice().sort(), shAngo, q + ' 应等同上海+AKIBA GO 分词');
   }

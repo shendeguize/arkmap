@@ -1,0 +1,33 @@
+{
+  "reviews": [
+    {
+      "id": "review-gz-animate-014-024",
+      "city": "guangzhou",
+      "mall": "动漫星城",
+      "stores": [
+        {
+          "id": "store-gz-014",
+          "floor": "东区B2F（E2048-2049、2053）",
+          "address": "广东省广州市越秀区「动漫星城」东区B2F E2048-2049、2053",
+          "fingerprint": "04b301eabba4132c8d3aef28c1f8e8d59b8a9ba8c051b15b1398712be8bfac27"
+        },
+        {
+          "id": "store-gz-024",
+          "floor": "东区负一层（E1107A-A1、ED001-002号商铺）",
+          "address": "广东省广州市越秀区吉祥路1号动漫星城东区负一层E1107A-A1、ED001-002号商铺",
+          "fingerprint": "05bee003cb15c421e520fdf7108b61b44e9a169b65841f6ef77a28f598848505"
+        }
+      ],
+      "evidence": {
+        "a_detail_url": "https://www.animate.co.jp/zh-sc/shop/guangzhou/",
+        "b_detail_url": "https://www.animate.co.jp/zh-sc/shop/guangzhou02/",
+        "branch_directory_urls": [
+          "https://www.animate.co.jp/zh-sc/shop/search/area:266/"
+        ],
+        "verified_at": "2027-01-01"
+      },
+      "note": "2027-01-01 复核：animate 官方广州分店目录（https://www.animate.co.jp/zh-sc/shop/search/area:266/ ，HTTP 200）原文“有 2 条店铺信息”，分列 animate广州（动漫星城东区 B2F，E2048-2049、2053）与 animate 广州 Gratte 馆（同商场东区负一层，E1107A-A1、ED001-002号商铺），楼层与铺位不同；两店官方详情页（/zh-sc/shop/guangzhou/ 与 /zh-sc/shop/guangzhou02/ ，HTTP 200）分别载明上述地址，Gratte 馆楼层指南另设常设“角色周边专区”与 Cafe Gratte 专区。两店为同商场两个独立分店，非改名或移点。",
+      "reviewed_at": "2027-01-01"
+    }
+  ]
+}

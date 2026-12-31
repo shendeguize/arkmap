@@ -48,6 +48,39 @@ function makeOtherCityList(city, savedCities, metaByName) {
   return list;
 }
 
+function buildRouteGroups(route, routeItems, storeById) {
+  const base = trips.groupByMallFloor(route, storeById || {});
+  const itemById = {};
+  (routeItems || []).forEach((item) => {
+    if (item && item.id) itemById[item.id] = item;
+  });
+  return base.map((group) => ({
+    mall: group.mall,
+    count: group.count,
+    floors: group.floors.map((floorGroup) => ({
+      floor: floorGroup.floor,
+      count: floorGroup.ids.length,
+      ids: floorGroup.ids.slice(),
+      stops: floorGroup.ids.map((id) => {
+        const item = itemById[id];
+        return {
+          order: item ? item.order : 0,
+          name: item ? item.name : safeName(storeById[id], id),
+        };
+      }),
+    })),
+  }));
+}
+
+function hasUsefulFloorOverview(route, routeGroups) {
+  if (!Array.isArray(route) || route.length < 2) return false;
+  let buckets = 0;
+  (routeGroups || []).forEach((group) => {
+    buckets += group.floors.length;
+  });
+  return buckets >= 2;
+}
+
 function makeCityList(current) {
   let list = [];
   try {
@@ -87,6 +120,9 @@ Page({
     favoriteCount: 0,
     route: [],
     routeCount: 0,
+    routeGroups: [],
+    showFloorOverview: false,
+    floorOverviewOpen: false,
     routeSummary: '',
     importOpen: false,
     importText: '',
@@ -166,6 +202,8 @@ Page({
       exportOpen: false,
       exportText: '',
       sharePath: '',
+      floorOverviewOpen: false,
+      showFloorOverview: false,
       notice: '',
       noticeKind: 'info',
     });
@@ -245,7 +283,7 @@ Page({
       this._handledShareKey = '';
       this._shareDismissed = false;
       this._shareApplied = false;
-      this.setData({ sharePreview: null, shareError: '' });
+      this.setData({ sharePreview: null, shareError: '', floorOverviewOpen: false, showFloorOverview: false });
     }
     this.city = city;
     this._loadSeq += 1;
@@ -309,6 +347,9 @@ Page({
         favoriteCount: 0,
         route: [],
         routeCount: 0,
+        routeGroups: [],
+        showFloorOverview: false,
+        floorOverviewOpen: false,
         routeSummary: '',
         directory: [],
         directoryCount: 0,
@@ -428,6 +469,9 @@ Page({
       route[i].isLast = i === route.length - 1;
     }
     const summary = route.map((item, i) => (i + 1) + '. ' + item.name).join(' → ');
+    const routeGroups = buildRouteGroups(state.route, route, this.storeById || {});
+    const showFloorOverview = hasUsefulFloorOverview(route, routeGroups);
+    const floorOverviewOpen = Boolean(showFloorOverview && this.data.floorOverviewOpen);
     const directory = this.buildDirectory(this.data.directoryQuery);
     const stateCity = trips.validCity(state.city) ? state.city : '';
     let savedCities = [];
@@ -444,6 +488,9 @@ Page({
       favoriteCount: favorites.length,
       route: route,
       routeCount: route.length,
+      routeGroups: routeGroups,
+      showFloorOverview: showFloorOverview,
+      floorOverviewOpen: floorOverviewOpen,
       routeSummary: summary,
       directory: directory,
       directoryCount: directory.length,
@@ -494,6 +541,8 @@ Page({
       exportOpen: false,
       exportText: '',
       sharePath: '',
+      floorOverviewOpen: false,
+      showFloorOverview: false,
       notice: '',
       noticeKind: 'info',
     });
@@ -564,6 +613,8 @@ Page({
       tab: 'favorites',
       sharePreview: null,
       shareError: '',
+      floorOverviewOpen: false,
+      showFloorOverview: false,
     });
     this.load(city);
   },
@@ -571,6 +622,14 @@ Page({
   goCities() {
     this._routeCityPinned = false;
     wx.navigateTo({ url: '/pages/cities/cities' });
+  },
+
+  toggleFloorOverview() {
+    if (!this.data.showFloorOverview) {
+      if (this.data.floorOverviewOpen) this.setData({ floorOverviewOpen: false });
+      return;
+    }
+    this.setData({ floorOverviewOpen: !this.data.floorOverviewOpen });
   },
 
   switchTab(e) {
@@ -661,6 +720,7 @@ Page({
           this.syncStorageState();
           return;
         }
+        this.setData({ floorOverviewOpen: false });
         this.setNotice('路线已清除。', 'info');
         this.refreshView();
       },

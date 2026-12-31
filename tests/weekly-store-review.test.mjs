@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -90,6 +91,257 @@ function validDayMs(day) {
   return ms;
 }
 
+// ---- 独立复核表校验（不引入业务模块）：按文档契约逐项核对日期、指纹、证据与未解告警 ----
+
+const REVIEW_ELIGIBLE = new Set(['corroborated', 'reviewed', 'published']);
+const REVIEW_TABLE_KEYS = ['city', 'evidence', 'id', 'mall', 'note', 'reviewed_at', 'stores'];
+const REVIEW_STORE_KEYS = ['address', 'fingerprint', 'floor', 'id'];
+const REVIEW_EVIDENCE_KEYS = ['a_detail_url', 'b_detail_url', 'branch_directory_urls', 'verified_at'];
+
+function stableJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value
+      .map((item) => {
+        const encoded = stableJson(item);
+        return encoded === undefined ? 'null' : encoded;
+      })
+      .join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const parts = Object.keys(value)
+      .sort()
+      .filter((key) => value[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`);
+    return `{${parts.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function storeHex(store) {
+  return crypto.createHash('sha256').update(stableJson(store)).digest('hex');
+}
+
+function reviewKeysOk(obj, keys) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  return Object.keys(obj).sort().join(',') === [...keys].sort().join(',');
+}
+
+function normText(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[\s\-_—–·•,，.。()（）【】\[\]「」『』/\\|:：;；'"“”‘’]/g, '');
+}
+
+function canonicalUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (u.username || u.password) return null;
+    u.hash = '';
+    u.hostname = u.hostname.toLowerCase();
+    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+function distanceKm(a, b) {
+  if (![a.latitude, a.longitude, b.latitude, b.longitude].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLng = rad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.sqrt(h));
+}
+
+function strongOfficialSet(store) {
+  const set = new Set();
+  for (const source of Array.isArray(store?.sources) ? store.sources : []) {
+    if (!source || !['official_account', 'official_site'].includes(source.type)) continue;
+    const url = canonicalUrl(source.url);
+    if (!url || /^https?:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+(?:[/?#]|$)/i.test(url)) continue;
+    set.add(url);
+  }
+  return set;
+}
+
+/**
+ * 独立解析并核验 data/reviews/distinct-stores.json。
+ * 返回 { source, statuses, appliedPairs }：statuses 只含每条复核的独立判定与原因，
+ * appliedPairs 仅在以下全部成立时生效：形状/日期合法、配对确为数据内重复告警、
+ * 同城同商场同状态且均为已审核资格、两店指纹/楼层/地址未变、楼层与地址不同、
+ * 详情页与品牌目录 URL 均属两家官方来源且目录页独立于详情页、复核日期与核验日期不晚于基准日、
+ * 同商场不存在占用同一位置的第三家门店。
+ */
+function independentDistinctReviews(root, stores, day) {
+  const file = path.join(root, 'data/reviews/distinct-stores.json');
+  if (!fs.existsSync(file)) return { source: 'missing', statuses: [], appliedPairs: [] };
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return { source: 'invalid', statuses: [{ index: -1, status: 'invalid', reasons: ['invalid_json'] }], appliedPairs: [] };
+  }
+  if (!reviewKeysOk(raw, ['reviews']) || !Array.isArray(raw.reviews)) {
+    return { source: 'invalid', statuses: [{ index: -1, status: 'invalid', reasons: ['invalid_table_shape'] }], appliedPairs: [] };
+  }
+  const dayMs = validDayMs(day);
+  const storeById = new Map();
+  for (const store of stores) if (store && typeof store.id === 'string') storeById.set(store.id, store);
+  const cities = new Set(JSON.parse(fs.readFileSync(path.join(root, 'data/cities.json'), 'utf8')).map((c) => c.id));
+  const statuses = [];
+  const shapeValid = [];
+  raw.reviews.forEach((entry, index) => {
+    const reasons = [];
+    if (!reviewKeysOk(entry, REVIEW_TABLE_KEYS)) {
+      statuses.push({ index, review_id: entry && typeof entry.id === 'string' ? entry.id : null, status: 'invalid', reasons: ['invalid_record_shape'] });
+      return;
+    }
+    if (typeof entry.id !== 'string' || !entry.id.trim()) reasons.push('invalid_review_id');
+    if (typeof entry.city !== 'string' || !entry.city.trim()) reasons.push('invalid_city');
+    if (typeof entry.mall !== 'string' || !entry.mall.trim()) reasons.push('invalid_mall');
+    if (typeof entry.note !== 'string' || entry.note.trim().length < 4) reasons.push('missing_note');
+    if (validDayMs(entry.reviewed_at) == null) reasons.push('invalid_reviewed_at');
+    if (!Array.isArray(entry.stores) || entry.stores.length !== 2) {
+      reasons.push('invalid_store_pair');
+    } else {
+      entry.stores.forEach((ref, i) => {
+        if (!reviewKeysOk(ref, REVIEW_STORE_KEYS)) {
+          reasons.push(`invalid_store_ref_shape_${i}`);
+          return;
+        }
+        if (typeof ref.id !== 'string' || !ref.id.trim()) reasons.push(`invalid_store_id_${i}`);
+        if (typeof ref.floor !== 'string' || !ref.floor.trim()) reasons.push(`missing_store_floor_${i}`);
+        if (typeof ref.address !== 'string' || !ref.address.trim()) reasons.push(`missing_store_address_${i}`);
+        if (typeof ref.fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(ref.fingerprint)) reasons.push(`invalid_fingerprint_${i}`);
+      });
+      if (entry.stores.every((r) => r && typeof r.id === 'string' && r.id.trim()) && entry.stores[0].id === entry.stores[1].id) reasons.push('same_store_id');
+    }
+    if (!reviewKeysOk(entry.evidence, REVIEW_EVIDENCE_KEYS)) {
+      reasons.push('invalid_evidence_shape');
+    } else {
+      const ev = entry.evidence;
+      if (!canonicalUrl(ev.a_detail_url)) reasons.push('missing_a_detail_url');
+      if (!canonicalUrl(ev.b_detail_url)) reasons.push('missing_b_detail_url');
+      if (!Array.isArray(ev.branch_directory_urls) || ev.branch_directory_urls.length === 0 || !ev.branch_directory_urls.every((u) => canonicalUrl(u))) {
+        reasons.push('missing_branch_directory_url');
+      }
+      if (validDayMs(ev.verified_at) == null) reasons.push('invalid_verified_at');
+    }
+    if (reasons.length > 0) {
+      statuses.push({ index, review_id: entry.id ?? null, status: 'invalid', reasons });
+      return;
+    }
+    shapeValid.push({ entry, index });
+  });
+
+  // 同一门店不得出现在多条复核记录中。
+  const idCounts = new Map();
+  for (const { entry } of shapeValid) for (const ref of entry.stores) idCounts.set(ref.id, (idCounts.get(ref.id) || 0) + 1);
+  const conflictIds = new Set([...idCounts.entries()].filter(([, n]) => n > 1).map(([id]) => id));
+
+  // 独立计算数据内重复告警对（同一商场同名或 80m 内近名等）。
+  const alertPairs = new Set();
+  for (let i = 0; i < stores.length; i++) {
+    for (let j = i + 1; j < stores.length; j++) {
+      const a = stores[i];
+      const b = stores[j];
+      if (!a.id || !b.id) continue;
+      let hit = a.id === b.id;
+      if (!hit && a.city && a.city === b.city) {
+        const dist = distanceKm(a, b);
+        const na = normText(a.name);
+        const nb = normText(b.name);
+        if (dist != null && dist <= 0.08 && na && nb && (na === nb || na.includes(nb) || nb.includes(na))) hit = true;
+        if (normText(a.mall) && normText(a.mall) === normText(b.mall) && na && na === nb) hit = true;
+      }
+      if (hit) alertPairs.add([String(a.id), String(b.id)].sort().join('|'));
+    }
+  }
+
+  const appliedPairs = [];
+  for (const { entry, index } of shapeValid) {
+    const reasons = [];
+    const [refA, refB] = entry.stores;
+    const storeA = storeById.get(refA.id) || null;
+    const storeB = storeById.get(refB.id) || null;
+    if (!storeA) reasons.push('unknown_store_a');
+    if (!storeB) reasons.push('unknown_store_b');
+    if (conflictIds.has(refA.id) || conflictIds.has(refB.id)) reasons.push('conflicting_review_for_store');
+    if (reasons.length === 0) {
+      const pair = [String(storeA.id), String(storeB.id)].sort().join('|');
+      if (!alertPairs.has(pair)) reasons.push('no_duplicate_alert');
+      if (storeA.city !== entry.city || storeB.city !== entry.city) reasons.push('city_mismatch');
+      if (!cities.has(entry.city)) reasons.push('unknown_city');
+      const mallKey = normText(entry.mall);
+      if (!mallKey || mallKey !== normText(storeA.mall) || mallKey !== normText(storeB.mall)) reasons.push('mall_mismatch');
+      if (storeA.status !== 'open' || storeB.status !== 'open') reasons.push('not_open');
+      if (!REVIEW_ELIGIBLE.has(storeA.verification) || !REVIEW_ELIGIBLE.has(storeB.verification)) reasons.push('not_reviewed');
+      if (
+        refA.fingerprint !== storeHex(storeA) ||
+        refB.fingerprint !== storeHex(storeB) ||
+        refA.floor !== storeA.floor ||
+        refB.floor !== storeB.floor ||
+        refA.address !== storeA.address ||
+        refB.address !== storeB.address
+      ) {
+        reasons.push('store_changed');
+      }
+      const floorA = normText(storeA.floor);
+      const floorB = normText(storeB.floor);
+      const addressA = normText(storeA.address);
+      const addressB = normText(storeB.address);
+      if (!floorA || !floorB || floorA === floorB || floorA.includes(floorB) || floorB.includes(floorA)) reasons.push('same_floor');
+      if (!addressA || !addressB || addressA === addressB) reasons.push('same_address');
+      const detailA = canonicalUrl(entry.evidence.a_detail_url);
+      const detailB = canonicalUrl(entry.evidence.b_detail_url);
+      const officialA = strongOfficialSet(storeA);
+      const officialB = strongOfficialSet(storeB);
+      if (!detailA || !officialA.has(detailA)) reasons.push('a_detail_url_not_official');
+      if (!detailB || !officialB.has(detailB)) reasons.push('b_detail_url_not_official');
+      if (detailA && detailB && detailA === detailB) reasons.push('detail_urls_not_distinct');
+      const directoryUrls = entry.evidence.branch_directory_urls.map(canonicalUrl).filter(Boolean);
+      const sharedDirectory = directoryUrls.filter((u) => officialA.has(u) && officialB.has(u));
+      if (sharedDirectory.length === 0) reasons.push('branch_directory_url_not_on_both');
+      if (sharedDirectory.length > 0 && sharedDirectory.every((u) => u === detailA || u === detailB)) {
+        reasons.push('branch_directory_url_not_independent');
+      }
+      if (validDayMs(entry.reviewed_at) == null || (dayMs != null && Date.parse(`${entry.reviewed_at}T00:00:00Z`) > dayMs)) {
+        reasons.push('reviewed_at_in_future');
+      }
+      if (validDayMs(entry.evidence.verified_at) == null || (dayMs != null && Date.parse(`${entry.evidence.verified_at}T00:00:00Z`) > dayMs)) {
+        reasons.push('verified_at_in_future');
+      }
+      const placeA = `${floorA}\u0000${addressA}`;
+      const placeB = `${floorB}\u0000${addressB}`;
+      const thirdConflict = stores.some((other) => {
+        if (!other || !other.id || other.id === storeA.id || other.id === storeB.id) return false;
+        if (other.city !== storeA.city || normText(other.mall) !== mallKey) return false;
+        const place = `${normText(other.floor)}\u0000${normText(other.address)}`;
+        return place === placeA || place === placeB;
+      });
+      if (thirdConflict) reasons.push('third_store_same_place');
+    }
+    if (reasons.length > 0) {
+      statuses.push({ index, review_id: entry.id, status: 'rejected', reasons });
+      continue;
+    }
+    statuses.push({ index, review_id: entry.id, status: 'applied', reasons: [] });
+    appliedPairs.push({
+      review_id: entry.id,
+      pair: [String(storeA.id), String(storeB.id)].sort().join('|'),
+      a: storeA.id,
+      b: storeB.id,
+      reviewed_at: entry.reviewed_at,
+      verified_at: entry.evidence.verified_at,
+    });
+  }
+  return { source: 'data/reviews/distinct-stores.json', statuses, appliedPairs };
+}
+
 function independentCoverage(root, day) {
   const cities = JSON.parse(fs.readFileSync(path.join(root, 'data/cities.json'), 'utf8'));
   const stores = rawStoreRecords(root);
@@ -104,32 +356,9 @@ function independentCoverage(root, day) {
     /https?:\/\/[^/\s@]+@[^/\s]+/gi,
     /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
   ];
-  const canonicalUrl = (raw) => {
-    if (typeof raw !== 'string' || !raw.trim()) return null;
-    try {
-      const u = new URL(raw.trim());
-      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-      if (u.username || u.password) return null;
-      u.hash = '';
-      u.hostname = u.hostname.toLowerCase();
-      if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
-      return u.href;
-    } catch {
-      return null;
-    }
-  };
   const normalize = (v) => String(v ?? '')
     .toLowerCase()
     .replace(/[\s\-_—–·•,，.。()（）【】\[\]「」『』/\\|:：;；'"“”‘’]/g, '');
-  const rad = (d) => (d * Math.PI) / 180;
-  const distanceKm = (a, b) => {
-    if (![a.latitude, a.longitude, b.latitude, b.longitude].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
-    const dLat = rad(b.latitude - a.latitude);
-    const dLng = rad(b.longitude - a.longitude);
-    const h = Math.sin(dLat / 2) ** 2
-      + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
-    return 2 * 6371.0088 * Math.asin(Math.sqrt(h));
-  };
   const privacyRisk = (value) => {
     if (typeof value === 'string') {
       const masked = value.replace(/https:\/\/www\.xiaohongshu\.com\/explore\/[0-9a-f]{24}/g, (m) => ' '.repeat(m.length));
@@ -142,6 +371,7 @@ function independentCoverage(root, day) {
     if (value && typeof value === 'object') return Object.values(value).some(privacyRisk);
     return false;
   };
+  const alertPairsByStore = new Map();
   const duplicateIds = new Set();
   for (let i = 0; i < stores.length; i++) {
     for (let j = i + 1; j < stores.length; j++) {
@@ -160,9 +390,19 @@ function independentCoverage(root, day) {
       if (duplicate) {
         duplicateIds.add(a.id);
         duplicateIds.add(b.id);
+        if (a.id && b.id) {
+          const key = [String(a.id), String(b.id)].sort().join('|');
+          for (const id of [a.id, b.id]) {
+            if (!alertPairsByStore.has(id)) alertPairsByStore.set(id, new Set());
+            alertPairsByStore.get(id).add(key);
+          }
+        }
       }
     }
   }
+  // 独立评估复核表（复核日期相对基准日的未来/过期判定一律由本文件计算）。
+  const distinct = independentDistinctReviews(root, stores, day);
+  const appliedPairKeys = new Map(distinct.appliedPairs.map((p) => [p.pair, p]));
   const dayMs = validDayMs(day);
   const totals = { visible: 0, eligible: 0, pending: 0, stale: 0 };
   const byCity = new Map(cities.map((c) => [c.id, { total: 0, visible: 0, eligible: 0, pending: 0, stale: 0 }]));
@@ -198,16 +438,28 @@ function independentCoverage(root, day) {
     const prefixOk = Boolean(city) && new RegExp(`^store-${city.prefix}-[0-9]{3}$`).test(String(store.id || ''));
     const cityMatches = Boolean(city) && store.city === city.id;
     const closed = status === 'closed' || status === 'moved';
-    const eligible = cityMatches
-      && boundsOk
-      && prefixOk
-      && ELIGIBLE.has(verification)
-      && status === 'open'
-      && !stale
-      && !dateInvalid
-      && evidenceOk
-      && !privacyRisk(store)
-      && !duplicateIds.has(store.id);
+    const baseReasons = [];
+    if (!cityMatches) baseReasons.push('city_mismatch');
+    if (!boundsOk) baseReasons.push('out_of_bounds');
+    if (!prefixOk) baseReasons.push('id_prefix_mismatch');
+    if (!ELIGIBLE.has(verification)) baseReasons.push(`verification_${verification}`);
+    if (status !== 'open') baseReasons.push(`status_${status}`);
+    if (stale) baseReasons.push(verification === 'dormant' ? 'dormant' : 'stale_verified_date');
+    if (dateInvalid) baseReasons.push('invalid_verified_date');
+    if (!evidenceOk) baseReasons.push('no_valid_source');
+    if (privacyRisk(store)) baseReasons.push('privacy_risk');
+
+    // 仅当门店参与的全部重复告警对都被复核表生效配对覆盖时，才移除 duplicate_alert。
+    const pairs = alertPairsByStore.get(String(store.id));
+    const allResolved = Boolean(pairs && pairs.size > 0) && [...pairs].every((key) => appliedPairKeys.has(key));
+    const matchedPair = allResolved
+      ? distinct.appliedPairs.find((p) => p.a === store.id || p.b === store.id) || null
+      : null;
+    const hasAlert = Boolean(pairs && pairs.size > 0) || duplicateIds.has(store.id);
+    const distinctReview = Boolean(allResolved && matchedPair);
+    const reasons = [...baseReasons];
+    if (hasAlert && !distinctReview) reasons.push('duplicate_alert');
+    const eligible = reasons.length === 0;
     const category = closed ? 'closed' : eligible ? 'trusted' : 'questionable';
     if (bucket) {
       bucket.total += 1;
@@ -220,9 +472,21 @@ function independentCoverage(root, day) {
     if (eligible) totals.eligible += 1;
     if (category === 'questionable') totals.pending += 1;
     if (stale && category !== 'closed') totals.stale += 1;
-    flags.set(String(store.id), { visible, eligible, pending: category === 'questionable', dateInvalid, stale, category, status });
+    flags.set(String(store.id), {
+      visible,
+      eligible,
+      pending: category === 'questionable',
+      dateInvalid,
+      stale,
+      category,
+      status,
+      duplicate: hasAlert,
+      distinctReview,
+      distinctReviewId: distinctReview ? matchedPair.review_id : null,
+      reasons,
+    });
   }
-  return { stores, totals, byCity, flags };
+  return { stores, totals, byCity, flags, distinct };
 }
 
 function writeWeeklyFixture(t) {
@@ -468,6 +732,37 @@ test('真实仓库数据一致性：门店数与文件数一致、目标缺口�
   assert.equal(validFiles + baseline.totals.invalid_files, files.length);
   // 独立口径：直接从原始 JSON 重新计算（不复用业务实现），交叉校验周报与 coverage。
   const independent = independentCoverage(ROOT, ROOT_TODAY);
+  assert.equal(independent.distinct.source, 'data/reviews/distinct-stores.json');
+  assert.ok(independent.distinct.appliedPairs.length >= 1, '真实数据应存在生效的同商场不同分店复核');
+  // 已查明分店：独立口径豁免重复告警且全部合格，门店仍保留 duplicate=true 与 distinct_review 标记。
+  for (const pair of independent.distinct.appliedPairs) {
+    for (const id of [pair.a, pair.b]) {
+      const exp = independent.flags.get(id);
+      assert.equal(exp.eligible, true, `${id} 复核生效后应合格`);
+      assert.equal(exp.pending, false, id);
+      assert.equal(exp.duplicate, true, `${id} 仍属重复告警对`);
+      assert.equal(exp.distinctReview, true, id);
+      assert.equal(exp.distinctReviewId, pair.review_id, id);
+      assert.ok(!exp.reasons.includes('duplicate_alert'), id);
+      const prodStore = baseline.stores.find((s) => s.id === id);
+      assert.equal(prodStore.stale, false, id);
+    }
+  }
+  // 未被复核覆盖的重复告警仍严格保留。
+  for (const id of ['store-gz-014', 'store-gz-024']) {
+    const exp = independent.flags.get(id);
+    assert.ok(exp && exp.distinctReview, `${id} 应被真实复核覆盖`);
+  }
+  for (const [id, flag] of independent.flags) {
+    if (flag.duplicate && !flag.distinctReview) {
+      assert.ok(flag.reasons.includes('duplicate_alert'), `${id} 未解重复告警不得被豁免`);
+      assert.equal(flag.eligible, false, `${id} 未解重复不得合格`);
+    }
+    if (flag.distinctReview) {
+      assert.equal(flag.duplicate, true, id);
+      assert.ok(!flag.reasons.includes('duplicate_alert'), id);
+    }
+  }
   assert.equal(baseline.totals.stores_total, independent.stores.length);
   assert.equal(baseline.totals.visible_stores, independent.totals.visible);
   assert.equal(baseline.totals.eligible_stores, independent.totals.eligible);
@@ -785,6 +1080,7 @@ test('扩店稳定性：真实数据临时副本 +3 家合格门店，周报与 
   const root = tmpDir(t, 'arkmap-weekly-grow-');
   fs.mkdirSync(path.join(root, 'data/stores'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'data/stores'), path.join(root, 'data/stores'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'data/reviews'), path.join(root, 'data/reviews'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(root, 'data/cities.json'));
   const shBase = { city: 'shanghai', city_name: '上海' };
   for (let i = 0; i < 3; i++) {
@@ -805,9 +1101,18 @@ test('扩店稳定性：真实数据临时副本 +3 家合格门店，周报与 
   const real = analyzeCoverage({ root: ROOT, now: ROOT_TODAY });
   const grown = analyzeCoverage({ root, now: ROOT_TODAY });
   const baseline = collectBaseline(root, { today: ROOT_TODAY });
+  const realExpected = independentCoverage(ROOT, ROOT_TODAY);
+  const grownExpected = independentCoverage(root, ROOT_TODAY);
+  assert.equal(realExpected.distinct.appliedPairs.length, real.distinct_reviews.resolved_pairs.length);
+  assert.equal(grownExpected.distinct.appliedPairs.length, grown.distinct_reviews.resolved_pairs.length, '扩店不破坏既有复核');
+  assert.equal(grownExpected.distinct.appliedPairs.length, realExpected.distinct.appliedPairs.length);
   assert.equal(grown.totals.visible, real.totals.visible + 3);
   assert.equal(grown.totals.eligible, real.totals.eligible + 3);
   assert.equal(grown.totals.pending, real.totals.pending);
+  assert.equal(grownExpected.totals.visible, realExpected.totals.visible + 3);
+  assert.equal(grownExpected.totals.eligible, realExpected.totals.eligible + 3);
+  assert.equal(grownExpected.totals.pending, realExpected.totals.pending);
+  assert.equal(grown.totals.eligible, grownExpected.totals.eligible);
   assert.equal(baseline.totals.stores_total, real.totals.visible + real.totals.pending + 3);
   assert.equal(baseline.totals.visible_stores, grown.totals.visible);
   assert.equal(baseline.totals.eligible_stores, grown.totals.eligible);
@@ -847,7 +1152,36 @@ test('未来日期剔除（真实数据日期派生）：基准日前一天复�
   const latestCoverage = analyzeCoverage({ root: ROOT, now: ROOT_TODAY });
   const previousCoverage = analyzeCoverage({ root: ROOT, now: previousDay });
   const expected = independentCoverage(ROOT, previousDay);
+  const expectedLatest = independentCoverage(ROOT, ROOT_TODAY);
   const futureIds = new Set(futureStores.map((s) => s.id));
+
+  // 复核表日期对照（动态派生，不写死具体日期）：
+  // 复核核验/复核日期晚于基准日时，该复核必须被拒且其配对门店不得被豁免；
+  // 基准日达到复核日期后（含之后日期）复核才生效。
+  const reviewTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/reviews/distinct-stores.json'), 'utf8'));
+  const activeRows = reviewTable.reviews.filter((entry) => independentDistinctReviews(ROOT, stores, ROOT_TODAY).statuses.find((s) => s.review_id === entry.id)?.status === 'applied');
+  assert.ok(activeRows.length >= 1, '真实复核表应至少有一条在基准日生效');
+  for (const entry of activeRows) {
+    const reviewDate = entry.reviewed_at > entry.evidence.verified_at ? entry.reviewed_at : entry.evidence.verified_at;
+    const before = shiftDay(reviewDate, -1);
+    const after = shiftDay(reviewDate, 1);
+    const beforeEval = independentDistinctReviews(ROOT, stores, before);
+    const afterEval = independentDistinctReviews(ROOT, stores, after);
+    const beforeRow = beforeEval.statuses.find((s) => s.review_id === entry.id);
+    const afterRow = afterEval.statuses.find((s) => s.review_id === entry.id);
+    assert.equal(beforeRow.status, 'rejected', `${entry.id} 在复核日期之前应被拒`);
+    assert.ok(beforeRow.reasons.includes('reviewed_at_in_future') || beforeRow.reasons.includes('verified_at_in_future'));
+    assert.equal(afterRow.status, 'applied', `${entry.id} 在复核日期之后应生效`);
+    const beforeCoverage = analyzeCoverage({ root: ROOT, now: before });
+    const afterCoverage = analyzeCoverage({ root: ROOT, now: after });
+    assert.equal(beforeEval.appliedPairs.length, beforeCoverage.distinct_reviews.resolved_pairs.length);
+    assert.equal(afterEval.appliedPairs.length, afterCoverage.distinct_reviews.resolved_pairs.length);
+    for (const ref of entry.stores) {
+      const afterFlag = afterCoverage.cities.flatMap((c) => c.stores).find((s) => s.id === ref.id).flags;
+      assert.equal(afterFlag.distinct_review, true, `${ref.id} 复核日期之后应生效`);
+      assert.equal(afterFlag.eligible, true, `${ref.id} 复核日期之后应合格`);
+    }
+  }
 
   // 以最新派生基准日为准的强断言。
   assert.equal(latestBaseline.totals.stores_total, stores.length);
@@ -858,6 +1192,9 @@ test('未来日期剔除（真实数据日期派生）：基准日前一天复�
   assert.equal(latestBaseline.totals.eligible_stores, latestCoverage.totals.visible, '基准日取最晚核对日期，可见即合格');
   assert.equal(latestCoverage.now_day, ROOT_TODAY);
   assert.equal(latestBaseline.totals.stale_stores, 0);
+  assert.equal(latestBaseline.totals.eligible_stores, expectedLatest.totals.eligible);
+  assert.equal(latestBaseline.totals.pending_stores, expectedLatest.totals.pending);
+  assert.equal(expectedLatest.distinct.appliedPairs.length, latestCoverage.distinct_reviews.resolved_pairs.length);
 
   // 真实数据里晚于基准日的门店：基准日=今日仍合格；基准日前一天则剔除合格、标 date_invalid、转待核。
   const latestFlags = latestCoverage.cities.flatMap((city) => city.stores).map((s) => s.flags);
@@ -878,17 +1215,38 @@ test('未来日期剔除（真实数据日期派生）：基准日前一天复�
   }
   assert.equal(futureEligible, futureStores.length);
   assert.equal(previousCoverage.totals.visible, latestCoverage.totals.visible, '未来日期只影响合格/待核，不减少可见');
+  // 未来日期门店剔除外，晚于基准日的复核同样失效，其配对门店保留 duplicate_alert 且不得合格。
+  // 期望失格集合由独立口径动态推导，不写死门店数或日期。
+  const lostEligible = [...expectedLatest.flags.entries()]
+    .filter(([id, flag]) => flag.eligible && !expected.flags.get(id).eligible)
+    .map(([id]) => id)
+    .sort();
+  for (const store of futureStores) assert.ok(lostEligible.includes(store.id), `${store.id} 应被剔除合格`);
+  assert.ok(lostEligible.length >= futureStores.length);
   assert.equal(
     previousBaseline.totals.eligible_stores,
-    latestBaseline.totals.eligible_stores - futureStores.length,
-    '晚于基准日的门店应全部从合格中剔除'
+    latestBaseline.totals.eligible_stores - lostEligible.length,
+    '晚于基准日的门店及因此失效复核的配对门店应全部从合格中剔除'
   );
   assert.equal(
     previousBaseline.totals.pending_stores,
-    latestBaseline.totals.pending_stores + futureStores.length,
-    '晚于基准日的门店应全部转入待核'
+    latestBaseline.totals.pending_stores + lostEligible.length,
+    '失格门店应全部转入待核'
   );
   assert.equal(previousBaseline.totals.visible_stores, latestBaseline.totals.visible_stores);
+
+  // 失效复核的配对门店：在前一日仍属重复告警、不得合格，且独立口径与产品一致。
+  for (const pair of expectedLatest.distinct.appliedPairs) {
+    const pairBefore = expected.distinct.appliedPairs.find((p) => p.pair === pair.pair);
+    if (!pairBefore) {
+      for (const id of [pair.a, pair.b]) {
+        const exp = expected.flags.get(id);
+        assert.equal(exp.distinctReview, false, `${id} 前一日复核失效不得被豁免`);
+        assert.ok(exp.reasons.includes('duplicate_alert'), `${id} 前一日应保留未解重复告警`);
+        assert.equal(exp.eligible, false, `${id} 前一日不得合格`);
+      }
+    }
+  }
 
   // 独立口径交叉校验（不复用业务实现）。
   assert.equal(previousBaseline.totals.eligible_stores, expected.totals.eligible);
@@ -911,12 +1269,12 @@ test('未来日期剔除（真实数据日期派生）：基准日前一天复�
     assert.equal(review.stale, false, `${store.id} 未来日期不应被误判为过期`);
   }
   // 基准日自洽：独立推导出最晚核对日期即 ROOT_TODAY。
-  const expectedLatest = stores
+  const derivedLatest = stores
     .map((s) => s.last_verified_at)
     .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
     .sort()
     .at(-1);
-  assert.equal(ROOT_TODAY, expectedLatest);
+  assert.equal(ROOT_TODAY, derivedLatest);
 });
 
 test('报告排序与分页统计契约（真实数据 + 合成 fixture）：过期门店按最久未核对降序、关键词门店按输入序、超出行数给出其余计数', (t) => {
@@ -976,6 +1334,131 @@ test('报告排序与分页统计契约（真实数据 + 合成 fixture）：过
   const closureRows = closureSection.split('\n').filter((line) => line.startsWith('| store-')).map((line) => line.split('|')[1].trim());
   assert.deepEqual(closureRows, ['store-sh-102', 'store-sh-103']);
   assert.equal(report.stores.length, 3, '分页只影响 Markdown 行，不影响 JSON 全量门店');
+});
+
+test('同商场复核表 fail-closed：缺表/空表/非法表时近名重复仍按风险处理且不得豁免', (t) => {
+  const makeRoot = () => {
+    const root = tmpDir(t, 'arkmap-weekly-review-');
+    fs.mkdirSync(path.join(root, 'data/stores'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(root, 'data/cities.json'));
+    const base = {
+      city: 'shanghai',
+      city_name: '上海',
+      mall: '测试商场',
+      status: 'open',
+      arknights_level: 'some',
+      verification: 'reviewed',
+      last_verified_at: '2026-12-20',
+      updated_at: '2026-12-20T00:00:00Z',
+      coordinate_system: 'GCJ-02',
+      coordinate_precision: 'mall',
+      product_types: ['official_goods'],
+    };
+    writeStore(root, baseStore({
+      ...base,
+      id: 'store-sh-701',
+      name: '测试近名门店',
+      floor: '一层',
+      address: '上海市测试商场一层 101',
+      latitude: 31.23,
+      longitude: 121.47,
+      sources: [
+        { type: 'official_site', title: '官方 A', url: 'https://example.invalid/a', published_at: '2026-12-01' },
+        { type: 'official_site', title: '官方 B', url: 'https://example.invalid/b', published_at: '2026-12-01' },
+      ],
+    }));
+    writeStore(root, baseStore({
+      ...base,
+      id: 'store-sh-702',
+      name: '测试近名门店',
+      floor: '二层',
+      address: '上海市测试商场二层 201',
+      latitude: 31.2301,
+      longitude: 121.4701,
+      sources: [
+        { type: 'official_site', title: '官方 C', url: 'https://example.invalid/c', published_at: '2026-12-01' },
+        { type: 'official_site', title: '官方 D', url: 'https://example.invalid/d', published_at: '2026-12-01' },
+      ],
+    }));
+    return root;
+  };
+
+  const assertNearNameRisk = (root, label) => {
+    const baseline = collectBaseline(root, { today: '2026-12-30' });
+    const coverage = analyzeCoverage({ root, now: '2026-12-30' });
+    const independent = independentCoverage(root, '2026-12-30');
+    assert.equal(independent.distinct.appliedPairs.length, 0, `${label} 不得产生生效复核`);
+    for (const id of ['store-sh-701', 'store-sh-702']) {
+      const flag = independent.flags.get(id);
+      assert.equal(flag.duplicate, true, `${label} ${id} 仍应属于近名重复告警`);
+      assert.equal(flag.distinctReview, false, `${label} ${id} 不得被豁免`);
+      assert.ok(flag.reasons.includes('duplicate_alert'), `${label} ${id} 应保留 duplicate_alert`);
+      assert.equal(flag.eligible, false, `${label} ${id} 不得计合格`);
+    }
+    assert.equal(baseline.totals.visible_stores, 2, label);
+    assert.equal(baseline.totals.eligible_stores, 0, label);
+    assert.equal(baseline.totals.pending_stores, 2, label);
+    assert.equal(coverage.totals.eligible, 0, label);
+    assert.equal(coverage.totals.pending, 2, label);
+    assert.equal(coverage.totals.resolved_duplicate_pairs, 0, label);
+    assert.ok(coverage.totals.unresolved_duplicate_pairs >= 1, label);
+    for (const city of coverage.cities.flatMap((c) => c.stores)) {
+      const flags = city.flags;
+      assert.equal(flags.distinct_review, false, `${label} ${flags.id}`);
+      assert.ok(flags.reasons.includes('duplicate_alert'), `${label} ${flags.id}`);
+      assert.equal(flags.eligible, false, `${label} ${flags.id}`);
+    }
+  };
+
+  // 1) 缺失复核表：fail-closed，近名重复仍为风险。
+  assertNearNameRisk(makeRoot(), '缺表');
+
+  // 2) 空表（reviews: []）：无豁免。
+  const emptyRoot = makeRoot();
+  fs.mkdirSync(path.join(emptyRoot, 'data/reviews'), { recursive: true });
+  fs.writeFileSync(path.join(emptyRoot, 'data/reviews/distinct-stores.json'), JSON.stringify({ reviews: [] }));
+  assertNearNameRisk(emptyRoot, '空表');
+
+  // 3) 非法 JSON：整表无效，无豁免。
+  const brokenRoot = makeRoot();
+  fs.mkdirSync(path.join(brokenRoot, 'data/reviews'), { recursive: true });
+  fs.writeFileSync(path.join(brokenRoot, 'data/reviews/distinct-stores.json'), '{broken');
+  assertNearNameRisk(brokenRoot, '非法表');
+  const brokenEval = independentDistinctReviews(brokenRoot, rawStoreRecords(brokenRoot), '2026-12-30');
+  assert.equal(brokenEval.source, 'invalid');
+  assert.equal(brokenEval.appliedPairs.length, 0);
+
+  // 4) 真实仓缺表/空表时：真实近名复核同样不得生效，已查明分店回到未解重复风险。
+  for (const mode of ['missing', 'empty']) {
+    const root = tmpDir(t, `arkmap-weekly-real-${mode}-`);
+    fs.mkdirSync(path.join(root, 'data/stores'), { recursive: true });
+    fs.cpSync(path.join(ROOT, 'data/stores'), path.join(root, 'data/stores'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'data/cities.json'), path.join(root, 'data/cities.json'));
+    if (mode === 'empty') {
+      fs.mkdirSync(path.join(root, 'data/reviews'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'data/reviews/distinct-stores.json'), JSON.stringify({ reviews: [] }));
+    }
+    const baseline = collectBaseline(root, { today: ROOT_TODAY });
+    const coverage = analyzeCoverage({ root, now: ROOT_TODAY });
+    const independent = independentCoverage(root, ROOT_TODAY);
+    assert.equal(independent.distinct.appliedPairs.length, 0, `真实仓${mode}不得豁免`);
+    assert.equal(coverage.totals.resolved_duplicate_pairs, 0, `真实仓${mode}`);
+    assert.ok(coverage.totals.unresolved_duplicate_pairs >= 1, `真实仓${mode}`);
+    for (const id of ['store-gz-014', 'store-gz-024']) {
+      const flag = independent.flags.get(id);
+      assert.equal(flag.duplicate, true, `${mode} ${id}`);
+      assert.equal(flag.distinctReview, false, `${mode} ${id}`);
+      assert.ok(flag.reasons.includes('duplicate_alert'), `${mode} ${id}`);
+      assert.equal(flag.eligible, false, `${mode} ${id}`);
+      const prod = coverage.cities.flatMap((c) => c.stores).find((s) => s.id === id).flags;
+      assert.equal(prod.distinct_review, false, `${mode} ${prod.id}`);
+      assert.ok(prod.reasons.includes('duplicate_alert'), `${mode} ${prod.id}`);
+      assert.equal(prod.eligible, false, `${mode} ${prod.id}`);
+    }
+    const realToday = independentCoverage(ROOT, ROOT_TODAY);
+    assert.equal(baseline.totals.eligible_stores, realToday.totals.eligible - 2, `${mode} 已查明两店应回到待核`);
+    assert.equal(baseline.totals.pending_stores, realToday.totals.pending + 2, `${mode}`);
+  }
 });
 
 test('工作流护栏：cron 周一 01:00 UTC、workflow_dispatch、最小只读权限、无写操作/无秘密/无任意 URL', () => {
