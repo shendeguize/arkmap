@@ -351,7 +351,15 @@
             </section>
 
             <div id="national-panel" class="national-panel" hidden>
-              <p id="national-status" class="national-status" role="status" aria-live="polite"></p>
+              <div class="national-panel-head">
+                <div id="national-city-row" class="national-city-row" hidden>
+                  <div class="select-wrap national-city-select">
+                    <label class="sr-only" for="f-national-city">按命中城市缩小全国搜索结果</label>
+                    <select id="f-national-city" aria-label="按命中城市缩小全国搜索结果"></select>
+                  </div>
+                </div>
+                <p id="national-status" class="national-status" role="status" aria-live="polite"></p>
+              </div>
               <p id="national-failed" class="data-note national-failed" role="status" hidden></p>
               <div id="national-empty" class="state-box national-empty" hidden>
                 <p id="national-empty-title"></p>

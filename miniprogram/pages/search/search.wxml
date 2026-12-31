@@ -89,6 +89,22 @@
     </view>
 
     <block wx:if="{{mode === 'store'}}">
+      <view wx:if="{{storeCityShow}}" class="city-filter-row">
+        <view class="scope-label">结果城市</view>
+        <picker
+          class="city-picker"
+          mode="selector"
+          range="{{storeCityOptions}}"
+          range-key="label"
+          value="{{storeCityIndex}}"
+          bindchange="onCityChange"
+        >
+          <view class="city-picker-value">
+            <text>{{storeCityLabel}}</text>
+            <text class="city-picker-arrow">▾</text>
+          </view>
+        </picker>
+      </view>
       <view class="section-title">{{storesTitle}}</view>
       <view class="small notice-line">{{storeNotice}}</view>
       <view wx:if="{{stores.length === 0}}" class="empty">

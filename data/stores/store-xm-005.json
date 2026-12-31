@@ -1,0 +1,48 @@
+{
+  "id": "store-xm-005",
+  "name": "animate厦门",
+  "city": "xiamen",
+  "city_name": "厦门",
+  "mall": "外图书城",
+  "floor": "2楼",
+  "address": "福建省厦门市思明区湖滨南路809号 外图书城2楼",
+  "latitude": 24.4765261,
+  "longitude": 118.1184182,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "animate厦门 - 厦门的动画商店与专门店 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/xiamen/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：h1“animate厦门”；介绍“位于海滨城市・厦门‘外图书城’内的‘animate 厦门店’”“为大家带来丰富多样的动漫与游戏周边商品”；地址“福建省厦门市思明区湖滨南路809号 外图书城2楼”；营业时间“周一至周四：9:30~21:30／周五：9:30~22:00／周末及节假日：9:00~22:00”；无闭店/休业/搬迁公告；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "厦门的店铺信息 | 株式会社animate 官方企业网站",
+      "url": "https://www.animate.co.jp/zh-sc/shop/search/area:312/",
+      "author": "株式会社animate（animate Co., Ltd.）",
+      "accessed_at": "2026-12-31",
+      "note": "官方厦门地区分店列表现行列示“animate厦门 福建省厦门市思明区湖滨南路809号 外图书城2楼 营业时间：周一至周四：9:30~21:30／周五：9:30~22:00／周末及节假日：9:00~22:00”，共1条店铺信息；页面列有 MAP 链接；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 4080038447 外图厦门书城",
+      "url": "https://www.openstreetmap.org/node/4080038447",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap node 4080038447（name=外图厦门书城，shop=books）WGS-84 24.479176,118.1134561，按标准公式换算 GCJ-02 24.4765261,118.1184182，精度 mall，为建筑级参考点，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据株式会社animate 官方简体中文门店页与厦门地区分店列表整理（2026-12-31 核对），未实地到店。官方原文地址“福建省厦门市思明区湖滨南路809号 外图书城2楼”；官方介绍 animate厦门位于外图书城内，提供动漫与游戏周边商品，属常设动漫游戏周边专门零售门店（二楼店中店形态，常设性仅依据官网现行列示且无闭店公告）。坐标为 OpenStreetMap node 4080038447“外图厦门书城”建筑点（WGS-84→GCJ-02 24.4765261,118.1184182，精度 mall），非铺位级。官方页面未提及明日方舟商品，arknights_level=unknown。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

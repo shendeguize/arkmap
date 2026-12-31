@@ -171,6 +171,64 @@ function hasExtraBoxCondition(query) {
   return rest.length > 0;
 }
 
+// 全国门店结果按命中城市计数：数字来自当前有效条件下全量去重结果，供原生城市选择器使用。
+function buildStoreCityOptions(stores, nameMap, selectedId) {
+  const list = Array.isArray(stores) ? stores : [];
+  const counts = {};
+  const order = [];
+  const names = {};
+  for (const store of list) {
+    const id = store && store.city ? String(store.city) : '';
+    if (!id) continue;
+    if (!counts[id]) {
+      counts[id] = 0;
+      order.push(id);
+    }
+    counts[id] += 1;
+    if (!names[id]) {
+      names[id] = (nameMap && nameMap[id]) || store.cityText || id;
+    }
+  }
+  const allLabel = '全部城市（' + list.length + '）';
+  if (order.length === 0) {
+    return {
+      options: [],
+      allLabel,
+      index: 0,
+      label: allLabel,
+      show: false,
+      selectedId: '',
+      selectedName: '',
+    };
+  }
+  const options = [{ id: '', name: '全部城市', count: list.length, label: allLabel }];
+  for (const id of order) {
+    options.push({ id, name: names[id], count: counts[id], label: names[id] + '（' + counts[id] + '）' });
+  }
+  const validSelected = selectedId && counts[selectedId] ? selectedId : '';
+  const index = validSelected ? order.indexOf(validSelected) + 1 : 0;
+  const picked = options[index];
+  return {
+    options,
+    allLabel,
+    index,
+    label: picked.label,
+    show: order.length >= 2 || Boolean(validSelected),
+    selectedId: validSelected,
+    selectedName: validSelected ? picked.name : '',
+  };
+}
+
+function cityFilterReset() {
+  return {
+    storeCityId: '',
+    storeCityOptions: [],
+    storeCityIndex: 0,
+    storeCityLabel: '',
+    storeCityShow: false,
+  };
+}
+
 Page({
   data: {
     loading: true,
@@ -187,6 +245,11 @@ Page({
     stores: [],
     boxes: [],
     storesTitle: '',
+    storeCityId: '',
+    storeCityOptions: [],
+    storeCityIndex: 0,
+    storeCityLabel: '',
+    storeCityShow: false,
     boxesTitle: '',
     storeNotice: '门店记录不代表实时库存，到店前请先确认；方舟相关度不代表现货，品牌公告与旧址历史记录不计入分店记录。',
     boxScopeNotice: '本城全部门店 · 记录不代表实时库存，到店前请先确认。',
@@ -223,12 +286,17 @@ Page({
     const hintedScope = this.consumeScopeHint();
     const scopeChanged = Boolean(hintedScope) && hintedScope !== this.data.scope;
     if (scopeChanged) {
-      this.setData({
-        scope: hintedScope,
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      });
+      this.setData(
+        Object.assign(
+          {
+            scope: hintedScope,
+            selectedBox: null,
+            boxStores: [],
+            selectedBoxEmptyNote: '',
+          },
+          cityFilterReset()
+        )
+      );
     }
     let incomingQuery = '';
     try {
@@ -242,13 +310,18 @@ Page({
     }
     const queryChanged = Boolean(incomingQuery);
     if (queryChanged) {
-      this.setData({
-        query: incomingQuery,
-        mode: 'box',
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      });
+      this.setData(
+        Object.assign(
+          {
+            query: incomingQuery,
+            mode: 'box',
+            selectedBox: null,
+            boxStores: [],
+            selectedBoxEmptyNote: '',
+          },
+          cityFilterReset()
+        )
+      );
     }
     const city = currentCity();
     const knownCity = this.loaded ? this.loadedCity : this.loadingCity;
@@ -521,16 +594,35 @@ Page({
       });
     } else {
       const boxContext = recordScope.singleBoxForQuery(dataset.boxes, query);
-      const stores = recordScope
-        .searchStores(dataset.stores, dataset.boxes, dataset.observations, query)
-        .map((store) =>
-          withBoxDate(withBranchMeta(store, dataset.observations), boxContext, dataset.observations)
-        );
+      const effective = recordScope.searchStores(
+        dataset.stores,
+        dataset.boxes,
+        dataset.observations,
+        query
+      );
+      const nameMap = (this.nationalData && this.nationalData.nameMap) || {};
+      const cityFilter = buildStoreCityOptions(effective, nameMap, this.data.storeCityId);
+      const filtered = cityFilter.selectedId
+        ? effective.filter((store) => store && store.city === cityFilter.selectedId)
+        : effective;
+      const stores = filtered.map((store) =>
+        withBoxDate(withBranchMeta(store, dataset.observations), boxContext, dataset.observations)
+      );
       const arkInfo = recordScope.arkQueryInfo(query);
+      const cityTitle =
+        scope === 'national'
+          ? cityFilter.selectedId
+            ? '全国 · ' + cityFilter.selectedName
+            : '全国'
+          : this.data.cityName;
       this.setData({
         stores,
-        storesTitle:
-          stores.length + ' 家门店 · ' + (scope === 'national' ? '全国' : this.data.cityName),
+        storeCityId: cityFilter.selectedId,
+        storeCityOptions: cityFilter.options,
+        storeCityIndex: cityFilter.index,
+        storeCityLabel: cityFilter.label,
+        storeCityShow: scope === 'national' && cityFilter.show,
+        storesTitle: stores.length + ' 家门店 · ' + cityTitle,
         storeNotice: arkInfo
           ? '方舟相关度或真实分店记录仅作参考，不代表现货；品牌公告与旧址历史记录不计入分店记录，到店前请先确认。'
           : '门店记录不代表实时库存，到店前请先确认；方舟相关度不代表现货，品牌公告与旧址历史记录不计入分店记录。',
@@ -544,14 +636,28 @@ Page({
     }
   },
 
+  onCityChange(e) {
+    const raw = e && e.detail ? e.detail.value : 0;
+    const idx = Number(raw);
+    const options = this.data.storeCityOptions || [];
+    const picked = options[Number.isFinite(idx) && idx >= 0 ? idx : 0];
+    const id = picked && picked.id ? picked.id : '';
+    if (id === (this.data.storeCityId || '')) return;
+    // 仅筛选当前全国搜索结果，不修改全局城市、收藏、历史或定位。
+    this.setData({ storeCityId: id }, () => this.runSearch());
+  },
+
   onInput(e) {
     this.setData(
-      {
-        query: e.detail.value || '',
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      },
+      Object.assign(
+        {
+          query: e.detail.value || '',
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        cityFilterReset()
+      ),
       () => this.runSearch()
     );
   },
@@ -565,6 +671,7 @@ Page({
       patch.selectedBox = null;
       patch.boxStores = [];
       patch.selectedBoxEmptyNote = '';
+      Object.assign(patch, cityFilterReset());
     }
     this.setData(patch, () => this.runSearch());
   },
@@ -573,12 +680,15 @@ Page({
     const q = e.currentTarget.dataset.query;
     if (!q) return;
     this.setData(
-      {
-        query: q,
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      },
+      Object.assign(
+        {
+          query: q,
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        cityFilterReset()
+      ),
       () => this.runSearch()
     );
   },
@@ -594,12 +704,15 @@ Page({
 
   clearQuery() {
     this.setData(
-      {
-        query: '',
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      },
+      Object.assign(
+        {
+          query: '',
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        cityFilterReset()
+      ),
       () => this.runSearch()
     );
   },
@@ -608,12 +721,15 @@ Page({
     const mode = e.currentTarget.dataset.mode;
     if (!mode || mode === this.data.mode) return;
     this.setData(
-      {
-        mode,
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      },
+      Object.assign(
+        {
+          mode,
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        cityFilterReset()
+      ),
       () => this.runSearch()
     );
   },
@@ -631,12 +747,15 @@ Page({
       }
     }
     this.setData(
-      {
-        scope,
-        selectedBox: null,
-        boxStores: [],
-        selectedBoxEmptyNote: '',
-      },
+      Object.assign(
+        {
+          scope,
+          selectedBox: null,
+          boxStores: [],
+          selectedBoxEmptyNote: '',
+        },
+        cityFilterReset()
+      ),
       () => this.runSearch()
     );
   },
