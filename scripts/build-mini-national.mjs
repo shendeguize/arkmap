@@ -20,7 +20,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { privacyFindings } from './lib/io.mjs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const snapshotCodec = require('../miniprogram/utils/snapshot-codec.js');
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUTPUT_REL = 'miniprogram/snapshots/national.js';
@@ -290,6 +294,8 @@ const URL_KEYS = new Set(['url', 'source_url']);
 
 function assertNoPrivacy(value, where, key = '') {
   if (typeof value === 'string') {
+    // 仅跳过确定是公开来源链接/摘要的字段；其余字符串（含编码后还原的
+    // packages/门店详情）全部检查，防止隐私内容经压缩负载绕过。
     if (URL_KEYS.has(key) || key === 'sha256') return;
     const found = privacyFindings(value);
     if (found.length > 0) {
@@ -476,7 +482,25 @@ export function buildSnapshotFromWebDir(webDir) {
 }
 
 export function renderSnapshot(snapshot) {
-  return `module.exports = ${stableStringify(snapshot)};\n`;
+  // 头部字段保持原契约；体积敏感的 packages/门店详情经确定性压缩编码，
+  // 解码后与旧快照逐字段一致（见 miniprogram/utils/snapshot-codec.js）。
+  // 隐私/禁用字段校验针对解码后的全量对象执行（Base64 原文可能随机命中
+  // 隐私正则，不能按编码后文本判定）。
+  const encoded = snapshotCodec.encodeSnapshot(snapshot);
+  const content = `module.exports = ${stableStringify(encoded)};\n`;
+  let decoded;
+  try {
+    decoded = snapshotCodec.decodeSnapshot(JSON.parse(content.slice('module.exports = '.length, -2)));
+  } catch (err) {
+    fail(`快照编码往返解码失败: ${err.message}`);
+  }
+  if (stableStringify(decoded) !== stableStringify(snapshot)) {
+    fail('快照编码往返数据不一致');
+  }
+  assertNoForbiddenKeys(decoded, 'snapshot');
+  assertNoSecrets(decoded, 'snapshot');
+  assertNoPrivacy(decoded, 'snapshot');
+  return content;
 }
 
 function gitOut(root, args) {
@@ -563,10 +587,20 @@ function parseSnapshotText(text, where = 'snapshot') {
     fail(`${where} 不是合法 JSON（不会执行快照代码）`);
   }
   if (!isPlainObject(value)) fail(`${where} 顶层必须是对象`);
-  if (!isNonEmptyString(value.generated_at) || Number.isNaN(Date.parse(value.generated_at))) {
+  let decoded;
+  try {
+    decoded = snapshotCodec.decodeSnapshot(value);
+  } catch (err) {
+    fail(`${where} 压缩负载不可解析: ${err.message}`);
+  }
+  if (!isNonEmptyString(decoded.generated_at) || Number.isNaN(Date.parse(decoded.generated_at))) {
     fail(`${where} generated_at 缺失或不是合法时间`);
   }
-  return value;
+  // 隐私与禁用字段按解码后的全量对象校验（不检查 Base64 原文）。
+  assertNoForbiddenKeys(decoded, 'snapshot');
+  assertNoSecrets(decoded, 'snapshot');
+  assertNoPrivacy(decoded, 'snapshot');
+  return decoded;
 }
 
 function buildAtTime(root, effectiveNow) {
@@ -776,6 +810,13 @@ function main() {
     }
     const existing = fs.readFileSync(outPath, 'utf8');
     if (opts.source) {
+      // 校验目标快照可解析（含解码后隐私/禁用字段）后再与显式源重建结果比对。
+      try {
+        parseSnapshotText(existing, `快照 ${rel}`);
+      } catch (err) {
+        reportCheckFailure(rel, `快照不可解析/被篡改：${err.message}`, ['未执行快照代码；校验失败即拒绝']);
+        return;
+      }
       const { snapshot, content } = generate({ root: ROOT, source: opts.source });
       if (existing !== content) {
         const diff = firstDifference(existing, content);

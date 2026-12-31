@@ -5,11 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { stableStringify as stableSnapshotStringify } from '../scripts/build-mini-national.mjs';
+
+const require = createRequire(import.meta.url);
+const snapshotCodec = require('../miniprogram/utils/snapshot-codec.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT_REL = 'scripts/build-mini-national.mjs';
 const SNAPSHOT_REL = 'miniprogram/snapshots/national.js';
-const FIXTURE_COPIES = ['data', 'schemas', 'cmd', 'internal', 'go.mod', 'scripts/lib', SCRIPT_REL];
+const FIXTURE_COPIES = [
+  'data', 'schemas', 'cmd', 'internal', 'go.mod', 'scripts/lib', SCRIPT_REL,
+  'miniprogram/utils/snapshot-codec.js',
+];
 
 function tempDir(t, prefix) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
@@ -62,6 +70,17 @@ function readSnapshot(cwd, rel = SNAPSHOT_REL) {
   const text = fs.readFileSync(full, 'utf8');
   const parsed = JSON.parse(text.replace(/^module\.exports = /, '').replace(/;\n$/, ''));
   return { full, text, parsed };
+}
+
+// 按当前压缩格式改写 payload 内门店名并重新编码，用于验证 `--check` 能发现
+// 语义篡改（旧格式为单行明文 JSON，可直接字符串替换）。
+function tamperSnapshotStoreName(text, storeId, nextName) {
+  const raw = JSON.parse(text.replace(/^module\.exports = /, '').replace(/;\n$/, ''));
+  const decoded = snapshotCodec.decodeSnapshot(raw);
+  assert.ok(decoded.stores[storeId], `快照应包含门店: ${storeId}`);
+  decoded.stores[storeId].name = nextName;
+  const encoded = snapshotCodec.encodeSnapshot(decoded);
+  return `module.exports = ${stableSnapshotStringify(encoded)};\n`;
 }
 
 function shallowClone(t, base, source, name) {
@@ -189,10 +208,7 @@ test('快照时间稳定性：浅克隆、非数据提交、跨时区、同步�
 
   await t.test('篡改快照：内容/时间/非法格式失败且不执行快照代码', () => {
     const original = readSnapshot(repo);
-    const tamperedContent = original.text.replace(
-      '"name":"三月兽（北京西单华威大厦店）"',
-      '"name":"篡改门店（北京西单华威大厦店）"'
-    );
+    const tamperedContent = tamperSnapshotStoreName(original.text, 'store-bj-001', '篡改门店（北京西单华威大厦店）');
     assert.notEqual(tamperedContent, original.text, '应命中可篡改字段');
     const tamperedFile = path.join(base, 'tampered-content.js');
     fs.writeFileSync(tamperedFile, tamperedContent);

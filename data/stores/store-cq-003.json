@@ -1,0 +1,48 @@
+{
+  "id": "store-cq-003",
+  "name": "重庆高达基地·来福士购物中心店",
+  "city": "chongqing",
+  "city_name": "重庆",
+  "mall": "重庆来福士购物中心",
+  "floor": "1F（01层30/31号商铺）",
+  "address": "重庆市渝中区接圣街8号重庆来福士购物中心01层30/31号商铺",
+  "latitude": 29.5647078,
+  "longitude": 106.5868911,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "重庆高达基地 · 来福士购物中心店 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/chong_qing",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“重庆高达基地 · 来福士购物中心店”“重庆市渝中区接圣街 8 号重庆来福士购物中心01层30/31号商铺”“10:00-22:00”，页面另载“用户不仅可在高达基地店内购买到高达基地限定款的高达模型。”；页面无发布日期，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺列表现行列示“重庆来福士购物中心店 2025年1月10日开业”，链接 ./chong_qing 指向上述门店页；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1307164454 重庆来福士广场",
+      "url": "https://www.openstreetmap.org/way/1307164454",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1307164454（重庆来福士广场）公开要素中心点 WGS-84 29.5675971,106.5832049，按标准公式由 WGS-84 换算为 GCJ-02 29.5647078,106.5868911，精度为商场级（shop=mall，building=commercial；OSM 要素未标门牌，官方载接圣街8号）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点 bandaihobbysite.cn 官方门店页与店铺列表整理（2026-12-31 核对），未实地到店。官方页面明示可在高达基地店内购买高达基地限定款高达模型；地址“接圣街8号重庆来福士购物中心01层30/31号商铺”，营业时间10:00-22:00。同层另有宝可梦官方卡牌道馆-重庆 朝天门（火神蛾）（官方目录，接圣街8号01层08号），为不同品牌门店。明日方舟商品在售情况未知。位置为重庆来福士广场商场级参考（OSM way 1307164454，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

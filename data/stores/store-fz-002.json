@@ -1,0 +1,48 @@
+{
+  "id": "store-fz-002",
+  "name": "THE GUNDAM BASE 高达基地（福州东百中心店）",
+  "city": "fuzhou",
+  "city_name": "福州",
+  "mall": "福州东百中心",
+  "floor": "B2（C1馆，铺位B2-A51）",
+  "address": "福建省福州市福州东百中心C1馆B2-A51",
+  "latitude": 26.0862977,
+  "longitude": 119.2982999,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（福州东百中心店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/fu_zhou",
+      "author": "万代南梦宫（上海）娱乐有限公司 / Bandai Hobby Site Inland China",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：店名“THE GUNDAM BASE 高达基地（福州东百中心店）”，地址“福建省福州市福州东百中心C1馆B2-A51”，营业时间“周一到周四10:00-22:00；周五周六周日10:00-22:30”，并载“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；属官方现行常设门店页，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表_Hobby Site Inland China",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代南梦宫（上海）娱乐有限公司 / Bandai Hobby Site Inland China",
+      "accessed_at": "2026-12-31",
+      "note": "官方“高达基地店铺列表”现行列示“福州东百中心店 2025年10月开业”，链接 ./fu_zhou；属官方现行常设门店列表，2026-12-31 核对 HTTP 200，页面无更新日期。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1422992128 东百中心",
+      "url": "https://www.openstreetmap.org/way/1422992128",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1422992128（name=东百中心，landuse=retail）中心点 WGS-84 26.0894141,119.2935036，按标准公式换算 GCJ-02 26.0862977,119.2982999，精度 area（东百中心商业用地范围参考点，非 C1馆楼体，到店请找C1馆B2-A51）；同范围另有建筑轮廓 way 793713185（东百中心A馆，building=retail，换算 26.0852451,119.298825，相距约 128m）及用地 way 1422992127（东百），未取 A馆 代替 C1馆。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方站（bandaihobbysite.cn/gbase）现行门店页与“高达基地店铺列表”整理（2026-12-31 核对），未实地到店。官方原文地址“福建省福州市福州东百中心C1馆B2-A51”，营业时间照录；官方页说明店内可购买高达基地限定款高达模型。坐标取 OSM 东百中心零售用地中心（way 1422992128，WGS-84→GCJ-02，精度 area），为东百中心区域参考点，非 C1馆楼体、非铺位级，到店请找C1馆B2-A51。官方页未提及明日方舟商品，在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

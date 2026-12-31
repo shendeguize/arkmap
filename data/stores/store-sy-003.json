@@ -1,0 +1,41 @@
+{
+  "id": "store-sy-003",
+  "name": "三丽鸥 沈阳万象城店",
+  "city": "shenyang",
+  "city_name": "沈阳",
+  "mall": "沈阳万象城",
+  "floor": "L6",
+  "address": "辽宁省沈阳市和平区青年大街288号万象城L605",
+  "latitude": 41.776478,
+  "longitude": 123.4344407,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200）列示“沈阳万象城店”，地址原文“辽宁省沈阳市和平区青年大街288号万象城L605”；不含 HTML 注释中的停用条目；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 1990866853 万象城 mixc",
+      "url": "https://www.openstreetmap.org/node/1990866853",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap node 1990866853（name=万象城 mixc（name:en=mixC, shop=mall））中心点 WGS-84 41.7740474,123.4283055，按标准公式换算 GCJ-02 41.776478,123.4344407；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对；页面 Last-Modified 2026-12-22），未实地到店。官方目录地址原文“辽宁省沈阳市和平区青年大街288号万象城L605”，楼层按铺位号记 L6。官方目录条目名称为“沈阳万象城店”，未出现“Sanrio Gift Gate”品牌字样，门店招牌/授权形态未核实。位置为 OpenStreetMap node 1990866853（万象城 mixc，shop=mall）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；邻近 OSM way 965200293（华润万象城，landuse=commercial）中心相距约 20m；OSM 节点无门牌标签，门牌取自官方目录，到店前请以现场与官方信息为准。本店位于和平区万象城，与铁西区铁西万象汇的宝可梦官方卡牌道馆为不同商场。明日方舟商品在售情况未知，保持 unknown。位置参考 OpenStreetMap node 1990866853，© OpenStreetMap contributors（ODbL）。"
+}

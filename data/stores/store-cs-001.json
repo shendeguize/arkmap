@@ -1,0 +1,56 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-cs-001",
+  "name": "宝可梦官方卡牌道馆-长沙 天心（狠辣椒）",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "国金街",
+  "floor": "A层（A033-39）",
+  "address": "湖南省长沙市天心区黄兴中路78号国金街A层A033-39",
+  "latitude": 28.192329,
+  "longitude": 112.976115,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-长沙 天心（狠辣椒） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e9%95%bf%e6%b2%99-%e5%a4%a9%e5%bf%83%ef%bc%88%e7%8b%a0%e8%be%a3%e6%a4%92%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页（页面修改时间 2026-12-16；2026-12-31 核对 HTTP 200），标题与官方店铺索引分店名称一致；仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目第 1 页现行列示：“宝可梦官方卡牌道馆-长沙 天心（狠辣椒）”，营业时间“周一至周日 10:00～22:00”，地址原文“湖南省长沙市天心区黄兴中路78号国金街A层A033-39”；2026-12-31 核对 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网“三月兽长沙国金街店”点击导航链接）",
+      "url": "https://j.map.baidu.com/c6/ImK",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考（同址商场级）：同址“三月兽长沙国金街店”官网导航短链跳转 POI 名“国金街”、POI 地址“黄兴中路王府井百货旁”，BD09MC 经标准 MC2LL+bd09togcj02 换算 GCJ-02 28.192329,112.976115；官方目录地址“黄兴中路78号国金街A层”，翻翻动漫官网同址“三月兽长沙国金街店”地址为“黄兴中路78号A080-082”，同为黄兴中路78号；精度 mall，非铺位级。"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录（第 1 页）与分店详情页整理（2026-12-31 核对），未实地到店。官方目录原文“宝可梦官方卡牌道馆-长沙 天心（狠辣椒）”，营业时间周一至周日 10:00～22:00，地址“湖南省长沙市天心区黄兴中路78号国金街A层A033-39”。官方“商品一览”购买渠道栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆。位置为国金街商场级参考坐标（同址三月兽官网导航百度 POI“国金街”换算 GCJ-02，精度 mall），非铺位级；与长沙IFS（OSM way 527545435，约250米）为不同建筑。官方目录未提明日方舟，arknights_level 保持 unknown。"
+}

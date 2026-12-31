@@ -66,7 +66,18 @@
  * `__proto__` 等）；格式非法直接抛出 Error。未知城市调用 city() 抛出 Error。
  */
 const config = require('../config.js');
-const snapshot = require('../snapshots/national.js');
+const snapshotCodec = require('./snapshot-codec.js');
+
+// 快照仍为单份 CommonJS；体积敏感字段（packages/门店详情）经确定性压缩编码，
+// 加载时一次性解码为与旧快照完全相同的对象，对外 API 与返回结构保持不变。
+let cachedSnapshot = null;
+
+function snapshotData() {
+  if (cachedSnapshot === null) {
+    cachedSnapshot = snapshotCodec.decodeSnapshot(require('../snapshots/national.js'));
+  }
+  return cachedSnapshot;
+}
 
 const SAFE_CITY_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 const SAFE_STORE_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
@@ -98,18 +109,18 @@ function safeStoreId(id) {
 }
 
 function assertSnapshotShape() {
-  if (!isPlainObject(snapshot)) fail('全国数据快照格式无效');
-  if (!isPlainObject(snapshot.manifest) || !isPlainObject(snapshot.packages)) fail('全国数据快照缺少 manifest/packages');
-  if (!Array.isArray(snapshot.cities) || snapshot.cities.length === 0) fail('全国数据快照缺少城市列表');
-  if (!isPlainObject(snapshot.catalog) || !Array.isArray(snapshot.catalog.boxes)) fail('全国数据快照缺少盒号目录');
-  if (!isPlainObject(snapshot.stores)) fail('全国数据快照缺少门店详情');
-  if (snapshot.manifest.version !== snapshot.version) fail('全国数据快照版本不一致');
-  if (snapshot.catalog.version !== snapshot.version) fail('全国数据快照盒号目录版本不一致');
+  if (!isPlainObject(snapshotData())) fail('全国数据快照格式无效');
+  if (!isPlainObject(snapshotData().manifest) || !isPlainObject(snapshotData().packages)) fail('全国数据快照缺少 manifest/packages');
+  if (!Array.isArray(snapshotData().cities) || snapshotData().cities.length === 0) fail('全国数据快照缺少城市列表');
+  if (!isPlainObject(snapshotData().catalog) || !Array.isArray(snapshotData().catalog.boxes)) fail('全国数据快照缺少盒号目录');
+  if (!isPlainObject(snapshotData().stores)) fail('全国数据快照缺少门店详情');
+  if (snapshotData().manifest.version !== snapshotData().version) fail('全国数据快照版本不一致');
+  if (snapshotData().catalog.version !== snapshotData().version) fail('全国数据快照盒号目录版本不一致');
 }
 
 function cityMetaById(id) {
   if (!safeCityId(id)) fail('城市 ID 无效: ' + String(id));
-  for (const city of snapshot.cities) {
+  for (const city of snapshotData().cities) {
     if (city && city.id === id) return city;
   }
   return null;
@@ -117,7 +128,7 @@ function cityMetaById(id) {
 
 function listCities() {
   assertSnapshotShape();
-  return snapshot.cities.map((city) => ({
+  return snapshotData().cities.map((city) => ({
     id: city.id,
     name: city.name,
     prefix: city.prefix,
@@ -129,32 +140,32 @@ function listCities() {
 
 function version() {
   assertSnapshotShape();
-  return snapshot.version;
+  return snapshotData().version;
 }
 
 function defaultCity() {
   assertSnapshotShape();
   const configured = config && typeof config.defaultCity === 'string' ? config.defaultCity : '';
   if (configured && cityMetaById(configured)) return configured;
-  return snapshot.cities[0].id;
+  return snapshotData().cities[0].id;
 }
 
 function city(id) {
   assertSnapshotShape();
   const meta = cityMetaById(id);
   if (!meta) fail('城市数据不存在: ' + String(id));
-  const pkg = hasOwn(snapshot.packages, id) ? snapshot.packages[id] : null;
+  const pkg = hasOwn(snapshotData().packages, id) ? snapshotData().packages[id] : null;
   if (!isPlainObject(pkg)) fail('城市数据包缺失: ' + String(id));
   if (pkg.city !== id) fail('城市数据包与城市不匹配: ' + String(id));
-  if (pkg.version !== snapshot.version) fail('城市数据包版本不一致: ' + String(id));
+  if (pkg.version !== snapshotData().version) fail('城市数据包版本不一致: ' + String(id));
   if (!Array.isArray(pkg.stores) || !Array.isArray(pkg.observations)) {
     fail('城市数据包结构无效: ' + String(id));
   }
   return {
     city: id,
     cityPkg: clone(pkg),
-    catalog: clone(snapshot.catalog),
-    manifest: clone(snapshot.manifest),
+    catalog: clone(snapshotData().catalog),
+    manifest: clone(snapshotData().manifest),
     source: 'bundled',
     stale: false,
   };
@@ -162,24 +173,24 @@ function city(id) {
 
 function manifest() {
   assertSnapshotShape();
-  return clone(snapshot.manifest);
+  return clone(snapshotData().manifest);
 }
 
 function catalog() {
   assertSnapshotShape();
-  return clone(snapshot.catalog);
+  return clone(snapshotData().catalog);
 }
 
 function boxes() {
   assertSnapshotShape();
-  return clone(snapshot.catalog.boxes);
+  return clone(snapshotData().catalog.boxes);
 }
 
 function allStores() {
   assertSnapshotShape();
   const out = [];
-  for (const cityInfo of snapshot.cities) {
-    const pkg = hasOwn(snapshot.packages, cityInfo.id) ? snapshot.packages[cityInfo.id] : null;
+  for (const cityInfo of snapshotData().cities) {
+    const pkg = hasOwn(snapshotData().packages, cityInfo.id) ? snapshotData().packages[cityInfo.id] : null;
     if (!pkg || !Array.isArray(pkg.stores)) continue;
     for (const store of pkg.stores) out.push(store);
   }
@@ -188,8 +199,8 @@ function allStores() {
 
 function locateStore(storeId) {
   if (!safeStoreId(storeId)) fail('门店 ID 无效: ' + String(storeId));
-  for (const cityInfo of snapshot.cities) {
-    const pkg = hasOwn(snapshot.packages, cityInfo.id) ? snapshot.packages[cityInfo.id] : null;
+  for (const cityInfo of snapshotData().cities) {
+    const pkg = hasOwn(snapshotData().packages, cityInfo.id) ? snapshotData().packages[cityInfo.id] : null;
     if (!pkg || !Array.isArray(pkg.stores)) continue;
     for (const store of pkg.stores) {
       if (store && store.id === storeId) return { cityId: cityInfo.id, store };
@@ -213,10 +224,10 @@ function cityOf(storeId) {
 function detail(storeId) {
   assertSnapshotShape();
   if (!safeStoreId(storeId)) fail('门店 ID 无效: ' + String(storeId));
-  if (!hasOwn(snapshot.stores, storeId)) return null;
+  if (!hasOwn(snapshotData().stores, storeId)) return null;
   const found = locateStore(storeId);
   if (!found) return null;
-  const value = snapshot.stores[storeId];
+  const value = snapshotData().stores[storeId];
   if (!isPlainObject(value) || value.id !== storeId) fail('门店详情与门店不匹配: ' + storeId);
   if (value.city !== found.cityId) fail('门店详情城市不匹配: ' + storeId);
   return { detail: clone(value), source: 'bundled', stale: false };

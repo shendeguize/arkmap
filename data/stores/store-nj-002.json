@@ -1,0 +1,48 @@
+{
+  "id": "store-nj-002",
+  "name": "THE GUNDAM BASE 高达基地（南京新百店）",
+  "city": "nanjing",
+  "city_name": "南京",
+  "mall": "南京新百",
+  "floor": "B1层（B1-059）",
+  "address": "江苏省南京市秦淮区中山南路1号南京新百B1层B1-059",
+  "latitude": 32.0408123,
+  "longitude": 118.7848413,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（南京新百店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/nan_jing",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“THE GUNDAM BASE 高达基地（南京新百店）”“江苏省南京市秦淮区中山南路1号南京新百B1层B1-059”“周一至周日 10:00-22:00”，页面另载“用户不仅可在高达基地店内购买到高达基地限定款的高达模型。”；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺列表现行列示“南京新百店 2026年09月开业”，链接 ./nan_jing 指向上述门店页；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 155883007 南京新百",
+      "url": "https://www.openstreetmap.org/way/155883007",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 155883007（南京新百）公开要素中心点 WGS-84 32.0428618,118.7796341，按标准公式由 WGS-84 换算为 GCJ-02 32.0408123,118.7848413，精度为商场/建筑级（department_store，addr:street=中山南路，addr:housenumber=1）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点 bandaihobbysite.cn 官方门店页与店铺列表整理（2026-12-31 核对），未实地到店。官方页面明示可在高达基地店内购买高达基地限定款高达模型；营业时间周一至周日 10:00-22:00。官方地址为中山南路1号南京新百B1层B1-059。同商场另有三丽鸥 南京新百店（1F，官方目录）；两者不同品牌门店。明日方舟商品在售情况未知。位置为南京新百建筑级参考（OSM way 155883007，WGS-84→GCJ-02），精度 mall，非铺位级。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

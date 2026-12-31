@@ -1,0 +1,48 @@
+{
+  "id": "store-wh-002",
+  "name": "宝可梦官方卡牌道馆-武汉 光谷（齿轮组）",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "世界城广场",
+  "floor": "负一层",
+  "address": "湖北省武汉市洪山区珞喻路766世界城广场负一层",
+  "latitude": 30.5061795,
+  "longitude": 114.4052417,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-武汉 光谷（齿轮组），营业时间“周一至周四10:00～22:00，周五至周日10:00 ~22:30”，地址“湖北省武汉市洪山区珞喻路766世界城广场负一层””；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏原文“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 674170501 世界城广场",
+      "url": "https://www.openstreetmap.org/way/674170501",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 674170501（世界城广场）公开要素中心点 WGS-84 30.5084845,114.3997011，按标准公式由 WGS-84 换算为 GCJ-02 30.5061795,114.4052417，精度为商场级（name=世界城广场，name:en=World City Plaza，shop=mall）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录原文“湖北省武汉市洪山区珞喻路766世界城广场负一层”；官方分店详情页未取得（HTTP 404），未单列详情页来源；分店名称、营业时间与地址以官方店铺索引现行“官方卡牌道馆”栏目列示为准。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同城另有武昌、江汉两家道馆，为同品牌不同分店。明日方舟商品在售情况未知，不推断具体商品。位置为世界城广场商场级参考（OSM way 674170501，WGS-84→GCJ-02），精度 mall，非铺位级。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

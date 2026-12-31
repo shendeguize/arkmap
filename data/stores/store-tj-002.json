@@ -1,0 +1,41 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-tj-002",
+  "name": "三丽鸥 天津大悦城店",
+  "city": "tianjin",
+  "city_name": "天津",
+  "mall": "天津大悦城",
+  "floor": "B1",
+  "address": "天津大悦城B1层B116",
+  "latitude": 39.1354518,
+  "longitude": 117.1796938,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司（sanrio.com.cn，沪ICP备17034607号）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录列示“天津大悦城店”，地址“天津大悦城B1层B116”；页面 HTTP 200，Last-Modified 2026-12-22；核对日期 2026-12-31；仅证明现行列示，未实地到店。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 999338419 天津大悦城",
+      "url": "https://www.openstreetmap.org/way/999338419",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 999338419（name=天津大悦城，shop=mall，building=yes，operator=中粮集团；addr:street=南门外大街，addr:housenumber=2，addr:district=南开区）中心点 WGS-84 39.1343667,117.1733412，按标准公式换算 GCJ-02 39.1354518,117.1796938，精度 mall；官方目录未写街道门牌，地址照录官方原文；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对，页面 Last-Modified 2026-12-22），未实地到店。目录条目“天津大悦城店”，地址原文“天津大悦城B1层B116”，楼层 B1。位置为天津大悦城建筑级参考（OSM way 999338419，WGS-84→GCJ-02，精度 mall），非铺位级；OSM 地址标签为南开区南门外大街2号，官方目录未写街道门牌，地址照录官方原文。三丽鸥官网未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

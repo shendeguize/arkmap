@@ -1,0 +1,56 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-cs-002",
+  "name": "THE GUNDAM BASE 高达基地（长沙IFS店）",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "长沙IFS（国金中心）",
+  "floor": "LG1（LG154）",
+  "address": "湖南省长沙市芙蓉区解放西路188号IFS国金中心LG154",
+  "latitude": 28.1925176,
+  "longitude": 112.9786529,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（长沙IFS店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/chang_sha",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：标题“THE GUNDAM BASE 高达基地（长沙IFS店）”；地址“湖南省长沙市芙蓉区解放西路188号IFS国金中心LG154”；营业时间“周一至周日:10:00-22:00”；页面称“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "现行中文店铺列表原文：“长沙IFS店 2025年10月开业”，条目链接 ./chang_sha；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-31",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Changsha LG154, Changsha IFS (International Finance Square), No. 188 Jiefang West Road, Furong District, Changsha City, Hunan Province”；页面无发布日期，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 527545435 长沙IFS（Changsha Global Financial Center）",
+      "url": "https://www.openstreetmap.org/way/527545435",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 527545435（name=长沙IFS，name:en=Changsha Global Financial Center，shop=mall，building=retail）中心点 WGS-84 28.1959478,112.9731082，按标准公式换算 GCJ-02 28.1925176,112.9786529，精度 mall；与官方地址“解放西路188号IFS国金中心”一致；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官网 Inland China 高达基地门店页、官方店铺列表与 THE GUNDAM BASE WORLD STORE LIST 现行分店目录整理（2026-12-31 核对），未实地到店。官方地址“湖南省长沙市芙蓉区解放西路188号IFS国金中心LG154”，营业时间 10:00-22:00。上述来源同属万代集团官方渠道。位置为长沙IFS建筑级参考（OSM way 527545435，WGS-84→GCJ-02，精度 mall），非铺位级；同商场 LG1 另有三丽鸥 长沙IFS店（官方目录 LG153），为不同品牌门店。官方页面未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

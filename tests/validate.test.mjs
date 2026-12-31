@@ -2,7 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadData, readJson } from '../scripts/lib/io.mjs';
 import { validateData, validateManifest, partitionDataByCity } from '../scripts/lib/validate.mjs';
-import { PATHS } from '../scripts/lib/constants.mjs';
+import { PATHS, CITY_BOUNDS } from '../scripts/lib/constants.mjs';
+
+function shanghaiPointOutside(bounds) {
+  const sh = CITY_BOUNDS.shanghai;
+  const candidates = [
+    [sh.minLat + 0.01, (sh.minLng + sh.maxLng) / 2],
+    [sh.maxLat - 0.01, (sh.minLng + sh.maxLng) / 2],
+    [(sh.minLat + sh.maxLat) / 2, sh.minLng + 0.01],
+    [(sh.minLat + sh.maxLat) / 2, sh.maxLng - 0.01],
+    [sh.minLat + 0.05, sh.maxLng - 0.05],
+    [sh.maxLat - 0.05, sh.minLng + 0.05],
+    [31.2304, 121.4737],
+  ];
+  for (const [lat, lng] of candidates) {
+    const inShanghai = lat >= sh.minLat && lat <= sh.maxLat && lng >= sh.minLng && lng <= sh.maxLng;
+    const inTarget = lat >= bounds.minLat && lat <= bounds.maxLat && lng >= bounds.minLng && lng <= bounds.maxLng;
+    if (inShanghai && !inTarget) return [lat, lng];
+  }
+  return null;
+}
 
 test('首版上海数据通过 Schema 与自定义校验', () => {
   const data = loadData();
@@ -79,14 +98,17 @@ test('多城数据按门店所属城市校验坐标边界', () => {
   const data = loadData();
   for (const store of data.stores) {
     if (store.city === 'shanghai') continue;
+    const point = shanghaiPointOutside(CITY_BOUNDS[store.city]);
+    assert.ok(point, `城市 ${store.city} 应存在上海范围内且不在本城边界的测试坐标`);
+    const [lat, lng] = point;
     const broken = structuredClone(data);
     const target = broken.stores.find((s) => s.id === store.id);
-    target.latitude = 31.2304;
-    target.longitude = 121.4737;
+    target.latitude = lat;
+    target.longitude = lng;
     const result = validateData(broken, { now: new Date('2026-12-26T12:00:00Z') });
     assert.ok(
       result.errors.some((e) => e.includes(`[store ${store.id}]`) && e.includes('范围内')),
-      `非上海门店 ${store.id}（${store.city}）坐标写入上海应被拒绝`
+      `非上海门店 ${store.id}（${store.city}）坐标写入上海 (${lat}, ${lng}) 应被拒绝`
     );
   }
 });

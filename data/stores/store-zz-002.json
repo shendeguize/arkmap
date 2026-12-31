@@ -1,0 +1,41 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-zz-002",
+  "name": "三丽鸥 郑州正弘城店",
+  "city": "zhengzhou",
+  "city_name": "郑州",
+  "mall": "正弘城",
+  "floor": "BF（LB25）",
+  "address": "郑州市金水区正弘城BF层LB25",
+  "latitude": 34.7958394,
+  "longitude": 113.6803527,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司（sanrio.com.cn，沪ICP备17034607号）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录列示“郑州正弘城店”，地址“郑州市金水区正弘城BF层LB25”；页面 HTTP 200，Last-Modified 2026-12-22；核对日期 2026-12-31；仅证明现行列示，未实地到店。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 12318880463 正弘城",
+      "url": "https://www.openstreetmap.org/node/12318880463",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap node 12318880463（name=正弘城，shop=mall，opening_hours=Mo-Su 10:00-22:00；addr:district=金水区，addr:street=农科路，addr:housenumber=126）中心点 WGS-84 34.7968902,113.6742287，按标准公式换算 GCJ-02 34.7958394,113.6803527，精度 mall；官方地址“郑州市金水区正弘城”，OSM 同名商场；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对，页面 Last-Modified 2026-12-22），未实地到店。目录条目“郑州正弘城店”，地址原文“郑州市金水区正弘城BF层LB25”，楼层 BF、铺位 LB25。位置为正弘城建筑级参考（OSM node 12318880463，WGS-84→GCJ-02，精度 mall），非铺位级；OSM 地址标签为金水区农科路126号，官方目录未写街道门牌，地址照录官方原文。三丽鸥官网未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

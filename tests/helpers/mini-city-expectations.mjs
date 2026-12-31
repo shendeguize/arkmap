@@ -43,11 +43,13 @@ export function loadSource() {
 }
 
 export function loadSnapshot() {
-  return JSON.parse(
+  const raw = JSON.parse(
     fs.readFileSync(SNAPSHOT_PATH, 'utf8')
       .replace(/^module\.exports = /, '')
       .replace(/;\n$/, '')
   );
+  // 快照体积敏感字段使用确定性压缩编码；此处解码回与旧格式一致的对象再断言。
+  return require(path.join(MINI, 'utils/snapshot-codec.js')).decodeSnapshot(raw);
 }
 
 export function loadNationalFresh() {

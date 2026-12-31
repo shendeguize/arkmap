@@ -1,0 +1,57 @@
+{
+  "id": "store-qd-001",
+  "name": "宝可梦官方卡牌道馆-青岛（海星星）",
+  "city": "qingdao",
+  "city_name": "青岛",
+  "mall": "凯德MALL·新都心",
+  "floor": "B2层",
+  "address": "山东省青岛市市北区黑龙江南路18号 凯德MALL B2层",
+  "latitude": 36.1140522,
+  "longitude": 120.395664,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方店铺索引第2页）",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-青岛（海星星）”，营业时间“周日至周四 10:00~22:00，周五及周六 9:30~22:00”，地址原文“山东省青岛市市北区黑龙江南路18号 凯德MALL B2层”；2026-12-31 核对 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-青岛（海星星） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%E5%AE%9D%E5%8F%AF%E6%A2%A6%E5%AE%98%E6%96%B9%E5%8D%A1%E7%89%8C%E9%81%93%E9%A6%86-%E9%9D%92%E5%B2%9B%EF%BC%88%E6%B5%B7%E6%98%9F%E6%98%9F%EF%BC%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-07-31",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页（2026-12-31 核对 HTTP 200，标题与索引名称一致；页面 datePublished 2026-07-31、dateModified 2026-08-19），正文无地址；地址与营业时间以上方索引为准。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-31 核对 HTTP 200；不代表本店库存。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 563190292 凯德MALL·新都心",
+      "url": "https://www.openstreetmap.org/way/563190292",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 563190292（name=凯德MALL·新都心（shop=mall, building=yes；无 addr 标签；同商场 OSM 餐饮要素滨寿司标注 addr:street=黑龙江南路、addr:housenumber=18、addr:district=市北区））中心点 WGS-84 36.11376,120.3905245，按标准公式换算 GCJ-02 36.1140522,120.395664；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦中国官网现行“官方卡牌道馆”索引（第2页）、官方分店详情页与商品一览“购买渠道”规则整理（2026-12-31 核对），未实地到店。官方索引地址“山东省青岛市市北区黑龙江南路18号 凯德MALL B2层”，商场名按 OSM 同址要素记“凯德MALL·新都心”（同商场 OSM 餐饮要素亦标注黑龙江南路18号、市北区）。位置为 OpenStreetMap way 563190292（凯德MALL·新都心，building=yes, shop=mall）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；到店前请以现场与官方信息为准。同商场暂无其他已核实品牌门店。明日方舟商品在售情况未知（arknights_level=unknown），暂无分店级目击记录。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

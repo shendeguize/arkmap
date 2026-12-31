@@ -671,3 +671,94 @@ test('guide-data：历史详情缓存与全国搜索不泄露旧址，在线新�
   assert.deepEqual(fresh.staleRelocationIds || [], []);
   assert.ok(online.ArkData.relocation(fresh.stores.find((s) => s.id === 'store-sh-049')));
 });
+
+// ---- 公开门店深链解析：仅按公开索引/城市包解析城市，不接受原始路径 ----
+test('guide-data：resolveStore 由公开索引与城市包按前缀解析城市并校验门店公开存在', async () => {
+  const base = nationalRoutes();
+  const routes = {
+    ...base,
+    'index.json': {
+      version: VERSION,
+      cities: base['index.json'].cities.map((c) => (c.id === 'hangzhou' ? { ...c, count: 1 } : c)),
+    },
+    'cities/hangzhou.json': cityPackage('hangzhou', '杭州', [
+      store('store-hz-005', 'hangzhou', '杭州', { name: '杭州测试店' }),
+    ], []),
+    'manifest.json': {
+      ...base['manifest.json'],
+      cities: { ...base['manifest.json'].cities, hangzhou: { name: '杭州', file: 'cities/hangzhou.json', version: VERSION, store_count: 1 } },
+    },
+  };
+  const { ArkData, requests } = loadGuide({ national: routes });
+
+  const resolved = await ArkData.resolveStore('store-hz-005');
+  assert.deepEqual(resolved, {
+    ok: true,
+    cityId: 'hangzhou',
+    cityName: '杭州',
+    cityMeta: { id: 'hangzhou', name: '杭州', prefix: 'hz', bounds: [118.3, 29.1, 120.8, 30.6], target: 20, count: 1 },
+    storeId: 'store-hz-005',
+  });
+  assert.ok(requests.includes('national:cities/hangzhou.json'));
+  assert.ok(!requests.some((r) => r.startsWith('legacy:')), '全国索引可用时不得探测旧渠道');
+
+  // 冲突 city 参数由页面层丢弃；数据层只依据公开索引和城市包。
+  assert.deepEqual(await ArkData.resolveStore('store-xx-001'), { ok: false, reason: 'not-found' }, '格式合法但前缀不在公开索引：不探测路径');
+  const missing = await ArkData.resolveStore('store-hz-999');
+  assert.deepEqual(missing, { ok: false, reason: 'not-found' });
+  assert.ok(!requests.some((r) => /store-hz-999/.test(r)), '不得按调用方 ID 拼路径探测不存在门店');
+
+  // 私有/路径/格式非法/非受控 ID 直接拒绝且不发起任何请求。
+  for (const bad of [
+    '../pending',
+    '../../pending/store-hz-005',
+    'store-hz-005/../secret',
+    'store-hz-005.json',
+    'store-pending-999',
+    'STORE-HZ-005',
+    '<img src=x onerror=alert(1)>',
+    '',
+    123,
+    null,
+  ]) {
+    const before = requests.length;
+    const res = await ArkData.resolveStore(bad);
+    assert.deepEqual(res, { ok: false, reason: 'invalid' }, `非法 ID 应直接拒绝: ${JSON.stringify(bad)}`);
+    assert.equal(requests.length, before, '非法 ID 不得发起请求');
+  }
+
+  // 前缀无法唯一对应公开城市时拒绝，不猜测。
+  const ambiguousRoutes = {
+    ...routes,
+    'index.json': {
+      version: VERSION,
+      cities: routes['index.json'].cities.concat([
+        { id: 'hangzhou2', name: '杭州二', prefix: 'hz', bounds: [118.3, 29.1, 120.8, 30.6], target: 20, count: 0 },
+      ]),
+    },
+  };
+  const ambiguous = loadGuide({ national: ambiguousRoutes });
+  assert.deepEqual(await ambiguous.ArkData.resolveStore('store-hz-005'), { ok: false, reason: 'not-found' });
+});
+
+test('guide-data：resolveStore 在索引不可用时仅上海可回退旧渠道，并识别迁址失效标记', async () => {
+  const legacy = loadGuide({ legacy: legacyRoutes() });
+  const sh = await legacy.ArkData.resolveStore('store-sh-001');
+  assert.equal(sh.ok, true);
+  assert.equal(sh.cityId, 'shanghai');
+  assert.equal(sh.storeId, 'store-sh-001');
+  const nonSh = await legacy.ArkData.resolveStore('store-hz-005');
+  assert.deepEqual(nonSh, { ok: false, reason: 'unavailable' });
+  assert.ok(!legacy.requests.some((r) => /pending|hz-005/.test(r)), '索引不可用时不得探测其他城市路径');
+
+  // 离线缓存中失效迁址店：返回 stale 而非打开旧址。
+  const snap = oldSnapshotFor(true, SH_STORES);
+  const stale = loadGuide({
+    national: { 'index.json': { version: VERSION, cities: clone(CITIES) } },
+    storage: makeStorage({ 'arkmap.guide.snapshot.v2.shanghai': JSON.stringify(snap) }),
+  });
+  const res = await stale.ArkData.resolveStore('store-sh-049');
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'stale');
+  assert.equal(res.cityId, 'shanghai');
+});

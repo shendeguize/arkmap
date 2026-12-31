@@ -1,0 +1,49 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-cs-004",
+  "name": "三丽鸥 长沙IFS店",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "长沙IFS国金中心",
+  "floor": "LG1（LG153）",
+  "address": "长沙市芙蓉区解放西路188号IFS国金中心LG153号Sanrio",
+  "latitude": 28.1925176,
+  "longitude": 112.9786529,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司（sanrio.com.cn，沪ICP备17034607号）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录列示“长沙IFS店”，地址“长沙市芙蓉区解放西路188号IFS国金中心LG153号Sanrio”；页面 HTTP 200，Last-Modified 2026-12-22；核对日期 2026-12-31；仅证明现行列示，未实地到店。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（长沙IFS店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/chang_sha",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "仅用于核对同商场街道门牌与楼层：同商场另一品牌门店地址为“湖南省长沙市芙蓉区解放西路188号IFS国金中心LG154”；不证明三丽鸥门店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 527545435 长沙IFS（Changsha Global Financial Center）",
+      "url": "https://www.openstreetmap.org/way/527545435",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 527545435（name=长沙IFS，name:en=Changsha Global Financial Center，shop=mall，building=retail）中心点 WGS-84 28.1959478,112.9731082，按标准公式换算 GCJ-02 28.1925176,112.9786529，精度 mall；与官方地址“解放西路188号IFS国金中心”一致；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对，页面 Last-Modified 2026-12-22），未实地到店。目录条目“长沙IFS店”，地址原文“长沙市芙蓉区解放西路188号IFS国金中心LG153号Sanrio”，楼层 LG1、铺位 LG153。位置为长沙IFS建筑级参考（OSM way 527545435，WGS-84→GCJ-02，精度 mall），非铺位级；同商场 LG1 另有 THE GUNDAM BASE 高达基地（长沙IFS店，官方门店页 LG154），为不同品牌门店。三丽鸥官网未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

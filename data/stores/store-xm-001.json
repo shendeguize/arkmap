@@ -1,0 +1,41 @@
+{
+  "id": "store-xm-001",
+  "name": "三丽鸥 厦门万象城店",
+  "city": "xiamen",
+  "city_name": "厦门",
+  "mall": "厦门万象城",
+  "floor": "B2",
+  "address": "厦门万象城B2层B203号",
+  "latitude": 24.4717619,
+  "longitude": 118.1101816,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（Last-Modified 2026-12-22；2026-12-31 核对 HTTP 200，剔除 HTML 注释后 83 条有效条目）列有“厦门万象城店 厦门万象城B2层B203号”；属官方现行常设门店目录条目，仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1037865385 万象城",
+      "url": "https://www.openstreetmap.org/way/1037865385",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1037865385（name=万象城，shop=mall，building=yes）中心点 WGS-84 24.4744072,118.1052117，按标准 WGS-84→GCJ-02 公式换算为 24.4717619,118.1101816，精度 mall，非铺位级；邻近另有同名“万象城”建筑 way 1037865386（中心换算 24.4725239,118.1112713，相距约 139m），官方地址未区分期数，暂取本要素。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对），未实地到店。官方目录名称“厦门万象城店”，地址“厦门万象城B2层B203号”，楼层 B2 照录。坐标为厦门万象城商场建筑级参考（OSM way 1037865385，WGS-84→GCJ-02，精度 mall），非铺位级；邻近另有同名“万象城”建筑 way 1037865386（相距约 139m），官方地址未区分期数，暂取 way 1037865385。官方目录未出现“Sanrio Gift Gate”字样，招牌形态未核实。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

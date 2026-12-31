@@ -1,0 +1,41 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-cs-005",
+  "name": "三丽鸥 长沙万象城店",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "长沙万象城",
+  "floor": "一层（L166）",
+  "address": "长沙市岳麓区万象城一层L166",
+  "latitude": 28.2182655,
+  "longitude": 112.9513739,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司（sanrio.com.cn，沪ICP备17034607号）",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录列示“长沙万象城店”，地址“长沙市岳麓区万象城一层L166”；页面 HTTP 200，Last-Modified 2026-12-22；核对日期 2026-12-31；仅证明现行列示，未实地到店。",
+      "published_at": "2026-12-22"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1435620197 长沙万象城",
+      "url": "https://www.openstreetmap.org/way/1435620197",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1435620197（name=长沙万象城，shop=department_store，building=yes，layer=1）中心点 WGS-84 28.2217605,112.9459082，按标准公式换算 GCJ-02 28.2182655,112.9513739，精度 mall；相邻 landuse=retail 要素 way 1566868161（name=长沙万象城）中心换算 GCJ-02 28.2184626,112.9514699，两点相距约10米，互证；官方地址“长沙市岳麓区万象城”，OSM 同名商场；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对，页面 Last-Modified 2026-12-22），未实地到店。目录条目“长沙万象城店”，地址原文“长沙市岳麓区万象城一层L166”，楼层一层。位置为长沙万象城建筑级参考（OSM way 1435620197，name=长沙万象城，shop=department_store，layer=1；相邻 landuse=retail 要素 way 1566868161 换算点相距约10米；WGS-84→GCJ-02，精度 mall），非铺位级。三丽鸥官网未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

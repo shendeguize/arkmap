@@ -1,0 +1,40 @@
+{
+  "id": "store-xa-004",
+  "name": "三丽鸥 西安老城根店",
+  "city": "xian",
+  "city_name": "西安",
+  "mall": "老城根G PARK",
+  "floor": "1F（水舞广场南侧）",
+  "address": "西安市莲湖区星火路22号老城根G park 1F水舞广场南侧",
+  "latitude": 34.2846268,
+  "longitude": 108.918424,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“西安老城根店 西安市莲湖区星火路22号老城根G park 1F水舞广场南侧”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 988793723 老城根G PARK",
+      "url": "https://www.openstreetmap.org/way/988793723",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 988793723（老城根G PARK）公开要素中心点 WGS-84 34.2862368,108.9138241，按标准公式由 WGS-84 换算为 GCJ-02 34.2846268,108.918424，精度为商场级（name=老城根G PARK，shop=mall，building=yes，addr:street=星火路，addr:housenumber=22）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“西安老城根店”，地址“西安市莲湖区星火路22号老城根G park 1F水舞广场南侧”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。明日方舟商品在售情况未知。位置为老城根G PARK商场级参考（OSM way 988793723，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

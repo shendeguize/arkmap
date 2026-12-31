@@ -1,0 +1,48 @@
+{
+  "id": "store-wh-003",
+  "name": "宝可梦官方卡牌道馆-武汉 江汉（大嘴娃）",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "楚宝天地",
+  "floor": "待确认",
+  "address": "湖北省武汉市江汉区中山大道与前进二路交叉口楚宝天地M101+M201",
+  "latitude": 30.5770993,
+  "longitude": 114.2870551,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home/p/3",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-武汉 江汉（大嘴娃），营业时间“周一至周日 10:00~22:00”，地址“湖北省武汉市江汉区中山大道与前进二路交叉口楚宝天地M101+M201””；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏原文“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1569510352 楚宝天地",
+      "url": "https://www.openstreetmap.org/way/1569510352",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1569510352（楚宝天地）公开要素中心点 WGS-84 30.5795485,114.2816368，按标准公式由 WGS-84 换算为 GCJ-02 30.5770993,114.2870551，精度为地块级（landuse=retail 商业用地范围中心点，layer=1），非建筑/铺位级；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录地址原文“湖北省武汉市江汉区中山大道与前进二路交叉口楚宝天地M101+M201”（原文“M101+M201”为铺位/编号写法，未写明楼层，floor 记“待确认”）；官方分店详情页未取得（HTTP 404），未单列详情页来源；分店名称、营业时间与地址以官方店铺索引现行“官方卡牌道馆”栏目列示为准。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同城另有武昌、光谷两家道馆，为同品牌不同分店。明日方舟商品在售情况未知，不推断具体商品。位置为楚宝天地公开 OSM 商业用地范围中心点换算（OSM way 1569510352，landuse=retail，WGS-84→GCJ-02），精度 area，非建筑轮廓或铺位级坐标，到店请以现场与官方信息为准。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

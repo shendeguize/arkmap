@@ -318,6 +318,7 @@
 
   var RECENT_CITY_KEY = 'arkmap.guide.city.v1';
   var CITY_ID_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
+  var STORE_ID_RE = /^store-[a-z]{2,4}-[0-9]{3}$/;
   var LEVEL_ORDER = { main: 0, many: 1, some: 2, unknown: 3, formerly: 4, none: 5 };
 
   var state = {
@@ -348,6 +349,10 @@
     catalogUnavailable: false,
     partialBoxes: false,
     loadToken: 0,
+    deepStoreId: '',
+    pendingOpenId: '',
+    pendingOpenReplace: false,
+    pendingNotice: '',
     boxCatalog: {
       open: false,
       query: '',
@@ -463,6 +468,16 @@
     }
   }
 
+  function normalizeStoreId(value) {
+    var id = typeof value === 'string' ? value.trim() : '';
+    return STORE_ID_RE.test(id) ? id : '';
+  }
+
+  function hashStoreId(hash) {
+    var match = /^#store=([a-z0-9-]{1,80})$/.exec(hash || '');
+    return match ? normalizeStoreId(match[1]) : '';
+  }
+
   function readUrlState() {
     var params = new URLSearchParams(location.search);
     var q = (params.get('q') || '').slice(0, 80);
@@ -476,12 +491,13 @@
     var sort = params.get('sort') === 'updated' || params.get('sort') === 'verified' ? params.get('sort') : '';
     var view = params.get('view') === 'map' ? 'map' : 'list';
     var city = params.get('city') || '';
-    var legacyStore = params.get('store') || '';
-    // 显式城市优先；旧版 ?store= 链接固定按上海兼容；没有显式参数时回退最近城市。
+    var queryStore = normalizeStoreId(params.get('store') || '');
+    var anchorStore = hashStoreId(location.hash);
+    // 公开门店深链（?store= 或旧格式 #store=）仅接受受控 ID，城市由公开索引/城市包解析；
+    // 显式 city 仅作为普通 URL 状态初始化，若与门店实际公开城市冲突以门店所在城市为准。
     state.explicitCity = CITY_ID_RE.test(city) ? city : '';
-    state.legacyStoreId = !state.explicitCity && ID_RE.test(legacyStore) ? legacyStore : '';
-    state.cityId = state.explicitCity || (state.legacyStoreId ? 'shanghai' : readRecentCity() || 'shanghai');
-    if (state.legacyStoreId) state.pendingOpenId = state.legacyStoreId;
+    state.deepStoreId = queryStore || anchorStore || '';
+    state.cityId = state.explicitCity || readRecentCity() || 'shanghai';
     state.query = q;
     state.mall = mall;
     state.district = district;
@@ -536,10 +552,8 @@
   }
 
   function parseStoreHash(hash) {
-    var match = /^#store=([a-z0-9-]{1,80})$/.exec(hash || '');
-    if (!match) return '';
-    var id = match[1];
-    if (!ID_RE.test(id)) return '';
+    var id = hashStoreId(hash);
+    if (!id) return '';
     if (!state.data) return '';
     var exists = state.data.stores.some(function (s) {
       return s.id === id;
@@ -2267,11 +2281,13 @@
     renderDetailSummary(store);
 
     if (pushHash) {
-      history.pushState(
-        { store: id },
-        '',
-        viewParamForUrl() + '#store=' + encodeURIComponent(id)
-      );
+      var nextUrl = viewParamForUrl() + '#store=' + encodeURIComponent(id);
+      try {
+        if (pushHash === 'replace') history.replaceState({ store: id }, '', nextUrl);
+        else history.pushState({ store: id }, '', nextUrl);
+      } catch (err) {
+        /* ignore */
+      }
     }
 
     updateActiveCard();
@@ -2617,11 +2633,54 @@
     writeUrlState();
     var pending = state.pendingOpenId;
     state.pendingOpenId = '';
+    var pendingReplace = Boolean(state.pendingOpenReplace);
+    state.pendingOpenReplace = false;
     if (pending && storeById(pending)) {
-      openDetail(pending, true);
+      openDetail(pending, pendingReplace ? 'replace' : true);
     } else {
+      if (pending || state.pendingNotice) toast(state.pendingNotice || '未找到该门店公开信息。');
       syncDetailFromHash();
     }
+    state.pendingNotice = '';
+  }
+
+  function resolveStoreDeepLink(storeId) {
+    if (!storeId) return;
+    var fallbackCity = state.cityId;
+    var resolve = window.ArkData && typeof window.ArkData.resolveStore === 'function' ? window.ArkData.resolveStore : null;
+    var finish = function (resolved) {
+      var res = resolved && typeof resolved === 'object' ? resolved : null;
+      if (res && res.ok && CITY_ID_RE.test(res.cityId || '') && res.storeId === storeId) {
+        state.cityId = res.cityId;
+        state.cityName = res.cityName || cityNameFor(res.cityId);
+        state.cityMeta = res.cityMeta || { id: state.cityId, name: state.cityName };
+        state.pendingOpenId = storeId;
+        state.pendingOpenReplace = true;
+        state.pendingNotice = '';
+        load(state.cityId);
+        return;
+      }
+      if (res && res.reason === 'stale' && CITY_ID_RE.test(res.cityId || '')) {
+        state.cityId = res.cityId;
+        state.cityName = res.cityName || cityNameFor(res.cityId);
+        state.cityMeta = res.cityMeta || { id: state.cityId, name: state.cityName };
+        state.pendingNotice = '有门店已迁址，请联网更新';
+        load(state.cityId);
+        return;
+      }
+      state.pendingNotice = res && res.reason === 'unavailable' ? '门店链接暂时无法解析，请稍后重试。' : '未找到该门店的公开信息。';
+      if (CITY_ID_RE.test(fallbackCity || '')) state.cityId = fallbackCity;
+      load(state.cityId);
+    };
+    var request;
+    try {
+      request = resolve ? resolve(storeId) : Promise.resolve(null);
+    } catch (err) {
+      request = Promise.reject(err);
+    }
+    Promise.resolve(request).then(finish, function () {
+      finish({ ok: false, reason: 'unavailable' });
+    });
   }
 
   function load(cityId, options) {
@@ -3131,5 +3190,6 @@
   applyView();
   initTrips();
   loadCityIndex();
-  load(state.cityId);
+  if (state.deepStoreId) resolveStoreDeepLink(state.deepStoreId);
+  else load(state.cityId);
 })();

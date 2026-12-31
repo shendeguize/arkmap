@@ -1,0 +1,57 @@
+{
+  "id": "store-wh-001",
+  "name": "宝可梦官方卡牌道馆-武汉 武昌（青铜钟）",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "武昌万象城",
+  "floor": "B1层",
+  "address": "湖北省武汉市武昌区和平大道619号武昌万象城B1层",
+  "latitude": 30.5848836,
+  "longitude": 114.3259291,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-武汉 武昌（青铜钟），营业时间“周一至周日 10:00～22:00”，地址“湖北省武汉市武昌区和平大道619号武昌万象城B1层””；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-武汉 武昌（青铜钟） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%E5%AE%9D%E5%8F%AF%E6%A2%A6%E5%AE%98%E6%96%B9%E5%8D%A1%E7%89%8C%E9%81%93%E9%A6%86-%E6%AD%A6%E6%B1%89%EF%BC%88%E9%9D%92%E9%93%9C%E9%92%9F%EF%BC%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页标题“宝可梦官方卡牌道馆-武汉 武昌（青铜钟） | The official Pokémon Website in China”，页面发布 2026-05-06、修改 2026-07-06；2026-12-31 核对 HTTP 200；正文为空，仅证明官方现行分店页存在，未实地到店。",
+      "published_at": "2026-05-06"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏原文“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1315252651 武昌万象城",
+      "url": "https://www.openstreetmap.org/way/1315252651",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1315252651（武昌万象城）公开要素中心点 WGS-84 30.587268,114.3204621，按标准公式由 WGS-84 换算为 GCJ-02 30.5848836,114.3259291，精度为商场级（shop=mall，building=yes）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录地址原文“湖北省武汉市武昌区和平大道619号武昌万象城B1层”，营业时间周一至周日 10:00～22:00。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同城另有光谷（齿轮组）与江汉（大嘴娃）两家道馆，为同品牌不同分店。明日方舟商品在售情况未知，不推断具体SKU。位置为武昌万象城商场级参考（OSM way 1315252651，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

@@ -1,0 +1,48 @@
+{
+  "id": "store-nj-007",
+  "name": "三月兽南京水游城店",
+  "city": "nanjing",
+  "city_name": "南京",
+  "mall": "鹏欣水游城",
+  "floor": "1F",
+  "address": "江苏省南京市秦淮区建康路1号水游城F1",
+  "latitude": 32.023721,
+  "longitude": 118.786416,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "store",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "杭州翻翻文化传媒有限公司（翻翻动漫官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“线下门店”页现行列示“三月兽南京水游城店 地址：江苏省南京市秦淮区建康路1号水游城F1”，并附“点击导航”百度地图短链；页面无发布日期，2026-12-31 核对 HTTP 200。品牌官方说明“三月兽——二次元潮玩、周边集合店”。"
+    },
+    {
+      "type": "map",
+      "title": "线下门店导航链接（三月兽南京水游城店）",
+      "url": "https://j.map.baidu.com/14/Qb0i",
+      "author": "翻翻动漫官网导航链接（跳转百度地图）",
+      "accessed_at": "2026-12-31",
+      "note": "官网“点击导航”短链，2026-12-31 解析 302 至 map.baidu.com POI 分享页（poiShareUid 661f698ee27817b670210b42）；2026-12-30 公开解析记录：POI名称“三月兽(鹏欣水游城店)”，POI地址“江苏省南京市秦淮区建康路1号水游城F1-M-16-17商铺”，BD09MC 原始坐标经标准 MC2LL + bd09togcj02 换算为 GCJ-02 32.023721,118.786416。仅作为官方导航定位点，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（官网导航链接解析）",
+      "url": "https://map.baidu.com/?shareurl=1&poiShareUid=661f698ee27817b670210b42",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "官网导航短链解析目标；公开地图片段名称“三月兽(鹏欣水游城店)”，GCJ-02 坐标 32.023721,118.786416（来自 2026-12-30 公开 POI 解析记录 BD09MC→GCJ-02 换算）；与 OSM 水游城 way 155905068 换算点 32.0236771,118.7860072 相距约 38.8m。"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录与官网导航百度地图 POI 整理（2026-12-31 核对），未实地到店。官方目录原文“江苏省南京市秦淮区建康路1号水游城F1”；官网导航 POI 地址为“建康路1号水游城F1-M-16-17商铺”，两处地址一致。官网品牌说明“三月兽——二次元潮玩、周边集合店”，以官方零售门店目录为在售依据，未逐店列 SKU。同商场另有阅文好物（南京鹏欣水游城店，4楼，阅文集团官网），为不同品牌门店。明日方舟商品在售情况未知，不推断具体商品。坐标为官网导航百度地图 POI 换算值，按门店导航定位点记为 store 精度，非实地实测铺位坐标；与 OSM 水游城中心点（way 155905068）相距约 38.8m。到店以现场为准。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "store-wh-009",
+  "name": "三丽鸥 武汉万象城店",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "武汉万象城",
+  "floor": "B1层（B162号）",
+  "address": "湖北省武汉市江岸区建设大道558号武汉万象城B1层B162号商铺三丽鸥专柜",
+  "latitude": 30.5992254,
+  "longitude": 114.2806803,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“武汉万象城店 湖北省武汉市江岸区建设大道558号武汉万象城B1层B162号商铺三丽鸥专柜”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 178762543 万象城",
+      "url": "https://www.openstreetmap.org/way/178762543",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 178762543（万象城）公开要素中心点 WGS-84 30.6016727,114.2752637，按标准公式由 WGS-84 换算为 GCJ-02 30.5992254,114.2806803，精度为地块级（landuse=commercial 商业用地范围中心点，非建筑/铺位级）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“武汉万象城店”，地址“湖北省武汉市江岸区建设大道558号武汉万象城B1层B162号商铺三丽鸥专柜”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。明日方舟商品在售情况未知。位置为 OSM“万象城”商业用地范围中心点（OSM way 178762543，landuse=commercial，WGS-84→GCJ-02），精度 area，非建筑/铺位级，门牌未在 OSM 标签中标注（官方地址为建设大道558号）。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

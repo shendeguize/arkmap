@@ -1,0 +1,48 @@
+{
+  "id": "store-cq-001",
+  "name": "宝可梦官方卡牌道馆-重庆 朝天门（火神蛾）",
+  "city": "chongqing",
+  "city_name": "重庆",
+  "mall": "重庆来福士购物中心",
+  "floor": "1F（01层08号）",
+  "address": "重庆市渝中区朝天门街道接圣街8号01层08号",
+  "latitude": 29.5647078,
+  "longitude": 106.5868911,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-重庆 朝天门（火神蛾），营业时间“周一至周日 10:00~22:00”，地址“重庆市渝中区朝天门街道接圣街8号01层08号””；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏原文“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1307164454 重庆来福士广场",
+      "url": "https://www.openstreetmap.org/way/1307164454",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1307164454（重庆来福士广场）公开要素中心点 WGS-84 29.5675971,106.5832049，按标准公式由 WGS-84 换算为 GCJ-02 29.5647078,106.5868911，精度为商场级（shop=mall，building=commercial；OSM 要素未标门牌，官方目录载接圣街8号）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录地址原文“重庆市渝中区朝天门街道接圣街8号01层08号”，未写商场名；接圣街8号为重庆来福士购物中心官方地址，同址另有重庆高达基地·来福士购物中心店（官方门店页，01层30/31号商铺），两店同层不同铺位（01层08号与01层30/31号），为不同品牌门店。官方分店详情页（官网目录未提供直链；以“重庆（火神蛾）”等名称组合尝试 2026-12-31 返回 404）未引用。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同城另有重庆 大坪（火箭雀）道馆。明日方舟商品在售情况未知，不推断具体SKU。位置为重庆来福士广场商场级参考（OSM way 1307164454，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

@@ -1,0 +1,48 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-su-003",
+  "name": "阅文好物（苏州星悦汇店）",
+  "city": "suzhou",
+  "city_name": "苏州",
+  "mall": "星悦汇购物中心",
+  "floor": "1楼",
+  "address": "江苏省苏州市星悦汇购物中心1楼",
+  "latitude": 31.319376,
+  "longitude": 120.677985,
+  "coordinate_precision": "area",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）官网 yuewen.com",
+      "accessed_at": "2026-12-31",
+      "note": "阅文集团官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行逐城列表列示“苏州市 星悦汇购物中心1楼”；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明官网现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "仅用于核对同建筑“星悦汇”街道门牌与楼层：同页另一品牌门店“三月兽苏州星悦汇店”地址为“江苏省苏州市苏州中心广场 68 号星悦汇商场一楼”；不证明阅文好物门店存在。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网“三月兽苏州星悦汇店”点击导航链接）",
+      "url": "https://j.map.baidu.com/8f/YN0i",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考（同商场内另一门店官网导航 POI，非本店独立点位、非商场几何中心）：同商场“三月兽苏州星悦汇店”官网导航 POI“三月兽(星悦汇店)”，POI 地址“湖西社区工作委员会星州街北星悦汇”，BD09MC 经标准 MC2LL + bd09togcj02 换算 GCJ-02 31.319376,120.677985；精度 area，非铺位级。"
+    }
+  ],
+  "notes": "据阅文集团官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表整理（2026-12-31 核对），未实地到店。官网地址原文“苏州市 星悦汇购物中心1楼”，未写街道门牌；同商场翻翻动漫官网“三月兽苏州星悦汇店”地址写“江苏省苏州市苏州中心广场 68 号星悦汇商场一楼”，仅作同商场门牌参考，未据此改写官网地址。坐标为同商场内三月兽(星悦汇店)官网导航百度 POI 换算 GCJ-02 31.319376,120.677985，为星悦汇商场区域参考（精度 area），非本店独立点位、非商场几何中心、非铺位级；同商场另有 THE GUNDAM BASE 高达基地（苏州中心星悦汇店）与三月兽苏州星悦汇店，为不同品牌门店。官网未提明日方舟，arknights_level 保持 unknown。"
+}

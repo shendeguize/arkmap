@@ -1,0 +1,48 @@
+{
+  "id": "store-wh-004",
+  "name": "武汉高达基地·武汉新天地南馆店",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "武汉新天地（南馆）",
+  "floor": "L2（L2-34B）",
+  "address": "湖北省武汉市江岸区武汉新天地南馆 L2-34B",
+  "latitude": 30.6077326,
+  "longitude": 114.3115133,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "武汉高达基地 Bandai Hobby Site Inland China | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/wu_han",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“武汉高达基地·武汉新天地南馆店”“湖北省武汉市江岸区武汉新天地南馆 L2-34B”“周一至周日10:00-22:00”，页面另载“用户不仅可在高达基地店内购买到高达基地限定款的高达模型。”；页面无发布日期，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺列表现行列示“武汉新天地南馆店 2025年4月开业”，链接 ./wu_han 指向上述门店页；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 986554598 武汉新天地",
+      "url": "https://www.openstreetmap.org/way/986554598",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 986554598（武汉新天地）公开要素中心点 WGS-84 30.6101342,114.3060661，按标准公式由 WGS-84 换算为 GCJ-02 30.6077326,114.3115133，精度为片区级（landuse=commercial 商业用地范围中心点，OSM 无“南馆”单馆要素），非建筑/铺位级；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点 bandaihobbysite.cn 官方门店页与店铺列表整理（2026-12-31 核对），未实地到店。官方页面明示可在高达基地店内购买高达基地限定款高达模型；地址“湖北省武汉市江岸区武汉新天地南馆 L2-34B”，营业时间周一至周日10:00-22:00。同片区另有三丽鸥 武汉天地店（官方目录，中山大道1622号武汉天地A4地块一期3号楼3-1-2单元，官方未写楼层），为不同品牌门店。明日方舟商品在售情况未知。位置为 OSM 武汉新天地商业用地范围中心点（OSM way 986554598，WGS-84→GCJ-02），OSM 无“南馆”单馆或建筑轮廓要素，精度 area，非建筑或铺位级坐标。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

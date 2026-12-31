@@ -1,0 +1,40 @@
+{
+  "id": "store-xa-003",
+  "name": "三丽鸥 西安万象城店",
+  "city": "xian",
+  "city_name": "西安",
+  "mall": "西安万象城",
+  "floor": "B层（145铺）",
+  "address": "西安市雁塔区雁展路西安万象城B层145铺(近电视塔地铁C口)",
+  "latitude": 34.1959859,
+  "longitude": 108.9494813,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“西安万象城店 西安市雁塔区雁展路西安万象城B层145铺(近电视塔地铁C口)”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1344060035 西安万象城",
+      "url": "https://www.openstreetmap.org/way/1344060035",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1344060035（西安万象城）公开要素中心点 WGS-84 34.1975915,108.9448234，按标准公式由 WGS-84 换算为 GCJ-02 34.1959859,108.9494813，精度为商场级（name=西安万象城，shop=mall，building=yes）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“西安万象城店”，地址“西安市雁塔区雁展路西安万象城B层145铺(近电视塔地铁C口)”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。明日方舟商品在售情况未知。位置为西安万象城商场级参考（OSM way 1344060035，WGS-84→GCJ-02），精度 mall，非铺位级；OSM 另有同址用地 relation 18444523（name=西安万象城，name:en=Xi'an CCBD），中心距本点约 32m；已辨别同名商场：东北约 420m 的西安万象天地（OSM way 1083075086，雁展路1111号）为另一商场，非本店所在。电视塔地铁站 C 口（OSM 节点 9001679550）约 215m，与官方“近电视塔地铁C口”相符。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

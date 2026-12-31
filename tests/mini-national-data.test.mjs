@@ -47,7 +47,9 @@ function loadNational(fresh = true) {
 }
 
 function loadSnapshot() {
-  return JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8').replace(/^module\.exports = /, '').replace(/;\n$/, ''));
+  const raw = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8').replace(/^module\.exports = /, '').replace(/;\n$/, ''));
+  // 快照体积敏感字段使用确定性压缩编码；此处解码回与旧格式一致的对象再断言。
+  return require('../miniprogram/utils/snapshot-codec.js').decodeSnapshot(raw);
 }
 
 function spawnBuild(args, options = {}) {
@@ -334,4 +336,90 @@ test('全国快照：仅从显式 web 目录生成，不直接扫描源库且缺
   }
   assert.ok(missing, '不存在的数据源应失败');
   assert.notEqual(missing.status, 0);
+});
+
+test('全国快照：隐私校验针对解码后全量对象，且不因 Base64 原文误判', async (t) => {
+  const { renderSnapshot, stableStringify } = await import('../scripts/build-mini-national.mjs');
+  const codec = require('../miniprogram/utils/snapshot-codec.js');
+  const base = {
+    schema: 1,
+    version: '2026.12.31-554e2d4b',
+    generated_at: '2026-12-30T19:12:23Z',
+    cities: [{ id: 'shanghai', name: '上海', prefix: 'sh', bounds: [0, 0, 1, 1], target: 1, count: 1 }],
+    manifest: { version: '2026.12.31-554e2d4b', generated_at: '2026-12-30T19:12:23Z' },
+    catalog: { version: '2026.12.31-554e2d4b', generated_at: '2026-12-30T19:12:23Z', boxes: [] },
+    packages: {
+      shanghai: {
+        city: 'shanghai', city_name: '上海', version: '2026.12.31-554e2d4b',
+        generated_at: '2026-12-30T19:12:23Z', updated_at: '2026-12-30T19:12:23Z',
+        store_count: 1, observation_count: 0,
+        stores: [{ id: 'store-sh-001', name: '正常门店 😀', city: 'shanghai' }],
+        observations: [],
+      },
+    },
+    stores: {
+      'store-sh-001': {
+        id: 'store-sh-001', name: '正常门店 😀', city: 'shanghai',
+        sources: [{ type: 'official_site', url: 'https://example.invalid/a' }],
+        notes: '',
+      },
+    },
+  };
+  // 解码后含隐私内容（编码负载中）必须被拒绝。
+  const privateSnap = JSON.parse(JSON.stringify(base));
+  privateSnap.stores['store-sh-001'].notes = '联系 13800138000';
+  assert.throws(() => renderSnapshot(privateSnap), /疑似包含隐私内容/);
+  const privatePkg = JSON.parse(JSON.stringify(base));
+  privatePkg.packages.shanghai.observations = [{ id: 'o1', notes: 'wxid_abcdef123456' }];
+  assert.throws(() => renderSnapshot(privatePkg), /疑似包含隐私内容/);
+  // 合法快照正常渲染，解码后与输入逐字段一致（含 emoji）。
+  const content = renderSnapshot(base);
+  const parsed = JSON.parse(content.replace(/^module\.exports = /, '').replace(/;\n$/, ''));
+  const decoded = codec.decodeSnapshot(parsed);
+  assert.deepEqual(decoded.stores, base.stores);
+  assert.deepEqual(decoded.packages, base.packages);
+  assert.equal(decoded.packages.shanghai.stores[0].name, '正常门店 😀');
+
+  // 构造一个“Base64 原文随机命中隐私正则、但解码后对象完全干净”的快照：
+  // 校验应通过（隐私只按解码后对象判断，不按 Base64 原文误判）。
+  function makeAtoms(count, seed) {
+    let s = seed;
+    const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s; };
+    const arr = [];
+    for (let i = 0; i < count; i += 1) {
+      arr.push(String.fromCharCode(97 + (rnd() % 26)) + String.fromCharCode(97 + (rnd() % 26)) + i);
+    }
+    return arr;
+  }
+  let benign = null;
+  for (let n = 0; n < 200 && !benign; n += 1) {
+    const arr = makeAtoms(157, 12345 + n);
+    const candidate = JSON.parse(JSON.stringify(base));
+    candidate.packages.shanghai.observations = [{ id: 'obs-1', notes: arr.join(',') }];
+    const encoded = codec.encodeSnapshot(candidate);
+    if (codec.decodeSnapshot(encoded).packages.shanghai.observations[0].notes !== arr.join(',')) continue;
+    const { privacyFindings } = await import('../scripts/lib/io.mjs');
+    if (privacyFindings(encoded.payload).length > 0) benign = candidate;
+  }
+  assert.ok(benign, '应能构造 Base64 原文命中隐私正则的合法快照用于回归');
+  const benignContent = renderSnapshot(benign);
+  const benignDecoded = codec.decodeSnapshot(
+    JSON.parse(benignContent.replace(/^module\.exports = /, '').replace(/;\n$/, ''))
+  );
+  assert.equal(benignDecoded.packages.shanghai.observations[0].notes, benign.packages.shanghai.observations[0].notes);
+  assert.equal(benignContent, `module.exports = ${stableStringify(codec.encodeSnapshot(benign))};\n`);
+
+  // --check 对解码后含隐私的快照同样拒绝。
+  const dir = tempDir(t);
+  const privateOut = path.join(dir, 'private.js');
+  const encodedPrivate = codec.encodeSnapshot(privateSnap);
+  fs.writeFileSync(privateOut, `module.exports = ${stableStringify(encodedPrivate)};\n`);
+  let checkErr = null;
+  try {
+    spawnBuild(['--check', '--out', privateOut]);
+  } catch (err) {
+    checkErr = err;
+  }
+  assert.ok(checkErr, '--check 应拒绝解码后含隐私内容的快照');
+  assert.match(String(checkErr.stderr || checkErr.message), /疑似包含隐私内容/);
 });

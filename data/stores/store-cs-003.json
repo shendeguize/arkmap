@@ -1,0 +1,40 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-cs-003",
+  "name": "三月兽长沙国金街店",
+  "city": "changsha",
+  "city_name": "长沙",
+  "mall": "国金街",
+  "floor": "待确认",
+  "address": "湖南省长沙市天心区黄兴中路78号A080-082",
+  "latitude": 28.192329,
+  "longitude": 112.976115,
+  "coordinate_precision": "mall",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "品牌所属公司官网“线下门店”页现行列示“三月兽长沙国金街店”，地址“湖南省长沙市天心区黄兴中路78号A080-082”，附“点击导航”百度地图短链；同页品牌介绍称三月兽为二次元潮玩、周边集合连锁店；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（官网“点击导航”链接跳转）",
+      "url": "https://j.map.baidu.com/c6/ImK",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "官网导航短链跳转后的 POI 名称“国金街”、POI 地址“黄兴中路王府井百货旁”；POI BD09MC 坐标经标准 MC2LL + bd09togcj02 换算 GCJ-02 28.192329,112.976115（复算误差 <0.1m）；POI 为商场级，精度 mall；2026-12-31 核对跳转。"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2026-12-31 核对），未实地到店。官网地址“湖南省长沙市天心区黄兴中路78号A080-082”，未写楼层，楼层记“待确认”。官网同页介绍三月兽为二次元潮玩、周边集合连锁店。坐标为官网“点击导航”百度地图 POI（POI 名“国金街”，POI 地址“黄兴中路王府井百货旁”，BD09MC→GCJ-02 28.192329,112.976115，精度 mall），为商场级参考，非 OpenStreetMap 数据；同址另有宝可梦官方卡牌道馆-长沙 天心（官方目录，国金街A层A033-39），为不同品牌门店。官网未提明日方舟，arknights_level 保持 unknown。"
+}

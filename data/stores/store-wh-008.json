@@ -1,0 +1,40 @@
+{
+  "id": "store-wh-008",
+  "name": "三丽鸥 武汉天地店",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "武汉天地A4地块一期3号楼",
+  "floor": "待确认",
+  "address": "武汉市江岸区中山大道1622号武汉天地A4地块一期3号楼3-1-2单元",
+  "latitude": 30.6103867,
+  "longitude": 114.3117579,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“武汉天地店 武汉市江岸区中山大道1622号武汉天地A4地块一期3号楼3-1-2单元”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 4738542328 武汉天地",
+      "url": "https://www.openstreetmap.org/node/4738542328",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap node 4738542328（武汉天地）公开要素中心点 WGS-84 30.6127868,114.3063102，按标准公式由 WGS-84 换算为 GCJ-02 30.6103867,114.3117579，精度为区域级（shop=department_store 综合体节点，非 A4 地块 3 号楼建筑级点）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“武汉天地店”，地址“武汉市江岸区中山大道1622号武汉天地A4地块一期3号楼3-1-2单元”，原文未写明楼层，floor 记“待确认”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。同片区另有武汉高达基地·武汉新天地南馆店（官方门店页，L2-34B，约296m），为不同品牌门店。明日方舟商品在售情况未知。位置为 OSM“武汉天地”综合体节点（OSM node 4738542328，WGS-84→GCJ-02），非 A4 地块 3 号楼建筑级点，精度 area，到店请以现场与官方信息为准。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

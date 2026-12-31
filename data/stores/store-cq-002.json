@@ -1,0 +1,57 @@
+{
+  "id": "store-cq-002",
+  "name": "宝可梦官方卡牌道馆-重庆 大坪（火箭雀）",
+  "city": "chongqing",
+  "city_name": "重庆",
+  "mall": "龙湖时代天街（A馆）",
+  "floor": "UG层",
+  "address": "重庆市渝中区大坪龙湖时代天街A馆UG层",
+  "latitude": 29.5380598,
+  "longitude": 106.511176,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方卡牌道馆目录）",
+      "url": "https://www.pokemon.cn/shop-home",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-重庆 大坪（火箭雀），营业时间“周一至周日 10:00～22:00”，地址“重庆市渝中区大坪龙湖时代天街A馆UG层””；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-重庆 大坪（火箭雀） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%E5%AE%9D%E5%8F%AF%E6%A2%A6%E5%AE%98%E6%96%B9%E5%8D%A1%E7%89%8C%E9%81%93%E9%A6%86-%E9%87%8D%E5%BA%86%EF%BC%88%E7%81%AB%E7%AE%AD%E9%9B%80%EF%BC%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页标题“宝可梦官方卡牌道馆-重庆 大坪（火箭雀） | The official Pokémon Website in China”，页面发布 2026-05-06、修改 2026-09-08；2026-12-31 核对 HTTP 200；正文为空，仅证明官方现行分店页存在，未实地到店。",
+      "published_at": "2026-05-06"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏原文“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺；页面无发布日期，2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 817484947 龙湖时代天街 A馆",
+      "url": "https://www.openstreetmap.org/way/817484947",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 817484947（name=A馆，shop=mall，building=retail，龙湖时代天街 A馆建筑）公开要素中心点 WGS-84 29.5408017,106.5073497，按标准公式由 WGS-84 换算为 GCJ-02 29.5380598,106.511176，精度为商场/建筑级；与同馆三月兽官方导航百度 POI（A馆UG层UG-34a，GCJ-02 29.538301,106.510857）相距约 41m，相互印证。原候选所用 relation 21031285 实为 public_transport=stop_area（公交站区），非商场建筑，已替换。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2026-12-31 核对），未实地到店。官方目录地址原文“重庆市渝中区大坪龙湖时代天街A馆UG层”，营业时间周一至周日 10:00～22:00。官方“商品一览”各商品“购买渠道”列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，适用于全部官方卡牌道馆，非单店库存。同商场另有三丽鸥 重庆龙湖时代店（A馆UG层UG-33n/33ma，三丽鸥官网）与三月兽重庆时代天街店（A馆B1层，翻翻动漫官网），为不同品牌门店。明日方舟商品在售情况未知，不推断具体SKU。位置为 OSM way 817484947（龙湖时代天街 A馆建筑，shop=mall，building=retail）中心点（WGS-84→GCJ-02），精度 mall，非铺位级；OSM 另有龙湖·时代天街用地（way 817756398）及 B/C/D/E 馆独立要素，原候选所用 relation 21031285 为公交站区（public_transport=stop_area），已替换为 A馆建筑要素。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

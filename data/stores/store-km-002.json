@@ -1,0 +1,41 @@
+{
+  "id": "store-km-002",
+  "name": "三丽鸥 昆明顺城店",
+  "city": "kunming",
+  "city_name": "昆明",
+  "mall": "顺城购物中心",
+  "floor": "B1",
+  "address": "云南省昆明市五华区东风西路11号顺城购物中心B1",
+  "latitude": 25.0356735,
+  "longitude": 102.7076306,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（Last-Modified 2026-12-22；2026-12-31 核对 HTTP 200，剔除 HTML 注释后 83 条有效条目）列有“昆明顺城店 云南省昆明市五华区东风西路11号顺城购物中心B1”；属官方现行常设门店目录条目，仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 751763742 顺城购物中心",
+      "url": "https://www.openstreetmap.org/way/751763742",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 751763742（name=顺城购物中心，shop=mall，landuse=commercial）中心点 WGS-84 25.0386549,102.7062011，按标准公式换算 GCJ-02 25.0356735,102.7076306，精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对），未实地到店。官方目录名称“昆明顺城店”，地址原文“云南省昆明市五华区东风西路11号顺城购物中心B1”，楼层照录 B1。坐标取 OSM 顺城购物中心要素中心（way 751763742，WGS-84→GCJ-02，精度 mall），非铺位级；同商场另有 THE GUNDAM BASE 高达基地（昆明顺城购物中心店，B1-45B/B1-46），为不同品牌门店，共用本建筑点。官方目录未出现“Sanrio Gift Gate”字样，招牌形态未核实。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "store-xm-004",
+  "name": "三月兽厦门集美银泰店",
+  "city": "xiamen",
+  "city_name": "厦门",
+  "mall": "集美银泰百货",
+  "floor": "待确认（铺位L152）",
+  "address": "福建省厦门市集美银泰百货L152",
+  "latitude": 24.5893833,
+  "longitude": 118.1070861,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "翻翻动漫官网“线下门店”现行页“三月兽”分组列有“三月兽厦门集美银泰店 地址：福建省厦门市集美银泰百货L152”；官网说明三月兽为“二次元潮玩、周边集合店”，销售旗下原创、代理的各类产品，属官方现行常设门店目录条目；该店“点击导航”链接为空；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 675481423 集美银泰百货",
+      "url": "https://www.openstreetmap.org/way/675481423",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 675481423（name=集美银泰百货，shop=mall，building=yes，operator=银泰商业（集团）有限公司）中心点 WGS-84 24.5920405,118.1021054，按标准公式换算 GCJ-02 24.5893833,118.1070861，精度 mall。官网导航链接为空，未取得品牌 POI 坐标。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2026-12-31 核对），未实地到店。官网条目“三月兽厦门集美银泰店 地址：福建省厦门市集美银泰百货L152”，官网未写明楼层，仅列铺位 L152，楼层记为“待确认（铺位L152）”。官网该店“点击导航”链接为空，未取得品牌导航坐标；坐标为集美银泰百货建筑级参考（OSM way 675481423，WGS-84→GCJ-02，精度 mall），非铺位级。官网未提及明日方舟商品，在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

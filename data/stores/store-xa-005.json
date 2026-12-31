@@ -1,0 +1,40 @@
+{
+  "id": "store-xa-005",
+  "name": "三丽鸥 西安赛格店",
+  "city": "xian",
+  "city_name": "西安",
+  "mall": "赛格国际购物中心",
+  "floor": "B2（西中厅）",
+  "address": "陕西省西安市雁塔区长安中路123号赛格国际购物中心B2 西中厅",
+  "latitude": 34.223641,
+  "longitude": 108.9483427,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“西安赛格店 陕西省西安市雁塔区长安中路123号赛格国际购物中心B2 西中厅”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 19420522 赛格国际购物中心",
+      "url": "https://www.openstreetmap.org/relation/19420522",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap relation 19420522（赛格国际购物中心）公开要素中心点 WGS-84 34.225239,108.9436858，按标准公式由 WGS-84 换算为 GCJ-02 34.223641,108.9483427，精度为商场级（name=赛格国际购物中心，name:en=Saga Shopping Mall，shop=mall，addr:street=长安中路，addr:housenumber=123）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“西安赛格店”，地址“陕西省西安市雁塔区长安中路123号赛格国际购物中心B2 西中厅”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。同商场另有宝可梦官方卡牌道馆-西安（雷吉铎拉戈）（B2西中庭南侧，宝可梦官网），为不同品牌门店。已辨别同名商场：本店所在赛格国际购物中心（OSM relation 19420522，长安中路123号）与赛格电脑商城（OSM way 406361847，约 1.6km）、赛格电子市场（电子一路店）为不同商场。明日方舟商品在售情况未知。位置为赛格国际购物中心商场级参考（OSM relation 19420522，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

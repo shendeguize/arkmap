@@ -1,0 +1,56 @@
+{
+  "id": "store-qd-002",
+  "name": "THE GUNDAM BASE 高达基地（青岛万象城店）",
+  "city": "qingdao",
+  "city_name": "青岛",
+  "mall": "青岛万象城",
+  "floor": "待确认（铺位B-243/245）",
+  "address": "山东省青岛市市南区湛山街道山东路6号甲青岛万象城B-243/245",
+  "latitude": 36.0673827,
+  "longitude": 120.3779285,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-31",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Qingdao Shop B-243/245, Qingdao MixC, No.6 Shandong Road, Zhanshan Subdistrict, Shinan District, Qingdao City, Shandong Province”；页面无发布日期，2026-12-31 核对 HTTP 200；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | Bandai Hobby Site Inland China",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "现行中文店铺列表原文：“青岛万象城店 2026年01月开业”，条目链接 ./qing_dao；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（青岛万象城店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/qing_dao",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页原文：“THE GUNDAM BASE 高达基地（青岛万象城店） 山东省青岛市市南区湛山街道山东路6号甲青岛万象城B-243/245 周一至周四，周日10:00-22:00 周五，周六10:00-22:30”“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；2026-12-31 核对 HTTP 200；仅证明官方现行列示与公开在售说明，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1545307508 万象城",
+      "url": "https://www.openstreetmap.org/way/1545307508",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1545307508（name=万象城（name:en=The Mix City, alt_name=青岛万象城;华润万象城;the Mixc, shop=mall, building=yes, addr:street=山东路, addr:housenumber=10））中心点 WGS-84 36.0671162,120.3728012，按标准公式换算 GCJ-02 36.0673827,120.3779285；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官网世界 STORE LIST（INLAND CHINA 段）、Inland China 中文店铺列表与门店页整理（2026-12-31 核对），未实地到店。官方地址原文“山东省青岛市市南区湛山街道山东路6号甲青岛万象城B-243/245”；官方未写楼层，楼层记“待确认（铺位B-243/245）”。官方门店页写明“可在高达基地店内购买到高达基地限定款的高达模型”，为官方公开在售说明，不代表当前库存；未提明日方舟，arknights_level 保持 unknown。位置为 OpenStreetMap way 1545307508（万象城，shop=mall，building=yes）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；该 OSM 要素 addr:housenumber=10（addr:street=山东路），与官方“山东路6号甲”门牌表述不同，未据此改写官方地址，到店前请以现场与官方信息为准。同商场另有三丽鸥 青岛万象城店（B1层B112），为不同品牌门店。位置参考 OpenStreetMap way 1545307508，© OpenStreetMap contributors（ODbL）。"
+}

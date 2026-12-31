@@ -21,6 +21,7 @@
   var NATIONAL_CONCURRENCY = 3;
 
   var SAFE_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
+  var SAFE_STORE_ID_RE = /^store-([a-z]{2,4})-[0-9]{3}$/;
   var SAFE_CITY_ID_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
   var SAFE_CITY_FILE_RE = /^cities\/[a-z0-9-]{2,32}\.json$/;
   var SAFE_CATALOG_FILE_RE = /^catalog\/[a-z0-9_-]+\.json$/;
@@ -1127,6 +1128,93 @@
     return loadNationalRequestedCity(city);
   }
 
+  function findPublicStore(data, storeId, cityId) {
+    if (!isPlainObject(data) || !Array.isArray(data.stores)) return null;
+    for (var i = 0; i < data.stores.length; i++) {
+      var store = data.stores[i];
+      if (!isPlainObject(store) || store.id !== storeId) continue;
+      var storeCity = typeof store.city === 'string' ? store.city.toLowerCase() : '';
+      if (storeCity && storeCity !== cityId) return null;
+      return store;
+    }
+    return null;
+  }
+
+  // 仅接受受控格式的公开门店 ID；完全依据公开 index.json 与公开城市包解析城市并校验门店可见。
+  // 绝不把调用方传入的原始字符串拼入文件路径，也不探测未公开/白名单外路径。
+  async function resolveStore(storeId) {
+    if (typeof storeId !== 'string' || !SAFE_STORE_ID_RE.test(storeId)) {
+      return { ok: false, reason: 'invalid' };
+    }
+    var prefix = /^store-([a-z]{2,4})-[0-9]{3}$/.exec(storeId)[1];
+    var index;
+    try {
+      index = await fetchIndex();
+    } catch (indexErr) {
+      if (prefix === SHANGHAI_FALLBACK_META.prefix) {
+        try {
+          var legacy = await loadLegacy({ attachLegacyCityInfo: true });
+          if (findPublicStore(legacy, storeId, CITY_KEY)) {
+            var legacyMeta = isPlainObject(legacy.cityMeta) ? cloneCityMeta(legacy.cityMeta) : null;
+            return {
+              ok: true,
+              cityId: CITY_KEY,
+              cityName: legacy.cityName || SHANGHAI_FALLBACK_META.name,
+              cityMeta: legacyMeta,
+              storeId: storeId,
+            };
+          }
+          if (Array.isArray(legacy.staleRelocationIds) && legacy.staleRelocationIds.indexOf(storeId) !== -1) {
+            return {
+              ok: false,
+              reason: 'stale',
+              cityId: CITY_KEY,
+              cityName: legacy.cityName || SHANGHAI_FALLBACK_META.name,
+              cityMeta: isPlainObject(legacy.cityMeta) ? cloneCityMeta(legacy.cityMeta) : null,
+            };
+          }
+        } catch (legacyErr) {
+          /* 无法解析时按不可用处理 */
+        }
+      }
+      return { ok: false, reason: 'unavailable' };
+    }
+    var meta = null;
+    var matches = 0;
+    for (var i = 0; i < index.cities.length; i++) {
+      if (index.cities[i].prefix === prefix) {
+        meta = index.cities[i];
+        matches += 1;
+      }
+    }
+    if (matches !== 1 || !meta) return { ok: false, reason: 'not-found' };
+    var data;
+    try {
+      data = await loadNationalCity(meta.id, index);
+    } catch (err) {
+      return { ok: false, reason: isMismatchError(err) ? 'invalid' : 'unavailable' };
+    }
+    if (findPublicStore(data, storeId, meta.id)) {
+      return {
+        ok: true,
+        cityId: meta.id,
+        cityName: meta.name,
+        cityMeta: cloneCityMeta(meta),
+        storeId: storeId,
+      };
+    }
+    if (Array.isArray(data.staleRelocationIds) && data.staleRelocationIds.indexOf(storeId) !== -1) {
+      return {
+        ok: false,
+        reason: 'stale',
+        cityId: meta.id,
+        cityName: meta.name,
+        cityMeta: cloneCityMeta(meta),
+      };
+    }
+    return { ok: false, reason: 'not-found' };
+  }
+
   function catalogChannelFor(data) {
     if (data.channel === CHANNEL_NATIONAL || data.channel === CHANNEL_LEGACY) return data.channel;
     var ctx = getDataContext(data);
@@ -1934,5 +2022,6 @@
     isLegacyObservation: isLegacyObservation,
     isBrandAnnouncement: isBrandAnnouncement,
     isStaleRelocationStore: isStaleRelocationStore,
+    resolveStore: resolveStore,
   };
 })(typeof window !== 'undefined' ? window : this);

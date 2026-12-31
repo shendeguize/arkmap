@@ -1,0 +1,40 @@
+{
+  "id": "store-nj-005",
+  "name": "三丽鸥 南京万象天地店",
+  "city": "nanjing",
+  "city_name": "南京",
+  "mall": "南京万象天地",
+  "floor": "B1（B1-141a）",
+  "address": "南京市秦淮区中山南路666号南京万象天地B1-141a三丽鸥",
+  "latitude": 32.0214102,
+  "longitude": 118.7798692,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“南京万象天地店 南京市秦淮区中山南路666号南京万象天地B1-141a三丽鸥”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1076729458 万象天地",
+      "url": "https://www.openstreetmap.org/way/1076729458",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1076729458（万象天地）公开要素中心点 WGS-84 32.0234505,118.7746585，按标准公式由 WGS-84 换算为 GCJ-02 32.0214102,118.7798692，精度为商场级（shop=mall）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“南京万象天地店”，地址“南京市秦淮区中山南路666号南京万象天地B1-141a三丽鸥”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实。目录未逐店列 SKU，不推断具体商品。明日方舟商品在售情况未知。位置为万象天地商场级参考（OSM way 1076729458，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

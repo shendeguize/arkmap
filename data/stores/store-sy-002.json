@@ -1,0 +1,56 @@
+{
+  "id": "store-sy-002",
+  "name": "THE GUNDAM BASE 高达基地（沈阳大悦城店）",
+  "city": "shenyang",
+  "city_name": "沈阳",
+  "mall": "沈阳大悦城购物中心B馆",
+  "floor": "待确认（B馆112/212）",
+  "address": "辽宁省沈阳市大东区小东路5号沈阳大悦城购物中心B馆112/212",
+  "latitude": 41.8015511,
+  "longitude": 123.4670036,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-31",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Shenyang Unit 112/212, Building B, Shenyang Joy City Shopping Center, No. 5 Xiaodong Road, Dadong District, Shenyang City, Liaoning Province”；页面无发布日期，2026-12-31 核对 HTTP 200；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | Bandai Hobby Site Inland China",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "现行中文店铺列表原文：“沈阳大悦城店 2025年11月开业”，条目链接 ./shen_yang；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（沈阳大悦城店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shen_yang",
+      "author": "万代拼装模型官方信息站点（万代南梦宫（上海）娱乐有限公司）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页原文：“THE GUNDAM BASE 高达基地（沈阳大悦城店） 辽宁省沈阳市大东区小东路5号沈阳大悦城购物中心B馆112/212 周一至周日:10：00-21：30”“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；2026-12-31 核对 HTTP 200；仅证明官方现行列示与公开在售说明，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1217934318 大悦城 B 区",
+      "url": "https://www.openstreetmap.org/way/1217934318",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1217934318（name=大悦城 B 区（landuse=commercial；同宗另有 A/C/D/E 区；东侧约25m OSM node 11285305055 Apple Store 中街大悦城标注 addr:city=沈阳市、addr:district=大东区、addr:street=小东路、addr:housenumber=5））中心点 WGS-84 41.7991782,123.4609315，按标准公式换算 GCJ-02 41.8015511,123.4670036；精度 area（用地范围参考，非建筑/铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官网世界 STORE LIST（INLAND CHINA 段）、Inland China 中文店铺列表与门店页整理（2026-12-31 核对），未实地到店。官方地址原文“辽宁省沈阳市大东区小东路5号沈阳大悦城购物中心B馆112/212”；官方未写楼层，楼层记“待确认（B馆112/212）”。官方门店页写明“可在高达基地店内购买到高达基地限定款的高达模型”，为官方公开在售说明，不代表当前库存；未提明日方舟，arknights_level 保持 unknown。位置为 OpenStreetMap way 1217934318（大悦城 B 区，landuse=commercial）用地范围中心 WGS-84→GCJ-02，精度 area，非建筑/铺位级；官方“B馆”按 OSM 大悦城 B 区用地取参考点，邻近 OSM Apple Store 中街大悦城节点（addr:street=小东路、addr:housenumber=5）位于该用地范围内、与本点相距约25m，同宗另有 A/C/D/E 区要素；到店前请以现场与官方信息为准。位置参考 OpenStreetMap way 1217934318，© OpenStreetMap contributors（ODbL）。"
+}

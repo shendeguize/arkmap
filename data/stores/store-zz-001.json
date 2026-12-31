@@ -1,0 +1,48 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-zz-001",
+  "name": "三月兽郑州探十里店",
+  "city": "zhengzhou",
+  "city_name": "郑州",
+  "mall": "郑州探十里",
+  "floor": "B1",
+  "address": "河南省郑州市中原区陇海西路338号B1楼B015",
+  "latitude": 34.735778,
+  "longitude": 113.615101,
+  "coordinate_precision": "store",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2026-12-31",
+      "note": "品牌所属公司官网“线下门店”页现行列示“三月兽郑州探十里店”，地址“河南省郑州市中原区陇海西路338号B1楼B015”，附“点击导航”百度地图短链；同页品牌介绍称三月兽为二次元潮玩、周边集合连锁店；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（官网“点击导航”链接跳转）",
+      "url": "https://j.map.baidu.com/97/nIRi",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "官网导航短链跳转后的 POI 名称“三月兽(郑州探十里店)”、POI 地址“陇海西路338号郑州探十里B1”；POI BD09MC 坐标经标准 MC2LL + bd09togcj02 换算 GCJ-02 34.735778,113.615101（复算误差 <0.1m）；POI 为门店级（含 B1 楼层），精度 store；2026-12-31 核对跳转。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap node 12684661203 T10·探十里购物中心",
+      "url": "https://www.openstreetmap.org/node/12684661203",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "交叉核对：OpenStreetMap node 12684661203（name=T10·探十里购物中心，name:en=T10 Shopping Center，shop=mall）WGS-84 34.7366464,113.609144，按标准公式换算 GCJ-02 34.7354409,113.6151815，与官网导航百度 POI 换算点相距约38米，互证同商场位置；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2026-12-31 核对），未实地到店。官网地址“河南省郑州市中原区陇海西路338号B1楼B015”，楼层 B1。官网同页介绍三月兽为二次元潮玩、周边集合连锁店。坐标来自官网“点击导航”百度地图门店级 POI（POI 名“三月兽(郑州探十里店)”，POI 地址“陇海西路338号郑州探十里B1”；BD09MC→GCJ-02 34.735778,113.615101，精度 store）；与 OSM node 12684661203（T10·探十里购物中心，WGS-84→GCJ-02）相距约38米，交叉一致。官网未提明日方舟，arknights_level 保持 unknown。坐标位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

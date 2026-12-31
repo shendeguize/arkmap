@@ -48,6 +48,7 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --pretty
 ### 3.1 查店、全国搜索与本机缓存
 
 - 公开查店页 `review/index.html`（发布为站点根 `index.html`）读取 `./web-map-data/`，上海旧数据保留 `./map-data/` 兼容回退；协作台 `review/hub.html` 同为只读，读取同站 `data/overview.json`、`data/pending.json`、`data/coverage.json`、`web-map-data/index.json`、`web-map-data/cities/<id>.json`、周报候选文件与 GitHub Issues API（未认证，失败降级）。
+- **门店分享与公开深链**：门店详情“分享链接”复制形如 `<站点根>/?city=<城市 id>&<筛选参数>#store=<公开门店 id>` 的链接（如 `./index.html?city=hangzhou#store=store-hz-005`），刷新、前进后退与直接打开均按该 hash 打开对应门店并保留其余查询/筛选/路线参数。直接访问 `?store=<公开门店 id>`（可选带 `city` 与筛选参数）或旧格式 `#store=<公开门店 id>` 时，页面仅接受 `store-<2-4 位字母>-<3 位数字>` 受控格式，完全依据同站公开 `web-map-data/index.json` 与城市包解析所在城市并校验门店公开存在；未带 `city` 或 `city` 与门店实际城市冲突时以公开数据中的城市为准，索引不可用时仅上海可按旧 `map-data/` 兼容回退。非法/未知/未公开/已迁址 ID 不会拼入任何请求路径，也不打开详情（回退最近城市或默认城市并提示）。分享链接不含定位/账号/投稿内容。
 - 盒号目录：从列表顶部“盒号目录”打开，可按商品名或盒号查看当前城市全部门店的盒号记录（记录不代表实时库存）。
 - 浏览器本地存储（仅存于用户设备、不上传）：
   - `localStorage`：最近选择的城市、按城市与版本缓存的公开快照/门店详情（旧版与全国分键）、`arkmap.trips.v1` 收藏与逛店路线（按城市分隔，只保存门店 ID，最多 200 项）。

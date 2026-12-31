@@ -1,0 +1,40 @@
+{
+  "id": "store-nj-006",
+  "name": "阅文好物（南京鹏欣水游城店）",
+  "city": "nanjing",
+  "city_name": "南京",
+  "mall": "鹏欣水游城",
+  "floor": "4楼",
+  "address": "江苏省南京市秦淮区建康路1号鹏欣水游城4楼",
+  "latitude": 32.0236771,
+  "longitude": 118.7860072,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）官网",
+      "accessed_at": "2026-12-31",
+      "note": "官方“线下门店”现行目录原文：“南京市 鹏欣水游城4楼”；2026-12-31 核对 HTTP 200，页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 155905068 鹏欣·水游城",
+      "url": "https://www.openstreetmap.org/way/155905068",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 155905068（鹏欣·水游城）公开要素中心点 WGS-84 32.0257239,118.780803，按标准公式由 WGS-84 换算为 GCJ-02 32.0236771,118.7860072，精度为商场级（shop=mall，addr:street=建康路，addr:housenumber=1号）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据阅文集团官网“周边/阅文好物”线下门店现行目录整理（2026-12-31 核对），未实地到店。官方目录原文“南京市 鹏欣水游城4楼”，未写门牌与铺位号；门牌“建康路1号”参考同商场 OSM way 155905068 地址标签。目录未逐店列 SKU，不推断具体商品。同商场另有三月兽南京水游城店（F1，翻翻动漫官网），为不同品牌门店。明日方舟商品在售情况未知。位置为鹏欣水游城商场级参考（OSM way 155905068，WGS-84→GCJ-02），精度 mall，非铺位级。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

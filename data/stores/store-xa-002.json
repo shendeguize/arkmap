@@ -1,0 +1,48 @@
+{
+  "id": "store-xa-002",
+  "name": "THE GUNDAM BASE 高达基地（西安大悦城店）",
+  "city": "xian",
+  "city_name": "西安",
+  "mall": "西安曲江大悦城",
+  "floor": "B1（B1-49）",
+  "address": "陕西省西安市雁塔区慈恩西路66号西安曲江大悦城B1-49",
+  "latitude": 34.2164808,
+  "longitude": 108.9620706,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（西安大悦城店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/xi_an",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：“THE GUNDAM BASE 高达基地（西安大悦城店）”“陕西省西安市雁塔区慈恩西路 66 号西安曲江大悦城B1-49”“周一至周四、周日:10:00-22:00 周五、周六:10:00-22:30”，页面另载“用户不仅可在高达基地店内购买到高达基地限定款的高达模型。”；页面无发布日期，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代模型官方信息站点（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺列表现行列示“西安大悦城店 2025年10月开业”，链接 ./xi_an 指向上述门店页；2026-12-31 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 19371131 西安曲江大悦城",
+      "url": "https://www.openstreetmap.org/relation/19371131",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap relation 19371131（西安曲江大悦城）公开要素中心点 WGS-84 34.2180529,108.9573713，按标准公式由 WGS-84 换算为 GCJ-02 34.2164808,108.9620706，精度为商场级（name=西安曲江大悦城，name:en=Joy City，shop=mall，addr:street=慈恩西路，addr:housenumber=66）；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方信息站点 bandaihobbysite.cn 官方门店页与店铺列表整理（2026-12-31 核对），未实地到店。官方页面明示可在高达基地店内购买高达基地限定款高达模型；地址“慈恩西路66号西安曲江大悦城B1-49”，营业时间周一至周四、周日10:00-22:00，周五、周六10:00-22:30。明日方舟商品在售情况未知。位置为西安曲江大悦城商场级参考（OSM relation 19371131，WGS-84→GCJ-02），精度 mall，非铺位级。 © OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

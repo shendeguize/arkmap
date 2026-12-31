@@ -1,0 +1,56 @@
+{
+  "coordinate_system": "GCJ-02",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "id": "store-su-001",
+  "name": "THE GUNDAM BASE 高达基地（苏州中心星悦汇店）",
+  "city": "suzhou",
+  "city_name": "苏州",
+  "mall": "苏州中心星悦汇",
+  "floor": "1F（L124-125）",
+  "address": "江苏省苏州市苏州中心星悦汇1层L124-125号",
+  "latitude": 31.319376,
+  "longitude": 120.677985,
+  "coordinate_precision": "area",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "苏州高达基地 · 苏州中心星悦汇店 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/su_zhou",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方门店页现行原文：标题“苏州高达基地 · 苏州中心星悦汇店”；地址“江苏省苏州市苏州中心星悦汇1层L124-125号”；营业时间“10:00-22:00”；页面称“用户不仅可在高达基地店内购买到高达基地限定款的高达模型”；页面无发布日期，2026-12-31 核对 HTTP 200，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表 | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代拼装模型官网 Inland China（bandaihobbysite.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "现行中文店铺列表原文：“苏州中心星悦汇店 2024年12月20日开业”，条目链接 ./su_zhou；2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE WORLD STORE LIST",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "万代拼装模型官网（Bandai Hobby Site）",
+      "accessed_at": "2026-12-31",
+      "note": "现行官方分店目录 INLAND CHINA 段原文：“THE GUNDAMBASE Suzhou No. L124-125, 1st Floor, Xingyuehui, Suzhou Center, Suzhou City, Jiangsu Province”；页面无发布日期，2026-12-31 核对 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网“三月兽苏州星悦汇店”点击导航链接）",
+      "url": "https://j.map.baidu.com/8f/YN0i",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考（同商场内另一门店官网导航 POI，非本店独立坐标、非商场几何中心）：翻翻动漫官网同商场“三月兽苏州星悦汇店”的“点击导航”短链，跳转后 POI 名“三月兽(星悦汇店)”、POI 地址“湖西社区工作委员会星州街北星悦汇”，BD09MC 坐标经标准 MC2LL+bd09togcj02 换算 GCJ-02 31.319376,120.677985；本店官方门店页称位于“苏州中心星悦汇1层”，按同商场区域参考，精度 area；OpenStreetMap 苏州中心广场 way 480395603 中心换算 GCJ-02 31.3168288,120.6782478，与本点相距约284米，未采用。© OpenStreetMap contributors，ODbL 1.0。"
+    }
+  ],
+  "notes": "据万代拼装模型官网 Inland China 高达基地门店页、官方店铺列表与 THE GUNDAM BASE WORLD STORE LIST 现行分店目录整理（2026-12-31 核对），未实地到店。官方地址为“江苏省苏州市苏州中心星悦汇1层L124-125号”，营业时间 10:00-22:00。上述来源同属万代集团官方渠道。位置参考为同商场“三月兽苏州星悦汇店”（翻翻动漫官网地址“苏州中心广场 68 号星悦汇商场一楼”）官网导航百度 POI 换算 GCJ-02 31.319376,120.677985，为星悦汇商场区域参考（精度 area），非本店独立点位、非商场几何中心；OpenStreetMap 无星悦汇独立建筑锚点，苏州中心广场 way 480395603 建筑中心距该点约284米且该点不在其建筑轮廓内，未采用。官方页面未提明日方舟，arknights_level 保持 unknown。位置参考 OpenStreetMap 苏州中心广场几何核对，© OpenStreetMap contributors（ODbL 1.0）。"
+}

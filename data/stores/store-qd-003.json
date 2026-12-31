@@ -1,0 +1,41 @@
+{
+  "id": "store-qd-003",
+  "name": "三丽鸥 青岛万象城店",
+  "city": "qingdao",
+  "city_name": "青岛",
+  "mall": "青岛万象城",
+  "floor": "B1",
+  "address": "青岛万象城B1层B112",
+  "latitude": 36.0673827,
+  "longitude": 120.3779285,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200）列示“青岛万象城店”，地址原文“青岛万象城B1层B112”；不含 HTML 注释中的停用条目；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1545307508 万象城",
+      "url": "https://www.openstreetmap.org/way/1545307508",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1545307508（name=万象城（name:en=The Mix City, alt_name=青岛万象城;华润万象城;the Mixc, shop=mall, building=yes, addr:street=山东路, addr:housenumber=10））中心点 WGS-84 36.0671162,120.3728012，按标准公式换算 GCJ-02 36.0673827,120.3779285；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对；页面 Last-Modified 2026-12-22），未实地到店。官方目录地址原文“青岛万象城B1层B112”（未写省市门牌），楼层按地址记 B1。官方目录条目名称为“青岛万象城店”，未出现“Sanrio Gift Gate”品牌字样，门店招牌/授权形态未核实。位置为 OpenStreetMap way 1545307508（万象城，shop=mall）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；同 OSM 要素 addr:housenumber=10，同商场官方高达基地地址为山东路6号甲，门牌差异未消除。同商场另有 THE GUNDAM BASE 高达基地（青岛万象城店，store-qd-002，B-243/245），为不同品牌门店。明日方舟商品在售情况未知，保持 unknown。位置参考 OpenStreetMap way 1545307508，© OpenStreetMap contributors（ODbL）。"
+}

@@ -23,7 +23,8 @@ const ROOT = path.resolve(HERE, '..');
 const MINI = path.join(ROOT, 'miniprogram');
 const national = require('../miniprogram/utils/national.js');
 const recordScope = require('../miniprogram/utils/record-scope.js');
-const snapshot = require('../miniprogram/snapshots/national.js');
+const snapshotCodec = require('../miniprogram/utils/snapshot-codec.js');
+const snapshot = snapshotCodec.decodeSnapshot(require('../miniprogram/snapshots/national.js'));
 
 // 本文件的跨页回归用同一份存储、同一份 app 对象在页间切换，模拟真实模拟器会话；
 // 只验证本机 devtools/develop 离线链路，不发真实请求，不降低任何断言。
@@ -510,6 +511,20 @@ test('快照契约：版本/时间/城市/门店/盒号均与 national 及源数
     Object.keys(snapshot.stores).sort(),
     SOURCE.visibleStores.map((store) => store.id).sort()
   );
+  // 解码后完整门店详情与 national.detail / city 数据逐字段一致。
+  for (const store of SOURCE.visibleStores) {
+    const detail = national.detail(store.id);
+    assert.equal(detail.source, 'bundled');
+    assert.equal(detail.stale, false);
+    assert.deepEqual(detail.detail, snapshot.stores[store.id], `门店详情应与快照解码一致: ${store.id}`);
+    assert.equal(snapshot.stores[store.id].id, store.id);
+    assert.equal(snapshot.stores[store.id].city, store.city);
+    assert.equal(snapshot.packages[store.city].stores.some((s) => s.id === store.id), true, `城市包应包含门店: ${store.id}`);
+  }
+  for (const city of snapshot.cities) {
+    const pkg = national.city(city.id).cityPkg;
+    assert.deepEqual(pkg, snapshot.packages[city.id], `城市包应与快照解码一致: ${city.id}`);
+  }
   const cities = national.listCities();
   assert.equal(cities.length, SOURCE.cities.length);
   for (const city of cities) {

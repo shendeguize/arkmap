@@ -1,0 +1,40 @@
+{
+  "id": "store-wh-005",
+  "name": "三丽鸥 武汉X118店",
+  "city": "wuhan",
+  "city_name": "武汉",
+  "mall": "武汉X118（潮流盒子）",
+  "floor": "1F（L105）",
+  "address": "湖北省武汉市江岸区江汉路X118一楼L105",
+  "latitude": 30.582263,
+  "longitude": 114.289938,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200、字节数 39032）非注释条目原文：“武汉X118店 湖北省武汉市江岸区江汉路X118一楼L105”；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网导航链接解析，跨品牌同楼参考）",
+      "url": "https://map.baidu.com/?shareurl=1&poiShareUid=18d9fb6058427e055d0d0271",
+      "author": "百度地图",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：同楼（江汉路118号X118商场）三月兽潮流盒子武汉X118店（1F L103，翻翻动漫官网“点击导航”链接 j.map.baidu.com/5f/nq0i 解析）公开 POI；BD09MC 原始坐标 (12723566.84,3557410.6) 经标准 MC2LL + bd09togcj02 换算为 GCJ-02 30.582263,114.289938（2026-12-30 公开记录换算）。三丽鸥官方地址为同楼一楼 L105，取同楼建筑参考点，按商场/建筑级（mall）使用，非三丽鸥独立定位坐标，未实地到店。"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录条目整理（2026-12-31 核对，Last-Modified 2026-12-22），未实地到店。官方目录条目名称为“武汉X118店”，地址“湖北省武汉市江岸区江汉路X118一楼L105”；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，目录未逐店列 SKU。同楼另有三月兽潮流盒子武汉X118店（1F，翻翻动漫官网）与阅文好物（武汉潮流盒子X118店，3楼，阅文集团官网），为不同品牌门店。明日方舟商品在售情况未知。坐标为同楼三月兽官方导航百度 POI 换算值，作为 X118 建筑级参考点（精度 mall），同楼三店共用该建筑参考点，非三丽鸥自身实测或铺位级坐标；到店以现场为准。"
+}

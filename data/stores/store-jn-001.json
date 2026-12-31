@@ -1,0 +1,41 @@
+{
+  "id": "store-jn-001",
+  "name": "三丽鸥 济南万象城店",
+  "city": "jinan",
+  "city_name": "济南",
+  "mall": "济南万象城",
+  "floor": "LG",
+  "address": "山东省济南市历下区经十路11111号LG层230店铺",
+  "latitude": 36.6590597,
+  "longitude": 117.1002282,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "published_at": "2026-12-22",
+      "accessed_at": "2026-12-31",
+      "note": "官方现行“线下门店”目录（Last-Modified 2026-12-22，2026-12-31 核对 HTTP 200）列示“济南万象城店”，地址原文“山东省济南市历下区经十路11111号LG层230店铺”；不含 HTML 注释中的停用条目；仅证明官方现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 11114856 万象城",
+      "url": "https://www.openstreetmap.org/relation/11114856",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap relation 11114856（name=万象城（shop=mall, building=commercial, type=multipolygon））中心点 WGS-84 36.658616,117.094102，按标准公式换算 GCJ-02 36.6590597,117.1002282；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2026-12-31 核对；页面 Last-Modified 2026-12-22），未实地到店。官方目录地址原文“山东省济南市历下区经十路11111号LG层230店铺”，楼层按地址记 LG。官方目录条目名称为“济南万象城店”，未出现“Sanrio Gift Gate”品牌字样，门店招牌/授权形态未核实。位置为 OpenStreetMap relation 11114856（万象城，shop=mall, building=commercial）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；该要素无门牌标签，到店前请以现场与官方信息为准。同城其他品牌（宝可梦官方卡牌道馆、高达基地、animate、三月兽、阅文好物、万代卡牌官方游戏中心）官方现行目录均未列济南分店。明日方舟商品在售情况未知，保持 unknown。位置参考 OpenStreetMap relation 11114856，© OpenStreetMap contributors（ODbL）。"
+}

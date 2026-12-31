@@ -1,0 +1,57 @@
+{
+  "id": "store-sy-001",
+  "name": "宝可梦官方卡牌道馆-沈阳（冰砌鹅）",
+  "city": "shenyang",
+  "city_name": "沈阳",
+  "mall": "铁西万象汇",
+  "floor": "B1层",
+  "address": "辽宁省沈阳市铁西区建设东路158号铁西万象汇B1层",
+  "latitude": 41.7950746,
+  "longitude": 123.372397,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China（官方店铺索引第2页）",
+      "url": "https://www.pokemon.cn/shop-home/p/2",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-沈阳（冰砌鹅）”，营业时间“冬令时：周一至周日 10:00～21:30 ，夏令时：周一至周日 10:00～22:00”，地址原文“辽宁省沈阳市铁西区建设东路158号铁西万象汇B1层”；2026-12-31 核对 HTTP 200；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-沈阳（冰砌鹅） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%E5%AE%9D%E5%8F%AF%E6%A2%A6%E5%AE%98%E6%96%B9%E5%8D%A1%E7%89%8C%E9%81%93%E9%A6%86-%E6%B2%88%E9%98%B3%EF%BC%88%E5%86%B0%E7%A0%8C%E9%B9%85%EF%BC%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "published_at": "2026-05-06",
+      "accessed_at": "2026-12-31",
+      "note": "该分店官方详情页（2026-12-31 核对 HTTP 200，标题与索引名称一致；页面 datePublished 2026-05-06、dateModified 2026-09-08），正文无地址；地址与营业时间以上方索引为准。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2026-12-31",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，为适用于全部官方卡牌道馆的公开零售说明；页面无发布日期，2026-12-31 核对 HTTP 200；不代表本店库存。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 556364402 铁西万象汇",
+      "url": "https://www.openstreetmap.org/way/556364402",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 556364402（name=铁西万象汇（shop=mall, building=yes））中心点 WGS-84 41.7926547,123.3663023，按标准公式换算 GCJ-02 41.7950746,123.372397；精度 mall（商场/建筑级，非铺位级）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦中国官网现行“官方卡牌道馆”索引（第2页）、官方分店详情页与商品一览“购买渠道”规则整理（2026-12-31 核对），未实地到店。官方索引地址“辽宁省沈阳市铁西区建设东路158号铁西万象汇B1层”。位置为 OpenStreetMap way 556364402（铁西万象汇，building=yes, shop=mall）中心点 WGS-84→GCJ-02，精度 mall，非铺位级；OSM 该要素无门牌标签，门牌取自官方目录，到店前请以现场与官方信息为准。同商场暂无其他已核实品牌门店。明日方舟商品在售情况未知（arknights_level=unknown），暂无分店级目击记录。位置参考 OpenStreetMap way 556364402，© OpenStreetMap contributors（ODbL 1.0）。"
+}
