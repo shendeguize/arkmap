@@ -92,8 +92,19 @@
 }
 .store-address,
 .store-meta,
-.box-meta {
-  margin-top: 6rpx;
+.box-meta,
+.box-location,
+.store-evidence {
+  margin-top: 8rpx;
+}
+.box-location {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.store-evidence {
+  color: #984309;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .store-title,
 .card-title {

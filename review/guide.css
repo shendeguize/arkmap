@@ -410,6 +410,55 @@ ul {
   color: var(--warn);
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.empty-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.empty-box-item {
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.empty-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.empty-box-no {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-box-name {
+  margin-top: var(--sp-1);
+  font-size: 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.empty-box-meta {
+  margin-top: var(--sp-1);
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .reload-btn {
@@ -861,6 +910,9 @@ ul {
   flex-direction: column;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .state-box.error {
@@ -1919,6 +1971,10 @@ ul {
   background: #f4faf9;
 }
 
+.national-card .card-top {
+  flex-wrap: wrap;
+}
+
 .national-action {
   display: inline-block;
   margin-top: var(--sp-2);
@@ -2139,6 +2195,12 @@ ul {
 
 /* ---------- Responsive tweaks ---------- */
 @media (max-width: 760px) {
+  .national-panel,
+  .state-box {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .trips-mount .trips-bar {
     padding: 0;
   }

@@ -1,0 +1,41 @@
+{
+  "id": "store-gz-020",
+  "name": "三丽鸥 广州永庆坊",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "永庆坊",
+  "floor": "待确认",
+  "address": "广东省广州市荔湾区永庆坊永庆大街21-27号",
+  "latitude": 23.1148322,
+  "longitude": 113.2388568,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）列示该分店名称与地址；仅证明官方目录现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1164896995 永庆坊",
+      "url": "https://www.openstreetmap.org/way/1164896995",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1164896995（name=永庆坊，name:en=Yongqingfang，landuse=commercial，wikidata=Q63925707）中心点 WGS-84 23.1175126,113.2335299，按标准公式换算 GCJ-02 23.1148322,113.2388568，精度 area（商业街区范围级）；OpenStreetMap 无“永庆大街21-27号”独立建筑要素。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）整理，未实地到店。官方目录原文“广州永庆坊 广东省广州市荔湾区永庆坊永庆大街21-27号”，未写楼层/铺位，楼层标“待确认”。目录未出现“Sanrio Gift Gate”字样，招牌形态未核实。坐标为永庆坊商业街区范围参考点（OpenStreetMap way 1164896995，name=永庆坊，landuse=commercial，WGS-84 换算 GCJ-02，精度 area）；OpenStreetMap 无“永庆大街21-27号”独立建筑要素，实际门店位置可能偏离该范围中心，到店前请以现场与官方信息为准。同城其他三丽鸥门店距离均超过 2 公里，无近名冲突。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "store-gz-021",
+  "name": "三丽鸥 广州白鹅潭万象城店",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "广州白鹅潭万象城",
+  "floor": "B1层（B120）",
+  "address": "广东省广州市荔湾区白鹅潭商务区广州白鹅潭万象城B1层B120",
+  "latitude": 23.102832,
+  "longitude": 113.2355978,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）列示该分店名称与地址；仅证明官方目录现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 21424794 白鹅潭万象城",
+      "url": "https://www.openstreetmap.org/relation/21424794",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap relation 21424794（name=白鹅潭万象城，name:en=Bai'etan Mixc City，building=commercial，building:levels=8，type=multipolygon）中心点 WGS-84 23.1055151,113.2302697，按标准公式换算 GCJ-02 23.102832,113.2355978，精度 mall；同址用地 way 929573701（广州白鹅潭万象城，landuse=commercial，换算 GCJ-02 23.1026667,113.2355416，相距约 19 米）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）整理，未实地到店。官方目录原文“广州白鹅潭万象城店 广东省广州市荔湾区白鹅潭商务区广州白鹅潭万象城B1层B120”，楼层与铺位照录；官网门店列表页同时展示该店门店图片。目录未出现“Sanrio Gift Gate”字样，招牌形态未核实。坐标为白鹅潭万象城建筑范围参考点（OpenStreetMap relation 21424794，WGS-84 换算 GCJ-02，精度 mall），非铺位级；同址另有用地范围 way 929573701，与建筑中心相距约 19 米。同城其他三丽鸥门店距离均超过 2 公里，无近名冲突。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

@@ -52,11 +52,107 @@ const ALIAS_GROUPS = [
   ['中古', '二手', '二手中古', '古着', 'second hand', 'secondhand'],
   ['再贩', '复刻', '返场', '再版', 'reprint'],
   ['亚克力', 'acrylic', '亚克力挂件', '挂件'],
+];
+
+// 干员/角色词本身只命中盒号目录（不命中门店）；门店仅在店名/地址完整出现时才命中。
+const OPERATOR_ALIAS_GROUPS = [
   ['拉普兰德', '拉狗', '拉普', 'lapulande', 'lpld'],
   ['塔露拉', '塔姐', 'taluola'],
   ['陈', '陈sir', '陈晖洁', 'chen'],
-  ['明日方舟', 'mrfz'],
 ];
+
+// 明确方舟词（中英文别名与组合词）。门店需有明确方舟相关度或真实分店级记录才命中。
+const ARKNIGHTS_TERMS = [
+  '明日方舟', '方舟', '舟游', 'arknights', 'ark', 'mrfz', '明日方舟周边', '明日方舟 谷子', '明日方舟谷子',
+];
+
+// 与 data/cities.json 规范 city id 对应（名称不含“市”，匹配时允许尾部“市”）；仅用于完整独立词。
+const CITY_NAMES = {
+  shanghai: '上海',
+  beijing: '北京',
+  shenzhen: '深圳',
+  guangzhou: '广州',
+  chengdu: '成都',
+  hangzhou: '杭州',
+  nanjing: '南京',
+  wuhan: '武汉',
+  chongqing: '重庆',
+  xian: '西安',
+  suzhou: '苏州',
+  tianjin: '天津',
+  changsha: '长沙',
+  zhengzhou: '郑州',
+  qingdao: '青岛',
+  jinan: '济南',
+  shenyang: '沈阳',
+  xiamen: '厦门',
+  fuzhou: '福州',
+  kunming: '昆明',
+};
+
+// 判断查询是否明确包含方舟词（中英文别名与组合词，如“明日方舟 谷子”“上海 方舟”“方舟 三月兽”）。
+// 按完整词/完整中文词匹配：英文 ark 不做 park/mark 子串，中文“方舟子”等不算。
+// 返回 { term: 命中词 } 或 null。
+function arkQueryInfo(query) {
+  const text = toHalfWidth(query).toLowerCase().trim();
+  if (!text) return null;
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const asciiTerms = ARKNIGHTS_TERMS.filter((t) => /^[a-z0-9]+$/.test(t));
+  for (const raw of asciiTerms) {
+    if (tokens.indexOf(raw) !== -1) return { term: raw };
+  }
+  const isBox = (token) => /^(?:第?\d{1,3}(?:\.\d+)?(?:弹|期|卷)?|box-?pass-?\d{1,3}|盒号)$/.test(token);
+  const restTokens = tokens
+    .filter((token) => !matchCityToken(token) && !isBox(token))
+    .map((token) => token.replace(/(?:第?\d{1,3}(?:\.\d+)?(?:弹|期|卷)?|box-?pass-?\d{1,3})$/, ''))
+    .filter(Boolean);
+  const cjkTerms = ARKNIGHTS_TERMS.filter((t) => /[一-鿿]/.test(t)).map((t) => ({
+    term: toHalfWidth(t).toLowerCase().replace(/\s+/g, ''),
+  }));
+  const compact = restTokens.join('');
+  if (compact) {
+    for (const item of cjkTerms) {
+      if (compact === item.term) return { term: item.term };
+    }
+    for (const item of cjkTerms) {
+      if (restTokens.indexOf(item.term) !== -1) return { term: item.term };
+    }
+  }
+  return null;
+}
+
+// 识别完整独立城市词：返回 { cityId } 或 null；“南京东路”“北京路”等完整街道不算城市词。
+function matchCityToken(token) {
+  const text = toHalfWidth(token).toLowerCase().replace(/市$/, '');
+  if (!text) return null;
+  for (const id of Object.keys(CITY_NAMES)) {
+    if (CITY_NAMES[id].toLowerCase() === text) return { cityId: id };
+  }
+  return null;
+}
+
+// 返回查询中出现的完整独立城市词（city id 列表，保持出现顺序去重）。
+function queryCityIds(query) {
+  const tokens = toHalfWidth(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const token of tokens) {
+    const matched = matchCityToken(token);
+    if (matched && out.indexOf(matched.cityId) === -1) out.push(matched.cityId);
+  }
+  return out;
+}
+
+// 干员/角色查询（含拼音/简称）：仅用于盒号目录，不匹配门店；完整街道路名不受影响。
+function isOperatorQuery(query) {
+  const compact = toHalfWidth(query).toLowerCase().replace(/\s+/g, '');
+  if (!compact) return false;
+  for (const group of OPERATOR_ALIAS_GROUPS) {
+    for (const raw of group) {
+      if (toHalfWidth(raw).toLowerCase().replace(/\s+/g, '') === compact) return true;
+    }
+  }
+  return false;
+}
 
 const BOX_SERIES_ALIASES = {
   通行认证: ['通行证', '通行认证', '通行证盲盒', '通行认证盲盒'],
@@ -153,11 +249,31 @@ function boxNumberFromQuery(value) {
   return m[1];
 }
 
-function aliasExpand(text) {
+function aliasExpand(text, opts) {
   const norm = toHalfWidth(text).toLowerCase().replace(/\s+/g, '');
   if (!norm) return [];
+  const skipGroups = opts && opts.skipGroups ? opts.skipGroups : null;
+  const includeOperators = Boolean(opts && opts.includeOperators);
+  const skipOperators = Boolean(opts && opts.skipOperators);
+  const exactOperators = Boolean(opts && opts.exactOperators);
+  const skipArkGroups = Boolean(opts && opts.skipArkGroups);
   const out = [];
-  for (const group of ALIAS_GROUPS) {
+  const groups = ALIAS_GROUPS.slice();
+  if (!skipOperators) {
+    for (const group of OPERATOR_ALIAS_GROUPS) {
+      const members = group.map((x) => toHalfWidth(x).toLowerCase().replace(/\s+/g, ''));
+      // 查询侧的干员词按完整词匹配，避免“陈翔公路”被拆成“陈”误命中盒号；数据侧仍按包含匹配。
+      const hit = exactOperators
+        ? members.indexOf(norm) !== -1
+        : members.some((x) => x && norm.indexOf(x) !== -1);
+      if (hit) {
+        for (const x of members) out.push(x);
+      }
+    }
+  }
+  for (const group of groups) {
+    if (skipGroups && skipGroups.indexOf(group) !== -1) continue;
+    if (skipArkGroups && group.indexOf('明日方舟') !== -1) continue;
     const members = group.map((x) => toHalfWidth(x).toLowerCase().replace(/\s+/g, ''));
     const hit = members.some((x) => x && norm.indexOf(x) !== -1);
     if (hit) {
@@ -193,6 +309,9 @@ function aliasExpand(text) {
 module.exports = {
   PINYIN,
   ALIAS_GROUPS,
+  OPERATOR_ALIAS_GROUPS,
+  ARKNIGHTS_TERMS,
+  CITY_NAMES,
   BOX_SERIES_ALIASES,
   toHalfWidth,
   hasCjk,
@@ -202,4 +321,8 @@ module.exports = {
   boxNumberFromQuery,
   aliasExpand,
   districtAliases,
+  matchCityToken,
+  queryCityIds,
+  isOperatorQuery,
+  arkQueryInfo,
 };

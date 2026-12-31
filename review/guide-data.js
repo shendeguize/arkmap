@@ -1469,11 +1469,46 @@
     ['中古', '二手', '二手中古', '古着', 'second hand', 'secondhand'],
     ['再贩', '复刻', '返场', '再版', 'reprint'],
     ['亚克力', 'acrylic', '亚克力挂件', '挂件'],
+  ];
+
+  // 干员/角色词本身只命中盒号目录（不命中门店）；门店仅在店名/地址完整出现时才命中。
+  var OPERATOR_ALIAS_GROUPS = [
     ['拉普兰德', '拉狗', '拉普', 'lapulande', 'lpld'],
     ['塔露拉', '塔姐', 'taluola'],
     ['陈', '陈sir', '陈晖洁', 'chen'],
-    ['明日方舟', 'mrfz'],
   ];
+
+  // 明确方舟词（中英文别名与组合词）。门店需有明确方舟相关度或真实分店级记录才命中。
+  var ARKNIGHTS_TERMS = [
+    '明日方舟', '方舟', '舟游', 'arknights', 'ark', 'mrfz', '明日方舟周边', '明日方舟 谷子', '明日方舟谷子',
+  ];
+
+  // 明确方舟证据等级（与 LEVEL_LABELS 同源）：仅这些等级视为明确方舟相关度证据。
+  var ARK_EVIDENCE_LEVELS = { main: true, many: true, some: true, formerly: true };
+
+  // 与 data/cities.json 规范 city id 对应（名称不含“市”，匹配时允许尾部“市”）；仅用于完整独立词。
+  var CITY_NAMES = {
+    shanghai: '上海',
+    beijing: '北京',
+    shenzhen: '深圳',
+    guangzhou: '广州',
+    chengdu: '成都',
+    hangzhou: '杭州',
+    nanjing: '南京',
+    wuhan: '武汉',
+    chongqing: '重庆',
+    xian: '西安',
+    suzhou: '苏州',
+    tianjin: '天津',
+    changsha: '长沙',
+    zhengzhou: '郑州',
+    qingdao: '青岛',
+    jinan: '济南',
+    shenyang: '沈阳',
+    xiamen: '厦门',
+    fuzhou: '福州',
+    kunming: '昆明',
+  };
 
   var BOX_SERIES_ALIASES = {
     通行认证: ['通行证', '通行认证', '通行证盲盒', '通行认证盲盒'],
@@ -1549,6 +1584,76 @@
     return out;
   }
 
+  // 识别完整独立城市词：返回 { cityId } 或 null；“南京东路”“北京路”等完整街道不算城市词。
+  function matchCityToken(token) {
+    var text = toHalfWidth(token).toLowerCase().replace(/市$/, '');
+    if (!text) return null;
+    var ids = Object.keys(CITY_NAMES);
+    for (var i = 0; i < ids.length; i++) {
+      if (CITY_NAMES[ids[i]].toLowerCase() === text) return { cityId: ids[i] };
+    }
+    return null;
+  }
+
+  // 返回查询中出现的完整独立城市词（city id 列表，保持出现顺序去重）。
+  function queryCityIds(query) {
+    var tokens = toHalfWidth(query).toLowerCase().split(/\s+/).filter(Boolean);
+    var out = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var matched = matchCityToken(tokens[i]);
+      if (matched && out.indexOf(matched.cityId) === -1) out.push(matched.cityId);
+    }
+    return out;
+  }
+
+  // 判断查询是否明确包含方舟词（中英文别名与组合词，如“明日方舟 谷子”“上海 方舟”“方舟 三月兽”）。
+  // 按完整词/完整中文词匹配：英文 ark 不做 park/mark 子串，中文“方舟子”等不算。
+  // 返回 { term: 命中词 } 或 null。
+  function arkQueryInfo(query) {
+    var text = toHalfWidth(query).toLowerCase().trim();
+    if (!text) return null;
+    var tokens = text.split(/\s+/).filter(Boolean);
+    var asciiTerms = ARKNIGHTS_TERMS.filter(function (t) { return /^[a-z0-9]+$/.test(t); });
+    for (var i = 0; i < asciiTerms.length; i++) {
+      if (tokens.indexOf(asciiTerms[i]) !== -1) return { term: asciiTerms[i] };
+    }
+    function isBox(token) {
+      return /^(?:第?\d{1,3}(?:\.\d+)?(?:弹|期|卷)?|box-?pass-?\d{1,3}|盒号)$/.test(token);
+    }
+    var restTokens = tokens
+      .filter(function (token) { return !matchCityToken(token) && !isBox(token); })
+      .map(function (token) {
+        return token.replace(/(?:第?\d{1,3}(?:\.\d+)?(?:弹|期|卷)?|box-?pass-?\d{1,3})$/, '');
+      })
+      .filter(Boolean);
+    var cjkTerms = ARKNIGHTS_TERMS.filter(function (t) { return /[一-鿿]/.test(t); }).map(function (t) {
+      return { term: toHalfWidth(t).toLowerCase().replace(/\s+/g, '') };
+    });
+    var compact = restTokens.join('');
+    if (compact) {
+      for (var a = 0; a < cjkTerms.length; a++) {
+        if (compact === cjkTerms[a].term) return { term: cjkTerms[a].term };
+      }
+      for (var b = 0; b < cjkTerms.length; b++) {
+        if (restTokens.indexOf(cjkTerms[b].term) !== -1) return { term: cjkTerms[b].term };
+      }
+    }
+    return null;
+  }
+
+  // 干员/角色查询（含拼音/简称）：仅用于盒号目录，不匹配门店；完整街道路名不受影响。
+  function isOperatorQuery(query) {
+    var compact = toHalfWidth(query).toLowerCase().replace(/\s+/g, '');
+    if (!compact) return false;
+    for (var g = 0; g < OPERATOR_ALIAS_GROUPS.length; g++) {
+      var group = OPERATOR_ALIAS_GROUPS[g];
+      for (var i = 0; i < group.length; i++) {
+        if (toHalfWidth(group[i]).toLowerCase().replace(/\s+/g, '') === compact) return true;
+      }
+    }
+    return false;
+  }
+
   function pinyinFull(value) {
     var text = String(value || '');
     var out = '';
@@ -1586,11 +1691,30 @@
     return out;
   }
 
-  function aliasExpand(text) {
+  function aliasExpand(text, opts) {
     var norm = toHalfWidth(text).toLowerCase().replace(/\s+/g, '');
     if (!norm) return [];
+    var skipGroups = opts && opts.skipGroups ? opts.skipGroups : null;
+    var skipArkGroups = Boolean(opts && opts.skipArkGroups);
+    var includeOperators = Boolean(opts && opts.includeOperators);
+    var skipOperators = Boolean(opts && opts.skipOperators);
+    var exactOperators = Boolean(opts && opts.exactOperators);
     var out = [];
+    if (!skipOperators) {
+      for (var oi = 0; oi < OPERATOR_ALIAS_GROUPS.length; oi++) {
+        var opGroup = OPERATOR_ALIAS_GROUPS[oi].map(function (x) {
+          return toHalfWidth(x).toLowerCase().replace(/\s+/g, '');
+        });
+        // 查询侧的干员词按完整词匹配，避免“陈翔公路”被拆成“陈”误命中盒号；数据侧仍按包含匹配。
+        var opHit = exactOperators
+          ? opGroup.indexOf(norm) !== -1
+          : opGroup.some(function (x) { return x && norm.indexOf(x) !== -1; });
+        if (opHit) out = out.concat(opGroup);
+      }
+    }
     for (var gi = 0; gi < ALIAS_GROUPS.length; gi++) {
+      if (skipGroups && skipGroups.indexOf(ALIAS_GROUPS[gi]) !== -1) continue;
+      if (skipArkGroups && ALIAS_GROUPS[gi].indexOf('明日方舟') !== -1) continue;
       var members = ALIAS_GROUPS[gi].map(function (x) {
         return toHalfWidth(x).toLowerCase().replace(/\s+/g, '');
       });
@@ -1673,10 +1797,10 @@
     return null;
   }
 
-  function buildIndex(parts, boxNumbers) {
+  function buildIndex(parts, boxNumbers, opts) {
     var raw = parts.filter(function (x) { return x !== undefined && x !== null && x !== ''; }).join(' ');
     var norm = normalize(raw);
-    var expanded = aliasExpand(raw).map(normalize).filter(Boolean);
+    var expanded = aliasExpand(raw, opts).map(normalize).filter(Boolean);
     return {
       raw: raw,
       norm: norm,
@@ -1688,11 +1812,11 @@
     };
   }
 
-  function matchToken(index, token, joined) {
+  function matchToken(index, token, joined, opts) {
     var qNorm = normalize(token);
     if (!qNorm) return true;
     if (joined) return index.extended.indexOf(qNorm) !== -1;
-    var expanded = aliasExpand(token).map(normalize).filter(Boolean);
+    var expanded = aliasExpand(token, opts).map(normalize).filter(Boolean);
     var candidates = [qNorm].concat(expanded).filter(Boolean);
     var boxInfo = boxTokenInfo(token);
     if (boxInfo) {
@@ -1721,12 +1845,12 @@
     return false;
   }
 
-  function matchIndex(index, query) {
+  function matchIndex(index, query, opts) {
     var tokens = splitTokens(query);
     if (tokens.length === 0) return true;
-    if (tokens.every(function (token) { return matchToken(index, token, false); })) return true;
+    if (tokens.every(function (token) { return matchToken(index, token, false, opts); })) return true;
     if (tokens.some(function (token) { return boxTokenInfo(token); })) return false;
-    return tokens.length > 1 && matchToken(index, tokens.join(''), true);
+    return tokens.length > 1 && matchToken(index, tokens.join(''), true, opts);
   }
 
   function boxNumbersOfStore(store) {
@@ -1877,7 +2001,7 @@
         add(target, storeId, id);
       });
     });
-    return { brand: brand, backed: backed };
+    return { brand: brand, backed: backed, observations: Array.isArray(observations) ? observations : [] };
   }
 
   function effectiveStoreBoxIds(store, brandContext) {
@@ -1893,6 +2017,21 @@
     });
   }
 
+  // 门店是否具备明确方舟证据：受控相关度等级，或真实分店级记录（排除品牌公告与仅旧址）携带盒号记录。
+  // 品牌公告、旧址历史记录与“待核实”均不构成证据，也不靠店名/品牌推断。
+  function hasArknightsEvidence(store, observations) {
+    if (!isPlainObject(store)) return false;
+    if (store.arknights_level && ARK_EVIDENCE_LEVELS[store.arknights_level]) return true;
+    var list = Array.isArray(observations) ? observations : [];
+    for (var i = 0; i < list.length; i++) {
+      var obs = list[i];
+      if (!isPlainObject(obs) || obs.store_id !== store.id) continue;
+      if (isBrandAnnouncement(obs) || isLegacyObservation(store, obs)) continue;
+      if (Array.isArray(obs.box_ids) && obs.box_ids.length > 0) return true;
+    }
+    return false;
+  }
+
   function storeIndex(store, brandContext) {
     var boxVariants = [];
     var storeBoxIds = effectiveStoreBoxIds(store, brandContext);
@@ -1900,7 +2039,8 @@
       boxVariants = boxVariants.concat(boxIdVariants(id));
     });
     var types = Array.isArray(store.product_types) ? store.product_types : [];
-    var level = LEVEL_LABELS[store.arknights_level];
+    var evidence = hasArknightsEvidence(store, brandContext && brandContext.observations);
+    var level = evidence ? LEVEL_LABELS[store.arknights_level] : '';
     var relocation = relocationFor(store);
     var relocationParts = relocation ? relocation.oldNames : [];
     return buildIndex(
@@ -1920,11 +2060,9 @@
         .concat(types.indexOf('pass') !== -1 ? ['通行证'] : [])
         .concat(storeBoxIds)
         .concat(boxVariants)
-        .concat([
-          store.arknights_level && store.arknights_level !== 'none' ? level || '' : '',
-          store.arknights_level && store.arknights_level !== 'none' ? '明日方舟 方舟 舟游 干员 角色' : '',
-        ]),
-      boxNumbersOfStore({ box_ids: storeBoxIds })
+        .concat(evidence ? [level || '', ARKNIGHTS_TERMS.join(' ')] : []),
+      boxNumbersOfStore({ box_ids: storeBoxIds }),
+      { skipOperators: true, skipArkGroups: true }
     );
   }
 
@@ -1933,17 +2071,43 @@
     return String(query).replace(/^\s*盒号(?:\s*[:：]\s*|\s*)(?=[0-9０-９])/, '');
   }
 
+  // 去掉查询中的完整独立城市词（如“南京”“北京市”“上海市”），保留“南京东路”“北京路”等完整街道。
+  function stripCityTokens(value) {
+    var raw = toHalfWidth(value).toLowerCase();
+    var tokens = raw.split(/\s+/);
+    var kept = tokens.filter(function (token) {
+      if (!token) return false;
+      return !matchCityToken(token);
+    });
+    return kept.join(' ');
+  }
+
   function search(data, query) {
     var source = Array.isArray(data) ? data : data && Array.isArray(data.stores) ? data.stores : [];
     var brandContext = Array.isArray(data) ? null : brandBoxContext(data && data.observations);
+    var obsList = brandContext && brandContext.observations ? brandContext.observations : [];
     var normalizedQuery = stripBoxCodePrefix(query);
-    var tokens = splitTokens(normalizedQuery);
-    if (tokens.length === 0) return source;
-    var indexed = source
-      .filter(isPlainObject)
-      .map(function (store) {
-        return { store: store, index: storeIndex(store, brandContext) };
-      });
+    var rawTokens = splitTokens(normalizedQuery);
+    if (rawTokens.length === 0) return source;
+    var cityIds = queryCityIds(normalizedQuery);
+    var arkInfo = arkQueryInfo(normalizedQuery);
+    // 干员/角色词与拼音简称只用于盒号目录，不把路名/拼音子串当门店命中；
+    // 完整街道路名（如“陈翔公路”）不是干员词，仍按原路名匹配。
+    if (isOperatorQuery(normalizedQuery)) return [];
+    var matchQuery = stripCityTokens(normalizedQuery);
+    var tokens = splitTokens(matchQuery);
+    var base = source.filter(function (store) {
+      if (!isPlainObject(store)) return false;
+      if (isStaleRelocationStore(store)) return false;
+      if (cityIds.length > 0 && !cityIds.every(function (id) { return id === String(store.city || ''); })) return false;
+      if (arkInfo && !hasArknightsEvidence(store, obsList)) return false;
+      return true;
+    });
+    if (tokens.length === 0) return base;
+    var indexed = base.map(function (store) {
+      return { store: store, ids: effectiveStoreBoxIds(store, brandContext), index: storeIndex(store, brandContext) };
+    });
+    var storeMatchOpts = { skipOperators: true, skipArkGroups: true };
     var boxNums = tokens
       .map(function (token) { return boxTokenInfo(token); })
       .filter(Boolean)
@@ -1953,28 +2117,33 @@
         .filter(function (item) {
           return boxNums.every(function (n) { return item.index.boxNumbers.indexOf(n) !== -1; });
         })
-        .filter(function (item) { return matchIndex(item.index, normalizedQuery); });
+        .filter(function (item) { return matchIndex(item.index, matchQuery, storeMatchOpts); });
       if (exact.length > 0) return exact.map(function (item) { return item.store; });
     }
     var loose = indexed
-      .filter(function (item) { return matchIndex(item.index, normalizedQuery); })
+      .filter(function (item) { return matchIndex(item.index, matchQuery, storeMatchOpts); })
       .map(function (item) { return item.store; });
     if (loose.length > 0) return loose;
     // 组合查询（盒号 + 商品名）：门店索引不含目录商品名时，用同版本盒号目录匹配盒号再回查门店记录。
     var catalogBoxes = !Array.isArray(data) && data && Array.isArray(data.boxes) ? data.boxes : [];
     if (!catalogBoxes.length) return loose;
     var matchedBoxes = catalogBoxes.filter(function (box) {
-      return isPlainObject(box) && safeId(box.id) && matchIndex(boxCatalogIndex(box), normalizedQuery);
+      return (
+        isPlainObject(box) &&
+        safeId(box.id) &&
+        matchIndex(boxCatalogIndex(box), matchQuery, { includeOperators: true, exactOperators: true, skipArkGroups: true })
+      );
     });
     if (!matchedBoxes.length) return loose;
+    // 泛词（如“干员”“角色”）命中全部盒号时不派生为全部门店，避免无意义门店结果。
+    if (matchedBoxes.length === catalogBoxes.length) return loose;
     var boxIds = Object.create(null);
     matchedBoxes.forEach(function (box) { boxIds[box.id] = true; });
-    return source
-      .filter(isPlainObject)
-      .filter(function (store) {
-        var ids = effectiveStoreBoxIds(store, brandContext);
-        return ids.some(function (id) { return boxIds[id]; });
-      });
+    return indexed
+      .filter(function (item) {
+        return item.ids.some(function (id) { return boxIds[id]; });
+      })
+      .map(function (item) { return item.store; });
   }
 
   function boxCatalogIndex(box) {
@@ -1983,12 +2152,14 @@
     var series = nonEmptyString(box.series) ? box.series : '';
     var id = nonEmptyString(box.id) ? box.id : '';
     var productType = nonEmptyString(box.product_type) ? box.product_type : '';
+    var operators = Array.isArray(box.operators) ? box.operators : [];
     var nums = numericTokens(boxNo).concat(numericTokens(id));
     var parts = [boxNo, name, series, id, productType, PRODUCT_LABELS[productType] || ''];
     if (series && Object.prototype.hasOwnProperty.call(BOX_SERIES_ALIASES, series)) {
       parts = parts.concat(BOX_SERIES_ALIASES[series]);
     }
-    return buildIndex(parts, Array.from(new Set(nums)));
+    parts = parts.concat(operators).concat(['干员 角色']).concat(boxIdVariants(box.id));
+    return buildIndex(parts, Array.from(new Set(nums)), { includeOperators: true });
   }
 
   function isBoxQuery(query) {
@@ -2005,7 +2176,7 @@
     var normalized = stripBoxCodePrefix(query);
     if (splitTokens(normalized).length === 0) return list;
     return list.filter(function (box) {
-      return matchIndex(boxCatalogIndex(box), normalized);
+      return matchIndex(boxCatalogIndex(box), normalized, { includeOperators: true, exactOperators: true, skipArkGroups: true });
     });
   }
 

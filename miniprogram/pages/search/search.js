@@ -63,14 +63,43 @@ function withBox(box) {
 function branchRecordText(store, observations) {
   const list = Array.isArray(observations) ? observations : [];
   const branch = recordScope.branchObservations(store, list).length;
-  const declared = Number(store.observation_count) || 0;
-  if (branch === declared) return '';
-  if (branch === 0) return '分店记录：暂无（品牌公告或旧址历史记录不计入分店目击）';
-  return '分店记录：' + branch + ' 条（品牌公告或旧址历史记录不计入分店目击）';
+  if (branch === 0) return '分店记录：暂无（非实时库存；品牌公告或旧址历史不计入分店目击）';
+  return '分店记录：' + branch + ' 条（非实时库存；品牌公告或旧址历史不计入分店目击）';
+}
+
+// 结果卡精简证据：只展示一次真实分店计数，并简短注明非实时库存、排除范围与迁址提醒。
+function evidenceRecordText(store, observations) {
+  const list = Array.isArray(observations) ? observations : [];
+  const storeId = store && store.id;
+  const branch = recordScope.branchObservations(store, list).length;
+  const hasBrand = list.some(
+    (obs) => obs && obs.store_id === storeId && recordScope.isBrandAnnouncement(obs)
+  );
+  const hasLegacy = list.some(
+    (obs) => obs && obs.store_id === storeId && recordScope.isLegacyObservation(store, obs)
+  );
+  const rel = recordScope.relocation(store);
+  const notes = ['非实时库存'];
+  if (rel) {
+    notes.push(
+      '旧址已由' + rel.fromLabel + '迁至' + rel.toArea + '（' + rel.toMall + ' ' + rel.toFloor + '），旧址历史不计入'
+    );
+    if (hasBrand) notes.push('品牌公告不计入');
+  } else if (hasBrand || hasLegacy) {
+    if (hasBrand) notes.push('品牌公告不计入');
+    if (hasLegacy) notes.push('旧址历史不计入');
+  } else {
+    notes.push('品牌公告或旧址历史不计入');
+  }
+  return '分店记录：' + (branch > 0 ? branch + ' 条' : '暂无') + '（' + notes.join('；') + '）';
 }
 
 function withBranchMeta(store, observations) {
-  return { ...store, branchMetaText: branchRecordText(store, observations) };
+  return {
+    ...store,
+    branchMetaText: branchRecordText(store, observations),
+    evidenceText: evidenceRecordText(store, observations),
+  };
 }
 
 function currentCity() {
@@ -139,7 +168,7 @@ Page({
     boxes: [],
     storesTitle: '',
     boxesTitle: '',
-    storeNotice: '门店记录不代表实时库存，到店前请先确认。',
+    storeNotice: '门店记录不代表实时库存，到店前请先确认；方舟相关度不代表现货，品牌公告与旧址历史记录不计入分店记录。',
     boxScopeNotice: '本城全部门店 · 记录不代表实时库存，到店前请先确认。',
     storeEmpty: { kind: 'none', title: '', sub: '' },
     boxEmpty: { kind: 'none', title: '', sub: '' },
@@ -333,10 +362,10 @@ Page({
         return {
           kind: 'city-empty',
           title: '当前城市（' + (this.data.cityName || this.data.city) + '）暂无收录门店',
-          sub: '可切换到全国范围搜索，或通过投稿补充门店线索。',
+          sub: '可切换到全国范围搜索，或通过投稿补充门店线索；仅表示尚未收录门店，不代表当地无货。',
         };
       }
-      return { kind: 'none', title: '暂无门店', sub: '换个关键词试试' };
+      return { kind: 'none', title: '暂无门店', sub: '仅表示当前范围暂无已收录门店，不代表无货。' };
     }
     if (recordScope.isBoxQuery(q)) {
       const matched = recordScope.searchBoxes(boxes, q);
@@ -362,7 +391,46 @@ Page({
         sub: '当前已验证目录未收录“' + q + '”；可清空搜索查看全部盒号，或改用门店关键词搜索。',
       };
     }
-    return { kind: 'store-empty', title: '没有匹配的门店', sub: '换个关键词试试' };
+    const cityIds = recordScope.queryCityIds(q);
+    if (recordScope.isOperatorQuery(q)) {
+      const matched = recordScope.searchBoxes(boxes, q);
+      const hitText = matched.length
+        ? '命中盒号目录：' + matched.map((box) => box.box_no).join('、') + '。'
+        : '';
+      return {
+        kind: 'operator-only',
+        title: '当前检索条件下无匹配门店',
+        sub:
+          '“' + q + '”是干员/角色词，' + hitText +
+          '请切到“搜盒号”查看该目录，并展开查看分店记录；仅表示当前条件下无匹配门店，不代表无货。',
+      };
+    }
+    if (
+      scope === 'city' &&
+      cityIds.length > 0 &&
+      this.data.city &&
+      cityIds.indexOf(this.data.city) === -1
+    ) {
+      return {
+        kind: 'store-empty',
+        title: '当前检索条件下无匹配门店',
+        sub:
+          '仅限当前条件（本城：' + (this.data.cityName || this.data.city) + '）下无匹配门店；“' +
+          q + '”属于其他城市，可切换到全国范围查看。不代表无货。',
+      };
+    }
+    if (recordScope.arkQueryInfo(q)) {
+      return {
+        kind: 'store-empty',
+        title: '当前检索条件下无匹配门店',
+        sub: '仅表示当前关键词与范围内没有明确方舟相关度或真实分店记录的门店，不代表无货；可切换本城/全国或换个关键词重试。',
+      };
+    }
+    return {
+      kind: 'store-empty',
+      title: '当前检索条件下无匹配门店',
+      sub: '仅表示当前关键词与范围内没有已收录匹配门店，不代表无货；可切换本城/全国或换个关键词重试。',
+    };
   },
 
   boxEmptyState(query) {
@@ -382,7 +450,11 @@ Page({
         sub: '当前已验证目录未收录“' + q + '”；可改为盒号数字或商品名搜索。',
       };
     }
-    return { kind: 'box-empty', title: '没有匹配的盒号或干员', sub: '换个关键词试试' };
+    return {
+      kind: 'box-empty',
+      title: '当前检索条件下没有匹配的盒号或干员',
+      sub: '仅表示当前关键词下未匹配到已收录盒号，不代表无货或未发售；可换个关键词重试。',
+    };
   },
 
   runSearch() {
@@ -409,11 +481,14 @@ Page({
       const stores = recordScope
         .searchStores(dataset.stores, dataset.boxes, dataset.observations, query)
         .map((store) => withBranchMeta(store, dataset.observations));
+      const arkInfo = recordScope.arkQueryInfo(query);
       this.setData({
         stores,
         storesTitle:
           stores.length + ' 家门店 · ' + (scope === 'national' ? '全国' : this.data.cityName),
-        storeNotice: '门店记录不代表实时库存，到店前请先确认。',
+        storeNotice: arkInfo
+          ? '方舟相关度或真实分店记录仅作参考，不代表现货；品牌公告与旧址历史记录不计入分店记录，到店前请先确认。'
+          : '门店记录不代表实时库存，到店前请先确认；方舟相关度不代表现货，品牌公告与旧址历史记录不计入分店记录。',
         storeEmpty: this.storeEmptyState(
           query,
           scope,
@@ -540,7 +615,7 @@ Page({
       selectedBoxEmptyNote:
         boxStores.length === 0
           ? (scope === 'national' ? '全国' : '当前城市') +
-            '暂无该盒号的分店记录；盒号记录不代表实时库存，到店前请先确认。'
+            '暂无该盒号的分店记录；盒号记录不代表实时库存，也不代表无货，到店前请先确认。'
           : '',
     });
   },

@@ -1,0 +1,41 @@
+{
+  "id": "store-gz-018",
+  "name": "三丽鸥 广州天环店",
+  "city": "guangzhou",
+  "city_name": "广州",
+  "mall": "天环广场（Parc Central）",
+  "floor": "B1层（B138b铺）",
+  "address": "广州市天河区天河路218号Parc Centrai天环B1层 B138b铺",
+  "latitude": 23.1323061,
+  "longitude": 113.3246918,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2026-12-31",
+      "published_at": "2026-12-22",
+      "note": "三丽鸥官网现行“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）列示该分店名称与地址；仅证明官方目录现行列示，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 295929689 天环广场（Parc Central）",
+      "url": "https://www.openstreetmap.org/way/295929689",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 295929689（name=天环广场，name:en=Parc Central，addr:street=天河路，addr:housenumber=218，landuse=retail）中心点 WGS-84 23.1349063,113.3192794，按标准公式换算 GCJ-02 23.1323061,113.3246918，精度 mall；门牌“天河路218号”与官方地址一致。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网“线下门店”目录（页面更新日期 2026-12-22，2026-12-31 核对）整理，未实地到店。官方目录原文“广州天环店 广州市天河区天河路218号Parc Centrai天环B1层 B138b铺”；官方英文写“Parc Centrai”，地图与 OpenStreetMap 名称为“Parc Central”，地址按官方原文照录，名称差异在此说明。目录未出现“Sanrio Gift Gate”字样，招牌形态未核实。坐标为天环广场建筑范围参考点（OpenStreetMap way 295929689，WGS-84 换算 GCJ-02，精度 mall），非铺位级；同商圈正佳广场另有已收录门店，距离约 240 米，不同商场、不同店名。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

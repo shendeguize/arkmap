@@ -150,6 +150,52 @@ function branchObservations(store, obsList) {
   });
 }
 
+// 明确方舟相关度枚举（来自 constants/LEVEL_LABELS）：仅这些等级视为有明确方舟相关度证据。
+const ARK_EVIDENCE_LEVELS = { main: true, many: true, some: true, formerly: true };
+
+// 门店是否具备明确方舟证据：受控相关度等级，或真实分店级记录（排除品牌公告与仅旧址）携带盒号记录。
+// 品牌公告、旧址历史记录与“待核实”均不构成证据，也不靠店名/品牌推断。
+function hasArknightsEvidence(store, observations) {
+  if (!isPlainObject(store)) return false;
+  if (store.arknights_level && ARK_EVIDENCE_LEVELS[store.arknights_level]) return true;
+  const list = Array.isArray(observations) ? observations : [];
+  for (const obs of list) {
+    if (!isPlainObject(obs) || obs.store_id !== store.id) continue;
+    if (isBrandAnnouncement(obs) || isLegacyObservation(store, obs)) continue;
+    if (Array.isArray(obs.box_ids) && obs.box_ids.length > 0) return true;
+  }
+  return false;
+}
+
+// 结果卡证据口径文案：明确方舟相关度、分店记录与品牌公告/旧址区分，不暗示实时库存。
+const LEVEL_EVIDENCE_TEXT = {
+  main: '相关度：主营方舟谷（非实时库存）',
+  many: '相关度：方舟谷较多（非实时库存）',
+  some: '相关度：有方舟谷（非实时库存）',
+  formerly: '相关度：曾经有售（非实时库存）',
+};
+
+function storeEvidenceText(store, observations) {
+  if (!isPlainObject(store)) return '';
+  const list = Array.isArray(observations) ? observations : [];
+  const branch = branchObservations(store, list).length;
+  if (branch > 0) {
+    return '分店记录：' + branch + ' 条（仅按真实分店记录，品牌公告或旧址历史不计入；不代表实时库存）';
+  }
+  const hasBrand = list.some((obs) => isPlainObject(obs) && obs.store_id === store.id && isBrandAnnouncement(obs));
+  const hasLegacy = list.some((obs) => isPlainObject(obs) && obs.store_id === store.id && isLegacyObservation(store, obs));
+  if (hasBrand || hasLegacy) {
+    const kinds = [];
+    if (hasBrand) kinds.push('品牌公告');
+    if (hasLegacy) kinds.push('旧址历史');
+    return '方舟相关度：' + (LEVEL_LABELS[store.arknights_level] || '待核实') + '；分店记录：暂无（仅' + kinds.join('、') + '，不计入分店记录；不代表实时库存）';
+  }
+  if (store.arknights_level && LEVEL_EVIDENCE_TEXT[store.arknights_level]) {
+    return LEVEL_EVIDENCE_TEXT[store.arknights_level];
+  }
+  return '';
+}
+
 function splitTokens(value) {
   return aliases
     .toHalfWidth(value)
@@ -190,10 +236,10 @@ function boxTokenInfo(token) {
   return null;
 }
 
-function buildIndex(parts, boxNumbers) {
+function buildIndex(parts, boxNumbers, opts) {
   const raw = parts.filter((x) => x !== undefined && x !== null && x !== '').join(' ');
   const norm = normalize(raw);
-  const expanded = aliases.aliasExpand(raw).map(normalize).filter(Boolean);
+  const expanded = aliases.aliasExpand(raw, opts).map(normalize).filter(Boolean);
   return {
     raw,
     norm,
@@ -205,11 +251,11 @@ function buildIndex(parts, boxNumbers) {
   };
 }
 
-function matchToken(index, token, joined) {
+function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
   if (joined) return index.extended.indexOf(qNorm) !== -1;
-  const expanded = aliases.aliasExpand(token).map(normalize).filter(Boolean);
+  const expanded = aliases.aliasExpand(token, opts).map(normalize).filter(Boolean);
   const candidates = [qNorm, ...expanded].filter(Boolean);
   const boxInfo = boxTokenInfo(token);
   if (boxInfo) {
@@ -236,12 +282,12 @@ function matchToken(index, token, joined) {
   return false;
 }
 
-function matchIndex(index, query) {
+function matchIndex(index, query, opts) {
   const tokens = splitTokens(query);
   if (tokens.length === 0) return true;
-  if (tokens.every((token) => matchToken(index, token, false))) return true;
+  if (tokens.every((token) => matchToken(index, token, false, opts))) return true;
   if (tokens.some((token) => boxTokenInfo(token))) return false;
-  return tokens.length > 1 && matchToken(index, tokens.join(''), true);
+  return tokens.length > 1 && matchToken(index, tokens.join(''), true, opts);
 }
 
 function boxNumbersOfIds(ids) {
@@ -294,11 +340,11 @@ function effectiveStoreBoxIds(store, observations) {
   return out;
 }
 
-function storeIndex(store, storeBoxIds) {
+function storeIndex(store, storeBoxIds, evidence) {
   const boxVariants = [];
   storeBoxIds.forEach((id) => boxVariants.push(...aliases.boxIdVariants(id)));
   const types = Array.isArray(store.product_types) ? store.product_types : [];
-  const level = LEVEL_LABELS[store.arknights_level];
+  const level = evidence ? LEVEL_LABELS[store.arknights_level] : '';
   const rel = relocation(store);
   const relocationParts = rel ? rel.oldNames : [];
   return buildIndex(
@@ -318,11 +364,9 @@ function storeIndex(store, storeBoxIds) {
       .concat(types.indexOf('pass') !== -1 ? ['通行证'] : [])
       .concat(storeBoxIds)
       .concat(boxVariants)
-      .concat([
-        store.arknights_level && store.arknights_level !== 'none' ? level || '' : '',
-        store.arknights_level && store.arknights_level !== 'none' ? '明日方舟 方舟 舟游 干员 角色' : '',
-      ]),
-    boxNumbersOfIds(storeBoxIds)
+      .concat(evidence ? [level || '', aliases.ARKNIGHTS_TERMS.join(' ')] : []),
+    boxNumbersOfIds(storeBoxIds),
+    { skipOperators: true, skipArkGroups: true }
   );
 }
 
@@ -339,7 +383,7 @@ function boxCatalogIndex(box) {
     parts = parts.concat(aliases.BOX_SERIES_ALIASES[series]);
   }
   parts = parts.concat(operators).concat(['干员 角色']).concat(aliases.boxIdVariants(box.id));
-  return buildIndex(parts, Array.from(new Set(nums)));
+  return buildIndex(parts, Array.from(new Set(nums)), { includeOperators: true });
 }
 
 // 仅去掉“盒号”引导前缀（紧接数字或空格/全半角冒号+数字），不改原查询值。
@@ -347,21 +391,46 @@ function stripBoxCodePrefix(query) {
   return String(query).replace(/^\s*盒号(?:\s*[:：]\s*|\s*)(?=[0-9０-９])/, '');
 }
 
+// 去掉查询中的完整独立城市词（如“南京”“北京市”“上海市”），保留“南京东路”“北京路”等完整街道。
+function stripCityTokens(value) {
+  const raw = aliases.toHalfWidth(value).toLowerCase();
+  const tokens = raw.split(/\s+/);
+  const kept = tokens.filter((token) => {
+    if (!token) return false;
+    return !aliases.matchCityToken(token);
+  });
+  return kept.join(' ');
+}
+
 // 返回原门店对象数组（保持传入顺序）；组合检索在门店索引无结果时回查盒号目录商品名。
 function searchStores(stores, boxes, observations, query) {
   const source = Array.isArray(stores) ? stores : [];
   const normalizedQuery = stripBoxCodePrefix(query);
-  const tokens = splitTokens(normalizedQuery);
-  if (tokens.length === 0) return source;
+  const rawTokens = splitTokens(normalizedQuery);
+  if (rawTokens.length === 0) return source;
   const obsList = Array.isArray(observations) ? observations : [];
   const catalogBoxes = Array.isArray(boxes) ? boxes : [];
+  const cityIds = aliases.queryCityIds(normalizedQuery);
+  const arkInfo = aliases.arkQueryInfo(normalizedQuery);
+  // 干员/角色词与拼音简称只用于盒号目录，不把路名/拼音子串当门店命中；
+  // 完整街道路名（如“陈翔公路”）不是干员词，仍按原路名匹配。
+  if (aliases.isOperatorQuery(normalizedQuery)) return [];
+  const matchQuery = stripCityTokens(normalizedQuery);
+  const tokens = splitTokens(matchQuery);
+  const base = source.filter((store) => {
+    if (!isPlainObject(store)) return false;
+    if (isStaleRelocationStore(store)) return false;
+    if (cityIds.length > 0 && !cityIds.every((id) => id === String(store.city || ''))) return false;
+    if (arkInfo && !hasArknightsEvidence(store, obsList)) return false;
+    return true;
+  });
+  if (tokens.length === 0) return base;
   const indexed = [];
-  for (const store of source) {
-    if (!isPlainObject(store)) continue;
-    if (isStaleRelocationStore(store)) continue;
+  for (const store of base) {
     const ids = effectiveStoreBoxIds(store, obsList);
-    indexed.push({ store, ids, index: storeIndex(store, ids) });
+    indexed.push({ store, ids, index: storeIndex(store, ids, hasArknightsEvidence(store, obsList)) });
   }
+  const storeMatchOpts = { skipOperators: true, skipArkGroups: true };
   const boxNums = tokens
     .map((token) => boxTokenInfo(token))
     .filter(Boolean)
@@ -369,18 +438,23 @@ function searchStores(stores, boxes, observations, query) {
   if (boxNums.length > 0) {
     const exact = indexed
       .filter((item) => boxNums.every((n) => item.index.boxNumbers.indexOf(n) !== -1))
-      .filter((item) => matchIndex(item.index, normalizedQuery));
+      .filter((item) => matchIndex(item.index, matchQuery, storeMatchOpts));
     if (exact.length > 0) return exact.map((item) => item.store);
   }
   const loose = indexed
-    .filter((item) => matchIndex(item.index, normalizedQuery))
+    .filter((item) => matchIndex(item.index, matchQuery, storeMatchOpts))
     .map((item) => item.store);
   if (loose.length > 0) return loose;
   if (!catalogBoxes.length) return loose;
   const matchedBoxes = catalogBoxes.filter(
-    (box) => isPlainObject(box) && safeId(box.id) && matchIndex(boxCatalogIndex(box), normalizedQuery)
+    (box) =>
+      isPlainObject(box) &&
+      safeId(box.id) &&
+      matchIndex(boxCatalogIndex(box), matchQuery, { includeOperators: true, exactOperators: true, skipArkGroups: true })
   );
   if (!matchedBoxes.length) return loose;
+  // 泛词（如“干员”“角色”）命中全部盒号时不派生为全部门店，避免无意义门店结果。
+  if (matchedBoxes.length === catalogBoxes.length) return loose;
   const boxIds = Object.create(null);
   matchedBoxes.forEach((box) => {
     boxIds[box.id] = true;
@@ -403,7 +477,9 @@ function searchBoxes(boxes, query) {
     : [];
   const normalized = stripBoxCodePrefix(query);
   if (splitTokens(normalized).length === 0) return list;
-  return list.filter((box) => matchIndex(boxCatalogIndex(box), normalized));
+  return list.filter((box) =>
+    matchIndex(boxCatalogIndex(box), normalized, { includeOperators: true, exactOperators: true, skipArkGroups: true })
+  );
 }
 
 module.exports = {
@@ -412,6 +488,12 @@ module.exports = {
   isLegacyObservation,
   isStaleRelocationStore,
   branchObservations,
+  hasArknightsEvidence,
+  storeEvidenceText,
+  arkQueryInfo: aliases.arkQueryInfo,
+  isOperatorQuery: aliases.isOperatorQuery,
+  queryCityIds: aliases.queryCityIds,
+  matchCityToken: aliases.matchCityToken,
   searchStores,
   searchBoxes,
   isBoxQuery,

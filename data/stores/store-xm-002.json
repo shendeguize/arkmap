@@ -1,0 +1,64 @@
+{
+  "id": "store-xm-002",
+  "name": "THE GUNDAM BASE 高达基地（厦门万象城店）",
+  "city": "xiamen",
+  "city_name": "厦门",
+  "mall": "厦门万象城（二期）",
+  "floor": "待确认（铺位NB120）",
+  "address": "福建省厦门市思明区湖滨南路399号万象城二期NB120",
+  "latitude": 24.4721429,
+  "longitude": 118.1107264,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2026-12-31",
+  "updated_at": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE 高达基地（厦门万象城店） | 万代拼装模型官方信息站点",
+      "url": "https://bandaihobbysite.cn/gbase/xia_men",
+      "author": "万代南梦宫（上海）娱乐有限公司 / Bandai Hobby Site Inland China",
+      "accessed_at": "2026-12-31",
+      "note": "万代拼装模型官方站现行门店页：店名“THE GUNDAM BASE 高达基地（厦门万象城店）”，地址“厦门市思明区湖滨南路399号万象城二期NB120”，营业时间“周一至周日10：00-22：00”，并注明地铁3号线/1号线湖滨东路地铁站1B口1通道（万象城二期商场）步行直达；页面说明店内可购买高达基地限定款高达模型。2026-12-31 核对该页面。"
+    },
+    {
+      "type": "official_site",
+      "title": "高达基地店铺列表_Hobby Site Inland China",
+      "url": "https://bandaihobbysite.cn/gbase/shop",
+      "author": "万代南梦宫（上海）娱乐有限公司 / Bandai Hobby Site Inland China",
+      "accessed_at": "2026-12-31",
+      "note": "万代拼装模型官方站“高达基地店铺列表”现行可见列表列示“厦门万象城店 2026年05月开业”，并链接至 ./xia_men；2026-12-31 核对该页面，页面未标更新日期。"
+    },
+    {
+      "type": "official_site",
+      "title": "THE GUNDAM BASE STORE LIST（INLAND CHINA）",
+      "url": "https://bandai-hobby.net/site/gundam-base/",
+      "author": "BANDAI SPIRITS / THE GUNDAM BASE",
+      "accessed_at": "2026-12-31",
+      "note": "THE GUNDAM BASE 官方英文 STORE LIST 现行 INLAND CHINA 段列“THE GUNDAMBASE Xiamen No. NB120, Phase 2, MixC, No. 399 South Hubin Road, Siming District, Xiamen City”；2026-12-31 核对该页面。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1037865385 万象城",
+      "url": "https://www.openstreetmap.org/way/1037865385",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1037865385（name=万象城，building=yes，shop=mall）中心 WGS-84 24.4744072,118.1052117→GCJ-02 24.4717619,118.1101816。邻近同名“万象城”建筑 way 1037865386（中心 24.4751697,118.1063022→GCJ-02 24.4725239,118.1112713），两建筑中心相距约 139 米、最近边界约 14 米，属同一万象城商业综合体，均未标注一期/二期。官方“二期NB120”归属建筑无法确认，取两建筑中心中点 WGS-84 24.4747885,118.1057570→GCJ-02 24.4721429,118.1107264 作区域参考，精度 area。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1037865386 万象城",
+      "url": "https://www.openstreetmap.org/way/1037865386",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2026-12-31",
+      "note": "位置参考：OpenStreetMap way 1037865386（name=万象城，building=yes，shop=mall）中心点 WGS-84 24.4751697,118.1063022，按标准公式换算 GCJ-02 24.4725239,118.1112713；与 way 1037865385 相邻（中心相距约 139 米、最近边界约 14 米），同属万象城商业综合体，未标注一期/二期。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据万代拼装模型官方站（bandaihobbysite.cn/gbase）现行厦门门店页、“高达基地店铺列表”与 THE GUNDAM BASE 官方英文 STORE LIST 整理（2026-12-31 核对），未实地到店。官方原文地址“厦门市思明区湖滨南路399号万象城二期NB120”，营业时间 10:00-22:00，官方页说明店内可购买高达基地限定款高达模型；页面另注明地铁3号线/1号线湖滨东路地铁站1B口经1通道步行直达万象城二期商场。楼层官方未注明，铺位照录为 NB120，楼层记“待确认（铺位NB120）”。坐标采用区域参考点：OpenStreetMap 有两座相邻的同名“万象城”建筑（way 1037865385、way 1037865386，中心相距约 139 米、最近边界约 14 米，均未标注一期/二期），可确认为同一万象城商业综合体，但“二期”对应哪栋建筑未标明，故取两建筑中心中点（WGS-84 24.4747885,118.1057570→GCJ-02 24.4721429,118.1107264）作区域参考，精度 area，非铺位级；到店请找二期 NB120。同商场另有三丽鸥 厦门万象城店（B2），为不同品牌门店。明日方舟商品在售情况未知。位置参考 OpenStreetMap，© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}
