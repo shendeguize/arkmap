@@ -1,0 +1,49 @@
+{
+  "id": "store-hz-017",
+  "name": "阅文好物（杭州湖滨88购物中心店）",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "湖滨88购物中心（湖滨in88，原利星名品广场）",
+  "floor": "3楼",
+  "address": "浙江省杭州市 湖滨88购物中心3楼",
+  "latitude": 30.2547504,
+  "longitude": 120.1623406,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-01",
+  "updated_at": "2027-01-01T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2027-01-01",
+      "note": "阅文集团官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“杭州市 湖滨88购物中心3楼”；页面无发布日期，2027-01-01 核对 HTTP 200，仅证明官网现行列示，未实地到店。官网未列街道门牌与铺位号。"
+    },
+    {
+      "type": "news_article",
+      "title": "杭州西湖边湖滨88，停业多日后恢复营业，运营商已变更",
+      "url": "https://news.qq.com/rain/a/20261020A06VMH00",
+      "author": "潮新闻",
+      "published_at": "2026-10-20",
+      "accessed_at": "2027-01-01",
+      "note": "潮新闻（腾讯新闻转载页，发布于 2026-10-20）报道：杭州湖滨88于2026年10月16日正式恢复营业；原文载“湖滨88前身为利星名品广场，2023年6月转型为二次元主题商业综合体”。仅用于核对商场所址、历史名称与商场复业情况，非门店复业证据，不证明阅文好物门店营业状态或商品。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 389863636 湖滨in88（历史名：利星名品广场）",
+      "url": "https://www.openstreetmap.org/way/389863636",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-01",
+      "note": "位置参考：OpenStreetMap way 389863636（building=commercial）当前 name=湖滨in88，范围中心 WGS-84 30.2570853,120.1576550，按标准公式换算 GCJ-02 30.2547504,120.1623406，精度 mall；Overpass 历史日期查询显示该 way 2018-06-01 至 2025-06-01 的 name 为“利星名品广场”，2026-06-01 为“湖滨in88”，与潮新闻报道的前身名称一致；OSM 元素无门牌标签，未据邻近门牌推断。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据阅文集团官网线下门店目录整理（2027-01-01 核对），未实地到店。门店位于杭州湖滨88购物中心3楼，商场前身为利星名品广场。定位仅到商场，具体铺位请以现场为准。明日方舟商品在售情况待核实。位置参考 OpenStreetMap way 389863636，© OpenStreetMap contributors（ODbL 1.0）。"
+}

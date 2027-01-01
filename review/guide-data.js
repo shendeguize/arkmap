@@ -2375,6 +2375,345 @@
     return kept.join(' ');
   }
 
+  // 无空格连续查询兜底：整段必须能拆成该店完整城市名、完整商场名、完整品牌名/已知别名，
+  // 或店名内以连续完整词出现的具体词；英文按完整短语参与匹配，重复或内嵌同一实体不命中。
+  var COMPACT_SPLIT_RE = /[（）()【】\[\]「」『』·•,，.。_\-/\\|:：;；'"“”‘’、\s]+/;
+  var COMPACT_SEGMENT_RE = /[（）()【】\[\]「」『』·•,，.。_\-/\\|:：;；'"“”‘’、]+/;
+  var COMPACT_ASCII_TOKEN_RE = /^[a-z0-9]+$/;
+  var COMPACT_ASCII_PHRASE_RE = /^[a-z0-9][a-z0-9\s&'.-]*$/;
+  var COMPACT_GENERIC_AREA_RE = /^[东西南北中上下前后主副新老旧负]?(?:[a-z]?\d*|[一二三四五六七八九十]+)?(?:座|区|馆|楼|层|期|栋|幢|号|号楼|铺|位|厅|室|f)$/;
+  var COMPACT_GENERIC_AREA_WORDS = {
+    地下: true,
+    地上: true,
+    主楼: true,
+    副楼: true,
+    裙楼: true,
+    塔楼: true,
+    新馆: true,
+    老馆: true,
+    旧馆: true,
+    高区: true,
+    低区: true,
+    高层: true,
+    低层: true,
+    中庭: true,
+    内街: true,
+    外街: true,
+    商场: true,
+    购物中心: true,
+    广场: true,
+    中心: true,
+    百货: true,
+    商厦: true,
+    大厦: true,
+    商城: true,
+    商业街: true,
+    步行街: true,
+  };
+  var COMPACT_ORIGINAL_NAME_RE = /^(?:原(?:名|称)?|旧名|旧称|曾用名|曾用名称|前身|前名)\s*/;
+
+  function foldCompactText(value) {
+    return toHalfWidth(value)
+      .toLowerCase()
+      .replace(/\s+/g, '');
+  }
+
+  function splitCompactPieces(value) {
+    return String(value || '')
+      .split(COMPACT_SPLIT_RE)
+      .map(function (piece) { return foldCompactText(piece); })
+      .filter(Boolean);
+  }
+
+  function compactEntityAllowed(key) {
+    if (!key || key.length < 2) return false;
+    if (/^[a-z0-9]+$/.test(key) && key.length < 4) return false;
+    return true;
+  }
+
+  function removeCompactEntities(text, blockers) {
+    var out = text;
+    for (var i = 0; i < blockers.length; i++) {
+      var key = blockers[i];
+      if (!key || key.length < 2) continue;
+      var from = 0;
+      while (true) {
+        var at = out.indexOf(key, from);
+        if (at === -1) break;
+        out = out.slice(0, at) + '|' + out.slice(at + key.length);
+        from = at + 1;
+      }
+    }
+    return out;
+  }
+
+  // 将店名拆成中文词与连续英文短语：连续英文词整体参与，避免 base/shop/guangzhou 等残词单独入表。
+  function compactNameParts(name) {
+    var out = [];
+    var segments = toHalfWidth(String(name || '')).toLowerCase().split(COMPACT_SEGMENT_RE);
+    for (var s = 0; s < segments.length; s++) {
+      var segment = segments[s].trim();
+      if (!segment) continue;
+      if (COMPACT_ASCII_PHRASE_RE.test(segment)) {
+        var phrase = foldCompactText(segment);
+        if (phrase) {
+          out.push({ key: phrase, latin: true });
+          var words = segment.split(/\s+/).filter(Boolean);
+          if (words.length > 1 && words[0] === 'the') {
+            var rest = words.slice(1).join('');
+            if (rest) out.push({ key: rest, latin: true });
+          }
+        }
+        continue;
+      }
+      var tokens = segment.split(/\s+/).filter(Boolean);
+      var run = [];
+      var flushRun = function () {
+        if (!run.length) return;
+        out.push({ key: run.join(''), latin: true });
+        if (run.length > 1 && run[0] === 'the') {
+          var restRun = run.slice(1).join('');
+          if (restRun) out.push({ key: restRun, latin: true });
+        }
+        run = [];
+      };
+      for (var t = 0; t < tokens.length; t++) {
+        var folded = foldCompactText(tokens[t]);
+        if (!folded) continue;
+        if (COMPACT_ASCII_TOKEN_RE.test(folded)) {
+          run.push(folded);
+          continue;
+        }
+        flushRun();
+        out.push({ key: folded, latin: false });
+      }
+      flushRun();
+    }
+    return out;
+  }
+
+  function compactMallAliasAllowed(key) {
+    if (!compactEntityAllowed(key)) return false;
+    if (COMPACT_GENERIC_AREA_RE.test(key)) return false;
+    if (COMPACT_GENERIC_AREA_WORDS[key]) return false;
+    return true;
+  }
+
+  function compactMallParenGroups(mall) {
+    var text = String(mall || '');
+    var groups = [];
+    var depth = 0;
+    var start = -1;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch === '（' || ch === '(') {
+        if (depth === 0) start = i + 1;
+        depth++;
+      } else if (ch === '）' || ch === ')') {
+        if (depth > 0) {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            groups.push(text.slice(start, i));
+            start = -1;
+          }
+        }
+      }
+    }
+    return groups;
+  }
+
+  function stripCompactNestedParens(text) {
+    var out = String(text || '');
+    var prev;
+    do {
+      prev = out;
+      out = out.replace(/[（(][^（）()]*[）)]/g, '');
+    } while (out !== prev);
+    return out;
+  }
+
+  // 含数字的特征性商场名去掉“购物中心”后缀（如 湖滨88购物中心 → 湖滨88），纯数字或过短不取。
+  function compactMallSuffixAliases(key) {
+    var suffix = '购物中心';
+    if (!key || key.length <= suffix.length || !/\d/.test(key)) return [];
+    if (key.slice(-suffix.length) !== suffix) return [];
+    var core = key.slice(0, -suffix.length);
+    if (!/[^0-9]/.test(core)) return [];
+    return [core];
+  }
+
+  function compactKeysNested(keys, key) {
+    for (var i = 0; i < keys.length; i++) {
+      var other = keys[i];
+      if (!other) continue;
+      if (other.indexOf(key) !== -1 || key.indexOf(other) !== -1) return true;
+    }
+    return false;
+  }
+
+  function normalizeCompactCityName(value) {
+    return toHalfWidth(value).toLowerCase().trim().replace(/市$/, '');
+  }
+
+  function storeCompactVocabulary(store) {
+    var seen = Object.create(null);
+    var entries = [];
+    function add(raw, group) {
+      var key = foldCompactText(raw);
+      if (!compactEntityAllowed(key) || seen[key]) return;
+      seen[key] = true;
+      entries.push({ key: key, group: group || 'name:' + key });
+    }
+    function addWithStoreSuffix(part, group) {
+      if (!part || part.length < 2) return;
+      add(part, group);
+      if (part.length > 2 && part.slice(-1) === '店') add(part.slice(0, -1), group);
+    }
+    var cityKeys = [store.city_name, store.cityName, CITY_NAMES[store.city]];
+    var blockers = [];
+    var cityForms = [];
+    for (var i = 0; i < cityKeys.length; i++) {
+      var base = normalizeCompactCityName(cityKeys[i]);
+      if (!base) continue;
+      var cityGroup = 'city:' + foldCompactText(base);
+      var withSuffixBase = base + '市';
+      add(base, cityGroup);
+      add(withSuffixBase, cityGroup);
+      var cityKey = foldCompactText(base);
+      var suffixKey = foldCompactText(withSuffixBase);
+      if (cityKey && cityForms.indexOf(cityKey) === -1) cityForms.push(cityKey);
+      if (suffixKey && cityForms.indexOf(suffixKey) === -1) cityForms.push(suffixKey);
+      if (cityKey && blockers.indexOf(cityKey) === -1) blockers.push(cityKey);
+      if (suffixKey && blockers.indexOf(suffixKey) === -1) blockers.push(suffixKey);
+    }
+    var mall = nonEmptyString(store.mall) ? store.mall : '';
+    if (mall) {
+      var mallGroup = 'mall:' + foldCompactText(mall);
+      var addMallVariant = function (raw) {
+        if (!raw) return;
+        var key = foldCompactText(raw);
+        add(raw, mallGroup);
+        if (key && blockers.indexOf(key) === -1) blockers.push(key);
+        for (var ci = 0; ci < cityForms.length; ci++) {
+          var city = cityForms[ci];
+          if (city && key.length > city.length + 1 && key.indexOf(city) === 0) {
+            var core = key.slice(city.length);
+            add(core, mallGroup);
+            if (blockers.indexOf(core) === -1) blockers.push(core);
+          }
+        }
+      };
+      var addMallAlias = function (raw) {
+        if (!raw) return;
+        var key = foldCompactText(raw);
+        if (!key) return;
+        if (compactMallAliasAllowed(key)) add(key, mallGroup);
+        for (var ci = 0; ci < cityForms.length; ci++) {
+          var city = cityForms[ci];
+          if (city && key.length > city.length + 1 && key.indexOf(city) === 0) {
+            var core = key.slice(city.length);
+            if (compactMallAliasAllowed(core)) add(core, mallGroup);
+          }
+        }
+        var stripped = compactMallSuffixAliases(key);
+        for (var si = 0; si < stripped.length; si++) {
+          if (compactMallAliasAllowed(stripped[si])) add(stripped[si], mallGroup);
+        }
+      };
+      addMallVariant(mall);
+      var baseMall = mall.replace(/[（(].*$/, '');
+      if (baseMall && baseMall !== mall) addMallVariant(baseMall);
+      addMallAlias(baseMall || mall);
+      var parenGroups = compactMallParenGroups(mall);
+      for (var gi = 0; gi < parenGroups.length; gi++) {
+        var parenEntries = stripCompactNestedParens(parenGroups[gi]).split(/[，,]/);
+        for (var ei = 0; ei < parenEntries.length; ei++) {
+          var entry = parenEntries[ei].trim();
+          if (!entry) continue;
+          entry = entry.replace(COMPACT_ORIGINAL_NAME_RE, '');
+          if (!entry) continue;
+          addMallAlias(entry);
+        }
+      }
+    }
+    var name = nonEmptyString(store.name) ? store.name : '';
+    if (name) {
+      for (var g = 0; g < BRAND_ALIAS_GROUPS.length; g++) {
+        var group = BRAND_ALIAS_GROUPS[g];
+        if (!group.some(function (alias) { return brandAliasHit(name, alias); })) continue;
+        for (var a = 0; a < group.length; a++) add(group[a], 'brand:' + g);
+      }
+    }
+    blockers.sort(function (a, b) { return b.length - a.length; });
+    if (name) {
+      var parts = compactNameParts(name);
+      for (var p = 0; p < parts.length; p++) {
+        var part = parts[p];
+        if (!part.key || part.key.length < 2) continue;
+        if (part.latin) {
+          add(part.key, 'latin:' + part.key);
+          continue;
+        }
+        var piece = part.key;
+        var stripped = removeCompactEntities(piece, blockers);
+        if (stripped === piece) {
+          addWithStoreSuffix(piece, 'name:' + piece);
+          continue;
+        }
+        var rest = splitCompactPieces(stripped);
+        for (var j = 0; j < rest.length; j++) addWithStoreSuffix(rest[j], 'name:' + rest[j]);
+      }
+    }
+    entries.sort(function (a, b) { return b.key.length - a.key.length; });
+    return entries;
+  }
+
+  function compactCandidates(vocabulary, query) {
+    var candidates = [];
+    for (var i = 0; i < vocabulary.length; i++) {
+      var entry = vocabulary[i];
+      if (entry.key.length <= query.length && query.indexOf(entry.key) !== -1) candidates.push(entry);
+    }
+    return candidates;
+  }
+
+  function compactQueryMatchesStore(vocabulary, query) {
+    var candidates = compactCandidates(vocabulary, query);
+    if (!candidates.length) return false;
+    var maxSegments = Math.floor(query.length / 2);
+    var used = Object.create(null);
+    var keys = [];
+    var steps = 0;
+    function dfs(pos, depth) {
+      if (pos === query.length) return depth >= 2;
+      if (depth >= maxSegments) return false;
+      if (++steps > 1024) return false;
+      for (var k = 0; k < candidates.length; k++) {
+        var item = candidates[k];
+        if (used[item.group] || query.indexOf(item.key, pos) !== pos) continue;
+        if (compactKeysNested(keys, item.key)) continue;
+        used[item.group] = true;
+        keys.push(item.key);
+        if (dfs(pos + item.key.length, depth + 1)) return true;
+        keys.pop();
+        delete used[item.group];
+        if (steps > 1024) return false;
+      }
+      return false;
+    }
+    return dfs(0, 0);
+  }
+
+  function compactFallbackQuery(normalizedQuery, boxNums, isBox) {
+    if (boxNums && boxNums.length > 0) return '';
+    if (isBox) return '';
+    var half = toHalfWidth(normalizedQuery);
+    if (!half) return '';
+    var key = foldCompactText(half);
+    if (!compactEntityAllowed(key) || key.length > 80) return '';
+    return key;
+  }
+
   function search(data, query) {
     var source = Array.isArray(data) ? data : data && Array.isArray(data.stores) ? data.stores : [];
     var brandContext = Array.isArray(data) ? null : brandBoxContext(data && data.observations);
@@ -2417,6 +2756,27 @@
     var loose = indexed
       .filter(function (item) { return matchIndex(item.index, matchQuery, storeMatchOpts); })
       .map(function (item) { return item.store; });
+    var compactKey = compactFallbackQuery(normalizedQuery, boxNums, isBoxQuery(normalizedQuery));
+    if (compactKey) {
+      var compactIds = Object.create(null);
+      var compactCount = 0;
+      for (var ci = 0; ci < indexed.length; ci++) {
+        var cStore = indexed[ci].store;
+        if (compactQueryMatchesStore(storeCompactVocabulary(cStore), compactKey)) {
+          compactIds[cStore.id] = true;
+          compactCount++;
+        }
+      }
+      if (compactCount > 0) {
+        var hitIds = Object.create(null);
+        loose.forEach(function (store) { hitIds[store.id] = true; });
+        Object.keys(compactIds).forEach(function (id) { hitIds[id] = true; });
+        var merged = indexed
+          .filter(function (item) { return hitIds[item.store.id]; })
+          .map(function (item) { return item.store; });
+        if (merged.length > 0) return merged;
+      }
+    }
     if (loose.length > 0) return loose;
     // 组合查询（盒号 + 商品名）：门店索引不含目录商品名时，用同版本盒号目录匹配盒号再回查门店记录。
     var catalogBoxes = !Array.isArray(data) && data && Array.isArray(data.boxes) ? data.boxes : [];

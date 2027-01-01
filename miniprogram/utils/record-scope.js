@@ -718,6 +718,342 @@ function stripCityTokens(value) {
   return kept.join(' ');
 }
 
+// 无空格连续查询兜底：整段必须能拆成该店完整城市名、完整商场名、完整品牌名/已知别名，
+// 或店名内以连续完整词出现的具体词；英文按完整短语参与匹配，重复或内嵌同一实体不命中。
+const COMPACT_SPLIT_RE = /[（）()【】\[\]「」『』·•,，.。_\-/\\|:：;；'"“”‘’、\s]+/;
+const COMPACT_SEGMENT_RE = /[（）()【】\[\]「」『』·•,，.。_\-/\\|:：;；'"“”‘’、]+/;
+const COMPACT_ASCII_TOKEN_RE = /^[a-z0-9]+$/;
+const COMPACT_ASCII_PHRASE_RE = /^[a-z0-9][a-z0-9\s&'.-]*$/;
+const COMPACT_GENERIC_AREA_RE = /^[东西南北中上下前后主副新老旧负]?(?:[a-z]?\d*|[一二三四五六七八九十]+)?(?:座|区|馆|楼|层|期|栋|幢|号|号楼|铺|位|厅|室|f)$/;
+const COMPACT_GENERIC_AREA_WORDS = {
+  地下: true,
+  地上: true,
+  主楼: true,
+  副楼: true,
+  裙楼: true,
+  塔楼: true,
+  新馆: true,
+  老馆: true,
+  旧馆: true,
+  高区: true,
+  低区: true,
+  高层: true,
+  低层: true,
+  中庭: true,
+  内街: true,
+  外街: true,
+  商场: true,
+  购物中心: true,
+  广场: true,
+  中心: true,
+  百货: true,
+  商厦: true,
+  大厦: true,
+  商城: true,
+  商业街: true,
+  步行街: true,
+};
+const COMPACT_ORIGINAL_NAME_RE = /^(?:原(?:名|称)?|旧名|旧称|曾用名|曾用名称|前身|前名)\s*/;
+
+function foldCompactText(value) {
+  return aliases
+    .toHalfWidth(value)
+    .toLowerCase()
+    .replace(/\s+/g, '');
+}
+
+function splitCompactPieces(value) {
+  return String(value || '')
+    .split(COMPACT_SPLIT_RE)
+    .map((piece) => foldCompactText(piece))
+    .filter(Boolean);
+}
+
+function compactEntityAllowed(key) {
+  if (!key || key.length < 2) return false;
+  if (/^[a-z0-9]+$/.test(key) && key.length < 4) return false;
+  return true;
+}
+
+function removeCompactEntities(text, blockers) {
+  let out = text;
+  for (let i = 0; i < blockers.length; i++) {
+    const key = blockers[i];
+    if (!key || key.length < 2) continue;
+    let from = 0;
+    while (true) {
+      const at = out.indexOf(key, from);
+      if (at === -1) break;
+      out = out.slice(0, at) + '|' + out.slice(at + key.length);
+      from = at + 1;
+    }
+  }
+  return out;
+}
+
+// 将店名拆成中文词与连续英文短语：连续英文词整体参与，避免 base/shop/guangzhou 等残词单独入表。
+function compactNameParts(name) {
+  const out = [];
+  const segments = aliases.toHalfWidth(String(name || '')).toLowerCase().split(COMPACT_SEGMENT_RE);
+  for (let s = 0; s < segments.length; s++) {
+    const segment = segments[s].trim();
+    if (!segment) continue;
+    if (COMPACT_ASCII_PHRASE_RE.test(segment)) {
+      const phrase = foldCompactText(segment);
+      if (phrase) {
+        out.push({ key: phrase, latin: true });
+        const words = segment.split(/\s+/).filter(Boolean);
+        if (words.length > 1 && words[0] === 'the') {
+          const rest = words.slice(1).join('');
+          if (rest) out.push({ key: rest, latin: true });
+        }
+      }
+      continue;
+    }
+    const tokens = segment.split(/\s+/).filter(Boolean);
+    let run = [];
+    const flushRun = () => {
+      if (!run.length) return;
+      out.push({ key: run.join(''), latin: true });
+      if (run.length > 1 && run[0] === 'the') {
+        const rest = run.slice(1).join('');
+        if (rest) out.push({ key: rest, latin: true });
+      }
+      run = [];
+    };
+    for (let t = 0; t < tokens.length; t++) {
+      const folded = foldCompactText(tokens[t]);
+      if (!folded) continue;
+      if (COMPACT_ASCII_TOKEN_RE.test(folded)) {
+        run.push(folded);
+        continue;
+      }
+      flushRun();
+      out.push({ key: folded, latin: false });
+    }
+    flushRun();
+  }
+  return out;
+}
+
+function compactMallAliasAllowed(key) {
+  if (!compactEntityAllowed(key)) return false;
+  if (COMPACT_GENERIC_AREA_RE.test(key)) return false;
+  if (COMPACT_GENERIC_AREA_WORDS[key]) return false;
+  return true;
+}
+
+function compactMallParenGroups(mall) {
+  const text = String(mall || '');
+  const groups = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (ch === '（' || ch === '(') {
+      if (depth === 0) start = i + 1;
+      depth++;
+    } else if (ch === '）' || ch === ')') {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && start !== -1) {
+          groups.push(text.slice(start, i));
+          start = -1;
+        }
+      }
+    }
+  }
+  return groups;
+}
+
+function stripCompactNestedParens(text) {
+  let out = String(text || '');
+  let prev;
+  do {
+    prev = out;
+    out = out.replace(/[（(][^（）()]*[）)]/g, '');
+  } while (out !== prev);
+  return out;
+}
+
+// 含数字的特征性商场名去掉“购物中心”后缀（如 湖滨88购物中心 → 湖滨88），纯数字或过短不取。
+function compactMallSuffixAliases(key) {
+  const suffix = '购物中心';
+  if (!key || key.length <= suffix.length || !/\d/.test(key)) return [];
+  if (key.slice(-suffix.length) !== suffix) return [];
+  const core = key.slice(0, -suffix.length);
+  if (!/[^0-9]/.test(core)) return [];
+  return [core];
+}
+
+function compactKeysNested(keys, key) {
+  for (let i = 0; i < keys.length; i++) {
+    const other = keys[i];
+    if (!other) continue;
+    if (other.indexOf(key) !== -1 || key.indexOf(other) !== -1) return true;
+  }
+  return false;
+}
+
+function storeCompactVocabulary(store) {
+  const seen = Object.create(null);
+  const entries = [];
+  function add(raw, group) {
+    const key = foldCompactText(raw);
+    if (!compactEntityAllowed(key) || seen[key]) return;
+    seen[key] = true;
+    entries.push({ key, group: group || 'name:' + key });
+  }
+  function addWithStoreSuffix(part, group) {
+    if (!part || part.length < 2) return;
+    add(part, group);
+    if (part.length > 2 && part.slice(-1) === '店') add(part.slice(0, -1), group);
+  }
+  const cityKeys = [store.city_name, store.cityName, aliases.CITY_NAMES[store.city]];
+  const blockers = [];
+  const cityForms = [];
+  for (let i = 0; i < cityKeys.length; i++) {
+    const base = normalizeCityName(cityKeys[i]);
+    if (!base) continue;
+    const group = 'city:' + foldCompactText(base);
+    const withSuffix = base + '市';
+    add(base, group);
+    add(withSuffix, group);
+    const key = foldCompactText(base);
+    const suffixKey = foldCompactText(withSuffix);
+    if (key && cityForms.indexOf(key) === -1) cityForms.push(key);
+    if (suffixKey && cityForms.indexOf(suffixKey) === -1) cityForms.push(suffixKey);
+    if (key && blockers.indexOf(key) === -1) blockers.push(key);
+    if (suffixKey && blockers.indexOf(suffixKey) === -1) blockers.push(suffixKey);
+  }
+  const mall = nonEmptyString(store.mall) ? store.mall : '';
+  if (mall) {
+    const mallGroup = 'mall:' + foldCompactText(mall);
+    function addMallVariant(raw) {
+      if (!raw) return;
+      const key = foldCompactText(raw);
+      add(raw, mallGroup);
+      if (key && blockers.indexOf(key) === -1) blockers.push(key);
+      for (let i = 0; i < cityForms.length; i++) {
+        const city = cityForms[i];
+        if (city && key.length > city.length + 1 && key.indexOf(city) === 0) {
+          const core = key.slice(city.length);
+          add(core, mallGroup);
+          if (blockers.indexOf(core) === -1) blockers.push(core);
+        }
+      }
+    }
+    function addMallAlias(raw) {
+      if (!raw) return;
+      const key = foldCompactText(raw);
+      if (!key) return;
+      if (compactMallAliasAllowed(key)) add(key, mallGroup);
+      for (let i = 0; i < cityForms.length; i++) {
+        const city = cityForms[i];
+        if (city && key.length > city.length + 1 && key.indexOf(city) === 0) {
+          const core = key.slice(city.length);
+          if (compactMallAliasAllowed(core)) add(core, mallGroup);
+        }
+      }
+      const stripped = compactMallSuffixAliases(key);
+      for (let j = 0; j < stripped.length; j++) {
+        if (compactMallAliasAllowed(stripped[j])) add(stripped[j], mallGroup);
+      }
+    }
+    addMallVariant(mall);
+    const baseMall = mall.replace(/[（(].*$/, '');
+    if (baseMall && baseMall !== mall) addMallVariant(baseMall);
+    addMallAlias(baseMall || mall);
+    const parenGroups = compactMallParenGroups(mall);
+    for (let gi = 0; gi < parenGroups.length; gi++) {
+      const entries = stripCompactNestedParens(parenGroups[gi]).split(/[，,]/);
+      for (let ei = 0; ei < entries.length; ei++) {
+        let entry = entries[ei].trim();
+        if (!entry) continue;
+        entry = entry.replace(COMPACT_ORIGINAL_NAME_RE, '');
+        if (!entry) continue;
+        addMallAlias(entry);
+      }
+    }
+  }
+  const name = nonEmptyString(store.name) ? store.name : '';
+  if (name) {
+    for (let g = 0; g < BRAND_NAME_GROUPS.length; g++) {
+      const group = BRAND_NAME_GROUPS[g];
+      if (!group.some((alias) => brandAliasHit(name, alias))) continue;
+      for (let a = 0; a < group.length; a++) add(group[a], 'brand:' + g);
+    }
+  }
+  blockers.sort((a, b) => b.length - a.length);
+  if (name) {
+    const parts = compactNameParts(name);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part.key || part.key.length < 2) continue;
+      if (part.latin) {
+        add(part.key, 'latin:' + part.key);
+        continue;
+      }
+      const piece = part.key;
+      const stripped = removeCompactEntities(piece, blockers);
+      if (stripped === piece) {
+        addWithStoreSuffix(piece, 'name:' + piece);
+        continue;
+      }
+      const rest = splitCompactPieces(stripped);
+      for (let j = 0; j < rest.length; j++) addWithStoreSuffix(rest[j], 'name:' + rest[j]);
+    }
+  }
+  entries.sort((a, b) => b.key.length - a.key.length);
+  return entries;
+}
+
+function compactCandidates(vocabulary, query) {
+  const candidates = [];
+  for (let i = 0; i < vocabulary.length; i++) {
+    const entry = vocabulary[i];
+    if (entry.key.length <= query.length && query.indexOf(entry.key) !== -1) candidates.push(entry);
+  }
+  return candidates;
+}
+
+function compactQueryMatchesStore(vocabulary, query) {
+  const candidates = compactCandidates(vocabulary, query);
+  if (!candidates.length) return false;
+  const maxSegments = Math.floor(query.length / 2);
+  const used = Object.create(null);
+  const keys = [];
+  let steps = 0;
+  function dfs(pos, depth) {
+    if (pos === query.length) return depth >= 2;
+    if (depth >= maxSegments) return false;
+    if (++steps > 1024) return false;
+    for (let i = 0; i < candidates.length; i++) {
+      const entry = candidates[i];
+      if (used[entry.group] || query.indexOf(entry.key, pos) !== pos) continue;
+      if (compactKeysNested(keys, entry.key)) continue;
+      used[entry.group] = true;
+      keys.push(entry.key);
+      if (dfs(pos + entry.key.length, depth + 1)) return true;
+      keys.pop();
+      delete used[entry.group];
+      if (steps > 1024) return false;
+    }
+    return false;
+  }
+  return dfs(0, 0);
+}
+
+function compactFallbackQuery(normalizedQuery, boxNums) {
+  if (boxNums && boxNums.length > 0) return '';
+  if (isBoxQuery(normalizedQuery)) return '';
+  const half = aliases.toHalfWidth(normalizedQuery);
+  if (!half) return '';
+  const key = foldCompactText(half);
+  if (!compactEntityAllowed(key) || key.length > 80) return '';
+  return key;
+}
+
 // 返回原门店对象数组（保持传入顺序）；组合检索在门店索引无结果时回查盒号目录商品名。
 function searchStores(stores, boxes, observations, query) {
   const source = Array.isArray(stores) ? stores : [];
@@ -762,6 +1098,29 @@ function searchStores(stores, boxes, observations, query) {
   const loose = indexed
     .filter((item) => matchIndex(item.index, matchQuery, storeMatchOpts))
     .map((item) => item.store);
+  const compactKey = compactFallbackQuery(normalizedQuery, boxNums);
+  if (compactKey) {
+    const compactIds = Object.create(null);
+    let compactCount = 0;
+    for (let i = 0; i < indexed.length; i++) {
+      const store = indexed[i].store;
+      if (compactQueryMatchesStore(storeCompactVocabulary(store), compactKey)) {
+        compactIds[store.id] = true;
+        compactCount++;
+      }
+    }
+    if (compactCount > 0) {
+      const hitIds = Object.create(null);
+      loose.forEach((store) => {
+        hitIds[store.id] = true;
+      });
+      for (const id of Object.keys(compactIds)) hitIds[id] = true;
+      const merged = indexed
+        .filter((item) => hitIds[item.store.id])
+        .map((item) => item.store);
+      if (merged.length > 0) return merged;
+    }
+  }
   if (loose.length > 0) return loose;
   if (!catalogBoxes.length) return loose;
   const matchedBoxes = catalogBoxes.filter(
