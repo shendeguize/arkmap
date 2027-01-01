@@ -754,6 +754,28 @@ const COMPACT_GENERIC_AREA_WORDS = {
   步行街: true,
 };
 const COMPACT_ORIGINAL_NAME_RE = /^(?:原(?:名|称)?|旧名|旧称|曾用名|曾用名称|前身|前名)\s*/;
+const COMPACT_MALL_GENERIC_LATIN = {
+  mall: true,
+  live: true,
+  shop: true,
+  shopping: true,
+  store: true,
+  park: true,
+  plaza: true,
+  square: true,
+  center: true,
+  centre: true,
+  outlet: true,
+  building: true,
+  tower: true,
+  city: true,
+  world: true,
+  mega: true,
+  plus: true,
+  max: true,
+  pro: true,
+};
+const COMPACT_MALL_WEAK_SEGMENT_RE = /(?:地块|期|号楼|号|栋|幢|座|区|馆|楼|层|铺|位|厅|室|商铺)$/;
 
 function foldCompactText(value) {
   return aliases
@@ -960,10 +982,39 @@ function storeCompactVocabulary(store) {
         if (compactMallAliasAllowed(stripped[j])) add(stripped[j], mallGroup);
       }
     }
+    function addMallSegment(key) {
+      if (!key || !compactMallAliasAllowed(key)) return;
+      if (brandAliasToken(key)) return;
+      if (/^[a-z0-9]+$/.test(key)) {
+        if (COMPACT_MALL_GENERIC_LATIN[key]) return;
+      } else if (!/[a-z0-9]/.test(key) && key.length < 3) {
+        return;
+      }
+      if (COMPACT_MALL_WEAK_SEGMENT_RE.test(key)) return;
+      add(key, mallGroup);
+    }
+    function addMallSegments(raw) {
+      const text = foldCompactText(raw);
+      const runs = text.match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || [];
+      for (let ri = 0; ri < runs.length; ri++) {
+        const seg = runs[ri];
+        if (cityForms.indexOf(seg) !== -1) continue;
+        addMallSegment(seg);
+        for (let ci2 = 0; ci2 < cityForms.length; ci2++) {
+          const city2 = cityForms[ci2];
+          if (!city2 || seg.length <= city2.length + 1) continue;
+          let core2 = null;
+          if (seg.indexOf(city2) === 0) core2 = seg.slice(city2.length);
+          else if (seg.slice(-city2.length) === city2) core2 = seg.slice(0, -city2.length);
+          if (core2) addMallSegment(core2);
+        }
+      }
+    }
     addMallVariant(mall);
     const baseMall = mall.replace(/[（(].*$/, '');
     if (baseMall && baseMall !== mall) addMallVariant(baseMall);
     addMallAlias(baseMall || mall);
+    addMallSegments(baseMall || mall);
     const parenGroups = compactMallParenGroups(mall);
     for (let gi = 0; gi < parenGroups.length; gi++) {
       const entries = stripCompactNestedParens(parenGroups[gi]).split(/[，,]/);
@@ -973,6 +1024,7 @@ function storeCompactVocabulary(store) {
         entry = entry.replace(COMPACT_ORIGINAL_NAME_RE, '');
         if (!entry) continue;
         addMallAlias(entry);
+        addMallSegments(entry);
       }
     }
   }

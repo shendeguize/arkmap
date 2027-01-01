@@ -189,3 +189,54 @@ test('真实搜索页：杭州本城范围可按商场别名连写命中且不�
   const wrongCity = await loadSearch('shanghai', 'city', '杭州利星名品广场阅文好物');
   assert.equal(wrongCity.page.data.stores.length, 0, '本城范围不跨城命中');
 });
+
+test('商场名分段拆分：三组目标连写补齐同商场门店且不误伤邻场、弱词与重复别名', () => {
+  const pairs = [
+    ['武汉潮流盒子', '武汉 潮流盒子', ['store-wh-005', 'store-wh-006', 'store-wh-007']],
+    ['武汉潮流盒子三月兽', '武汉 潮流盒子 三月兽', ['store-wh-007']],
+    ['深圳大中华国际交易广场', '深圳 大中华国际交易广场', ['store-sz-002', 'store-sz-007', 'store-sz-012']],
+    ['深圳BitCity', '深圳 BitCity', ['store-sz-007', 'store-sz-012']],
+    ['深圳次元小镇', '深圳 次元小镇', ['store-sz-007', 'store-sz-012']],
+    ['长沙国金中心', '长沙 国金中心', ['store-cs-002', 'store-cs-004']],
+    ['长沙国金中心三丽鸥', '长沙 国金中心 三丽鸥', ['store-cs-004']],
+    ['三丽鸥长沙国金中心', '三丽鸥 长沙国金中心', ['store-cs-004']],
+    ['长沙国金街', '长沙 国金街', ['store-cs-001', 'store-cs-003']],
+  ];
+  for (const [compact, spaced, expected] of pairs) {
+    assert.deepEqual(searchIds(compact), expected, compact);
+    assert.deepEqual(searchIds(spaced), expected, spaced);
+    assert.deepEqual(searchIds(compact), searchIds(spaced), compact + ' 与 ' + spaced + ' 同集');
+  }
+  for (const query of [
+    '武汉潮流盒子潮流盒子',
+    '深圳BitCityBitCity',
+    '长沙国金中心国金中心',
+    '武汉潮流盒子3楼',
+    '深圳大中华国际交易广场B区',
+    '长沙国金中心LG1',
+    '上海mall',
+    '重庆live',
+    '深圳凯德',
+    '杭州商场',
+  ]) {
+    assert.deepEqual(searchIds(query), [], query);
+  }
+});
+
+test('真实搜索页：三组目标城市范围可按商场分段连写命中且不跨城', async () => {
+  const wuhan = await loadSearch('wuhan', 'city', '武汉潮流盒子');
+  assert.equal(wuhan.page.data.query, '武汉潮流盒子');
+  assert.deepEqual(sortedIds(wuhan.page.data.stores), ['store-wh-005', 'store-wh-006', 'store-wh-007']);
+  const wuhanWrong = await loadSearch('shanghai', 'city', '武汉潮流盒子三月兽');
+  assert.equal(wuhanWrong.page.data.stores.length, 0, '本城范围不跨城命中');
+
+  const shenzhen = await loadSearch('shenzhen', 'city', '深圳大中华国际交易广场');
+  assert.deepEqual(sortedIds(shenzhen.page.data.stores), ['store-sz-002', 'store-sz-007', 'store-sz-012']);
+  const shenzhenAlias = await loadSearch('shenzhen', 'city', '深圳次元小镇');
+  assert.deepEqual(sortedIds(shenzhenAlias.page.data.stores), ['store-sz-007', 'store-sz-012']);
+
+  const changsha = await loadSearch('changsha', 'city', '长沙国金中心三丽鸥');
+  assert.deepEqual(sortedIds(changsha.page.data.stores), ['store-cs-004']);
+  const changshaStreet = await loadSearch('changsha', 'city', '长沙国金街');
+  assert.deepEqual(sortedIds(changshaStreet.page.data.stores), ['store-cs-001', 'store-cs-003']);
+});

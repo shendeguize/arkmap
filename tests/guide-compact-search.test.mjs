@@ -186,3 +186,36 @@ test('商场括号别名与原名、含数字商场去“购物中心”后缀�
     assert.deepEqual(searchIds(query), [], query);
   }
 });
+
+test('商场名分段拆分：三组目标连写补齐同商场门店且不误伤邻场、弱词与重复别名', () => {
+  const pairs = [
+    ['武汉潮流盒子', '武汉 潮流盒子', ['store-wh-005', 'store-wh-006', 'store-wh-007']],
+    ['武汉潮流盒子三月兽', '武汉 潮流盒子 三月兽', ['store-wh-007']],
+    ['深圳大中华国际交易广场', '深圳 大中华国际交易广场', ['store-sz-002', 'store-sz-007', 'store-sz-012']],
+    ['深圳BitCity', '深圳 BitCity', ['store-sz-007', 'store-sz-012']],
+    ['深圳次元小镇', '深圳 次元小镇', ['store-sz-007', 'store-sz-012']],
+    ['长沙国金中心', '长沙 国金中心', ['store-cs-002', 'store-cs-004']],
+    ['长沙国金中心三丽鸥', '长沙 国金中心 三丽鸥', ['store-cs-004']],
+    ['三丽鸥长沙国金中心', '三丽鸥 长沙国金中心', ['store-cs-004']],
+    ['长沙国金街', '长沙 国金街', ['store-cs-001', 'store-cs-003']],
+  ];
+  for (const [compact, spaced, expected] of pairs) {
+    assert.deepEqual(searchIds(compact), expected, compact);
+    assert.deepEqual(searchIds(spaced), expected, spaced);
+    assert.deepEqual(searchIds(compact), searchIds(spaced), compact + ' 与 ' + spaced + ' 同集');
+  }
+  for (const query of [
+    '武汉潮流盒子潮流盒子',
+    '深圳BitCityBitCity',
+    '长沙国金中心国金中心',
+    '武汉潮流盒子3楼',
+    '深圳大中华国际交易广场B区',
+    '长沙国金中心LG1',
+    '上海mall',
+    '重庆live',
+    '深圳凯德',
+    '杭州商场',
+  ]) {
+    assert.deepEqual(searchIds(query), [], query);
+  }
+});

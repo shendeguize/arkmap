@@ -2411,6 +2411,28 @@
     步行街: true,
   };
   var COMPACT_ORIGINAL_NAME_RE = /^(?:原(?:名|称)?|旧名|旧称|曾用名|曾用名称|前身|前名)\s*/;
+  var COMPACT_MALL_GENERIC_LATIN = {
+    mall: true,
+    live: true,
+    shop: true,
+    shopping: true,
+    store: true,
+    park: true,
+    plaza: true,
+    square: true,
+    center: true,
+    centre: true,
+    outlet: true,
+    building: true,
+    tower: true,
+    city: true,
+    world: true,
+    mega: true,
+    plus: true,
+    max: true,
+    pro: true,
+  };
+  var COMPACT_MALL_WEAK_SEGMENT_RE = /(?:地块|期|号楼|号|栋|幢|座|区|馆|楼|层|铺|位|厅|室|商铺)$/;
 
   function foldCompactText(value) {
     return toHalfWidth(value)
@@ -2620,10 +2642,39 @@
           if (compactMallAliasAllowed(stripped[si])) add(stripped[si], mallGroup);
         }
       };
+      var addMallSegment = function (key) {
+        if (!key || !compactMallAliasAllowed(key)) return;
+        if (brandAliasToken(key)) return;
+        if (/^[a-z0-9]+$/.test(key)) {
+          if (COMPACT_MALL_GENERIC_LATIN[key]) return;
+        } else if (!/[a-z0-9]/.test(key) && key.length < 3) {
+          return;
+        }
+        if (COMPACT_MALL_WEAK_SEGMENT_RE.test(key)) return;
+        add(key, mallGroup);
+      };
+      var addMallSegments = function (raw) {
+        var text = foldCompactText(raw);
+        var runs = text.match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || [];
+        for (var ri = 0; ri < runs.length; ri++) {
+          var seg = runs[ri];
+          if (cityForms.indexOf(seg) !== -1) continue;
+          addMallSegment(seg);
+          for (var ci2 = 0; ci2 < cityForms.length; ci2++) {
+            var city2 = cityForms[ci2];
+            if (!city2 || seg.length <= city2.length + 1) continue;
+            var core2 = null;
+            if (seg.indexOf(city2) === 0) core2 = seg.slice(city2.length);
+            else if (seg.slice(-city2.length) === city2) core2 = seg.slice(0, -city2.length);
+            if (core2) addMallSegment(core2);
+          }
+        }
+      };
       addMallVariant(mall);
       var baseMall = mall.replace(/[（(].*$/, '');
       if (baseMall && baseMall !== mall) addMallVariant(baseMall);
       addMallAlias(baseMall || mall);
+      addMallSegments(baseMall || mall);
       var parenGroups = compactMallParenGroups(mall);
       for (var gi = 0; gi < parenGroups.length; gi++) {
         var parenEntries = stripCompactNestedParens(parenGroups[gi]).split(/[，,]/);
@@ -2633,6 +2684,7 @@
           entry = entry.replace(COMPACT_ORIGINAL_NAME_RE, '');
           if (!entry) continue;
           addMallAlias(entry);
+          addMallSegments(entry);
         }
       }
     }
