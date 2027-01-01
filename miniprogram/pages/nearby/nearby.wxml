@@ -182,6 +182,7 @@
             bindtap="openStore"
           >
             <text class="guide-store-name">{{store.name}}</text>
+            <text wx:if="{{store.displayFloor}}" class="guide-store-floor">{{store.displayFloor}}</text>
             <view class="row wrap">
               <view class="tag tag-good">{{store.levelLabel}}</view>
               <view wx:if="{{store.status && store.status !== 'open'}}" class="tag tag-warn">{{store.statusLabel}}</view>

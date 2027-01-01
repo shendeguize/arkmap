@@ -93,7 +93,8 @@ function storeLookup(stores) {
   return map;
 }
 
-// 按商场与楼层整理路线/收藏 ID，仅供只读概览；组内保持传入 ID 的原始顺序。
+// 按商场与楼层整理路线/收藏 ID，仅供只读概览；先按当前集合计算等价标题，
+// 再按传入 ID 的原始顺序入组，最后排序商场与楼层组。
 function groupByMallFloor(ids, stores, city) {
   const groups = [];
   const byMall = Object.create(null);
@@ -101,6 +102,17 @@ function groupByMallFloor(ids, stores, city) {
   const lookup = storeLookup(stores);
   if (!lookup) return groups;
   const list = Array.isArray(ids) ? ids : [];
+  const mallFloors = Object.create(null);
+  list.forEach((id) => {
+    if (typeof id !== 'string') return;
+    const store = lookup[id];
+    if (!store) return;
+    const rawMall = typeof store.mall === 'string' ? store.mall.trim() : '';
+    const cityId = city || (typeof store.city === 'string' ? store.city : '');
+    const mall = rawMall ? mallGroup.groupMallName(rawMall, cityId) || '商场待确认' : '商场待确认';
+    if (!mallFloors[mall]) mallFloors[mall] = [];
+    mallFloors[mall].push(floorOrder.floorText(store));
+  });
   list.forEach((id) => {
     if (typeof id !== 'string') return;
     const store = lookup[id];
@@ -115,11 +127,23 @@ function groupByMallFloor(ids, stores, city) {
       floorsByMall[mall] = Object.create(null);
       groups.push(group);
     }
-    const floor = floorOrder.floorText(store);
-    let floorGroup = floorsByMall[mall][floor];
+    const rawFloor = floorOrder.floorText(store);
+    const info = floorOrder.floorGroupInfo(rawFloor);
+    let canMerge = false;
+    if (info.mergeable) {
+      const spellings = Object.create(null);
+      for (const floor of mallFloors[mall]) {
+        const other = floorOrder.floorGroupInfo(floor);
+        if (other.mergeable && other.key === info.key) spellings[other.raw] = true;
+      }
+      canMerge = Object.keys(spellings).length >= 2;
+    }
+    const floorKey = canMerge ? 'floor:' + info.key : info.key;
+    const floor = canMerge ? info.label : rawFloor;
+    let floorGroup = floorsByMall[mall][floorKey];
     if (!floorGroup) {
       floorGroup = { floor: floor, ids: [] };
-      floorsByMall[mall][floor] = floorGroup;
+      floorsByMall[mall][floorKey] = floorGroup;
       group.floors.push(floorGroup);
     }
     floorGroup.ids.push(id);

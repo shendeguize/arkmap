@@ -134,7 +134,8 @@ function compareText(a, b) {
   }
 }
 
-// 商场 → 楼层导览分组；商场按展示分组名排序，楼层按地下到地上排序，未知楼层放最后
+// 商场 → 楼层导览分组；先按同一商场当前集合计算等价标题，再按输入顺序入组，
+// 最后排序商场与楼层组（地下到地上，未知楼层放最后）。
 function buildFloorGuide(stores, city) {
   const malls = [];
   const byMall = Object.create(null);
@@ -143,18 +144,45 @@ function buildFloorGuide(stores, city) {
     const mall = mallGroup.groupMallName(rawMall, city || store.city);
     let group = byMall[mall];
     if (!group) {
-      group = { mall, floors: [], byFloor: Object.create(null), stores: [], count: 0 };
+      group = { mall, floors: [], byFloor: Object.create(null), stores: [], count: 0, rawFloors: [] };
       byMall[mall] = group;
       malls.push(group);
     }
-    const floor = floorOrder.floorText(store);
-    let floorGroup = group.byFloor[floor];
+    group.rawFloors.push(floorOrder.floorText(store));
+  }
+  for (const group of malls) {
+    const spellings = Object.create(null);
+    for (const floor of group.rawFloors) {
+      const info = floorOrder.floorGroupInfo(floor);
+      if (!info.mergeable) continue;
+      if (!spellings[info.key]) spellings[info.key] = Object.create(null);
+      spellings[info.key][info.raw] = true;
+    }
+    group.floorDisplay = Object.create(null);
+    for (const floor of group.rawFloors) {
+      const info = floorOrder.floorGroupInfo(floor);
+      const canMerge = info.mergeable && Object.keys(spellings[info.key]).length >= 2;
+      group.floorDisplay[floor] = canMerge
+        ? { key: 'floor:' + info.key, label: info.label }
+        : { key: info.key, label: info.mergeable ? floor : info.label };
+    }
+  }
+  for (const store of stores || []) {
+    const rawMall = String(store.mall || '').trim() || '商场待确认';
+    const mall = mallGroup.groupMallName(rawMall, city || store.city);
+    const group = byMall[mall];
+    const rawFloor = floorOrder.floorText(store);
+    const display = group.floorDisplay[rawFloor];
+    let floorGroup = group.byFloor[display.key];
     if (!floorGroup) {
-      floorGroup = { floor, stores: [], count: 0 };
-      group.byFloor[floor] = floorGroup;
+      floorGroup = { floor: display.label, stores: [], count: 0 };
+      group.byFloor[display.key] = floorGroup;
       group.floors.push(floorGroup);
     }
-    floorGroup.stores.push(store);
+    floorGroup.stores.push({
+      ...store,
+      displayFloor: String(store.floor || '').trim() || '楼层待确认',
+    });
     floorGroup.count = floorGroup.stores.length;
     group.stores.push(store);
     group.count = group.stores.length;

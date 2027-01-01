@@ -3027,6 +3027,95 @@
     return out;
   }
 
+  // 导览楼层分组：仅当同一商场当前集合存在两种及以上等价的纯单层写法时，合并为该楼层标准写法（如 1F、2F、B1）；
+  // 独立单一写法、带区域/分座/括号附注/铺位、多层、未知及 GF/LG/UG/夹层等一律逐字保留分开。
+  var FLOOR_GROUP_CACHE = Object.create(null);
+  function floorGroupCnNumber(token) {
+    if (/^\d+$/.test(token)) return Number(token);
+    var digits = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    var total = 0;
+    var current = 0;
+    var seen = false;
+    for (var i = 0; i < token.length; i++) {
+      var ch = token.charAt(i);
+      if (Object.prototype.hasOwnProperty.call(digits, ch)) { current = digits[ch]; seen = true; }
+      else if (ch === '十') { if (!current) current = 1; total += current * 10; current = 0; seen = true; }
+      else if (ch === '百') { if (!current) current = 1; total += current * 100; current = 0; seen = true; }
+      else return NaN;
+    }
+    return seen ? total + current : NaN;
+  }
+  function floorGroupToken(raw) {
+    var rawText = String(raw == null ? '' : raw).trim();
+    if (!rawText || /^待确认/.test(rawText)) return '';
+    if (/[（()\[\]【】；;、，,\/]/.test(rawText)) return '';
+    var text = rawText.toUpperCase().replace(/\s+/g, '');
+    if (/^(?:GF|G|G层|BF|B层|A层|UG.*|LG.*|夹层|夹楼|地下商业街)$/.test(text)) return '';
+    var m;
+    var n;
+    if ((m = text.match(/^F(\d+)$/))) {
+      n = Number(m[1]);
+      return n > 0 ? 'F' + n : '';
+    }
+    if ((m = text.match(/^L(\d+)(?:F|层|楼)?$/))) {
+      n = Number(m[1]);
+      return n > 0 ? 'F' + n : '';
+    }
+    if ((m = text.match(/^第?(\d+)(?:F|层|楼)$/))) {
+      n = Number(m[1]);
+      return n > 0 ? 'F' + n : '';
+    }
+    if ((m = text.match(/^第?([零〇一二两三四五六七八九十百]+)(?:F|层|楼)$/))) {
+      n = floorGroupCnNumber(m[1]);
+      return isFinite(n) && n > 0 ? 'F' + n : '';
+    }
+    if ((m = text.match(/^(?:B|负|地下)(\d+|[零〇一二两三四五六七八九十百]+)(?:F|层|楼)?$/))) {
+      n = floorGroupCnNumber(m[1]);
+      return isFinite(n) && n > 0 ? 'B' + n : '';
+    }
+    return '';
+  }
+  function floorGroupLabel(token) {
+    var num = Number(token.slice(1));
+    return token.charAt(0) === 'F' ? num + 'F' : 'B' + num;
+  }
+  function floorGroupInfo(raw, rawFloors) {
+    var cacheKey = String(raw == null ? '' : raw);
+    var floors = Array.isArray(rawFloors) ? rawFloors : null;
+    var rawText = cacheKey.trim();
+    var token = floorGroupToken(rawText);
+    var merge = false;
+    if (token && floors) {
+      var writings = Object.create(null);
+      writings[rawText] = true;
+      var distinct = 1;
+      for (var i = 0; i < floors.length; i++) {
+        var other = String(floors[i] == null ? '' : floors[i]).trim();
+        if (other === rawText || writings[other]) continue;
+        if (floorGroupToken(other) === token) {
+          writings[other] = true;
+          distinct += 1;
+        }
+      }
+      merge = distinct >= 2;
+    }
+    var cacheSignature = token && floors ? token + '|' + (merge ? 'merge' : 'single') : '';
+    var memoKey = cacheKey + '\u0001' + cacheSignature;
+    if (token && floors && Object.prototype.hasOwnProperty.call(FLOOR_GROUP_CACHE, memoKey)) return FLOOR_GROUP_CACHE[memoKey];
+    var info;
+    if (!rawText || rawText === '待确认') {
+      info = { key: 'raw:楼层待确认', label: '楼层待确认' };
+    } else if (/^待确认/.test(rawText)) {
+      info = { key: 'raw:' + rawText, label: rawText };
+    } else if (token && merge) {
+      info = { key: 'floor:' + token, label: floorGroupLabel(token) };
+    } else {
+      info = { key: 'raw:' + rawText, label: rawText };
+    }
+    if (token && floors) FLOOR_GROUP_CACHE[memoKey] = info;
+    return info;
+  }
+
   function structFold(value) {
     return toHalfWidth(value)
       .replace(/³/g, '3')
@@ -3613,5 +3702,6 @@
     resolveStore: resolveStore,
     mallGroupLabel: mallGroupLabel,
     canonicalMallFilter: canonicalMallFilter,
+    floorGroupInfo: floorGroupInfo,
   };
 })(typeof window !== 'undefined' ? window : this);

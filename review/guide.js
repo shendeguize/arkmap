@@ -1949,17 +1949,26 @@
     state.filtered.forEach(function (store) {
       var mall = mallGroupLabel(store.mall, state.cityId);
       if (!byMall[mall]) {
-        byMall[mall] = { mall: mall, floors: [], byFloor: {}, count: 0 };
+        byMall[mall] = { mall: mall, floors: [], byFloor: {}, count: 0, rawFloors: [] };
         malls.push(byMall[mall]);
       }
+      byMall[mall].rawFloors.push(safeText(store.floor));
+    });
+    state.filtered.forEach(function (store) {
+      var mall = mallGroupLabel(store.mall, state.cityId);
       var g = byMall[mall];
       var floorRaw = safeText(store.floor);
-      var floor = !floorRaw || floorRaw === '待确认' ? '楼层待确认' : floorRaw;
-      if (!g.byFloor[floor]) {
-        g.byFloor[floor] = { floor: floor, stores: [] };
-        g.floors.push(g.byFloor[floor]);
+      var floorInfo = null;
+      if (window.ArkData && typeof window.ArkData.floorGroupInfo === 'function') {
+        floorInfo = window.ArkData.floorGroupInfo(floorRaw, g.rawFloors);
       }
-      g.byFloor[floor].stores.push(store);
+      var floorKey = floorInfo ? floorInfo.key : floorRaw || '楼层待确认';
+      var floor = floorInfo ? floorInfo.label : !floorRaw || floorRaw === '待确认' ? '楼层待确认' : floorRaw;
+      if (!g.byFloor[floorKey]) {
+        g.byFloor[floorKey] = { floor: floor, stores: [] };
+        g.floors.push(g.byFloor[floorKey]);
+      }
+      g.byFloor[floorKey].stores.push(store);
       g.count += 1;
     });
     malls.sort(function (a, b) {

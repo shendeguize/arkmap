@@ -165,11 +165,67 @@ function floorText(store) {
   return raw;
 }
 
+function parseSingleFloorPart(part) {
+  const text = String(part || '').toUpperCase();
+  if (!text) return NaN;
+  let match;
+  if ((match = /^F(\d+)$/.exec(text))) {
+    const value = Number(match[1]);
+    return value > 0 ? value : NaN;
+  }
+  if ((match = /^L(\d+)(?:F|层|楼)?$/.exec(text))) {
+    const value = Number(match[1]);
+    return value > 0 ? value : NaN;
+  }
+  if ((match = /^第?(\d+)(?:F|层|楼)$/.exec(text))) {
+    const value = Number(match[1]);
+    return value > 0 ? value : NaN;
+  }
+  if ((match = /^第?([零〇一二两三四五六七八九十百]+)(?:F|层|楼)$/.exec(text))) {
+    const value = parseNumberToken(match[1]);
+    return isFinite(value) && value > 0 ? value : NaN;
+  }
+  if ((match = /^(?:B|负|地下)(\d+|[零〇一二两三四五六七八九十百]+)(?:F|层|楼)?$/.exec(text))) {
+    const value = parseNumberToken(match[1]);
+    return isFinite(value) && value > 0 ? -value : NaN;
+  }
+  return NaN;
+}
+
+// 纯单层归并信息：只识别不带区域/分区/括号附注/铺位/多层/未知/GF/LG/UG/夹层的
+// 明确单一楼层写法（如 1F/F1/1层/一楼/L1、B1F/B1/地下1层/负一楼），
+// 其余一律返回 mergeable=false 并由调用方逐字保留原文分组。
+function floorGroupInfo(floor) {
+  const raw = String(floor === null || floor === undefined ? '' : floor).trim();
+  if (!raw || raw === '待确认') {
+    return { raw: raw, key: 'raw:楼层待确认', label: '楼层待确认', mergeable: false };
+  }
+  if (/^待确认/.test(raw) || /[（()\[\]【】；;、，,\/]/.test(raw)) {
+    return { raw: raw, key: 'raw:' + raw, label: raw, mergeable: false };
+  }
+  const compact = raw.replace(/\s+/g, '').toUpperCase();
+  if (/^(?:GF|G|G层|BF|B层|A层|UG.*|LG.*|夹层|夹楼|地下商业街)$/.test(compact)) {
+    return { raw: raw, key: 'raw:' + raw, label: raw, mergeable: false };
+  }
+  const rank = parseSingleFloorPart(compact);
+  if (!isFinite(rank) || rank === 0) {
+    return { raw: raw, key: 'raw:' + raw, label: raw, mergeable: false };
+  }
+  const canonical = rank < 0 ? 'B' + -rank : rank + 'F';
+  return {
+    raw: raw,
+    key: canonical,
+    label: canonical,
+    mergeable: true,
+  };
+}
+
 module.exports = {
   UNKNOWN_RANK: UNKNOWN_RANK,
   parseFloor: parseFloor,
   floorRank: floorRank,
   floorText: floorText,
+  floorGroupInfo: floorGroupInfo,
   compareText: compareText,
   compareFloor: compareFloor,
 };

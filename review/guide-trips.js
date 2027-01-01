@@ -224,6 +224,14 @@
     if (!floor) return '楼层待确认';
     return floor === '待确认' ? '楼层待确认' : floor;
   }
+  function floorGroupInfo(store, floors) {
+    var raw = store && store.floor ? store.floor : '';
+    if (global.ArkData && typeof global.ArkData.floorGroupInfo === 'function') {
+      return global.ArkData.floorGroupInfo(raw, floors);
+    }
+    var label = raw && raw !== '待确认' ? raw : '楼层待确认';
+    return { key: raw || '楼层待确认', label: label };
+  }
   function locationLine(store) {
     var parts = [mallLabel(store), floorLabel(store)];
     if (store.address) parts.push(store.address);
@@ -234,6 +242,14 @@
   function groupByMallFloor(ids, stores, cityId) {
     var groups = [];
     var mallIndex = {};
+    var mallFloors = {};
+    ids.forEach(function (id) {
+      var store = stores[id];
+      if (!store) return;
+      var mall = mallGroupLabel(store, cityId);
+      if (!mallFloors[mall]) mallFloors[mall] = [];
+      mallFloors[mall].push(store && store.floor != null ? store.floor : '');
+    });
     ids.forEach(function (id) {
       var store = stores[id];
       if (!store) return;
@@ -243,12 +259,13 @@
         groups.push(mallIndex[mall]);
       }
       var g = mallIndex[mall];
-      var floor = floorLabel(store);
-      if (!g.floorIndex[floor]) {
-        g.floorIndex[floor] = { floor: floor, ids: [] };
-        g.floors.push(g.floorIndex[floor]);
+      var info = floorGroupInfo(store, mallFloors[mall]);
+      var floor = info.label;
+      if (!g.floorIndex[info.key]) {
+        g.floorIndex[info.key] = { floor: floor, ids: [] };
+        g.floors.push(g.floorIndex[info.key]);
       }
-      g.floorIndex[floor].ids.push(id);
+      g.floorIndex[info.key].ids.push(id);
       g.count += 1;
     });
     groups.sort(function (a, b) {

@@ -208,8 +208,10 @@ const EXPECTED_RANK = {
   'B1（G135）': -1,
   '负一楼': -1,
   '1层': 1,
+  '1F': 1,
   '1F、2F（L1023、L2023）': 1,
   '2F': 2,
+  '3F': 3,
   '3F（三楼红中庭）': 3,
   L3: 3,
   '三楼': 3,
@@ -467,9 +469,13 @@ test('guide.js 商场楼层导览：负层在 B1 前、地上层递增、未知�
   assert.equal(toggle.hidden, false, '导览切换按钮应显示');
   toggle.click();
   const titles = doc.getElementById('store-list').querySelectorAll('.guide-floor-title').map((n) => n.textContent);
-  // '待确认' 展示为 '楼层待确认'，其余保留原文。
-  const expectedLabels = floors.map((floor) => (floor === '待确认' ? '楼层待确认' : floor));
-  assert.deepEqual([...titles].sort(), [...expectedLabels].sort(), '导览应保留每个楼层的原文展示');
+  // 同一商场当前集合中仅 'L3' 与 '三楼' 是两种等价纯单层写法，合并展示为 '3F'；
+  // 其余单一写法、带附注/分区/多层/特殊层均保留原文，'待确认' 展示为 '楼层待确认'。
+  const expectedLabels = floors
+    .filter((floor) => floor !== 'L3' && floor !== '三楼')
+    .map((floor) => (floor === '待确认' ? '楼层待确认' : floor))
+    .concat(['3F']);
+  assert.deepEqual([...titles].sort(), [...expectedLabels].sort(), '仅等价纯楼层写法合并，其余原文必须完整保留');
   assertRanksNonDecreasing(titles, '导览');
   assert.equal(EXPECTED_RANK[titles[titles.length - 1]], 900, '未知/夹层楼层应排在末尾');
   assert.ok(titles.indexOf('夹层') > titles.indexOf('二十层'));
@@ -477,4 +483,18 @@ test('guide.js 商场楼层导览：负层在 B1 前、地上层递增、未知�
   const b2 = titles.indexOf('东区B2F（E2048-2049、2053）');
   const b1 = titles.indexOf('东区负一层（E1107A-A1、ED001-002号商铺）');
   assert.ok(b2 !== -1 && b1 !== -1 && b2 < b1, 'B2 应排在 B1 之前');
+  assert.ok(titles.indexOf('3F') !== -1 && titles.indexOf('3F') < titles.indexOf('3F（三楼红中庭）'), '合并后的 3F 应与同层带附注 3F 相邻并按文本排序');
+  // 卡片仍展示每店原始楼层原文，门店不丢不重，分组计数保持。
+  const cards = doc.getElementById('store-list').querySelectorAll('.store-card');
+  assert.equal(cards.length, stores.length, '门店卡片不得丢失或重复');
+  assert.deepEqual(cards.map((n) => n.getAttribute('data-id')).sort(), stores.map((s) => s.id).sort(), '门店 ID 集合保持一致');
+  for (const s of stores) {
+    const card = cards.find((n) => n.getAttribute('data-id') === s.id);
+    assert.ok(card.querySelector('.store-loc').textContent.includes(s.floor), s.id + ' 卡片保留原始楼层');
+  }
+  const floorTitles = doc.getElementById('store-list').querySelectorAll('.guide-floor-title');
+  assert.equal(floorTitles.length, expectedLabels.length, '合并后楼层标题数量精确');
+  const guideGroups = doc.getElementById('store-list').querySelectorAll('.guide-group');
+  assert.equal(guideGroups.length, 1, '同一商场只生成一个分组');
+  assert.ok(guideGroups[0].querySelector('.guide-mall-title').textContent.includes(stores.length + ' 家'), '分组计数不得丢失');
 });

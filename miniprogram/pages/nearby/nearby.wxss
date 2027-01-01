@@ -276,6 +276,12 @@ page {
   color: #142C34;
   margin-bottom: 4rpx;
 }
+.guide-store-floor {
+  display: block;
+  font-size: 24rpx;
+  color: #6B7C82;
+  margin-bottom: 4rpx;
+}
 @media (max-width: 340px) {
   .quick-btn {
     font-size: 22rpx;

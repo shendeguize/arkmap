@@ -755,7 +755,7 @@ test('新增5组导览：各城市内同商场统一分组，卡片保留原商�
   const cases = [
     {
       cityId: 'shenzhen', cityName: '深圳', ids: SZ_YFC_IDS, title: '深圳前海壹方城',
-      floors: ['B2', 'B2层'],
+      floors: ['B2'],
     },
     {
       cityId: 'beijing', cityName: '北京', ids: BJ_XF_IDS, title: '王府井喜悦购物中心',
@@ -763,7 +763,7 @@ test('新增5组导览：各城市内同商场统一分组，卡片保留原商�
     },
     {
       cityId: 'beijing', cityName: '北京', ids: BJ_HJ_IDS, title: '北京荟聚购物中心',
-      floors: ['2F', '2楼', '2层'],
+      floors: ['2F'],
     },
     {
       cityId: 'shanghai', cityName: '上海', ids: SH_LZM_IDS, title: '上海龙之梦购物中心（龙之梦城市生活中心）',
@@ -771,7 +771,7 @@ test('新增5组导览：各城市内同商场统一分组，卡片保留原商�
     },
     {
       cityId: 'suzhou', cityName: '苏州', ids: SU_XYH_IDS, title: '苏州中心星悦汇',
-      floors: ['1F（L124-125）', '1F', '1楼'],
+      floors: ['1F（L124-125）', '1F'],
     },
   ];
   for (const c of cases) {
@@ -784,10 +784,19 @@ test('新增5组导览：各城市内同商场统一分组，卡片保留原商�
     assert.equal(groups[0].count, `${c.ids.length} 家`);
     assert.deepEqual(groups[0].cards.slice().sort(), [...c.ids].sort());
     assert.deepEqual(groups[0].floors.slice().sort(), c.floors.slice().sort());
+    // 同一门店 ID 集合、原文卡片、地址与排序不丢不重。
+    const allCards = page.doc.getElementById('store-list').querySelectorAll('.store-card');
+    assert.equal(allCards.length, c.ids.length, `${c.cityName} ${c.title} 卡片数量不得变化`);
+    assert.deepEqual(
+      allCards.map((n) => n.getAttribute('data-id')).sort(),
+      [...c.ids].sort(),
+      `${c.cityName} ${c.title} 门店 ID 集合不得变化`
+    );
     for (let i = 0; i < c.ids.length; i += 1) {
       const card = guideCard(page.doc, c.ids[i]);
       assert.equal(card.addr, stores[i].address, `${c.ids[i]} 地址应保持原样`);
       assert.ok(card.loc.includes(stores[i].mall), `${c.ids[i]} 卡片位置应保留原始商场名`);
+      assert.ok(card.loc.includes(stores[i].floor), `${c.ids[i]} 卡片应保留原始楼层原文`);
     }
   }
 });

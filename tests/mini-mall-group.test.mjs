@@ -454,7 +454,7 @@ test('新增5组真实样本：地址核对、旧名筛选归一与导览统一�
       unified: '深圳前海壹方城',
       legacy: ['深圳壹方城', '前海壹方城'],
       ids: ['store-sz-001', 'store-sz-004', 'store-sz-008', 'store-sz-011'],
-      floorOrderIds: ['store-sz-001', 'store-sz-004', 'store-sz-011', 'store-sz-008'],
+      floorOrderIds: ['store-sz-001', 'store-sz-004', 'store-sz-008', 'store-sz-011'],
       markerCounts: [1, 3],
     },
     {
@@ -472,7 +472,7 @@ test('新增5组真实样本：地址核对、旧名筛选归一与导览统一�
       unified: '北京荟聚购物中心',
       legacy: ['北京荟聚中心'],
       ids: ['store-bj-005', 'store-bj-010', 'store-bj-011'],
-      floorOrderIds: ['store-bj-011', 'store-bj-010', 'store-bj-005'],
+      floorOrderIds: ['store-bj-005', 'store-bj-010', 'store-bj-011'],
       markerCounts: [3],
     },
     {
@@ -490,7 +490,7 @@ test('新增5组真实样本：地址核对、旧名筛选归一与导览统一�
       unified: '苏州中心星悦汇',
       legacy: ['星悦汇', '星悦汇购物中心'],
       ids: ['store-su-001', 'store-su-002', 'store-su-003'],
-      floorOrderIds: ['store-su-003', 'store-su-002', 'store-su-001'],
+      floorOrderIds: ['store-su-002', 'store-su-003', 'store-su-001'],
       markerCounts: [3],
     },
   ];
@@ -545,6 +545,23 @@ test('新增5组真实样本：地址核对、旧名筛选归一与导览统一�
       c.floorOrderIds,
       c.unified + ' 导览楼层顺序'
     );
+    // 同层合并后仍保持同一门店 ID 集合、卡片原文楼层与组内原始输入顺序。
+    const guideOrderedIds = group.floors.reduce((acc, f) => acc.concat(f.stores.map((s) => s.id)), []);
+    assert.equal(new Set(guideOrderedIds).size, guideOrderedIds.length, c.unified + ' 导览门店不重复');
+    assert.deepEqual(guideOrderedIds.slice().sort(), c.ids.slice().sort(), c.unified + ' 导览门店 ID 集合不变');
+    assert.deepEqual(group.floors.map((f) => f.count), group.floors.map((f) => f.stores.length), c.unified + ' 楼层分组计数与门店一致');
+    const inputOrder = page.data.stores.map((s) => s.id).filter((id) => c.ids.includes(id));
+    for (const floorGroup of group.floors) {
+      const ids = floorGroup.stores.map((s) => s.id);
+      assert.deepEqual(
+        ids,
+        inputOrder.filter((id) => ids.includes(id)),
+        c.unified + ' 组内保持原始输入顺序'
+      );
+      for (const s of floorGroup.stores) {
+        assert.equal(s.floor, rawById[s.id].floor, c.unified + ' 保留原始楼层原文：' + s.id);
+      }
+    }
     assert.deepEqual(
       guideIds(guide).sort(),
       raw.map((s) => s.id).sort(),
