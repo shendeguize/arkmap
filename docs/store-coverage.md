@@ -59,7 +59,7 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --details /tmp/coverage
 
 ## 当前快照实跑（时点数据）
 
-当前快照实跑：20 城均有公开门店记录，总目标 540，总合格 171；上海 `visible=55`、`eligible=55`、`arknights=22`、`pending=16`、`stale=0`、`duplicates=0`，杭州 `visible=12`、`eligible=12`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，重庆 `visible=6`、`eligible=6`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，`visible_not_eligible.count=0`。以上为时点数据，当前数量以 `node scripts/store-coverage.mjs --out ...` 实时输出为准。
+当前快照实跑：20 城均有公开门店记录，总目标 540，总合格 172；上海 `visible=55`、`eligible=55`、`arknights=22`、`pending=16`、`stale=0`、`duplicates=0`，北京 `visible=18`、`eligible=18`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，杭州 `visible=12`、`eligible=12`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，重庆 `visible=6`、`eligible=6`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，`visible_not_eligible.count=0`。以上为时点数据，当前数量以 `node scripts/store-coverage.mjs --out ...` 实时输出为准。
 
 ## 测试
 

@@ -60,6 +60,7 @@ function sanitizeStore(raw) {
     address: safeText(raw.address, 200),
     latitude: finiteCoord(raw.latitude),
     longitude: finiteCoord(raw.longitude),
+    coordinatePrecision: typeof raw.coordinate_precision === 'string' ? raw.coordinate_precision.trim().slice(0, 20) : '',
   };
 }
 
@@ -389,6 +390,11 @@ function createTrips(options) {
     }
     state.cities = nextCities;
     return result;
+  }
+
+  function storePrecision(id) {
+    const store = validId(id) ? state.stores[id] : null;
+    return store ? store.coordinatePrecision : '';
   }
 
   function isKnownId(id) {
@@ -1078,6 +1084,7 @@ function createTrips(options) {
     update: update,
     hasFavorite: hasFavorite,
     toggleFavorite: toggleFavorite,
+    storePrecision: storePrecision,
     hasStop: hasStop,
     toggleStop: toggleStop,
     removeStop: removeStop,

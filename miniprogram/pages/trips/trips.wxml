@@ -106,6 +106,7 @@
           <view class="row wrap item-actions">
             <button wx:if="{{!item.stale}}" class="btn btn-small" data-id="{{item.id}}" bindtap="openStore">详情</button>
             <button wx:if="{{!item.stale && item.hasCoords}}" class="btn btn-small" data-id="{{item.id}}" bindtap="openLocation">导航</button>
+            <view wx:if="{{item.isAreaLocation}}" class="small area-hint">位置为大致区域，到附近后请按地址查找</view>
             <button class="btn btn-small" data-id="{{item.id}}" bindtap="toggleStop">{{item.isStop ? '移出路线' : '加入路线'}}</button>
             <button class="btn btn-small btn-danger" data-id="{{item.id}}" bindtap="toggleFavorite">取消收藏</button>
           </view>
@@ -161,6 +162,7 @@
               <button class="btn btn-small" disabled="{{item.isLast}}" data-id="{{item.id}}" data-delta="1" bindtap="moveStop">下移</button>
               <button wx:if="{{!item.stale}}" class="btn btn-small" data-id="{{item.id}}" bindtap="openStore">详情</button>
               <button wx:if="{{!item.stale && item.hasCoords}}" class="btn btn-small btn-primary" data-id="{{item.id}}" bindtap="openLocation">导航到站</button>
+              <view wx:if="{{item.isAreaLocation}}" class="small area-hint">位置为大致区域，到附近后请按地址查找</view>
               <button class="btn btn-small" data-id="{{item.id}}" bindtap="removeStop">移出</button>
             </view>
           </view>
@@ -236,6 +238,7 @@
         <view class="row wrap item-actions">
           <button class="btn btn-small" data-id="{{item.id}}" bindtap="openStore">详情</button>
           <button wx:if="{{item.hasCoords}}" class="btn btn-small" data-id="{{item.id}}" bindtap="openLocation">导航</button>
+          <view wx:if="{{item.isAreaLocation}}" class="small area-hint">位置为大致区域，到附近后请按地址查找</view>
           <button class="btn btn-small {{item.isFavorite ? 'btn-active' : ''}}" data-id="{{item.id}}" bindtap="toggleFavorite">{{item.isFavorite ? '已收藏' : '收藏'}}</button>
           <button class="btn btn-small {{item.isStop ? 'btn-active' : ''}}" data-id="{{item.id}}" bindtap="toggleStop">{{item.isStop ? '已加入路线' : '加入路线'}}</button>
         </view>

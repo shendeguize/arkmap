@@ -79,6 +79,39 @@ test('全角、大小写与反序输入与半角同集', () => {
   }
 });
 
+test('全角字母数字与 U+3000 空格等价半角（Ａ-Ｚ、ａ-ｚ、０-９）', () => {
+  const sameSets = [
+    ['BitCity', 'ＢｉｔＣｉｔｙ'],
+    ['in77B区', 'ｉｎ７７Ｂ区'],
+    ['X118', 'Ｘ１１８'],
+    ['GUNDAM BASE', 'ＧＵＮＤＡＭ　ＢＡＳＥ'],
+    ['长沙IFS', '长沙ＩＦＳ'],
+    ['in77C1区', 'in７７Ｃ１区'],
+    ['壹方天地A', '壹方天地Ａ'],
+    ['in77 C1区', 'ｉｎ７７　Ｃ１区'],
+  ];
+  for (const [half, full] of sameSets) {
+    assert.deepEqual(searchIds(full), searchIds(half), full + ' 与 ' + half + ' 同集');
+  }
+  assert.deepEqual(searchIds('ＢｉｔＣｉｔｙ'), ['store-sz-007', 'store-sz-012']);
+  assert.deepEqual(searchIds('ｉｎ７７Ｂ区'), ['store-hz-006']);
+  assert.deepEqual(searchIds('Ｘ１１８'), ['store-wh-005', 'store-wh-006', 'store-wh-007']);
+  assert.equal(searchIds('ＧＵＮＤＡＭ　ＢＡＳＥ').length, 18);
+  assert.deepEqual(searchIds('长沙ＩＦＳ'), ['store-cs-002', 'store-cs-004']);
+  assert.deepEqual(searchIds('in７７Ｃ１区'), ['store-hz-008']);
+  assert.deepEqual(searchIds('壹方天地Ａ'), ['store-sz-009']);
+  for (const query of [
+    '上海ＢｉｔＣｉｔｙ',
+    '北京ｉｎ７７　Ｂ区',
+    '北京ｉｎ７７Ｂ区',
+    '长沙ＩＦＳ长沙ＩＦＳ',
+    'Ｘ１１８Ｘ１１８',
+    'ｉｎ７７ｂｑｕｉｎ７７ｂｑｕ',
+  ]) {
+    assert.deepEqual(searchIds(query), [], query);
+  }
+});
+
 test('严格兜底：未知后缀、重复实体、不相关单字与错误城市均不命中', () => {
   for (const query of [
     '广州方圆LIVE三月兽',

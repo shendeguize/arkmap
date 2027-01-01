@@ -26,6 +26,10 @@ function hasUsableCoords(store) {
   return isFinite(lat) && isFinite(lng) && lat !== 0 && lng !== 0;
 }
 
+function isAreaPrecision(store) {
+  return Boolean(store && store.coordinate_precision === 'area');
+}
+
 function safeName(store, id) {
   if (store && typeof store.name === 'string' && store.name.trim()) return store.name.trim();
   return id || '未命名门店';
@@ -424,6 +428,7 @@ Page({
       address: store && typeof store.address === 'string' ? store.address : '',
       stale: stale,
       hasCoords: !stale && hasUsableCoords(store),
+      isAreaLocation: !stale && isAreaPrecision(store),
       isFavorite: Boolean(this.trips && this.trips.hasFavorite(id)),
       isStop: Boolean(this.trips && this.trips.hasStop(id)),
       index: index,
@@ -447,6 +452,7 @@ Page({
       floor: store.floor || '',
       address: store.address || '',
       hasCoords: hasUsableCoords(store),
+      isAreaLocation: isAreaPrecision(store),
       isFavorite: this.trips.hasFavorite(store.id),
       isStop: this.trips.hasStop(store.id),
       observationCount: typeof store.observation_count === 'number' ? store.observation_count : 0,

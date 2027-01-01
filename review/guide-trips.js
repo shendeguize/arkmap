@@ -11,6 +11,7 @@
   var MAX_ITEMS = 200;
   var MAX_IMPORT_CHARS = 20000;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var AREA_NAV_HINT = '位置为大致区域，到附近后请按地址查找';
 
   var ICONS = {
     star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z',
@@ -65,6 +66,7 @@
       address: safeText(raw.address, 200),
       latitude: finiteCoord(raw.latitude),
       longitude: finiteCoord(raw.longitude),
+      coordinate_precision: safeText(raw.coordinate_precision, 20),
     };
   }
 
@@ -931,6 +933,9 @@
             '高德导航前往 ' + store.name
           )
         );
+        if (store.coordinate_precision === 'area') {
+          actions.appendChild(el('p', 'trips-nav-area-hint', AREA_NAV_HINT));
+        }
       }
       if (opts.kind === 'stop') {
         actions.appendChild(

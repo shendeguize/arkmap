@@ -424,6 +424,16 @@
   max-width: 52%;
 }
 
+.trips-nav-area-hint {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-2, #3d5258);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .trips-preview {
   padding: 12px;
   border: 1px solid var(--line-strong, #cfccc0);
@@ -618,6 +628,10 @@
     flex: 1 1 100%;
     max-width: none;
     justify-content: flex-start;
+  }
+
+  .trips-nav-area-hint {
+    text-align: left;
   }
 }
 

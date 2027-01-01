@@ -1,0 +1,74 @@
+{
+  "id": "store-bj-018",
+  "name": "宝可梦官方卡牌道馆-北京 东直门（护城龙）",
+  "city": "beijing",
+  "city_name": "北京",
+  "mall": "北京东外39MALL（北京信达中心商业部分）",
+  "floor": "南区B1",
+  "address": "北京市东城区东直门外大街39号东外39MALL南区B1",
+  "latitude": 39.9430476,
+  "longitude": 116.436808,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-北京 东直门（护城龙） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%8c%97%e4%ba%ac-%e4%b8%9c%e7%9b%b4%e9%97%a8%ef%bc%88%e6%8a%a4%e5%9f%8e%e9%be%99%ef%bc%89",
+      "accessed_at": "2027-01-02",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "该分店官方详情页（页面修改时间 2026-12-31T01:48:11+00:00；2027-01-02 核对 HTTP 200），标题与官方店铺索引分店名称一致；页面正文为空，仅证明官方现行分店页存在，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home",
+      "accessed_at": "2027-01-02",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方店铺索引“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-北京 东直门（护城龙）”，营业时间、地址原文：“营业时间：周一至周日 10:00~22:00…地址：北京市东城区东直门外大街39号东外39MALL南区B1”；同页另有官方快闪店、自助售货机与线上官方渠道栏目，本条取自“官方卡牌道馆”常设分店栏目；2027-01-02 核对 HTTP 200；未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "accessed_at": "2027-01-02",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "note": "官方“商品一览”含补充包、构筑卡组、礼盒套装、周边道具四个可售商品分类；2027-01-02 核对页面“购买渠道”列有“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，另有“全国范围内的宝可梦官方卡牌道馆和部分宝可梦官方慢闪店&快闪店开启预售”说明；官方卡牌道馆为购买渠道之一，不代表本分店现货，预售说明亦不等同于分店库存；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺。"
+    },
+    {
+      "type": "news_article",
+      "title": "东直门枢纽添17万㎡商业体！北京东外39MALL月底开门迎客_信息提示_首都之窗_北京市人民政府门户网站",
+      "url": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202612/t20261211_4984410.html",
+      "author": "北京东城（北京市人民政府门户网站“首都之窗”转载）",
+      "published_at": "2026-12-11",
+      "accessed_at": "2027-01-02",
+      "note": "原文：“12月29日，位于东直门外大街39号的北京东外39MALL将正式开门迎客。这座约17万平方米的商业体开业后，北京信达中心高端居住、国际办公、高端酒店、品质商业四大业态将全面投入运营，59万平方米的城市高端商务综合体，在二环内补齐最后一块功能拼图。”仅用于核对东外39MALL位于东直门外大街39号并属北京信达中心商业部分，不证明分店存在。"
+    },
+    {
+      "type": "news_article",
+      "title": "商业新地标东外39MALL开业迎客_公告提示_首都之窗_北京市人民政府门户网站",
+      "url": "https://www.beijing.gov.cn/fuwu/lqfw/gggs/202612/t20261230_5028125.html",
+      "author": "北京商报（北京市人民政府门户网站“首都之窗”转载）",
+      "published_at": "2026-12-30",
+      "accessed_at": "2027-01-02",
+      "note": "原文：“12月29日，位于东直门外大街39号的北京东外39MALL开门迎客……这座约17万平方米的商业体，是59万平方米北京信达中心的最后一块拼图”；并载“东外39MALL的前身为2000年开始建设的国盛中心……直到12月29日商业开业，住宅、办公、酒店、商业四大业态才真正闭环”。用于核对东外39MALL与北京信达中心（前身国盛中心）同址关系。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 739007904 北京信达中心",
+      "url": "https://www.openstreetmap.org/way/739007904",
+      "accessed_at": "2027-01-02",
+      "author": "OpenStreetMap contributors",
+      "note": "位置参考：OpenStreetMap way 739007904（name=北京信达中心，name:zh=北京信达中心，old_name=国盛中心;东华国际广场商务区，landuse=commercial，16 节点多边形）中心点 WGS-84 39.9416597,116.4305843，按标准公式换算 GCJ-02 39.9430476,116.436808；精度 area（北京信达中心商业用地范围参考点，非东外39MALL楼体、非南区楼体、非铺位，到店请找南区B1）；OSM 未单独标注东外39MALL，同址关系依据上述政府门户网站报道；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录与分店详情页、商品一览页购买渠道说明整理（2027-01-02 核对），未实地到店。类型：宝可梦 IP 官方卡牌道馆零售门店；官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道之一（不代表本分店现货，页面预售说明亦不等同于分店库存），具体商品与库存以门店现场为准。官方目录地址原文“北京市东城区东直门外大街39号东外39MALL南区B1”，营业时间“周一至周日 10:00~22:00”。北京市人民政府门户网站（beijing.gov.cn）2026-12-11、2026-12-30 报道确认：东外39MALL 位于东直门外大街39号，为59万㎡北京信达中心（前身国盛中心）约17万㎡商业部分，2026-12-29 开业。OSM 无“东外39MALL”独立要素，仅有同址综合体 way 739007904（北京信达中心，landuse=commercial，old_name=国盛中心），故坐标取该商业用地范围中心（WGS-84→GCJ-02 换算，precision=area），为综合体区域参考点，非楼体、非南区楼体、非铺位级，到店请找南区B1。同商场无已收录门店，与既有北京门店最近约 3.6km。明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap way 739007904，© OpenStreetMap contributors（ODbL 1.0）。"
+}
