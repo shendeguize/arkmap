@@ -1,0 +1,73 @@
+{
+  "id": "store-cq-007",
+  "name": "三月兽重庆方圆Live店",
+  "city": "chongqing",
+  "city_name": "重庆",
+  "mall": "方圆LIVE",
+  "floor": "LG层",
+  "address": "重庆市江北区建新北路二支路一号方圆LIVE LG层三月兽",
+  "latitude": 29.574391,
+  "longitude": 106.531787,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-01",
+  "updated_at": "2027-01-01T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2027-01-01",
+      "note": "官方现行“线下门店”目录（2027-01-01 访问 HTTP 200）原文：“三月兽重庆方圆Live店”“地址：重庆市江北区建新北路二支路一号方圆LIVE LG层三月兽”，附“点击导航”百度地图链接 https://j.map.baidu.com/67/_K1i；页面品牌说明“三月兽——二次元潮玩、周边集合店”，未逐店列 SKU；页面无发布日期，仅证明现行列示，未实地到店。"
+    },
+    {
+      "type": "news_article",
+      "title": "重庆市人民政府关于党中央、国务院批准同意调整江北区渝北区北碚区行政区划的公告",
+      "url": "https://www.cq.gov.cn/ywdt/tzgg/202511/t20251110_15152219.html",
+      "author": "重庆市人民政府",
+      "published_at": "2025-11-07",
+      "accessed_at": "2027-01-01",
+      "note": "渝府发〔2025〕15号原文：“经党中央、国务院批准，撤销江北区、渝北区，设立两江新区，以原江北区、原渝北区（不含大湾镇、统景镇、大盛镇、兴隆镇、茨竹镇）和北碚区的水土街道、复兴街道、蔡家岗街道、施家梁镇、童家溪镇的行政区域为两江新区的行政区域，两江新区人民政府驻金山街道金渝大道66号。”2027-01-01 核对 HTTP 200；公告落款 2025-11-07，用于核实行文区名沿革，不证明门店信息。"
+    },
+    {
+      "type": "news_article",
+      "title": "重庆市两江新区市场监督管理局食品经营许可（餐饮环节）新办信息（2026年10月第一周）",
+      "url": "https://scjgj.cq.gov.cn/zz/ljxq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/sp/202609/t20260929_16145582.html",
+      "author": "重庆市市场监督管理局（两江新区市场监督管理局）",
+      "accessed_at": "2027-01-01",
+      "note": "政府许可公示原文两处登记地址：“重庆市两江新区观音桥街道建北二支路1号重庆方圆LIVE-B1层铺位B1034B”“重庆市两江新区观音桥街道建北二支路1号购物中心重庆方圆LIVE-B1层其他点位：QB004”；2027-01-01 访问 HTTP 200；仅佐证方圆LIVE商场及所在区划，铺位为其他商户，非门店自身证据。门牌原文写作“建北二支路1号”，与官网“建新北路二支路一号”写法不同，保留原文差异。"
+    },
+    {
+      "type": "news_article",
+      "title": "重庆市两江新区市场监督管理局食品经营许可（餐饮环节）变更信息（2026年7月第三周）",
+      "url": "https://scjgj.cq.gov.cn/zz/ljxq/zwgk/fdzdgknr_146781/xzxk_146787/xzspjg/sp/202607/t20260724_15848917.html",
+      "author": "重庆市市场监督管理局（两江新区市场监督管理局）",
+      "accessed_at": "2027-01-01",
+      "note": "政府许可公示原文登记地址“重庆市江北区观音桥街道建北二支路1号方圆LIVEB1层B1060号商铺”（瑞幸咖啡江北区方圆店）；2027-01-01 访问 HTTP 200；显示调整后仍有沿用“江北区”与“建北二支路1号”的表述，与“两江新区”并用，同指方圆LIVE商场；仅佐证商场，铺位为其他商户，非门店自身证据。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网“点击导航”链接跳转）",
+      "url": "https://map.baidu.com/?shareurl=1&poiShareUid=7037025321d5e36608b93abc",
+      "author": "百度地图",
+      "accessed_at": "2027-01-01",
+      "note": "翻翻动漫官网“点击导航”短链 j.map.baidu.com/67/_K1i：2027-01-01 匿名访问仅验证跳转（302 至本 POI），未打开动态页。官网短链与本站点为同一门店属推断，非官网明确说明。POI 名“三月兽(重庆方圆LIVE店)”、地址“重庆市两江新区建新南路观音桥方圆LIVE商场LG层”及 BD09MC (11859916.57,3428444.44) 取自同商场同层既有门店参考记录（另一品牌），本次未重新读取动态页面，不视为独立核实；坐标经标准 MC2LL + bd09togcj02 换算为 GCJ-02 29.574391,106.531787，与该参考记录一致。POI 地址“建新南路”与官网及政府许可门牌“建新北路二支路一号/建北二支路1号”写法不一致，保留原文差异；仅作方圆LIVE商场 LG 层定位参考，非门店实测点位。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 229886857 金源不夜城进出口",
+      "url": "https://www.openstreetmap.org/way/229886857",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-01",
+      "note": "公开要素中心点 WGS-84 29.5772269,106.527797 换算 GCJ-02 29.5744394,106.5315681，距上述 POI 约 22m；relation 20160206 观音桥步行街（WGS-84 29.5768403,106.5285961 → GCJ-02 29.5740505,106.5323651）距约 68m；OSM 无方圆LIVE 独立要素，仅作周边位置参考，不证明门店位置。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2027-01-01 访问，未实地到店）：三月兽重庆方圆Live店，位于方圆LIVE LG层。官网地址沿用旧区名“江北区”（原文“重庆市江北区建新北路二支路一号方圆LIVE LG层三月兽”）；据重庆市人民政府 2025-11-07 区划调整公告（渝府发〔2025〕15号），原江北区现属两江新区。品牌说明为“三月兽——二次元潮玩、周边集合店”，未逐店列 SKU，不推断具体商品；明日方舟商品在售情况待核实。定位精度仅至方圆LIVE商场 LG 层（商场级参考，非门店实测），同一商场其余品牌门店门牌写法详见来源。三月兽CAFE重庆店为咖啡餐饮业态，不包含本记录。"
+}

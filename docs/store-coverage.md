@@ -49,13 +49,17 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --details /tmp/coverage
 - **隐私**：公开汇总仅聚合数；`--details` 投影去除 `reviewed_by` 等审核元数据，并对名称/地址/备注/来源/告警与 flags 文本做脱敏（标准小红书笔记链接受保护，不误判为手机号）。
 - `pending` 为 `questionable` 类计数，可能与可见记录重叠，不直接相加。
 
-## 上海当前 38 与旧 25 的差异（口径更正）
+## 上海当前 38 与旧 25 的差异（口径更正，2026-12-30 历史记录）
 
 2026-12-30 实跑（新口径）：上海 `visible=38`、`eligible=38`、`arknights=25`、`pending=18`、`stale=0`、`duplicates=0`、`closed=0`，`visible_not_eligible.count=0`。
 
 旧口径（38 可见、25 合格）的 13 家差额全部来自 13 家 `corroborated/open/unknown` 门店：它们本身营业证据、日期、来源均合格，仅因 `arknights_level=unknown` 被错误排除。按批准口径，目标为已核实营业的常设动漫游戏周边实体店总数，方舟未知不应排除，因此 13 家计入 eligible；`arknights` 仍只统计 25 家有分店正向依据的门店（18 some + 2 many + 5 reviewed some = 25），仅作独立信息，不等同当前库存。
 
 其余 19 城暂无门店记录，保留 0 行；总目标 540，总合格 38。`pending=18` 全部为 18 家 `community-reported` 未核记录（旧口径的 31 已不再混入 13 家方舟未知）。
+
+## 当前快照实跑（时点数据）
+
+当前快照实跑：20 城均有公开门店记录，总目标 540，总合格 170；上海 `visible=55`、`eligible=55`、`arknights=22`、`pending=16`、`stale=0`、`duplicates=0`，重庆 `visible=6`、`eligible=6`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，`visible_not_eligible.count=0`。以上为时点数据，当前数量以 `node scripts/store-coverage.mjs --out ...` 实时输出为准。
 
 ## 测试
 

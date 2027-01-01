@@ -19,6 +19,8 @@ page {
   align-items: center;
   gap: 8rpx;
   flex: 0 0 auto;
+  max-width: 46%;
+  box-sizing: border-box;
   padding: 14rpx 20rpx;
   border-radius: 999rpx;
   background: #ffffff;
@@ -28,8 +30,13 @@ page {
   font-size: 30rpx;
   font-weight: 700;
   color: #142C34;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .city-arrow {
+  flex: 0 0 auto;
   font-size: 22rpx;
   color: #096D66;
 }

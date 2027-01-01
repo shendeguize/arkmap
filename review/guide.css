@@ -523,7 +523,7 @@ ul {
 }
 
 .search-field input::placeholder {
-  color: var(--muted);
+  color: #5f7074;
 }
 
 .search-field input:focus {
@@ -531,6 +531,10 @@ ul {
   border-color: var(--teal);
   background: var(--surface);
   box-shadow: 0 0 0 3px rgba(16, 108, 104, 0.14);
+}
+
+.search-field input:focus-visible {
+  box-shadow: 0 0 0 3px rgba(16, 108, 104, 0.14), 0 0 0 5px var(--teal);
 }
 
 .search-field input::-webkit-search-cancel-button {
@@ -568,7 +572,6 @@ ul {
   align-items: stretch;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  overflow: hidden;
   background: var(--bg);
 }
 
@@ -584,6 +587,14 @@ ul {
   cursor: pointer;
 }
 
+.view-btn:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.view-btn:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
 .view-btn + .view-btn {
   border-left: 1px solid var(--line-strong);
 }
@@ -591,6 +602,16 @@ ul {
 .view-btn.active {
   background: var(--teal);
   color: #fff;
+}
+
+.view-btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+
+.view-btn.active:focus-visible {
+  outline-color: #fff;
 }
 
 .view-btn .icon {
@@ -1625,6 +1646,8 @@ ul {
 
   .view-toggle {
     display: inline-flex;
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--line-strong);
   }
 
   .view-btn {
@@ -1639,6 +1662,14 @@ ul {
   .search-field input {
     height: 44px;
     font-size: 16px;
+  }
+
+  .search-field input:placeholder-shown {
+    padding-right: 10px;
+  }
+
+  .search-field input:not(:placeholder-shown) {
+    padding-right: 44px;
   }
 
   .clear-btn {
@@ -2279,6 +2310,20 @@ ul {
   }
 }
 
+@media (max-width: 340px) {
+  .search-row {
+    gap: 6px;
+  }
+
+  .view-btn {
+    padding: 0 4px;
+  }
+
+  .search-field input {
+    padding-left: 32px;
+  }
+}
+
 @media (max-width: 360px) {
   .city-select {
     min-width: 96px;
@@ -2286,5 +2331,46 @@ ul {
 
   .card-actions {
     gap: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .view-toggle {
+    border-color: ButtonText;
+    background: ButtonFace;
+    box-shadow: inset 0 0 0 1px ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .view-btn {
+    border-color: ButtonText;
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .view-btn + .view-btn {
+    border-left-color: ButtonText;
+  }
+
+  .view-btn.active {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .view-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .view-btn.active:focus-visible {
+    outline: 2px solid HighlightText;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px HighlightText;
+  }
+
+  .search-field input:focus-visible,
+  .clear-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
