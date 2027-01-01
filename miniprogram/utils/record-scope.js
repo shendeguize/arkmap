@@ -595,6 +595,49 @@ function buildIndex(parts, boxNumbers, opts) {
   };
 }
 
+// 查询侧的泛词别名组仅在词本身是完整别名成员时展开，避免全名里含“潮玩/周边店”等子串被扩大成全部门店。
+function queryAliasExactMember(token, opts) {
+  var norm = normalize(token);
+  if (!norm) return false;
+  var skipGroups = opts && opts.skipGroups ? opts.skipGroups : null;
+  var includeOperators = Boolean(opts && opts.includeOperators);
+  var skipOperators = Boolean(opts && opts.skipOperators);
+  var skipArkGroups = Boolean(opts && opts.skipArkGroups);
+  var groups = aliases.ALIAS_GROUPS;
+  for (var g = 0; g < groups.length; g++) {
+    var group = groups[g];
+    if (skipGroups && skipGroups.indexOf(group) !== -1) continue;
+    if (skipArkGroups && group.indexOf('明日方舟') !== -1) continue;
+    for (var m = 0; m < group.length; m++) {
+      if (normalize(group[m]) === norm) return true;
+    }
+  }
+  if (includeOperators && !skipOperators) {
+    var opGroups = aliases.OPERATOR_ALIAS_GROUPS;
+    for (var og = 0; og < opGroups.length; og++) {
+      for (var om = 0; om < opGroups[og].length; om++) {
+        if (normalize(opGroups[og][om]) === norm) return true;
+      }
+    }
+  }
+  var series = aliases.BOX_SERIES_ALIASES;
+  for (var key in series) {
+    if (!Object.prototype.hasOwnProperty.call(series, key)) continue;
+    if (normalize(key) === norm) return true;
+    var members = series[key];
+    for (var bm = 0; bm < members.length; bm++) {
+      if (normalize(members[bm]) === norm) return true;
+    }
+  }
+  return false;
+}
+
+function queryAliasExpand(token, opts) {
+  if (boxTokenInfo(token)) return aliases.aliasExpand(token, opts);
+  if (!queryAliasExactMember(token, opts)) return [];
+  return aliases.aliasExpand(token, opts);
+}
+
 function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
@@ -604,7 +647,7 @@ function matchToken(index, token, joined, opts) {
     return brandTokenMatches(index.brandText, token);
   }
   if (joined) return index.extended.indexOf(qNorm) !== -1 || aliasKeyHit(index, qNorm);
-  const expanded = aliases.aliasExpand(token, opts).map(normalize).filter(Boolean);
+  const expanded = queryAliasExpand(token, opts).map(normalize).filter(Boolean);
   const candidates = [qNorm, ...expanded].filter(Boolean);
   const boxInfo = boxTokenInfo(token);
   if (boxInfo) {
@@ -1207,6 +1250,588 @@ function compactFallbackQuery(normalizedQuery, boxNums) {
   return key;
 }
 
+// 商场+楼层结构化解析：只读真实 floor 字段，口径与楼层展示排序一致；地址/铺位号不参与。
+var STRUCT_FLOOR_CACHE = Object.create(null);
+function structStripBrackets(text) {
+  var out = '';
+  var depth = 0;
+  var s = String(text == null ? '' : text);
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '（' || ch === '(' || ch === '【' || ch === '[') { depth++; out += ' '; }
+    else if (ch === '）' || ch === ')' || ch === '】' || ch === ']') { if (depth > 0) depth--; out += ' '; }
+    else out += depth > 0 ? ' ' : ch;
+  }
+  return out;
+}
+function structCnNumber(token) {
+  var map = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+  if (/^\d+$/.test(token)) return Number(token);
+  if (token === '十') return 10;
+  if (token.length === 1 && Object.prototype.hasOwnProperty.call(map, token)) return map[token];
+  if (token.length === 2 && token.charAt(0) === '十' && Object.prototype.hasOwnProperty.call(map, token.charAt(1))) return 10 + map[token.charAt(1)];
+  return NaN;
+}
+function structParseFloorPart(rawPart) {
+  var p = String(rawPart == null ? '' : rawPart).trim().toUpperCase();
+  if (!p) return [];
+  if (/^待确认/.test(p)) return [];
+  p = p.replace(/^(?:[东南西北中]区)\s*/, '').trim();
+  var m;
+  if (/^地下商业街$/.test(p)) return ['地下商业街'];
+  if (/^B层$/.test(p) || /^BF$/.test(p)) return ['BF'];
+  if (/^A层$/.test(p)) return ['A层'];
+  if (/^GF$/.test(p) || /^G层$/.test(p) || /^G$/.test(p)) return ['G'];
+  if (/^UG(?:F|层)?$/.test(p)) return ['UG'];
+  if ((m = p.match(/^LG(\d*)(?:F|层)?$/))) return [m[1] ? 'LG' + Number(m[1]) : 'LG'];
+  if ((m = p.match(/^(?:B|负|地下)\s*([0-9]+|[零〇一二两三四五六七八九十]+)\s*(?:F|层|楼)?$/))) {
+    var bn = structCnNumber(m[1]);
+    if (isFinite(bn) && bn > 0) return ['B' + bn];
+  }
+  if ((m = p.match(/^L\s*(\d+)\s*(?:F|层|楼)?$/))) return ['F' + Number(m[1])];
+  if ((m = p.match(/^(\d+)\s*(?:F|层|楼)$/))) return ['F' + Number(m[1])];
+  if ((m = p.match(/^第?([零〇一二两三四五六七八九十]+)\s*(?:层|楼)$/))) {
+    var cn = structCnNumber(m[1]);
+    if (isFinite(cn) && cn > 0) return ['F' + cn];
+  }
+  if ((m = p.match(/^([0-9]+|[零〇一二两三四五六七八九十]+)\s*楼$/))) {
+    var cn2 = structCnNumber(m[1]);
+    if (isFinite(cn2) && cn2 > 0) return ['F' + cn2];
+  }
+  return [];
+}
+function structStoreFloors(raw) {
+  var cacheKey = String(raw == null ? '' : raw);
+  if (Object.prototype.hasOwnProperty.call(STRUCT_FLOOR_CACHE, cacheKey)) return STRUCT_FLOOR_CACHE[cacheKey];
+  var cleaned = structStripBrackets(cacheKey).toUpperCase();
+  var out = [];
+  if (cleaned.trim()) {
+    var parts = cleaned.split(/[；;、，,]/);
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (!part) continue;
+      var parsed = structParseFloorPart(part);
+      for (var j = 0; j < parsed.length; j++) {
+        if (out.indexOf(parsed[j]) === -1) out.push(parsed[j]);
+      }
+    }
+  }
+  out.sort();
+  STRUCT_FLOOR_CACHE[cacheKey] = out;
+  return out;
+}
+
+function structFold(value) {
+  return aliases.toHalfWidth(value)
+    .replace(/³/g, '3')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/【/g, '[')
+    .replace(/】/g, ']');
+}
+
+var STRUCT_FLOOR_ALIAS_PAIRS = (function () {
+  var pairs = [];
+  function add(alias, key) { pairs.push([alias, key]); }
+  add('地下商业街', '地下商业街');
+  add('a层', 'A层');
+  add('b层', 'BF');
+  add('bf层', 'BF');
+  add('bf', 'BF');
+  add('g层', 'G');
+  add('gf', 'G');
+  add('g', 'G');
+  add('ug层', 'UG');
+  add('ugf', 'UG');
+  add('ug', 'UG');
+  add('lg层', 'LG');
+  add('lgf', 'LG');
+  add('lg', 'LG');
+  add('lg1层', 'LG1');
+  add('lg1f', 'LG1');
+  add('lg1', 'LG1');
+  add('lg2层', 'LG2');
+  add('lg2f', 'LG2');
+  add('lg2', 'LG2');
+  var cn = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  for (var n = 1; n <= 10; n++) {
+    var cnNum = n === 10 ? '十' : cn[n];
+    var ns = String(n);
+    add('第' + ns + '层', 'F' + n);
+    add('第' + cnNum + '层', 'F' + n);
+    add('l' + ns + '层', 'F' + n);
+    add('l' + ns + 'f', 'F' + n);
+    add('l' + ns, 'F' + n);
+    add(ns + 'f', 'F' + n);
+    add('f' + ns, 'F' + n);
+    add(ns + '层', 'F' + n);
+    add(cnNum + '层', 'F' + n);
+    add(cnNum + '楼', 'F' + n);
+    add(ns + '楼', 'F' + n);
+    add('b' + ns + '层', 'B' + n);
+    add('b' + ns + 'f', 'B' + n);
+    add('b' + ns + '楼', 'B' + n);
+    add('b' + ns, 'B' + n);
+    add('负' + ns + '层', 'B' + n);
+    add('负' + ns + '楼', 'B' + n);
+    add('负' + cnNum + '层', 'B' + n);
+    add('负' + cnNum + '楼', 'B' + n);
+    add('地下' + ns + '层', 'B' + n);
+    add('地下' + cnNum + '层', 'B' + n);
+  }
+  pairs.sort(function (a, b) { return b[0].length - a[0].length; });
+  return pairs;
+})();
+
+function structQueryFloorPrefix(rest) {
+  var text = String(rest || '');
+  if (!text) return null;
+  text = text.replace(/^(?:[东南西北中]区)/, '');
+  if (!text) return null;
+  for (var i = 0; i < STRUCT_FLOOR_ALIAS_PAIRS.length; i++) {
+    var alias = STRUCT_FLOOR_ALIAS_PAIRS[i][0];
+    if (text.indexOf(alias) !== 0) continue;
+    var next = text.charAt(alias.length);
+    if (next && /[0-9]/.test(next)) continue;
+    if (next && /[a-z]/.test(next) && /[a-z]$/.test(alias) && !/^(?:\d+|[bl]\d+)f$/.test(alias)) continue;
+    return { key: STRUCT_FLOOR_ALIAS_PAIRS[i][1], rest: text.slice(alias.length) };
+  }
+  return null;
+}
+
+function structLeadingCityInfo(folded) {
+  var ids = Object.keys(aliases.CITY_NAMES);
+  var best = null;
+  for (var i = 0; i < ids.length; i++) {
+    var name = aliases.toHalfWidth(aliases.CITY_NAMES[ids[i]]).toLowerCase();
+    var variants = [name, name + '市'];
+    for (var j = 0; j < variants.length; j++) {
+      var label = variants[j];
+      if (!label || folded.indexOf(label) !== 0) continue;
+      if (!best || label.length > best.label.length) best = { cityId: ids[i], label: label };
+    }
+  }
+  return best;
+}
+
+function structBuildMallRegistry(stores) {
+  var rawEntries = [];
+  var rawSeen = Object.create(null);
+  var aliasMap = Object.create(null);
+  var searchAliasMap = Object.create(null);
+  function addAlias(key, target) {
+    if (!key || key.length < 2) return;
+    if (!aliasMap[key]) aliasMap[key] = [];
+    var list = aliasMap[key];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].city === target.city && list[i].groupMall === target.groupMall) return;
+    }
+    list.push(target);
+  }
+  function addSearchAlias(key, target) {
+    if (!key || key.length < 2) return;
+    if (!searchAliasMap[key]) searchAliasMap[key] = [];
+    var list = searchAliasMap[key];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].city === target.city && list[i].groupMall === target.groupMall) return;
+    }
+    list.push(target);
+  }
+  for (var s = 0; s < stores.length; s++) {
+    var store = stores[s];
+    if (!isPlainObject(store)) continue;
+    var mall = typeof store.mall === 'string' ? store.mall.trim() : '';
+    if (!mall) continue;
+    var city = String(store.city || '');
+    var groupMall = mallGroups.groupMallName(mall, city);
+    var target = { city: city, groupMall: groupMall };
+    var rawKey = structFold(mall);
+    if (!rawKey) continue;
+    if (!rawSeen[rawKey]) {
+      rawSeen[rawKey] = true;
+      rawEntries.push({ key: rawKey, city: city, groupMall: groupMall });
+    }
+    var aliasList = mallGroups.searchMallAliases(mall, city);
+    for (var a = 0; a < aliasList.length; a++) addAlias(structFold(aliasList[a]), target);
+    var compactAliasList = mallGroups.searchMallCompactAliases(mall, city);
+    for (var ca = 0; ca < compactAliasList.length; ca++) addSearchAlias(structFold(compactAliasList[ca]), target);
+    var parenAt = mall.search(/[（(]/);
+    if (parenAt > 0) {
+      var baseRaw = mall.slice(0, parenAt).trim();
+      var baseKey = structFold(baseRaw);
+      addAlias(baseKey, target);
+      var cityName = aliases.toHalfWidth(aliases.CITY_NAMES[city] || '').toLowerCase();
+      if (cityName && baseKey.indexOf(cityName) === 0) {
+        var restBase = baseKey.slice(cityName.length).replace(/^市/, '');
+        addAlias(restBase, target);
+      }
+      var insideMatch = mall.match(/[（(]([^（）()]+)[）)]/);
+      if (insideMatch) {
+        var insideKey = structFold(insideMatch[1]);
+        if (insideKey.length >= 4) addAlias(insideKey, target);
+      }
+    }
+  }
+  rawEntries.sort(function (a, b) { return b.key.length - a.key.length; });
+  var aliasEntries = [];
+  var aliasKeys = Object.keys(aliasMap);
+  for (var k = 0; k < aliasKeys.length; k++) {
+    aliasEntries.push({ key: aliasKeys[k], targets: aliasMap[aliasKeys[k]] });
+  }
+  aliasEntries.sort(function (a, b) { return b.key.length - a.key.length; });
+  var searchAliasEntries = [];
+  var searchAliasKeys = Object.keys(searchAliasMap);
+  for (var sk = 0; sk < searchAliasKeys.length; sk++) {
+    searchAliasEntries.push({ key: searchAliasKeys[sk], targets: searchAliasMap[searchAliasKeys[sk]] });
+  }
+  searchAliasEntries.sort(function (a, b) { return b.key.length - a.key.length; });
+  return { rawEntries: rawEntries, aliasEntries: aliasEntries, searchAliasEntries: searchAliasEntries };
+}
+
+function structPickTarget(targets, prefixCity) {
+  var filtered = [];
+  for (var i = 0; i < targets.length; i++) {
+    if (prefixCity && targets[i].city !== prefixCity) continue;
+    filtered.push(targets[i]);
+  }
+  if (filtered.length !== 1) return null;
+  return filtered[0];
+}
+
+function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCity) {
+  var best = null;
+  var r;
+  for (r = 0; r < registry.rawEntries.length; r++) {
+    var rawFull = registry.rawEntries[r];
+    if (fullFold.indexOf(rawFull.key) !== 0) continue;
+    if (best && best.key.length >= rawFull.key.length) continue;
+    best = {
+      key: rawFull.key,
+      target: { city: rawFull.city, groupMall: rawFull.groupMall },
+      rest: fullFold.slice(rawFull.key.length)
+    };
+  }
+  if (best) return best;
+  if (strippedFold && strippedFold !== fullFold) {
+    for (r = 0; r < registry.rawEntries.length; r++) {
+      var rawStripped = registry.rawEntries[r];
+      if (strippedFold.indexOf(rawStripped.key) !== 0) continue;
+      if (prefixCity && rawStripped.city !== prefixCity) continue;
+      if (best && best.key.length >= rawStripped.key.length) continue;
+      best = {
+        key: rawStripped.key,
+        target: { city: rawStripped.city, groupMall: rawStripped.groupMall },
+        rest: strippedFold.slice(rawStripped.key.length)
+      };
+    }
+  }
+  if (best) return best;
+  // 既有城市前缀/无空格的别名连写楼层负例保持不命中；
+  // 仅显式允许连写楼层的搜索别名（如西安 IDS创世岛1楼、小寨银泰百货1F）放行。
+  if (spaced || prefixCity) {
+    if (!spaced && prefixCity) {
+      var compactCandidates = [fullFold];
+      if (strippedFold && strippedFold !== fullFold) compactCandidates.push(strippedFold);
+      for (var cc = 0; cc < compactCandidates.length; cc++) {
+        var compactText = compactCandidates[cc];
+        for (var cs = 0; cs < registry.searchAliasEntries.length; cs++) {
+          var compactEntry = registry.searchAliasEntries[cs];
+          if (compactText.indexOf(compactEntry.key) !== 0) continue;
+          if (best && best.key.length >= compactEntry.key.length) continue;
+          var compactTarget = structPickTarget(compactEntry.targets, prefixCity);
+          if (!compactTarget) continue;
+          best = { key: compactEntry.key, target: compactTarget, rest: compactText.slice(compactEntry.key.length) };
+        }
+      }
+      return best || null;
+    }
+    var candidates = [{ text: fullFold, pref: false }];
+    if (strippedFold && strippedFold !== fullFold) candidates.push({ text: strippedFold, pref: true });
+    for (var c2 = 0; c2 < candidates.length; c2++) {
+      var text2 = candidates[c2].text;
+      for (var a = 0; a < registry.aliasEntries.length; a++) {
+        var entry = registry.aliasEntries[a];
+        if (text2.indexOf(entry.key) !== 0) continue;
+        if (best && best.key.length >= entry.key.length) continue;
+        var target = structPickTarget(entry.targets, prefixCity);
+        if (!target) continue;
+        best = { key: entry.key, target: target, rest: text2.slice(entry.key.length) };
+      }
+    }
+    if (best) return best;
+    return null;
+  }
+  // 无城市前缀、无空格的别名连写仅限显式允许连写楼层的搜索别名组，
+  // 原始商场名及旧别名省略城市/空格的连写负例保持不命中。
+  for (var sa = 0; sa < registry.searchAliasEntries.length; sa++) {
+    var sEntry = registry.searchAliasEntries[sa];
+    if (fullFold.indexOf(sEntry.key) !== 0) continue;
+    var sTarget = structPickTarget(sEntry.targets, '');
+    if (!sTarget) continue;
+    best = { key: sEntry.key, target: sTarget, rest: fullFold.slice(sEntry.key.length) };
+    break;
+  }
+  return best || null;
+}
+
+function structSplitAnnotationRemainder(restFold, store) {
+  var text = String(restFold || '');
+  var floorFold = structFold(store && store.floor);
+  if (!floorFold) return null;
+  var floorParens = [];
+  var re = /\(([^()]+)\)/g;
+  var m;
+  while ((m = re.exec(floorFold))) {
+    if (m[1]) floorParens.push(m[1]);
+  }
+  var out = '';
+  var i = 0;
+  var found = false;
+  while (i < text.length) {
+    var open = text.indexOf('(', i);
+    if (open === -1) { out += text.slice(i); break; }
+    out += text.slice(i, open);
+    var close = text.indexOf(')', open + 1);
+    if (close === -1) return null;
+    var inner = text.slice(open + 1, close);
+    if (inner.length < 2) return null;
+    var matched = false;
+    for (var p = 0; p < floorParens.length; p++) {
+      if (floorParens[p] === inner) { matched = true; break; }
+    }
+    if (!matched) return null;
+    found = true;
+    i = close + 1;
+  }
+  if (!found) return null;
+  return { rest: out };
+}
+
+function structRemainderMatches(restFold, store) {
+  if (!restFold) return true;
+  var rest = String(restFold);
+  if (rest.length < 2) return false;
+  var nameFold = structFold(store && store.name);
+  if (!nameFold) return false;
+  if (nameFold === rest || nameFold.indexOf(rest) !== -1) return true;
+  for (var g = 0; g < BRAND_NAME_GROUPS.length; g++) {
+    var group = BRAND_NAME_GROUPS[g];
+    var restIsAlias = false;
+    for (var i = 0; i < group.length; i++) {
+      if (foldBrandText(group[i]) === rest) { restIsAlias = true; break; }
+    }
+    if (restIsAlias && brandGroupHit(store.name, group)) return true;
+  }
+  if (rest.indexOf('(') !== -1 || rest.indexOf(')') !== -1) {
+    var split = structSplitAnnotationRemainder(rest, store);
+    if (!split) return false;
+    if (!split.rest) return true;
+    if (split.rest.length < 2) return false;
+    if (nameFold === split.rest || nameFold.indexOf(split.rest) !== -1) return true;
+    for (var g2 = 0; g2 < BRAND_NAME_GROUPS.length; g2++) {
+      var group2 = BRAND_NAME_GROUPS[g2];
+      var restIsAlias2 = false;
+      for (var j = 0; j < group2.length; j++) {
+        if (foldBrandText(group2[j]) === split.rest) { restIsAlias2 = true; break; }
+      }
+      if (restIsAlias2 && brandGroupHit(store.name, group2)) return true;
+    }
+  }
+  return false;
+}
+
+function structMallFloorSearch(base, normalizedQuery) {
+  var original = String(normalizedQuery == null ? '' : normalizedQuery);
+  var spaced = /\s/.test(original);
+  var fullFold = structFold(original);
+  if (!fullFold) return null;
+  var prefixInfo = structLeadingCityInfo(fullFold);
+  var prefixCity = prefixInfo ? prefixInfo.cityId : '';
+  var strippedFold = prefixInfo ? fullFold.slice(prefixInfo.label.length) : '';
+  var registry = structBuildMallRegistry(base);
+  var match = structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCity);
+  if (!match) return null;
+  var floorInfo = structQueryFloorPrefix(match.rest);
+  if (!floorInfo) return null;
+  var remainder = floorInfo.rest;
+  var out = [];
+  for (var i = 0; i < base.length; i++) {
+    var store = base[i];
+    if (!isPlainObject(store)) continue;
+    if (String(store.city || '') !== match.target.city) continue;
+    if (mallGroups.groupMallName(store.mall, match.target.city) !== match.target.groupMall) continue;
+    var floors = structStoreFloors(store.floor);
+    if (floors.indexOf(floorInfo.key) === -1) continue;
+    if (remainder && !structRemainderMatches(remainder, store)) continue;
+    out.push(store);
+  }
+  return out;
+}
+
+function isBrandCityOnlyQuery(rawNorm) {
+  var tokens = String(rawNorm || '').split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return false;
+  var brands = brandAliasFoldedList();
+  var multiBrands = brandMultiWordFoldedList();
+  var cities = brandCityNames();
+  var cityIndex = -1;
+  var cityCount = 0;
+  for (var i = 0; i < tokens.length; i++) {
+    if (cities.indexOf(tokens[i]) !== -1) {
+      cityIndex = i;
+      cityCount++;
+    }
+  }
+  if (cityCount !== 1) return false;
+  var rest = '';
+  for (var j = 0; j < tokens.length; j++) {
+    if (j !== cityIndex) rest += tokens[j];
+  }
+  if (!rest) return false;
+  return brands.indexOf(rest) !== -1 || multiBrands.indexOf(rest) !== -1;
+}
+
+function fullNameLiteralSearch(base, normalizedQuery, brandCityQuery) {
+  var rawNorm = aliases.toHalfWidth(normalizedQuery).toLowerCase().trim().split(/\s+/).filter(Boolean).join(' ');
+  if (brandCityQuery !== rawNorm) return null;
+  if (isBrandCityOnlyQuery(rawNorm)) return null;
+  var folded = structFold(normalizedQuery);
+  if (!folded) return null;
+  var hits = [];
+  var i;
+  for (i = 0; i < base.length; i++) {
+    var store = base[i];
+    if (isPlainObject(store) && structFold(store.name) === folded) hits.push(store);
+  }
+  if (hits.length) return hits;
+  var cityInfo = structLeadingCityInfo(folded);
+  if (!cityInfo) return null;
+  var rest = folded.slice(cityInfo.label.length);
+  if (!rest) return null;
+  for (i = 0; i < base.length; i++) {
+    var s2 = base[i];
+    if (!isPlainObject(s2)) continue;
+    if (String(s2.city || '') !== cityInfo.cityId) continue;
+    if (structFold(s2.name) === rest) hits.push(s2);
+  }
+  return hits.length ? hits : null;
+}
+
+// 城市+品牌规范化（与网页端 normalizeBrandCityQuery 口径一致），仅用于全名直查判定。
+function brandAliasFoldedList() {
+  const out = [];
+  for (const group of BRAND_NAME_GROUPS) {
+    for (const raw of group) {
+      const folded = foldBrandText(raw);
+      if (folded && out.indexOf(folded) === -1) out.push(folded);
+    }
+  }
+  return out;
+}
+
+function brandMultiWordFoldedList() {
+  const out = [];
+  for (const group of BRAND_NAME_GROUPS) {
+    for (const raw of group) {
+      const alias = aliases.toHalfWidth(raw).trim();
+      if (!/\s/.test(alias)) continue;
+      const folded = foldBrandText(alias);
+      if (folded && out.indexOf(folded) === -1) out.push(folded);
+    }
+  }
+  return out;
+}
+
+function brandCityNames() {
+  const out = [];
+  for (const id of Object.keys(aliases.CITY_NAMES)) {
+    const name = aliases.toHalfWidth(aliases.CITY_NAMES[id]).toLowerCase();
+    if (!name) continue;
+    if (out.indexOf(name) === -1) out.push(name);
+    if (name.charAt(name.length - 1) !== '市' && out.indexOf(name + '市') === -1) out.push(name + '市');
+  }
+  out.sort((a, b) => b.length - a.length);
+  return out;
+}
+
+function brandPhraseFrom(rest, tokens, nextIndex, brands, multiBrands) {
+  let folded = foldBrandText(rest);
+  if (brands.indexOf(folded) !== -1) return { brand: folded, consumed: 1 };
+  let combined = rest;
+  for (let n = 1; n <= 2 && nextIndex + n - 1 < tokens.length; n++) {
+    combined += tokens[nextIndex + n - 1];
+    folded = foldBrandText(combined);
+    if (multiBrands.indexOf(folded) !== -1) return { brand: folded, consumed: 1 + n };
+  }
+  return null;
+}
+
+function normalizeBrandCityQuery(value) {
+  const raw = aliases.toHalfWidth(value).toLowerCase();
+  const tokens = raw.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return value;
+  const brands = brandAliasFoldedList();
+  const multiBrands = brandMultiWordFoldedList();
+  const cities = brandCityNames();
+  const out = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    let matched = false;
+    for (let c = 0; c < cities.length && !matched; c++) {
+      const city = cities[c];
+      if (tok.length > city.length && tok.indexOf(city) === 0) {
+        const phrase = brandPhraseFrom(tok.slice(city.length), tokens, i + 1, brands, multiBrands);
+        if (phrase) {
+          out.push(city);
+          out.push(phrase.brand);
+          i += phrase.consumed;
+          matched = true;
+        }
+      }
+    }
+    if (matched) continue;
+    for (let k = 1; k <= 3 && i + k <= tokens.length && !matched; k++) {
+      const last = tokens[i + k - 1];
+      for (let c2 = 0; c2 < cities.length && !matched; c2++) {
+        const city2 = cities[c2];
+        if (last.length > city2.length && last.slice(last.length - city2.length) === city2) {
+          const prefixOfLast = last.slice(0, last.length - city2.length);
+          let combined = '';
+          for (let t = 0; t < k - 1; t++) combined += tokens[i + t];
+          combined += prefixOfLast;
+          const folded = foldBrandText(combined);
+          const valid = k === 1 ? brands.indexOf(folded) !== -1 : multiBrands.indexOf(folded) !== -1;
+          if (valid) {
+            out.push(folded);
+            out.push(city2);
+            i += k;
+            matched = true;
+          }
+        }
+      }
+    }
+    if (matched) continue;
+    for (let k2 = 1; k2 <= 3 && i + k2 <= tokens.length && !matched; k2++) {
+      let combined2 = '';
+      for (let t2 = 0; t2 < k2; t2++) combined2 += tokens[i + t2];
+      const folded2 = foldBrandText(combined2);
+      const valid2 = k2 === 1 ? brands.indexOf(folded2) !== -1 : multiBrands.indexOf(folded2) !== -1;
+      if (valid2) {
+        out.push(folded2);
+        i += k2;
+        matched = true;
+      }
+    }
+    if (matched) continue;
+    out.push(tok);
+    i += 1;
+  }
+  return out.join(' ');
+}
+
 // 返回原门店对象数组（保持传入顺序）；组合检索在门店索引无结果时回查盒号目录商品名。
 function searchStores(stores, boxes, observations, query) {
   const source = Array.isArray(stores) ? stores : [];
@@ -1232,6 +1857,11 @@ function searchStores(stores, boxes, observations, query) {
     return true;
   });
   if (tokens.length === 0) return base;
+  const brandCityQuery = normalizeBrandCityQuery(normalizedQuery);
+  const literalFullName = fullNameLiteralSearch(base, normalizedQuery, brandCityQuery);
+  if (literalFullName) return literalFullName;
+  const structuredMallFloor = structMallFloorSearch(base, normalizedQuery);
+  if (structuredMallFloor) return structuredMallFloor;
   const indexed = [];
   for (const store of base) {
     const ids = effectiveStoreBoxIds(store, obsList);

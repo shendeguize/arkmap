@@ -115,6 +115,13 @@ const MALL_SEARCH_ALIAS_GROUPS = {
       aliases: ['in77C1区', '湖滨银泰in77C1区'],
     },
   ],
+  xian: [
+    {
+      malls: ['小寨银泰百货（银泰城）'],
+      aliases: ['IDS创世岛', '创世岛', '小寨银泰', '小寨银泰城', '小寨银泰百货'],
+      compactFloor: true,
+    },
+  ],
 };
 
 function searchMallAliasGroups(mall, city) {
@@ -142,8 +149,25 @@ function searchMallAliases(mall, city) {
   return out;
 }
 
+function searchMallCompactAliases(mall, city) {
+  const raw = typeof mall === 'string' ? mall.trim() : '';
+  if (!raw) return [];
+  const cid = typeof city === 'string' ? city.trim() : '';
+  if (!cid || !Object.prototype.hasOwnProperty.call(MALL_SEARCH_ALIAS_GROUPS, cid)) return [];
+  const groups = MALL_SEARCH_ALIAS_GROUPS[cid];
+  const out = [];
+  for (let i = 0; i < groups.length; i++) {
+    if (!groups[i].compactFloor || groups[i].malls.indexOf(raw) === -1) continue;
+    for (let j = 0; j < groups[i].aliases.length; j++) {
+      if (out.indexOf(groups[i].aliases[j]) === -1) out.push(groups[i].aliases[j]);
+    }
+  }
+  return out;
+}
+
 module.exports = {
   groupMallName: groupMallName,
   searchMallAliases: searchMallAliases,
   searchMallAliasGroups: searchMallAliasGroups,
+  searchMallCompactAliases: searchMallCompactAliases,
 };

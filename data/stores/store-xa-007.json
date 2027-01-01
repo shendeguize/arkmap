@@ -1,0 +1,67 @@
+{
+  "id": "store-xa-007",
+  "name": "阅文好物（西安IDS创世岛店）",
+  "city": "xian",
+  "city_name": "西安",
+  "mall": "小寨银泰百货（银泰城）",
+  "floor": "1楼",
+  "address": "陕西省西安市雁塔区小寨西路26号小寨银泰百货（银泰城）1楼（现名IDS创世岛）",
+  "latitude": 34.223148,
+  "longitude": 108.940644,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "阅文集团_周边 | 阅文好物 | 正版周边| 衍生品",
+      "url": "https://www.yuewen.com/ip/surrounding",
+      "author": "阅文集团（阅文好物官方厂牌）",
+      "accessed_at": "2027-01-02",
+      "note": "官网“STORE 线下门店 — 阅文好物官方线下购买渠道”现行列表列出“西安市 IDS创世岛1楼”；页面无发布日期，2027-01-02 核对 HTTP 200，仅证明官网现行列示，未实地到店。官网未列街道门牌与铺位号。"
+    },
+    {
+      "type": "news_article",
+      "title": "【金融棒棒糖】00后“吃谷”：赛格火力圈轰出“二次元大楼”",
+      "url": "https://app.myzaker.com/news/article.php?pk=6a15629e1bc8e0d107000008",
+      "author": "ZAKER陕西（来源：金融棒棒糖）",
+      "published_at": "2026-05-26",
+      "accessed_at": "2027-01-02",
+      "note": "2026-05-26 报道，原文：“此前顾客呼声极高的店铺阅文好物，目前已在围挡装修中。”报道同时载“周末走进西安小寨银泰百货”“西安小寨银泰百货”，用于佐证阅文好物进驻小寨银泰百货（装修中）；该报道早于官网现行门店目录，门店现状以官网现行列示“西安市 IDS创世岛1楼”为准，未实地到店。"
+    },
+    {
+      "type": "news_article",
+      "title": "共赴一场唐风奇妙游！-精神文明网",
+      "url": "https://www.jswmw.com.cn/dfjl/shx/202608/t20260812_1407119.html",
+      "author": "精神文明网（2026-08-12 12:35，来源：精神文明网）",
+      "published_at": "2026-08-12",
+      "accessed_at": "2027-01-02",
+      "note": "原文：“《华商报》社、西安IDS创世岛小寨店协办的，‘唐风奇妙游’在新时代文明实践站过暑假活动走进小寨西路银泰商场”；用于核对“IDS创世岛小寨店”即小寨西路银泰商场（银泰城），并佐证其现用名 IDS创世岛，不证明阅文好物门店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 1419576379 银泰城(小寨店)",
+      "url": "https://www.openstreetmap.org/way/1419576379",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考与交叉核实：OpenStreetMap way 1419576379（name=银泰城(小寨店)，shop=mall，building=yes，addr:陕西西安雁塔区小寨西路26号，layer=1，opening_hours=Mo-Su 10:00-22:00）中心点 WGS-84 34.2251499,108.9359451，按标准公式换算 GCJ-02 34.2235388,108.9405815（精度 mall，商场建筑级，非铺位）；与 store-xa-006 采用的官网导航百度地图 POI 换算点 34.223148,108.940644 相距约 44m，相互印证为同一商场。本记录坐标采用与 store-xa-006 相同的商场级 GCJ-02 点 34.223148,108.940644；© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    },
+    {
+      "type": "news_article",
+      "title": "小寨商圈银泰城打造西北首家二次元经济聚集地 GOODSLOVE谷乐屋重磅开业-西安市雁塔区人民政府",
+      "url": "http://www.yanta.gov.cn/xwzx/bmdt/1771078558193139714.html",
+      "author": "西安市雁塔区人民政府（来源：小寨商圈发展中心）",
+      "published_at": "2024-03-22",
+      "accessed_at": "2027-01-02",
+      "note": "原文载“小寨银泰城是继上海、武汉、成都后第四个以二次元为主题的商业体”“经过对1-3层重新规划调整，小寨银泰城以Z世代兴趣为导向……聚焦调改方向为二次元业态”；用于核对小寨银泰城（小寨银泰百货）的二次元主题商业体身份，不证明阅文好物门店存在。"
+    }
+  ],
+  "notes": "据阅文好物官网“STORE 线下门店”现行目录整理（2027-01-02 核对），未实地到店。官网原文“西安市 IDS创世岛1楼”，楼层 1 楼以官网为准；门牌“雁塔区小寨西路26号”参考 OpenStreetMap way 1419576379（银泰城(小寨店)）及公开地图 POI。场地旧名与商业建筑：雁塔区人民政府 2024-03-22 报道称“小寨银泰城/银泰百货小寨店”为二次元主题商业体并调整1-3层；精神文明网 2026-08-12 报道载“西安IDS创世岛小寨店……走进小寨西路银泰商场”，表明 IDS创世岛（小寨店）即小寨西路银泰商场（银泰城）现用名，与本条商场旧名“小寨银泰百货（银泰城）”同址。ZAKER陕西 2026-05-26 报道载“此前顾客呼声极高的店铺阅文好物，目前已在围挡装修中”，位于西安小寨银泰百货，佐证阅文好物进驻该商场。同商场 1F 另有三月兽西安小寨银泰百货店（store-xa-006），为不同品牌门店。位置参考 OpenStreetMap way 1419576379，© OpenStreetMap contributors（ODbL 1.0）。2024年媒体曾报道阅文好物西安旗舰店位于曲江银泰B馆1楼（距此约 2.9km），属2024年历史记录，与官网现行“IDS创世岛1楼”不同址，不据此推断搬迁关系；本条按官网现行目录收录小寨店。明日方舟商品在售未知，arknights_level 保持 unknown。"
+}
