@@ -112,6 +112,7 @@
       id: raw.id === null || raw.id === undefined ? '' : String(raw.id),
       name: raw.name === null || raw.name === undefined ? '' : String(raw.name),
       mall: raw.mall === null || raw.mall === undefined ? '' : String(raw.mall),
+      mallGroup: raw.mallGroup === null || raw.mallGroup === undefined ? '' : String(raw.mallGroup),
       floor: raw.floor === null || raw.floor === undefined ? '' : String(raw.floor),
       city: raw.city === null || raw.city === undefined ? '' : String(raw.city).trim().toLowerCase(),
       cityName: raw.city_name === null || raw.city_name === undefined ? '' : String(raw.city_name).trim(),
@@ -312,10 +313,23 @@
       for (var gi = 0; gi < order.length; gi++) {
         cl.groups.push({ name: order[gi], stores: byName[order[gi]] });
       }
-      cl.label = cl.groups.length === 1
+      var unifiedMall = '';
+      if (cl.groups.length > 1) {
+        var firstGroup = cl.stores[0].mallGroup || '';
+        if (firstGroup) {
+          unifiedMall = firstGroup;
+          for (var ug = 1; ug < cl.stores.length; ug++) {
+            if ((cl.stores[ug].mallGroup || '') !== firstGroup) {
+              unifiedMall = '';
+              break;
+            }
+          }
+        }
+      }
+      cl.label = unifiedMall || (cl.groups.length === 1
         ? cl.groups[0].name
-        : shortMall(cl.stores[0]) || shortName(cl.stores[0]);
-      cl.mall = shortMall(cl.stores[0]) || cl.label;
+        : shortMall(cl.stores[0]) || shortName(cl.stores[0]));
+      cl.mall = unifiedMall || shortMall(cl.stores[0]) || cl.label;
     }
     return clusters;
   }
@@ -893,6 +907,18 @@
           { x: mkL.x - lw / 2, y: mkL.y - rL - lh - 7 },
           { x: mkL.x - lw / 2, y: mkL.y + rL + 7 }
         ];
+        // 紧贴候选位均被保留区或已放标签占用时：仅整个场景只有一个标记才允许沿同方向逐级外扩，
+        // 多点场景沿用原有避让，避免标签外扩到相邻标记旁造成归属误读。
+        if (marks.length === 1) {
+          var gaps = [10, 24, 42, 64];
+          for (var gi = 0; gi < gaps.length; gi++) {
+            var gapX = gaps[gi];
+            cands.push({ x: mkL.x + rL + 9 + gapX, y: mkL.y - lh / 2 });
+            cands.push({ x: mkL.x - rL - 9 - lw - gapX, y: mkL.y - lh / 2 });
+            cands.push({ x: mkL.x - lw / 2, y: mkL.y - rL - lh - 7 - gapX });
+            cands.push({ x: mkL.x - lw / 2, y: mkL.y + rL + 7 + gapX });
+          }
+        }
         var chosen = null;
         for (var q2 = 0; q2 < cands.length; q2++) {
           var rect = { x: cands[q2].x, y: cands[q2].y, w: lw, h: lh };

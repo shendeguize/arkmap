@@ -1,6 +1,7 @@
 'use strict';
 
 const floorOrder = require('./floor-order.js');
+const mallGroup = require('./mall-group.js');
 
 /*
  * 收藏与按城市逛店路线的本地逻辑层（CommonJS、纯本地、无网络、不读写剪贴板）。
@@ -92,7 +93,7 @@ function storeLookup(stores) {
 }
 
 // 按商场与楼层整理路线/收藏 ID，仅供只读概览；组内保持传入 ID 的原始顺序。
-function groupByMallFloor(ids, stores) {
+function groupByMallFloor(ids, stores, city) {
   const groups = [];
   const byMall = Object.create(null);
   const floorsByMall = Object.create(null);
@@ -104,7 +105,8 @@ function groupByMallFloor(ids, stores) {
     const store = lookup[id];
     if (!store) return;
     const rawMall = typeof store.mall === 'string' ? store.mall.trim() : '';
-    const mall = rawMall || '商场待确认';
+    const cityId = city || (typeof store.city === 'string' ? store.city : '');
+    const mall = rawMall ? mallGroup.groupMallName(rawMall, cityId) || '商场待确认' : '商场待确认';
     let group = byMall[mall];
     if (!group) {
       group = { mall: mall, floors: [], count: 0 };
@@ -1044,11 +1046,11 @@ function createTrips(options) {
   }
 
   function getRouteGroups() {
-    return groupByMallFloor(state.route, state.stores);
+    return groupByMallFloor(state.route, state.stores, state.city);
   }
 
   function getFavoriteGroups() {
-    return groupByMallFloor(state.favorites, state.stores);
+    return groupByMallFloor(state.favorites, state.stores, state.city);
   }
 
   state.cities = loadCities();

@@ -206,8 +206,16 @@
     if (ra !== rb) return ra - rb;
     return compareText(a || '', b || '');
   }
+  // 仅对已逐店核实的“城市 + 完整商场名”做展示分组；映射集中在 guide-data.js，独立加载时保持原名。
   function mallLabel(store) {
     return store.mall || '商场待确认';
+  }
+  function mallGroupLabel(store, cityId) {
+    var mall = store.mall || '商场待确认';
+    if (store.mall && global.ArkData && typeof global.ArkData.mallGroupLabel === 'function') {
+      return global.ArkData.mallGroupLabel(store.mall, cityId);
+    }
+    return mall;
   }
   function floorLabel(store) {
     var floor = store.floor;
@@ -221,13 +229,13 @@
   }
 
   // 按商场、楼层分组，保持每组内原始顺序。
-  function groupByMallFloor(ids, stores) {
+  function groupByMallFloor(ids, stores, cityId) {
     var groups = [];
     var mallIndex = {};
     ids.forEach(function (id) {
       var store = stores[id];
       if (!store) return;
-      var mall = mallLabel(store);
+      var mall = mallGroupLabel(store, cityId);
       if (!mallIndex[mall]) {
         mallIndex[mall] = { mall: mall, floors: [], floorIndex: {}, count: 0 };
         groups.push(mallIndex[mall]);
@@ -970,7 +978,7 @@
     }
 
     function renderGrouped(ids, kind, onOpen) {
-      var groups = groupByMallFloor(ids, state.stores);
+      var groups = groupByMallFloor(ids, state.stores, state.cityId);
       var wrap = el('div', 'trips-groups');
       groups.forEach(function (g) {
         var section = el('section', 'trips-group');
@@ -1505,7 +1513,7 @@
         });
         body.appendChild(staleList);
       }
-      var groups = groupByMallFloor(state.route, state.stores);
+      var groups = groupByMallFloor(state.route, state.stores, state.cityId);
       if (groups.length) {
         var summary = el('section', 'trips-summary');
         summary.appendChild(el('h3', 'trips-subtitle', '按商场楼层整理'));

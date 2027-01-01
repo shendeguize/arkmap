@@ -120,8 +120,32 @@ test('小程序模拟：商圈筛选项去重自门店数据，忽略无效/重�
   assert.deepEqual(page.data.mallFilters[0], { value: 'all', label: '全部商圈' });
   const values = page.data.mallFilters.slice(1).map((item) => item.value);
   assert.equal(new Set(values).size, values.length, '商圈选项应去重');
-  const expectedMalls = [...new Set(page.allStores.map((s) => s.mall).filter(Boolean))];
+  // 从独立 bundled 门店夹具读取原始商场顺序；仅对上海龙之梦旧写法做显式转换
+  const LONGEMONT_UNIFIED = '上海龙之梦购物中心（龙之梦城市生活中心）';
+  const LONGEMONT_LEGACY = '龙之梦城市生活中心（上海龙之梦购物中心）';
+  const rawShanghaiMalls = bundled.cities.shanghai.stores.map((s) => s.mall).filter(Boolean);
+  assert.ok(rawShanghaiMalls.includes(LONGEMONT_UNIFIED));
+  assert.ok(rawShanghaiMalls.includes(LONGEMONT_LEGACY));
+  const expectedMalls = [
+    ...new Set(
+      rawShanghaiMalls.map((mall) => (mall === LONGEMONT_LEGACY ? LONGEMONT_UNIFIED : mall))
+    ),
+  ];
   assert.deepEqual(values, expectedMalls);
+
+  // 合并后龙之梦两店齐全，且原卡片保留各自原始商场名
+  page.setMallFilter({ currentTarget: { dataset: { value: LONGEMONT_UNIFIED } } });
+  assert.deepEqual(page.data.stores.map((s) => s.id).sort(), ['store-sh-066', 'store-sh-070']);
+  assert.equal(page.data.visibleCount, 2);
+  const rawById = Object.fromEntries(bundled.cities.shanghai.stores.map((s) => [s.id, s]));
+  const cardsById = Object.fromEntries(page.data.stores.map((s) => [s.id, s]));
+  for (const id of ['store-sh-066', 'store-sh-070']) {
+    assert.equal(cardsById[id].mall, rawById[id].mall, '原卡片商场名不变：' + id);
+    assert.equal(cardsById[id].address, rawById[id].address, '原卡片地址不变：' + id);
+  }
+  page.setMallFilter({ currentTarget: { dataset: { value: 'all' } } });
+  assert.equal(page.data.mallFilter, 'all');
+
   const mall = values[values.length - 1];
   page.setMallFilter({ currentTarget: { dataset: { value: mall } } });
   assert.ok(page.data.stores.every((s) => s.mall === mall));

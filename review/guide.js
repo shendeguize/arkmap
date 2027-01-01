@@ -150,6 +150,33 @@
     return match ? match[1] : '';
   }
 
+  // 仅对已逐店核实的“城市 + 完整商场名”做展示分组；映射集中在 guide-data.js，其余名称保持原样。
+  function mallGroupLabel(mall, cityId) {
+    if (window.ArkData && typeof window.ArkData.mallGroupLabel === 'function') {
+      return window.ArkData.mallGroupLabel(mall, cityId);
+    }
+    var text = safeText(mall);
+    return text || '商场待确认';
+  }
+  function mallFilterLabel(mall, cityId) {
+    return mallGroupLabel(mall, cityId);
+  }
+  function canonicalMallFilter(value, stores, cityId) {
+    if (window.ArkData && typeof window.ArkData.canonicalMallFilter === 'function') {
+      return window.ArkData.canonicalMallFilter(value, stores, cityId);
+    }
+    var text = safeText(value);
+    if (!text) return '';
+    var found = '';
+    (stores || []).forEach(function (s) {
+      var rawMall = safeText(s.mall);
+      if (!rawMall) return;
+      if (rawMall === text) found = mallFilterLabel(rawMall, cityId);
+      else if (mallFilterLabel(rawMall, cityId) === text) found = text;
+    });
+    return found;
+  }
+
   function locationText(store) {
     var parts = [];
     var mall = safeText(store.mall);
@@ -1920,7 +1947,7 @@
     var malls = [];
     var byMall = {};
     state.filtered.forEach(function (store) {
-      var mall = safeText(store.mall) || '商场待确认';
+      var mall = mallGroupLabel(store.mall, state.cityId);
       if (!byMall[mall]) {
         byMall[mall] = { mall: mall, floors: [], byFloor: {}, count: 0 };
         malls.push(byMall[mall]);
@@ -2065,10 +2092,15 @@
 
   function applyFilters() {
     if (!state.data) return;
+    if (state.mall) {
+      var canonicalMall = canonicalMallFilter(state.mall, state.data.stores, state.cityId);
+      if (canonicalMall) state.mall = canonicalMall;
+      if (fMall && !nationalMode()) fMall.value = state.mall;
+    }
     var base = search(state.query);
     state.filtered = sortStores(
       base.filter(function (s) {
-        if (state.mall && safeText(s.mall) !== state.mall) return false;
+        if (state.mall && mallFilterLabel(s.mall, state.cityId) !== state.mall) return false;
         if (state.district && districtOf(s) !== state.district) return false;
         if (state.obsOnly && !storeHasObs(s)) return false;
         if (state.level && s.arknights_level !== state.level) return false;
@@ -2083,7 +2115,9 @@
         if (state.verifiedOnly && !storeVerifiedOpen(s)) return false;
         return true;
       })
-    );
+    ).map(function (s) {
+      return Object.assign({}, s, { mallGroup: mallGroupLabel(s.mall, state.cityId) });
+    });
     syncMoreControls();
     if (state.boxCatalog.open) {
       if (state.map && state.mapOk) state.map.update(state.filtered, state.activeId, state.cityMeta);
@@ -2107,7 +2141,8 @@
     var obsCount = 0;
     var verifiedCount = 0;
     state.data.stores.forEach(function (s) {
-      var mall = safeText(s.mall);
+      var rawMall = safeText(s.mall);
+      var mall = rawMall ? mallFilterLabel(rawMall, state.cityId) : '';
       if (mall && !seenMall[mall]) {
         seenMall[mall] = true;
         malls.push(mall);
@@ -2134,7 +2169,11 @@
     fObsCount.textContent = String(obsCount);
     if (fVerifiedCount) fVerifiedCount.textContent = String(verifiedCount);
 
-    if (state.mall && !seenMall[state.mall]) state.mall = '';
+    if (state.mall) {
+      var filterKey = canonicalMallFilter(state.mall, state.data.stores, state.cityId);
+      if (!filterKey || !seenMall[filterKey]) state.mall = '';
+      else state.mall = filterKey;
+    }
     if (state.district && !seenDistrict[state.district]) state.district = '';
     fMall.value = state.mall;
     fDistrict.value = state.district;

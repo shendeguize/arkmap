@@ -4,6 +4,7 @@ const national = require('../../utils/national.js');
 const recordScope = require('../../utils/record-scope.js');
 const previewMode = require('../../utils/preview-mode.js');
 const floorOrder = require('../../utils/floor-order.js');
+const mallGroup = require('../../utils/mall-group.js');
 const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
@@ -72,15 +73,17 @@ function coordinateKey(store) {
   return `${store.latitude},${store.longitude}`;
 }
 
-function groupTitle(stores) {
+function groupTitle(stores, city) {
   if (stores.length === 1) return stores[0].name;
-  const malls = stores.map((store) => store.mall).filter(Boolean);
+  const malls = stores
+    .map((store) => mallGroup.groupMallName(store.mall, city || store.city))
+    .filter(Boolean);
   if (malls.length && malls.every((mall) => mall === malls[0])) return malls[0];
   return `${stores[0].name}等`;
 }
 
 // 按筛选后门店的实际坐标聚合，不修改、不偏移坐标；保持排序后的首次出现顺序
-function groupStoresByCoordinate(stores) {
+function groupStoresByCoordinate(stores, city) {
   const groups = [];
   const byKey = new Map();
   for (const store of stores) {
@@ -102,7 +105,7 @@ function groupStoresByCoordinate(stores) {
   }
   for (const group of groups) {
     group.count = group.stores.length;
-    group.title = groupTitle(group.stores);
+    group.title = groupTitle(group.stores, city);
   }
   return groups;
 }
@@ -131,12 +134,13 @@ function compareText(a, b) {
   }
 }
 
-// 商场 → 楼层导览分组；商场按名称排序，楼层按地下到地上排序，未知楼层放最后
-function buildFloorGuide(stores) {
+// 商场 → 楼层导览分组；商场按展示分组名排序，楼层按地下到地上排序，未知楼层放最后
+function buildFloorGuide(stores, city) {
   const malls = [];
   const byMall = Object.create(null);
   for (const store of stores || []) {
-    const mall = String(store.mall || '').trim() || '商场待确认';
+    const rawMall = String(store.mall || '').trim() || '商场待确认';
+    const mall = mallGroup.groupMallName(rawMall, city || store.city);
     let group = byMall[mall];
     if (!group) {
       group = { mall, floors: [], byFloor: Object.create(null), stores: [], count: 0 };
@@ -372,7 +376,8 @@ Page({
       const malls = [];
       const districts = [];
       for (const store of baseStores) {
-        if (store.mall && !malls.includes(store.mall)) malls.push(store.mall);
+        const mall = mallGroup.groupMallName(store.mall, city || store.city);
+        if (mall && !malls.includes(mall)) malls.push(mall);
         if (store.district && !districts.includes(store.district)) {
           districts.push(store.district);
         }
@@ -385,9 +390,10 @@ Page({
         { value: 'all', label: '全部区域' },
         ...districts.map((district) => ({ value: district, label: district })),
       ];
+      const currentMall = mallGroup.groupMallName(this.data.mallFilter, city);
       const keepMall =
-        !resetFilters && mallFilters.some((item) => item.value === this.data.mallFilter)
-          ? this.data.mallFilter
+        !resetFilters && mallFilters.some((item) => item.value === currentMall)
+          ? currentMall
           : 'all';
       const keepDistrict =
         !resetFilters &&
@@ -452,8 +458,13 @@ Page({
 
   applyFilters() {
     const { levelFilter, verifyFilter, mallFilter, districtFilter, obsOnly } = this.data;
+    const city = this.city || '';
+    const targetMall = mallFilter !== 'all' ? mallGroup.groupMallName(mallFilter, city) : 'all';
     const filtered = (this.allStores || []).filter((store) => {
-      if (mallFilter !== 'all' && store.mall !== mallFilter) {
+      if (
+        targetMall !== 'all' &&
+        mallGroup.groupMallName(store.mall, city || store.city) !== targetMall
+      ) {
         return false;
       }
       if (districtFilter !== 'all' && store.district !== districtFilter) {
@@ -475,7 +486,7 @@ Page({
     });
     const sorted = sortStores(filtered);
     const mapCenter = this.cityCenter(sorted.length ? sorted : this.allStores || []);
-    const markerGroups = groupStoresByCoordinate(sorted)
+    const markerGroups = groupStoresByCoordinate(sorted, city)
       .slice(0, MAX_MARKER_LOCATIONS)
       .map((group, index) => ({ ...group, id: index }));
     const markers = markerGroups.map((group) => {
@@ -529,7 +540,7 @@ Page({
       activeStoreName,
       mapCenter,
       visibleCount: sorted.length,
-      floorGuide: buildFloorGuide(sorted),
+      floorGuide: buildFloorGuide(sorted, city),
       ...filterUiState(this.data),
     });
   },
@@ -561,8 +572,10 @@ Page({
 
   setMallFilter(e) {
     const value = e.currentTarget.dataset.value;
-    if (!value || value === this.data.mallFilter) return;
-    this.setData({ mallFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
+    if (!value) return;
+    const next = value === 'all' ? 'all' : mallGroup.groupMallName(value, this.city || '');
+    if (next === this.data.mallFilter) return;
+    this.setData({ mallFilter: next, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
   setDistrictFilter(e) {

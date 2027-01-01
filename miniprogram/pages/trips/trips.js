@@ -48,8 +48,8 @@ function makeOtherCityList(city, savedCities, metaByName) {
   return list;
 }
 
-function buildRouteGroups(route, routeItems, storeById) {
-  const base = trips.groupByMallFloor(route, storeById || {});
+function buildRouteGroups(route, routeItems, storeById, city) {
+  const base = trips.groupByMallFloor(route, storeById || {}, city || '');
   const itemById = {};
   (routeItems || []).forEach((item) => {
     if (item && item.id) itemById[item.id] = item;
@@ -469,11 +469,16 @@ Page({
       route[i].isLast = i === route.length - 1;
     }
     const summary = route.map((item, i) => (i + 1) + '. ' + item.name).join(' → ');
-    const routeGroups = buildRouteGroups(state.route, route, this.storeById || {});
+    const stateCity = trips.validCity(state.city) ? state.city : '';
+    const routeGroups = buildRouteGroups(
+      state.route,
+      route,
+      this.storeById || {},
+      stateCity || this.city || ''
+    );
     const showFloorOverview = hasUsefulFloorOverview(route, routeGroups);
     const floorOverviewOpen = Boolean(showFloorOverview && this.data.floorOverviewOpen);
     const directory = this.buildDirectory(this.data.directoryQuery);
-    const stateCity = trips.validCity(state.city) ? state.city : '';
     let savedCities = [];
     try {
       savedCities = this.trips.listSavedCities ? this.trips.listSavedCities() : [];

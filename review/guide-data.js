@@ -2894,6 +2894,62 @@
     return matched.length === 1 ? matched[0] : null;
   }
 
+  // 仅对已逐店核实的“城市 + 完整商场名”做展示分组；其余名称保持原样，不做模糊或按距离合并。
+  var MALL_GROUP_ALIASES = {
+    wuhan: {
+      '武汉X118（潮流盒子）': '武汉X118（潮流盒子）',
+      '潮流盒子武汉X118': '武汉X118（潮流盒子）',
+    },
+    shenzhen: {
+      '大中华国际交易广场': '大中华国际交易广场',
+      'BitCity次元小镇（大中华国际交易广场）': '大中华国际交易广场',
+      '大中华国际交易广场 BitCity 次元小镇': '大中华国际交易广场',
+      '深圳前海壹方城': '深圳前海壹方城',
+      '深圳壹方城': '深圳前海壹方城',
+      '前海壹方城': '深圳前海壹方城',
+    },
+    beijing: {
+      '王府井喜悦': '王府井喜悦购物中心',
+      '王府井喜悦购物中心': '王府井喜悦购物中心',
+      '北京荟聚购物中心': '北京荟聚购物中心',
+      '北京荟聚中心': '北京荟聚购物中心',
+    },
+    shanghai: {
+      '上海龙之梦购物中心（龙之梦城市生活中心）': '上海龙之梦购物中心（龙之梦城市生活中心）',
+      '龙之梦城市生活中心（上海龙之梦购物中心）': '上海龙之梦购物中心（龙之梦城市生活中心）',
+    },
+    suzhou: {
+      '苏州中心星悦汇': '苏州中心星悦汇',
+      '星悦汇': '苏州中心星悦汇',
+      '星悦汇购物中心': '苏州中心星悦汇',
+    },
+    changsha: {
+      '长沙IFS（国金中心）': '长沙IFS（国金中心）',
+      '长沙IFS国金中心': '长沙IFS（国金中心）',
+    },
+  };
+
+  function mallGroupLabel(mall, cityId) {
+    var text = typeof mall === 'string' ? mall.trim() : '';
+    if (!text) return '商场待确认';
+    var aliases = MALL_GROUP_ALIASES[cityId];
+    if (aliases && Object.prototype.hasOwnProperty.call(aliases, text)) return aliases[text];
+    return text;
+  }
+
+  function canonicalMallFilter(value, stores, cityId) {
+    var text = typeof value === 'string' ? value.trim() : '';
+    if (!text) return '';
+    var found = '';
+    (Array.isArray(stores) ? stores : []).forEach(function (s) {
+      var rawMall = s && typeof s.mall === 'string' ? s.mall.trim() : '';
+      if (!rawMall) return;
+      if (rawMall === text) found = mallGroupLabel(rawMall, cityId);
+      else if (mallGroupLabel(rawMall, cityId) === text) found = text;
+    });
+    return found;
+  }
+
   global.ArkData = {
     load: load,
     search: search,
@@ -2911,5 +2967,7 @@
     singleBoxForQuery: singleBoxForQuery,
     isStaleRelocationStore: isStaleRelocationStore,
     resolveStore: resolveStore,
+    mallGroupLabel: mallGroupLabel,
+    canonicalMallFilter: canonicalMallFilter,
   };
 })(typeof window !== 'undefined' ? window : this);
