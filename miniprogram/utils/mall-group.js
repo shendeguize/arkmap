@@ -46,6 +46,104 @@ function groupMallName(mall, city) {
   return raw;
 }
 
+// 搜索用商场别名组：按「城市 + 门店原始 mall 标签」精确匹配，仅同组门店共享别名；
+// 每组内的别名互为同一实体（不可重复叠加），不同组之间可组合；BitCity/次元小镇只挂在自身 mall 上。
+const MALL_SEARCH_ALIAS_GROUPS = {
+  wuhan: [
+    {
+      malls: ['武汉X118（潮流盒子）', '潮流盒子武汉X118'],
+      aliases: ['武汉X118', 'X118', '潮流盒子', '武汉潮流盒子'],
+    },
+  ],
+  shenzhen: [
+    {
+      malls: ['深圳前海壹方城', '深圳壹方城', '前海壹方城'],
+      aliases: ['深圳前海壹方城', '前海壹方城', '深圳壹方城', '壹方城'],
+    },
+    {
+      malls: ['大中华国际交易广场', 'BitCity次元小镇（大中华国际交易广场）', '大中华国际交易广场 BitCity 次元小镇'],
+      aliases: ['大中华国际交易广场'],
+    },
+    {
+      malls: ['BitCity次元小镇（大中华国际交易广场）', '大中华国际交易广场 BitCity 次元小镇'],
+      aliases: ['BitCity', '次元小镇', 'BitCity次元小镇'],
+    },
+  ],
+  beijing: [
+    {
+      malls: ['王府井喜悦', '王府井喜悦购物中心'],
+      aliases: ['王府井喜悦', '王府井喜悦购物中心'],
+    },
+    {
+      malls: ['北京荟聚购物中心', '北京荟聚中心'],
+      aliases: ['北京荟聚购物中心', '北京荟聚中心', '荟聚购物中心', '荟聚中心'],
+    },
+  ],
+  shanghai: [
+    {
+      malls: ['上海龙之梦购物中心（龙之梦城市生活中心）', '龙之梦城市生活中心（上海龙之梦购物中心）'],
+      aliases: ['上海龙之梦购物中心', '龙之梦城市生活中心', '龙之梦购物中心'],
+    },
+    {
+      malls: ['静安大悦城（北座）'],
+      aliases: ['静安大悦城（北座）', '静安大悦城北座'],
+    },
+    {
+      malls: ['静安大悦城（南座）'],
+      aliases: ['静安大悦城（南座）', '静安大悦城南座'],
+    },
+  ],
+  suzhou: [
+    {
+      malls: ['苏州中心星悦汇', '星悦汇', '星悦汇购物中心'],
+      aliases: ['苏州中心星悦汇', '星悦汇', '星悦汇购物中心'],
+    },
+  ],
+  changsha: [
+    {
+      malls: ['长沙IFS（国金中心）', '长沙IFS国金中心'],
+      aliases: ['长沙IFS', '长沙IFS国金中心', '国金中心'],
+    },
+  ],
+  hangzhou: [
+    {
+      malls: ['湖滨银泰in77 B区'],
+      aliases: ['in77B区', '湖滨银泰in77B区'],
+    },
+    {
+      malls: ['湖滨银泰in77 C1区'],
+      aliases: ['in77C1区', '湖滨银泰in77C1区'],
+    },
+  ],
+};
+
+function searchMallAliasGroups(mall, city) {
+  const raw = typeof mall === 'string' ? mall.trim() : '';
+  if (!raw) return [];
+  const cid = typeof city === 'string' ? city.trim() : '';
+  if (!cid || !Object.prototype.hasOwnProperty.call(MALL_SEARCH_ALIAS_GROUPS, cid)) return [];
+  const groups = MALL_SEARCH_ALIAS_GROUPS[cid];
+  const out = [];
+  for (let i = 0; i < groups.length; i++) {
+    if (groups[i].malls.indexOf(raw) === -1) continue;
+    if (groups[i].aliases.length) out.push(groups[i].aliases.slice());
+  }
+  return out;
+}
+
+function searchMallAliases(mall, city) {
+  const groups = searchMallAliasGroups(mall, city);
+  const out = [];
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = 0; j < groups[i].length; j++) {
+      if (out.indexOf(groups[i][j]) === -1) out.push(groups[i][j]);
+    }
+  }
+  return out;
+}
+
 module.exports = {
   groupMallName: groupMallName,
+  searchMallAliases: searchMallAliases,
+  searchMallAliasGroups: searchMallAliasGroups,
 };

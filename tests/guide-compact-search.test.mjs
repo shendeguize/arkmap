@@ -19,14 +19,43 @@ function makeStorage() {
   };
 }
 
-function loadGuide() {
+const NATIONAL_BASE = 'https://example.test/arkmap/review/web-map-data/';
+
+function realNationalRoutes() {
+  const routes = {
+    'index.json': { version: national.version(), cities: national.listCities() },
+    'manifest.json': national.manifest(),
+    'catalog/boxes.json': national.catalog(),
+  };
+  for (const city of national.listCities()) {
+    routes[`cities/${city.id}.json`] = national.city(city.id).cityPkg;
+  }
+  return routes;
+}
+
+function loadGuide(routes = null) {
   const storage = makeStorage();
-  const fetchImpl = () => Promise.reject(new Error('offline'));
+  const fetchImpl = routes
+    ? (url) => {
+        if (!url.startsWith(NATIONAL_BASE)) return Promise.reject(new Error('offline'));
+        const rel = decodeURIComponent(url.slice(NATIONAL_BASE.length));
+        if (!Object.prototype.hasOwnProperty.call(routes, rel)) {
+          return Promise.reject(new Error('missing ' + rel));
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          async json() {
+            return JSON.parse(JSON.stringify(routes[rel]));
+          },
+        });
+      }
+    : () => Promise.reject(new Error('offline'));
   const window = {
     document: { baseURI: 'https://example.test/arkmap/review/' },
     localStorage: storage,
-    ARKMAP_GUIDE_TIMEOUT_MS: 120,
-    ARKMAP_GUIDE_OPTIONAL_GRACE_MS: 15,
+    ARKMAP_GUIDE_TIMEOUT_MS: routes ? 500 : 120,
+    ARKMAP_GUIDE_OPTIONAL_GRACE_MS: routes ? 20 : 15,
   };
   const run = new Function(
     'window', 'document', 'localStorage', 'fetch', 'URL', 'AbortController', 'setTimeout', 'clearTimeout',
@@ -50,6 +79,103 @@ function allData() {
 const ArkData = loadGuide();
 const DATA = allData();
 const searchIds = (q) => ArkData.search(DATA, q).map((s) => s.id).sort();
+
+const liveArk = loadGuide(realNationalRoutes());
+const liveCityData = new Map();
+async function webIds(city, query) {
+  if (!liveCityData.has(city)) liveCityData.set(city, await liveArk.load({ city }));
+  return liveArk.search(liveCityData.get(city), query).map((s) => s.id).sort();
+}
+async function webNationalIds(query) {
+  const res = await liveArk.national(query);
+  assert.deepEqual(res.failed, [], '全国搜索城市加载失败: ' + query);
+  return res.results.map((r) => r.store.id).sort();
+}
+
+const SZ_YFC = ['store-sz-001', 'store-sz-004', 'store-sz-008', 'store-sz-011'];
+const SZ_DZH = ['store-sz-002', 'store-sz-007', 'store-sz-012'];
+const SZ_BIT = ['store-sz-007', 'store-sz-012'];
+const BJ_WFJ = ['store-bj-003', 'store-bj-017'];
+const BJ_HJ = ['store-bj-005', 'store-bj-010', 'store-bj-011'];
+const SU_XYH = ['store-su-001', 'store-su-002', 'store-su-003'];
+const WH_CLHZ = ['store-wh-005', 'store-wh-006', 'store-wh-007'];
+const CS_GJZX = ['store-cs-002', 'store-cs-004'];
+const CS_GJJ = ['store-cs-001', 'store-cs-003'];
+const SH_LZM = ['store-sh-066', 'store-sh-070'];
+const SH_JA_N = ['store-sh-021', 'store-sh-022', 'store-sh-023', 'store-sh-024', 'store-sh-030', 'store-sh-058'];
+const SH_JA_S = ['store-sh-025', 'store-sh-028', 'store-sh-063'];
+
+const MALL_ALIAS_CASES = [
+  ['shenzhen', ['前海壹方城', '深圳壹方城', '深圳前海壹方城', '前海 壹方城', '深圳 前海 壹方城', '深圳 壹方城'], SZ_YFC],
+  ['shenzhen', ['深圳大中华国际交易广场', '深圳 大中华国际交易广场', '大中华国际交易广场'], SZ_DZH],
+  ['shenzhen', ['BitCity', '深圳BitCity', '深圳 BitCity', 'BitCity次元小镇', '次元小镇', '深圳次元小镇', '深圳 次元小镇'], SZ_BIT],
+  ['shenzhen', ['壹方天地A', '壹方天地A区', '深圳壹方天地A区'], ['store-sz-009']],
+  ['shenzhen', ['壹方天地C', '壹方天地C区', '深圳壹方天地C区'], ['store-sz-006']],
+  ['shenzhen', ['深圳壹方天地'], ['store-sz-006', 'store-sz-009']],
+  ['beijing', ['王府井喜悦购物中心', '北京王府井喜悦购物中心', '北京 王府井喜悦购物中心'], BJ_WFJ],
+  ['beijing', ['北京荟聚中心', '北京荟聚购物中心', '北京 荟聚中心', '北京 荟聚购物中心'], BJ_HJ],
+  ['suzhou', ['苏州中心星悦汇', '星悦汇购物中心', '星悦汇', '苏州 苏州中心星悦汇', '苏州 星悦汇购物中心', '苏州星悦汇购物中心'], SU_XYH],
+  ['wuhan', ['武汉潮流盒子', '武汉 潮流盒子'], WH_CLHZ],
+  ['changsha', ['长沙国金中心', '长沙 国金中心', '长沙IFS'], CS_GJZX],
+  ['changsha', ['长沙国金街', '长沙 国金街'], CS_GJJ],
+  ['shanghai', ['上海龙之梦购物中心', '上海 龙之梦购物中心', '龙之梦城市生活中心'], SH_LZM],
+  ['shanghai', ['静安大悦城北座', '静安大悦城 北座'], SH_JA_N],
+  ['shanghai', ['静安大悦城南座', '静安大悦城 南座'], SH_JA_S],
+  ['hangzhou', ['湖滨银泰in77 B区', '杭州 in77 B区', '杭州in77 B区', '杭州in77B区'], ['store-hz-006']],
+  ['hangzhou', ['湖滨银泰in77 C1区', '杭州 in77 C1区', '杭州in77 C1区', '杭州in77C1区'], ['store-hz-008']],
+];
+
+const BRAND_COMPACT_CASES = [
+  ['shenzhen', ['前海壹方城三丽鸥', '前海壹方城 三丽鸥', '深圳前海壹方城三丽鸥', '深圳 壹方城 三丽鸥', '深圳壹方城三丽鸥'], ['store-sz-004']],
+  ['shenzhen', ['深圳前海壹方城三月兽', '深圳 壹方城 三月兽', '深圳壹方城三月兽'], ['store-sz-001']],
+  ['shenzhen', ['深圳前海壹方城宝可梦', '深圳 壹方城 宝可梦'], ['store-sz-008']],
+  ['shenzhen', ['深圳前海壹方城高达', '深圳 壹方城 高达'], ['store-sz-011']],
+  ['shenzhen', ['深圳大中华国际交易广场三月兽', '深圳 大中华国际交易广场 三月兽'], ['store-sz-002']],
+  ['shenzhen', ['深圳大中华国际交易广场BitCity', '大中华国际交易广场BitCity', '深圳 大中华国际交易广场 BitCity', '深圳BitCity次元小镇'], SZ_BIT],
+  ['shenzhen', ['深圳壹方天地C区三丽鸥', '深圳 壹方天地 C区 三丽鸥', '壹方天地C区三丽鸥', '深圳壹方天地三丽鸥'], ['store-sz-006']],
+  ['shenzhen', ['深圳壹方天地宝可梦', '深圳壹方天地A区宝可梦'], ['store-sz-009']],
+  ['beijing', ['王府井喜悦购物中心animate', '王府井喜悦购物中心 animate', '北京王府井喜悦购物中心animate', '王府井喜悦购物中心安利美特', '王府井喜悦购物中心 安利美特'], ['store-bj-003']],
+  ['beijing', ['北京荟聚中心三丽鸥', '北京荟聚中心 三丽鸥', '北京荟聚购物中心三丽鸥'], ['store-bj-005']],
+  ['beijing', ['北京荟聚中心阅文好物', '北京荟聚购物中心阅文好物', '北京荟聚购物中心 阅文好物'], ['store-bj-010']],
+  ['beijing', ['北京荟聚中心宝可梦', '北京荟聚中心 宝可梦'], ['store-bj-011']],
+  ['suzhou', ['苏州中心星悦汇阅文好物', '苏州中心星悦汇 阅文好物', '星悦汇购物中心阅文好物'], ['store-su-003']],
+  ['suzhou', ['苏州中心星悦汇三月兽', '苏州中心星悦汇 三月兽', '星悦汇购物中心三月兽'], ['store-su-002']],
+  ['suzhou', ['苏州中心星悦汇高达', '苏州中心星悦汇 高达'], ['store-su-001']],
+  ['wuhan', ['武汉潮流盒子三月兽', '武汉 潮流盒子 三月兽', '武汉潮流盒子 三月兽'], ['store-wh-007']],
+  ['wuhan', ['武汉潮流盒子三丽鸥', '武汉 潮流盒子 三丽鸥'], ['store-wh-005']],
+  ['changsha', ['长沙国金中心三丽鸥', '长沙 国金中心 三丽鸥', '三丽鸥长沙国金中心', '长沙IFS三丽鸥'], ['store-cs-004']],
+  ['changsha', ['长沙国金街三月兽', '长沙 国金街 三月兽'], ['store-cs-003']],
+  ['shanghai', ['上海龙之梦购物中心宝可梦', '上海龙之梦购物中心 宝可梦', '龙之梦城市生活中心宝可梦', '龙之梦城市生活中心 宝可梦'], ['store-sh-066']],
+  ['shanghai', ['静安大悦城北座 三丽鸥', '静安大悦城北座三丽鸥', '静安大悦城 北座 三丽鸥'], ['store-sh-058']],
+  ['shanghai', ['静安大悦城南座 三月兽', '静安大悦城南座三月兽', '静安大悦城 南座 三月兽'], ['store-sh-028']],
+  ['hangzhou', ['湖滨银泰in77 B区 高达', '杭州 in77 B区 高达'], ['store-hz-006']],
+  ['hangzhou', ['湖滨银泰in77 C1区 三丽鸥', '杭州 in77 C1区 三丽鸥'], ['store-hz-008']],
+];
+
+const NEGATIVE_CASES = [
+  ['changsha', ['长沙国金街IFS', '长沙 国金街 IFS', '长沙IFS国金街', '长沙国金街三丽鸥', '长沙IFS三月兽']],
+  ['shenzhen', ['深圳壹方天地A区三丽鸥', '壹方天地A区三丽鸥', '深圳壹方天地C区宝可梦']],
+  ['shanghai', ['静安大悦城南座 三丽鸥', '静安大悦城北座 三月兽', '静安大悦城南座三丽鸥', '静安大悦城北座三月兽']],
+  ['hangzhou', ['湖滨银泰in77 C1区 高达', '湖滨银泰in77 B区 三丽鸥', '杭州in77B区三丽鸥', '杭州in77C1区高达', '湖滨银泰in77 D区', '杭州in77 B区 B区']],
+  ['shenzhen', ['上海前海壹方城', '上海 前海壹方城', '上海前海壹方城三丽鸥', '上海大中华国际交易广场', '上海BitCity', '北京次元小镇']],
+  ['beijing', ['广州北京荟聚中心', '深圳王府井喜悦购物中心', '上海北京荟聚中心', '广州荟聚中心', '北京王府井喜悦购物中心宝可梦']],
+  ['suzhou', ['北京苏州中心星悦汇', '杭州星悦汇购物中心', '上海苏州中心星悦汇', '苏州北京荟聚购物中心']],
+  ['changsha', ['武汉长沙国金中心', '上海国金街', '上海国金街宝可梦', '武汉IFS', '北京国金中心']],
+  ['shanghai', ['北京上海龙之梦购物中心', '长沙龙之梦购物中心', '上海潮流盒子', '北京潮流盒子', '广州静安大悦城北座三丽鸥']],
+  ['hangzhou', ['北京in77 B区', '杭州王府井喜悦购物中心', '杭州星悦汇']],
+  ['shenzhen', ['深圳深圳前海壹方城', '前海壹方城前海壹方城', '深圳大中华国际交易广场大中华', '深圳BitCityBitCity', '前海壹方城三丽鸥三丽鸥']],
+  ['beijing', ['北京北京荟聚中心', '北京荟聚中心荟聚中心', '王府井喜悦购物中心王府井喜悦', '北京荟聚中心荟聚']],
+  ['suzhou', ['苏州中心星悦汇苏州中心星悦汇', '星悦汇购物中心星悦汇']],
+  ['shanghai', ['上海龙之梦购物中心上海龙之梦购物中心', '静安大悦城北座三丽鸥三丽鸥']],
+  ['changsha', ['长沙国金中心国金中心', '长沙国金中心三丽鸥三丽鸥']],
+  ['wuhan', ['武汉潮流盒子潮流盒子']],
+  ['shenzhen', ['前海壹方城3楼', '深圳前海壹方城不存在', '深圳大中华国际交易广场B区', '壹方天地C区3楼']],
+  ['beijing', ['北京荟聚中心3楼', '北京荟聚中心三月兽', '王府井喜悦购物中心LG1']],
+  ['suzhou', ['苏州中心星悦汇不存在', '星悦汇购物中心3楼']],
+  ['wuhan', ['武汉潮流盒子3楼']],
+  ['changsha', ['长沙国金中心LG1', '长沙国金街3楼']],
+  ['shanghai', ['上海龙之梦购物中心3楼']],
+];
 
 test('无空格跨字段连写：城市/商场/品牌/店名具体词可任意顺序命中', () => {
   const cases = [
@@ -218,4 +344,87 @@ test('商场名分段拆分：三组目标连写补齐同商场门店且不误�
   ]) {
     assert.deepEqual(searchIds(query), [], query);
   }
+});
+
+test('本城与全国：商场别名连写补齐同商场门店且不误伤邻场', async () => {
+  for (const [city, queries, expected] of MALL_ALIAS_CASES) {
+    for (const query of queries) {
+      const exp = expected.slice().sort();
+      assert.deepEqual(await webIds(city, query), exp, '本城 ' + city + ' ' + query);
+      assert.deepEqual(await webNationalIds(query), exp, '全国 ' + query);
+    }
+  }
+});
+
+test('本城与全国：空格与连写城市+商场+品牌命中对应门店', async () => {
+  for (const [city, queries, expected] of BRAND_COMPACT_CASES) {
+    for (const query of queries) {
+      const exp = expected.slice().sort();
+      assert.deepEqual(await webIds(city, query), exp, '本城 ' + city + ' ' + query);
+      assert.deepEqual(await webNationalIds(query), exp, '全国 ' + query);
+    }
+  }
+});
+
+test('本城与全国：错误城市、重复实体、无关尾词与分区隔离不新增命中', async () => {
+  for (const [city, queries] of NEGATIVE_CASES) {
+    for (const query of queries) {
+      assert.deepEqual(await webIds(city, query), [], '本城 ' + city + ' ' + query);
+      assert.deepEqual(await webNationalIds(query), [], '全国 ' + query);
+    }
+  }
+});
+
+test('跨别名重复组合：双端本城与全国均无命中', async () => {
+  const negativeQueries = [
+    ['beijing', '北京荟聚中心荟聚购物中心'],
+    ['shenzhen', '前海壹方城深圳壹方城'],
+    ['suzhou', '苏州中心星悦汇星悦汇购物中心'],
+    ['changsha', '国金中心长沙IFS'],
+    ['wuhan', 'X118X118'],
+    ['hangzhou', 'in77bquin77bqu'],
+  ];
+  const failures = [];
+  for (const [city, query] of negativeQueries) {
+    const cityIds = await webIds(city, query);
+    if (cityIds.length) failures.push(`本城 ${city} ${query} -> ${cityIds.join(',')}`);
+    const nationalIds = await webNationalIds(query);
+    if (nationalIds.length) failures.push(`全国 ${query} -> ${nationalIds.join(',')}`);
+  }
+  assert.deepEqual(failures, [], '跨别名重复组合不应命中：' + failures.join(' | '));
+});
+
+test('控制字符查询：双端本城与全国均无命中', async () => {
+  const failures = [];
+  for (const query of ['\u0001']) {
+    for (const city of ['shanghai', 'wuhan', 'hangzhou', 'beijing']) {
+      const cityIds = await webIds(city, query);
+      if (cityIds.length) failures.push(`本城 ${city} ${JSON.stringify(query)} -> ${cityIds.join(',')}`);
+    }
+    const nationalIds = await webNationalIds(query);
+    if (nationalIds.length) failures.push(`全国 ${JSON.stringify(query)} -> ${nationalIds.join(',')}`);
+  }
+  assert.deepEqual(failures, [], '控制字符不应命中任何门店：' + failures.join(' | '));
+});
+
+test('品牌重复查询：gundam base 高达与 gundam base gundam base 双端全国均 18 家', async () => {
+  const nationalAll = DATA.stores.map((s) => s.id).sort();
+  const gundamExpected = nationalAll.filter((id) => {
+    const store = DATA.stores.find((s) => s.id === id);
+    return /gundam|高达/i.test(String(store && store.name));
+  });
+  assert.equal(gundamExpected.length, 18, '全国店名含 gundam/高达 的门店应为 18 家');
+  const failures = [];
+  for (const query of ['gundam base 高达', 'gundam base gundam base']) {
+    const nationalIds = await webNationalIds(query);
+    if (JSON.stringify(nationalIds) !== JSON.stringify(gundamExpected)) {
+      failures.push(`全国 ${query} -> ${nationalIds.join(',')} (期望 ${gundamExpected.join(',')})`);
+    }
+    const cityIds = await webIds('shanghai', query);
+    const cityExpected = gundamExpected.filter((id) => id.startsWith('store-sh-'));
+    if (JSON.stringify(cityIds) !== JSON.stringify(cityExpected)) {
+      failures.push(`本城 shanghai ${query} -> ${cityIds.join(',')} (期望 ${cityExpected.join(',')})`);
+    }
+  }
+  assert.deepEqual(failures, [], '品牌重复查询应覆盖全部 18 家高达门店：' + failures.join(' | '));
 });

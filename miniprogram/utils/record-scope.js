@@ -3,6 +3,7 @@
 const aliases = require('./search-aliases.js');
 const { normalize } = require('./search.js');
 const { PRODUCT_LABELS, LEVEL_LABELS } = require('./constants.js');
+const mallGroups = require('./mall-group.js');
 const geo = require('./geo.js');
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/;
@@ -277,6 +278,7 @@ const BRAND_NAME_GROUPS = [
   ['sanrio', '三丽鸥'],
   ['pokemon', '宝可梦'],
   ['animate', '安利美特'],
+  ['gundam base', '高达基地', '高达'],
 ];
 
 function foldBrandText(value) {
@@ -302,10 +304,17 @@ function brandAliasHit(text, alias) {
   }
 }
 
+// 中文别名按字面包含识别（英文与中文连写时没有字母边界，如 "THE GUNDAM BASE 高达基地"）。
+function brandGroupHit(text, group) {
+  if (group.some((alias) => brandAliasHit(text, alias))) return true;
+  const hay = foldBrandText(text);
+  return group.some((alias) => /[\u3400-\u9fff]/.test(alias) && hay.indexOf(foldBrandText(alias)) !== -1);
+}
+
 function brandNameAliases(name) {
   const out = [];
   for (const group of BRAND_NAME_GROUPS) {
-    if (!group.some((alias) => brandAliasHit(name, alias))) continue;
+    if (!brandGroupHit(name, group)) continue;
     for (const alias of group) {
       out.push(alias);
       const folded = foldBrandText(alias);
@@ -473,6 +482,28 @@ function splitCityBrandToken(token, lookup) {
   return null;
 }
 
+// 将整段查询按同一品牌别名组成员完整切分（如 gundam base 高达 / gundam base gundam base）；
+// 仅当全部字符都属于单一品牌组时归并为一个规范品牌词，避免重复或混写别名失效。
+function compactBrandToken(text) {
+  const compact = foldBrandText(text);
+  if (!compact) return '';
+  for (let g = 0; g < BRAND_NAME_GROUPS.length; g++) {
+    const group = BRAND_NAME_GROUPS[g];
+    const members = group.map(foldBrandText).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!members.length) continue;
+    const reachable = new Array(compact.length + 1).fill(false);
+    reachable[0] = true;
+    for (let i = 0; i < compact.length; i++) {
+      if (!reachable[i]) continue;
+      for (let m = 0; m < members.length; m++) {
+        if (compact.indexOf(members[m], i) === i) reachable[i + members[m].length] = true;
+      }
+    }
+    if (reachable[compact.length]) return group[0];
+  }
+  return '';
+}
+
 // 返回与查询等价的分词结果：无空格城市+品牌组合拆成完整品牌词与完整城市词，
 // 多词品牌（如 AKIBA GO）整体识别，其余查询词保持原交集逻辑。
 function parseStoreQuery(query, lookup) {
@@ -501,6 +532,10 @@ function parseStoreQuery(query, lookup) {
     } else {
       tokens.push(token);
     }
+  }
+  const brandToken = compactBrandToken(tokens.join(' '));
+  if (brandToken) {
+    return { tokens: [brandToken], cityIds, matchQuery: brandToken };
   }
   return { tokens, cityIds, matchQuery: tokens.join(' ') };
 }
@@ -563,11 +598,12 @@ function buildIndex(parts, boxNumbers, opts) {
 function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
+  if (/[\u0000-\u001f\u007f]/.test(token)) return false;
   const brandTok = brandAliasToken(token);
   if (brandTok && typeof index.brandText === 'string') {
     return brandTokenMatches(index.brandText, token);
   }
-  if (joined) return index.extended.indexOf(qNorm) !== -1;
+  if (joined) return index.extended.indexOf(qNorm) !== -1 || aliasKeyHit(index, qNorm);
   const expanded = aliases.aliasExpand(token, opts).map(normalize).filter(Boolean);
   const candidates = [qNorm, ...expanded].filter(Boolean);
   const boxInfo = boxTokenInfo(token);
@@ -586,6 +622,7 @@ function matchToken(index, token, joined, opts) {
   for (let i = 0; i < candidates.length; i++) {
     if (index.extended.indexOf(candidates[i]) !== -1) return true;
   }
+  if (aliasKeyHit(index, qNorm)) return true;
   if (brandBoundaryViolation(token)) return false;
   const isAsciiWord = /^[a-z0-9]+$/.test(qNorm);
   if (isAsciiWord && /[a-z]/.test(qNorm)) {
@@ -654,6 +691,40 @@ function effectiveStoreBoxIds(store, observations) {
   return out;
 }
 
+// 独立别名键（含城市前缀组合），不拼入原始索引，避免子串/跨边界命中与拼音字段污染。
+function storeSearchAliasKeys(store) {
+  const out = [];
+  const mallAliases = mallGroups.searchMallAliases(store.mall, store.city);
+  if (!mallAliases.length) return out;
+  const cityKeys = [store.city_name, store.cityName, aliases.CITY_NAMES[store.city]];
+  const cities = [];
+  for (let i = 0; i < cityKeys.length; i++) {
+    const base = normalizeCityName(cityKeys[i]);
+    if (!base) continue;
+    if (cities.indexOf(base) === -1) cities.push(base);
+    if (cities.indexOf(base + '市') === -1) cities.push(base + '市');
+  }
+  const push = (raw) => {
+    const key = normalize(raw);
+    if (key && out.indexOf(key) === -1) out.push(key);
+  };
+  for (let a = 0; a < mallAliases.length; a++) {
+    push(mallAliases[a]);
+    const aliasBase = normalizeCityName(mallAliases[a]);
+    let cityPrefixed = false;
+    for (let c = 0; c < cities.length; c++) {
+      if (aliasBase.indexOf(cities[c]) === 0) { cityPrefixed = true; break; }
+    }
+    if (cityPrefixed) continue;
+    for (let c2 = 0; c2 < cities.length; c2++) push(cities[c2] + mallAliases[a]);
+  }
+  return out;
+}
+
+function aliasKeyHit(index, key) {
+  return Boolean(key) && Array.isArray(index.aliases) && index.aliases.indexOf(key) !== -1;
+}
+
 function storeIndex(store, storeBoxIds, evidence) {
   const boxVariants = [];
   storeBoxIds.forEach((id) => boxVariants.push(...aliases.boxIdVariants(id)));
@@ -683,6 +754,7 @@ function storeIndex(store, storeBoxIds, evidence) {
     { skipOperators: true, skipArkGroups: true }
   );
   index.brandText = brandNameAliases(store.name).map(foldBrandText).join('|');
+  index.aliases = storeSearchAliasKeys(store);
   return index;
 }
 
@@ -950,7 +1022,18 @@ function storeCompactVocabulary(store) {
   }
   const mall = nonEmptyString(store.mall) ? store.mall : '';
   if (mall) {
-    const mallGroup = 'mall:' + foldCompactText(mall);
+    const baseMall = mall.replace(/[（(].*$/, '');
+    const searchAliasGroups = mallGroups.searchMallAliasGroups(mall, store.city);
+    const rawFoldedMall = foldCompactText(mall);
+    const baseFoldedMall = baseMall ? foldCompactText(baseMall) : '';
+    let mallGroup = 'mall:' + foldCompactText(mall);
+    for (let gi = 0; gi < searchAliasGroups.length; gi++) {
+      const foldedAliases = searchAliasGroups[gi].map(foldCompactText);
+      if (foldedAliases.indexOf(rawFoldedMall) !== -1 || (baseFoldedMall && foldedAliases.indexOf(baseFoldedMall) !== -1)) {
+        mallGroup = 'alias:' + gi + ':' + foldCompactText(mall);
+        break;
+      }
+    }
     function addMallVariant(raw) {
       if (!raw) return;
       const key = foldCompactText(raw);
@@ -965,24 +1048,25 @@ function storeCompactVocabulary(store) {
         }
       }
     }
-    function addMallAlias(raw) {
+    function addMallAlias(raw, group) {
       if (!raw) return;
+      const target = group || mallGroup;
       const key = foldCompactText(raw);
       if (!key) return;
-      if (compactMallAliasAllowed(key)) add(key, mallGroup);
+      if (compactMallAliasAllowed(key)) add(key, target);
       for (let i = 0; i < cityForms.length; i++) {
         const city = cityForms[i];
         if (city && key.length > city.length + 1 && key.indexOf(city) === 0) {
           const core = key.slice(city.length);
-          if (compactMallAliasAllowed(core)) add(core, mallGroup);
+          if (compactMallAliasAllowed(core)) add(core, target);
         }
       }
       const stripped = compactMallSuffixAliases(key);
       for (let j = 0; j < stripped.length; j++) {
-        if (compactMallAliasAllowed(stripped[j])) add(stripped[j], mallGroup);
+        if (compactMallAliasAllowed(stripped[j])) add(stripped[j], target);
       }
     }
-    function addMallSegment(key) {
+    function addMallSegment(key, group) {
       if (!key || !compactMallAliasAllowed(key)) return;
       if (brandAliasToken(key)) return;
       if (/^[a-z0-9]+$/.test(key)) {
@@ -991,30 +1075,36 @@ function storeCompactVocabulary(store) {
         return;
       }
       if (COMPACT_MALL_WEAK_SEGMENT_RE.test(key)) return;
-      add(key, mallGroup);
+      add(key, group || 'mallseg:' + key);
     }
-    function addMallSegments(raw) {
+    function addMallSegments(raw, group) {
       const text = foldCompactText(raw);
       const runs = text.match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || [];
       for (let ri = 0; ri < runs.length; ri++) {
         const seg = runs[ri];
         if (cityForms.indexOf(seg) !== -1) continue;
-        addMallSegment(seg);
+        addMallSegment(seg, group);
         for (let ci2 = 0; ci2 < cityForms.length; ci2++) {
           const city2 = cityForms[ci2];
           if (!city2 || seg.length <= city2.length + 1) continue;
           let core2 = null;
           if (seg.indexOf(city2) === 0) core2 = seg.slice(city2.length);
           else if (seg.slice(-city2.length) === city2) core2 = seg.slice(0, -city2.length);
-          if (core2) addMallSegment(core2);
+          if (core2) addMallSegment(core2, group);
         }
       }
     }
     addMallVariant(mall);
-    const baseMall = mall.replace(/[（(].*$/, '');
     if (baseMall && baseMall !== mall) addMallVariant(baseMall);
     addMallAlias(baseMall || mall);
-    addMallSegments(baseMall || mall);
+    addMallSegments(baseMall || mall, mallGroup.indexOf('alias:') === 0 ? mallGroup : undefined);
+    for (let ai = 0; ai < searchAliasGroups.length; ai++) {
+      const aliasGroup = 'alias:' + ai + ':' + foldCompactText(mall);
+      for (let aj = 0; aj < searchAliasGroups[ai].length; aj++) {
+        addMallAlias(searchAliasGroups[ai][aj], aliasGroup);
+        addMallSegments(searchAliasGroups[ai][aj], aliasGroup);
+      }
+    }
     const parenGroups = compactMallParenGroups(mall);
     for (let gi = 0; gi < parenGroups.length; gi++) {
       const entries = stripCompactNestedParens(parenGroups[gi]).split(/[，,]/);
@@ -1029,10 +1119,20 @@ function storeCompactVocabulary(store) {
     }
   }
   const name = nonEmptyString(store.name) ? store.name : '';
+  if (mall) {
+    const aliasText = mallGroups.searchMallAliases(mall, store.city).join(' ');
+    if (aliasText && name) {
+      for (let g = 0; g < BRAND_NAME_GROUPS.length; g++) {
+        const group = BRAND_NAME_GROUPS[g];
+        if (!brandGroupHit(name, group) && !brandGroupHit(aliasText, group)) continue;
+        for (let a = 0; a < group.length; a++) add(group[a], 'brand:' + g);
+      }
+    }
+  }
   if (name) {
     for (let g = 0; g < BRAND_NAME_GROUPS.length; g++) {
       const group = BRAND_NAME_GROUPS[g];
-      if (!group.some((alias) => brandAliasHit(name, alias))) continue;
+      if (!brandGroupHit(name, group)) continue;
       for (let a = 0; a < group.length; a++) add(group[a], 'brand:' + g);
     }
   }
@@ -1099,6 +1199,7 @@ function compactQueryMatchesStore(vocabulary, query) {
 function compactFallbackQuery(normalizedQuery, boxNums) {
   if (boxNums && boxNums.length > 0) return '';
   if (isBoxQuery(normalizedQuery)) return '';
+  if (/[\u0000-\u001f\u007f]/.test(String(normalizedQuery || ''))) return '';
   const half = aliases.toHalfWidth(normalizedQuery);
   if (!half) return '';
   const key = foldCompactText(half);

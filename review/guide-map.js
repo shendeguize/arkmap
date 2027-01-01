@@ -102,6 +102,24 @@
     return total;
   }
 
+  // 标签到圆环外缘的最短距离：单点环半径 13、聚合环半径 17，各含 1.5 描边的一半。
+  function ringEdgeDistance(rect, mark) {
+    var ringRadius = (mark.multi ? 17 : 13) + 0.75;
+    var dx = Math.max(rect.x - mark.x, 0, mark.x - (rect.x + rect.w));
+    var dy = Math.max(rect.y - mark.y, 0, mark.y - (rect.y + rect.h));
+    return Math.sqrt(dx * dx + dy * dy) - ringRadius;
+  }
+
+  function closerToOtherMark(rect, ownMark, marks) {
+    var ownDist = ringEdgeDistance(rect, ownMark);
+    for (var i = 0; i < marks.length; i++) {
+      var mark = marks[i];
+      if (mark === ownMark) continue;
+      if (ringEdgeDistance(rect, mark) < ownDist) return true;
+    }
+    return false;
+  }
+
   function normalizeStore(raw) {
     if (!raw || typeof raw !== 'object') return null;
     var lat = Number(raw.latitude);
@@ -924,12 +942,13 @@
           var rect = { x: cands[q2].x, y: cands[q2].y, w: lw, h: lh };
           if (rect.x < 2 || rect.y < 2 || rect.x + rect.w > state.w - 2 || rect.y + rect.h > state.h - 2) continue;
           if (overlapArea({ x: rect.x - 2, y: rect.y - 2, w: rect.w + 4, h: rect.h + 4 }, placed) > 0) continue;
+          if (closerToOtherMark(rect, mkL, marks)) continue;
           chosen = rect;
           break;
         }
         if (!chosen && (mkL.active || mkL.multi)) {
           var alt = { x: clamp(mkL.x - lw / 2, 2, Math.max(2, state.w - lw - 2)), y: clamp(mkL.y - rL - lh - 7, 2, Math.max(2, state.h - lh - 2)), w: lw, h: lh };
-          if (overlapArea(alt, placed) === 0) chosen = alt;
+          if (overlapArea(alt, placed) === 0 && !closerToOtherMark(alt, mkL, marks)) chosen = alt;
         }
         if (!chosen) continue;
         placed.push({ x: chosen.x, y: chosen.y, w: chosen.w, h: chosen.h, kind: 'label' });
