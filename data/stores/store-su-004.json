@@ -1,0 +1,48 @@
+{
+  "id": "store-su-004",
+  "name": "三丽鸥 苏州万象天地店",
+  "city": "suzhou",
+  "city_name": "苏州",
+  "mall": "苏州万象天地",
+  "floor": "B1层（B115N）",
+  "address": "苏州市广济南路369号苏州万象天地B1层B115N店铺",
+  "latitude": 31.3115431,
+  "longitude": 120.5982194,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2027-01-02",
+      "note": "官方“线下门店”目录现行条目原文：“苏州万象天地店 苏州市广济南路369号苏州万象天地B1层B115N店铺”（页面无发布日期，2027-01-02 核对在线，未实地到店）。目录未出现“Sanrio Gift Gate”字样，未逐店列 SKU。"
+    },
+    {
+      "type": "official_site",
+      "title": "华贸中心-大都会品质生活方式 | 华贸集团官网",
+      "url": "https://www.huamao.cc/",
+      "author": "华贸集团官网（huamao.cc）",
+      "accessed_at": "2027-01-02",
+      "note": "官网项目介绍原文：“苏州万象天地由华贸集团与华润万象生活联合打造。项目依托现代综合体苏州华贸中心”“苏州华贸中心……由H+美术馆、万象天地、丽思卡尔顿、紫芝园、万豪旅享家、超甲级写字楼、姑苏里酒店、家族公馆、地标私寓共同构成。”大事记载 2025 年 12 月“苏州万象天地开业暨苏州华贸中心全面运营”。仅用于核对同址关系，不证明分店存在。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 562439415 苏州华贸中心",
+      "url": "https://www.openstreetmap.org/way/562439415",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 562439415（name=苏州华贸中心，landuse=retail）中心 WGS-84 31.3137252,120.5940467，换算为国内地图坐标 31.3115431,120.5982194；精度 area（综合体商业用地范围参考点，非苏州万象天地楼体、街区或铺位）；OSM 未单独标注苏州万象天地，同址关系依据华贸集团官网；同区域 OSM 丽思卡尔顿酒店节点（addr:street=广济路，addr:housenumber=369）位于该多边形内，距中心约 77 米，门牌 369 与官方地址一致，路名写法不同。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录与华贸集团官网公开介绍整理（2027-01-02 核对），未实地到店。官方目录原文“苏州万象天地店 苏州市广济南路369号苏州万象天地B1层B115N店铺”，楼层 B1、铺位 B115N 照录；目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，不推断具体商品。华贸集团官网载苏州万象天地由华贸集团与华润万象生活联合打造、依托现代综合体苏州华贸中心，大事记载 2025 年 12 月“苏州万象天地开业暨苏州华贸中心全面运营”。OSM 无“苏州万象天地”独立要素，仅有同址综合体“苏州华贸中心”零售用地 way 562439415，故坐标取该用地范围中心（精度 area），为综合体区域参考点，非楼体、街区或铺位级，到店请找 B1层B115N。地址近似说明：官方写“广济南路369号”，同区域 OSM 丽思卡尔顿酒店节点写“广济路369号”（门牌 369 一致、路名写法不同），该节点位于多边形内、距中心约 77 米。同城星悦汇门店位于另一商场，为不同品牌门店。明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

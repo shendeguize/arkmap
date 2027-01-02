@@ -1223,6 +1223,35 @@ ul {
   overflow-wrap: anywhere;
 }
 
+.detail-peer-mall {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin-top: var(--sp-2);
+  padding: 4px 10px;
+  border: 1px solid #b9d6d4;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.detail-peer-mall:hover {
+  text-decoration: underline;
+}
+
+.detail-peer-mall:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.detail-peer-mall[hidden] {
+  display: none;
+}
+
 .note {
   margin-top: var(--sp-2);
   font-size: 12px;

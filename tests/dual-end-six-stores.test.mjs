@@ -158,16 +158,16 @@ const GOODSFUN_IDS = [
 const CITY_COUNTS = {
   shanghai: 56, beijing: 18, shenzhen: 12, guangzhou: 15, chengdu: 6,
   hangzhou: 14, nanjing: 7, wuhan: 9, chongqing: 8, xian: 7,
-  suzhou: 3, tianjin: 3, changsha: 6, zhengzhou: 3, qingdao: 3,
-  jinan: 1, shenyang: 3, xiamen: 4, fuzhou: 3, kunming: 2,
+  suzhou: 5, tianjin: 3, changsha: 6, zhengzhou: 3, qingdao: 3,
+  jinan: 1, shenyang: 3, xiamen: 5, fuzhou: 3, kunming: 2,
 };
 
-test('全国公开快照与城市计数：183 公开 / 20 城 / 19 记录 / 8 盒，无 bj019', () => {
+test('全国公开快照与城市计数：186 公开 / 20 城 / 19 记录 / 8 盒，无 bj019', () => {
   const manifest = national.manifest();
   assert.deepEqual(manifest.counts, {
-    boxes: 8, cities: 20, observations: 19, stores: 183, visible_stores: 183,
+    boxes: 8, cities: 20, observations: 19, stores: 186, visible_stores: 186,
   });
-  assert.equal(national.allStores().length, 183);
+  assert.equal(national.allStores().length, 186);
   assert.equal(BOXES.length, 8);
   assert.equal(national.allStores().some((s) => s.id === 'store-bj-019'), false);
   for (const [city, count] of Object.entries(CITY_COUNTS)) {

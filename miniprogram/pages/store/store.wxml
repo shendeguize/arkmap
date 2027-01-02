@@ -45,6 +45,10 @@
         <button wx:if="{{canSwitchCity}}" class="btn btn-small city-switch-btn" bindtap="switchCityMap">切换到{{cityName}}地图</button>
       </view>
       <view wx:if="{{store.mall || store.floor}}" class="store-location">{{store.mall}}{{store.floor ? ' · ' + store.floor : ''}}</view>
+      <view wx:if="{{sameMall}}" class="mall-guide-row">
+        <view class="small mall-guide-text">{{sameMall.cityName ? sameMall.cityName + ' · ' : ''}}{{sameMall.mall}} · 另{{sameMall.others}}家门店</view>
+        <button class="btn btn-small btn-primary mall-guide-btn" bindtap="openMallGuide">逛同商场</button>
+      </view>
       <view wx:if="{{store.address}}" class="small store-address">{{store.address}}</view>
       <view wx:else class="small store-address">暂无地址</view>
       <view wx:if="{{precisionLabel === '门店位置'}}" class="notice location-notice">导航到门店位置，到店以现场为准</view>

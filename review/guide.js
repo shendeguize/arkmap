@@ -161,6 +161,33 @@
   function mallFilterLabel(mall, cityId) {
     return mallGroupLabel(mall, cityId);
   }
+  function sameMallCompanions(store, stores, cityId) {
+    if (window.ArkData && typeof window.ArkData.sameMallCompanions === 'function') {
+      return window.ArkData.sameMallCompanions(store, stores, cityId) || [];
+    }
+    var cid = safeText(cityId);
+    if (!cid || !store || !safeText(store.id)) return [];
+    if (safeText(store.city) && safeText(store.city) !== cid) return [];
+    var canonical = mallFilterLabel(store.mall, cid);
+    if (!safeText(store.mall)) return [];
+    var seen = Object.create(null);
+    var out = [];
+    (Array.isArray(stores) ? stores : []).forEach(function (s) {
+      if (!s || !safeText(s.id) || s.id === store.id || seen[s.id]) return;
+      if (s.city && s.city !== cid) return;
+      if (s.status === 'closed') return;
+      if (mallFilterLabel(s.mall, cid) !== canonical) return;
+      seen[s.id] = true;
+      out.push(s);
+    });
+    return out;
+  }
+  function peerMallGuideUrl(cityId, mall) {
+    var cid = safeText(cityId);
+    var label = safeText(mall);
+    if (!CITY_ID_RE.test(cid) || !label) return '';
+    return '?view=guide&city=' + encodeURIComponent(cid) + '&mall=' + encodeURIComponent(label);
+  }
   function canonicalMallFilter(value, stores, cityId) {
     if (window.ArkData && typeof window.ArkData.canonicalMallFilter === 'function') {
       return window.ArkData.canonicalMallFilter(value, stores, cityId);
@@ -2914,6 +2941,30 @@
     var addr = safeText(store.address);
     locSec.appendChild(el('p', 'detail-loc', locationText(store)));
     locSec.appendChild(el('p', 'detail-addr', addr || '暂无地址'));
+    var peerCityRaw = safeText(store.city).toLowerCase();
+    var peerCity = CITY_ID_RE.test(peerCityRaw) ? peerCityRaw : state.cityId;
+    var peerMall = safeText(store.mall) ? mallFilterLabel(store.mall, peerCity) : '';
+    var peerCount = 0;
+    if (peerCity && peerMall && state.data && Array.isArray(state.data.stores)) {
+      peerCount = sameMallCompanions(store, state.data.stores, peerCity).length;
+    }
+    var peerLink = el('a', 'detail-peer-mall');
+    peerLink.setAttribute('data-testid', 'peer-mall');
+    if (peerCount > 0) {
+      var peerUrl = peerMallGuideUrl(peerCity, peerMall);
+      if (peerUrl) {
+        peerLink.setAttribute('href', peerUrl);
+        peerLink.href = peerUrl;
+        peerLink.textContent = '逛同商场 · 另 ' + peerCount + ' 家';
+      } else {
+        peerLink.hidden = true;
+        peerLink.removeAttribute('href');
+      }
+    } else {
+      peerLink.hidden = true;
+      peerLink.removeAttribute('href');
+    }
+    locSec.appendChild(peerLink);
     if (rel) {
       var relBox = el('div', 'relocation-note detail-relocation');
       relBox.appendChild(el('p', 'relocation-title', '迁址提示'));

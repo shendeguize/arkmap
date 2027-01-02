@@ -36,6 +36,37 @@ const MALL_GROUPS = {
   },
 };
 
+function canonicalMallName(mall, city) {
+  const raw = typeof mall === 'string' ? mall.trim() : '';
+  if (!raw) return '';
+  return groupMallName(raw, city) || raw;
+}
+
+// 仅返回同城、同一规范商场、除自身外的可见门店；不按坐标、分区或跨城合并。
+function sameMallCompanions(store, stores, city) {
+  const cid = typeof city === 'string' ? city.trim() : '';
+  if (!cid || !store || typeof store !== 'object') return [];
+  if (typeof store.id !== 'string' || !store.id) return [];
+  if (store.city && store.city !== cid) return [];
+  const canonical = canonicalMallName(store.mall, cid);
+  if (!canonical) return [];
+  const list = Array.isArray(stores) ? stores : [];
+  const seen = Object.create(null);
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const candidate = list[i];
+    if (!candidate || typeof candidate !== 'object') continue;
+    if (typeof candidate.id !== 'string' || !candidate.id) continue;
+    if (candidate.id === store.id || seen[candidate.id]) continue;
+    if (candidate.city && candidate.city !== cid) continue;
+    if (candidate.status === 'closed') continue;
+    if (canonicalMallName(candidate.mall, cid) !== canonical) continue;
+    seen[candidate.id] = true;
+    out.push(candidate);
+  }
+  return out;
+}
+
 function groupMallName(mall, city) {
   const raw = typeof mall === 'string' ? mall.trim() : '';
   if (!raw) return raw;
@@ -179,6 +210,8 @@ function searchMallCompactAliases(mall, city) {
 }
 
 module.exports = {
+  canonicalMallName: canonicalMallName,
+  sameMallCompanions: sameMallCompanions,
   groupMallName: groupMallName,
   searchMallAliases: searchMallAliases,
   searchMallAliasGroups: searchMallAliasGroups,

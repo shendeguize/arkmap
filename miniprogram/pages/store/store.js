@@ -5,6 +5,8 @@ const national = require('../../utils/national.js');
 const recordScope = require('../../utils/record-scope.js');
 const tripsUtil = require('../../utils/trips.js');
 const previewMode = require('../../utils/preview-mode.js');
+const mallGroup = require('../../utils/mall-group.js');
+const guideLink = require('../../utils/guide-link.js');
 const {
   LEVEL_LABELS,
   VERIFY_LABELS,
@@ -368,6 +370,52 @@ function citySwitchName(cityId) {
   }
 }
 
+function toCompanionItem(store) {
+  return {
+    id: store.id,
+    name: store.name || '',
+    floor: store.floor || '',
+    mall: store.mall || '',
+  };
+}
+
+// 仅读取门店所属城市的离线公开快照；不可用或结构异常时返回空列表，不伪造同伴数量。
+function cityStoresForMall(cityId) {
+  if (!cityId || !guideLink.isKnownCity(cityId)) return [];
+  try {
+    const pkg = national.city(cityId);
+    const stores = pkg && pkg.cityPkg && Array.isArray(pkg.cityPkg.stores) ? pkg.cityPkg.stores : [];
+    return stores;
+  } catch (err) {
+    return [];
+  }
+}
+
+// 同商场导览入口信息：严格限定同城 + 同一规范商场，排除自身，无同伴或资料不可用返回 null。
+function buildSameMallInfo(detail, cityId) {
+  if (!detail || !cityId) return null;
+  const ownerCity = cityId;
+  if (detail.city && detail.city !== ownerCity) return null;
+  const canonical = mallGroup.canonicalMallName(detail.mall, ownerCity);
+  if (!canonical) return null;
+  const stores = cityStoresForMall(ownerCity);
+  if (!stores.length) return null;
+  const companions = mallGroup.sameMallCompanions(detail, stores, ownerCity);
+  if (!companions.length) return null;
+  const guide = guideLink.buildMallGuidePath(ownerCity, canonical);
+  if (!guide.ok) return null;
+  const cityName = detail.city_name || citySwitchName(ownerCity) || '';
+  return {
+    mall: guide.mall,
+    city: guide.city,
+    cityName: cityName,
+    path: guide.path,
+    others: companions.length,
+    total: companions.length + 1,
+    otherStores: companions.map(toCompanionItem),
+  };
+}
+
 Page({
   data: {
     id: '',
@@ -406,11 +454,20 @@ Page({
     isFavorite: false,
     isRoute: false,
     tripCity: '',
+    sameMall: null,
   },
 
   onLoad(options) {
     const opts = options || {};
     const id = opts.id || '';
+    this._pendingMallGuideLock = false;
+    this._openingMallGuide = false;
+    try {
+      const app = getApp();
+      if (app && typeof app === 'object') guideLink.clearPendingMallGuideEntry(app);
+    } catch (err) {
+      // ignore
+    }
     this.setData({ id });
     if (!id) {
       this.handleMissingId(opts.city || '');
@@ -420,6 +477,15 @@ Page({
   },
 
   onShow() {
+    // 门店详情重新展示时清掉尚未消费的临时导览交接，避免残留到其它入口或重启后的流程。
+    this._pendingMallGuideLock = false;
+    this._openingMallGuide = false;
+    try {
+      const app = getApp();
+      if (app && typeof app === 'object') guideLink.clearPendingMallGuideEntry(app);
+    } catch (err) {
+      // ignore
+    }
     // 每次回到页面重新读取本机存储，不覆盖其他页面（如行程页）写入的收藏/路线更新。
     if (this._tripStores && this._tripCity) {
       this.createTrips(this._tripCity, this._tripStores);
@@ -641,6 +707,8 @@ Page({
         };
       }
 
+      const sameMall = buildSameMallInfo(detail, cityId);
+
       this.setData({
         loading: false,
         store: detail,
@@ -648,6 +716,7 @@ Page({
         cityName,
         crossCity,
         canSwitchCity,
+        sameMall,
         observations,
         observationsTitle,
         observationsMixed,
@@ -864,6 +933,64 @@ Page({
 
   goCities() {
     wx.navigateTo({ url: '/pages/cities/cities' });
+  },
+
+  // 经 tabBar 跳附近页不能直接带 query：仅通过 App 内存一次性交接给附近页，
+  // 不写本地存储，不改当前城市/全局城市/筛选偏好；失败或异常时清除本次入口并可重试。
+  openMallGuide() {
+    if (this._pendingMallGuideLock) return;
+    const sameMall = this.data.sameMall;
+    const fresh = sameMall ? buildSameMallInfo(this.data.store, this.data.cityId) : null;
+    const guide =
+      fresh && fresh.others > 0
+        ? guideLink.buildMallGuidePath(this.data.cityId, fresh.mall)
+        : { ok: false, path: '' };
+    if (!guide.ok || !guide.path) {
+      wx.showToast({ title: '该商场暂不可打开楼层导览', icon: 'none' });
+      return;
+    }
+    let app = null;
+    try {
+      app = getApp();
+    } catch (err) {
+      app = null;
+    }
+    this._mallGuideSeq = (this._mallGuideSeq || 0) + 1;
+    const token = Date.now().toString(36) + '-' + this._mallGuideSeq;
+    const pending = guideLink.setPendingMallGuideEntry(app, {
+      city: fresh.city,
+      mall: fresh.mall,
+      id: this.data.id,
+      ts: Date.now(),
+      token: token,
+    });
+    if (!pending) {
+      guideLink.clearPendingMallGuideEntry(app, token);
+      wx.showToast({ title: '暂时无法打开商场导览', icon: 'none' });
+      return;
+    }
+    const restore = () => {
+      this._pendingMallGuideLock = false;
+      guideLink.clearPendingMallGuideEntry(app, token);
+      this._openingMallGuide = false;
+      wx.showToast({ title: '暂时无法打开商场导览', icon: 'none' });
+    };
+    const releaseLock = () => {
+      this._pendingMallGuideLock = false;
+      this._openingMallGuide = false;
+    };
+    this._pendingMallGuideLock = true;
+    this._openingMallGuide = true;
+    try {
+      wx.switchTab({
+        url: guideLink.SHARE_BASE_PATH,
+        success: releaseLock,
+        fail: restore,
+        complete: releaseLock,
+      });
+    } catch (err) {
+      restore();
+    }
   },
 
   toggleSources() {

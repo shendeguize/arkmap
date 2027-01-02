@@ -1,0 +1,40 @@
+{
+  "id": "store-su-005",
+  "name": "三丽鸥 苏州中心店",
+  "city": "suzhou",
+  "city_name": "苏州",
+  "mall": "苏州中心商场",
+  "floor": "B1层（北区）",
+  "address": "苏州市吴中区苏州中心商场北区B1层",
+  "latitude": 31.3168288,
+  "longitude": 120.6782478,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店 | 三丽鸥官网",
+      "url": "https://www.sanrio.com.cn/store.html",
+      "author": "三丽鸥（上海）国际贸易有限公司",
+      "accessed_at": "2027-01-02",
+      "note": "官方“线下门店”目录现行“苏州中心店”有两条条目并存：“苏州中心店 江苏省苏州市吴中区苏州工业园区苏州中心商场北区B1-48号”与“苏州中心店 苏州市吴中区苏州中心商场北区B1-71号”（页面无发布日期，2027-01-02 核对在线，未实地到店）。页面无分区、新旧或搬迁说明，未逐店列 SKU。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 480395603 苏州中心广场",
+      "url": "https://www.openstreetmap.org/way/480395603",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 480395603（name=苏州中心广场，name:en=Suzhou Center Mall，shop=mall，building=yes）中心 WGS-84 31.3189132,120.6739795，换算为国内地图坐标 31.3168288,120.6782478；精度 mall（商场建筑轮廓中心，OSM 未细分北区/南区，非北区点位、非铺位）；同址另有苏州中心零售用地 way 473795346（landuse=retail，中心换算为国内地图坐标 31.3168097,120.6777299，相距约 49 米）。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据三丽鸥官网现行“线下门店”目录整理（2027-01-02 核对），未实地到店。目录中“苏州中心店”有两条条目并存：其一“江苏省苏州市吴中区苏州工业园区苏州中心商场北区B1-48号”，其二“苏州市吴中区苏州中心商场北区B1-71号”；两条均写北区B1层，铺位号（B1-48号 / B1-71号）不一致，页面无分区、新旧或搬迁说明，不据此推断旧址/现址，也不择一改写；地址与楼层仅列北区B1层，铺位号待现场核实。目录未出现“Sanrio Gift Gate”字样，招牌/授权形态未核实，不推断具体商品。坐标取 OpenStreetMap 苏州中心广场建筑轮廓（way 480395603，shop=mall，building=yes）中心（精度 mall），为商场建筑级参考点；OSM 未细分北区/南区，非北区点位、非铺位级，到店请找北区B1层。同城星悦汇门店位于另一商场，为不同品牌门店。明日方舟商品在售情况未知，arknights_level 保持 unknown。位置参考 OpenStreetMap，© OpenStreetMap contributors（ODbL 1.0）。"
+}

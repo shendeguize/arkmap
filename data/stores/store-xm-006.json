@@ -1,0 +1,65 @@
+{
+  "id": "store-xm-006",
+  "name": "宝可梦官方卡牌道馆-厦门（花漾海狮）",
+  "city": "xiamen",
+  "city_name": "厦门",
+  "mall": "厦门宝龙一城",
+  "floor": "B1层",
+  "address": "福建省厦门市思明区金山路1号厦门宝龙一城B1层",
+  "latitude": 24.4859369,
+  "longitude": 118.1729867,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "area",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "宝可梦官方卡牌道馆-厦门（花漾海狮） | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop/%e5%ae%9d%e5%8f%af%e6%a2%a6%e5%ae%98%e6%96%b9%e5%8d%a1%e7%89%8c%e9%81%93%e9%a6%86-%e5%8e%a6%e9%97%a8%ef%bc%88%e8%8a%b1%e6%bc%be%e6%b5%b7%e7%8b%ae%ef%bc%89",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2027-01-02",
+      "note": "该分店官方详情页（发布/修改 2026-12-31，2027-01-02 核对在线），标题“宝可梦官方卡牌道馆-厦门（花漾海狮）”与官方店铺索引一致；正文仅标题与日期，无地址与地图，仅证明官方现行分店页存在，未实地到店。",
+      "published_at": "2026-12-31"
+    },
+    {
+      "type": "official_site",
+      "title": "店铺 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/shop-home/p/3",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2027-01-02",
+      "note": "官方店铺索引第 3 页“官方卡牌道馆”栏目现行列示：“宝可梦官方卡牌道馆-厦门（花漾海狮）”，营业时间“周日至周四 10:00~22:00，周五及周六 10:00~22:30”，休息日“以设施的休息日为准”，地址原文“福建省厦门市思明区金山路1号厦门宝龙一城B1层”（2027-01-02 核对在线，未实地到店）。"
+    },
+    {
+      "type": "official_site",
+      "title": "商品一览 | The official Pokémon Website in China",
+      "url": "https://www.pokemon.cn/products_category/products",
+      "author": "The Pokémon Company（宝可梦官方网站 www.pokemon.cn）",
+      "accessed_at": "2027-01-02",
+      "note": "官方“商品一览”各商品“购买渠道”栏列“宝可梦官方旗舰店及线下合作店铺、宝可梦官方卡牌道馆”，个别商品预售说明载“全国范围内的宝可梦官方卡牌道馆和部分宝可梦官方慢闪店&快闪店开启预售”；属适用全部官方卡牌道馆的公开零售说明，非单店库存承诺（2027-01-02 核对在线）。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 671620718 宝龙一城",
+      "url": "https://www.openstreetmap.org/way/671620718",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 671620718（name=宝龙一城，landuse=residential）中心 WGS-84 24.4886666,118.1681347，换算为国内地图坐标 24.4859369,118.1729867；精度 area。该要素用地标签为 residential，不是商场或建筑轮廓；但其多边形与独立地图中的宝龙一城商场及商场内店铺 POI 坐标空间重合（见独立地图来源），仅作商场区域参考，非楼体、非铺位级。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    },
+    {
+      "type": "map",
+      "title": "360地图 宝龙一城",
+      "url": "https://map.360.cn/?pid=a563b84dc18c32a4&new=1&src=onebox",
+      "author": "360地图（map.360.cn）",
+      "accessed_at": "2027-01-02",
+      "note": "公开地图 POI“宝龙一城”地址“厦门市思明区金山路1号”，坐标 24.485907,118.172259（2027-01-02 匿名核对检索片段）。换算 WGS-84 后落在 OpenStreetMap way 671620718 多边形内（距边界约 30 米）；商场内 Ole 精品超市（B1层）、卢米埃影城（L4层）等 POI 亦落在该多边形内，住宅“宝龙一城珑庭”与“宝龙一城SOHO东塔”在多边形外（约 50 米）。用于核对 OSM 住宅用地多边形与商场范围空间重合，非官方来源。"
+    }
+  ],
+  "notes": "据宝可梦官方网站（pokemon.cn）官方卡牌道馆现行目录、分店详情页与商品一览页购买渠道说明整理（2027-01-02 核对），未实地到店。官方目录地址原文“福建省厦门市思明区金山路1号厦门宝龙一城B1层”，营业时间“周日至周四 10:00~22:00，周五及周六 10:00~22:30”，休息日“以设施的休息日为准”。官方商品一览页将“宝可梦官方卡牌道馆”列为卡牌/周边商品购买渠道之一，不代表本分店现货，具体商品与库存以门店现场为准。位置取 OpenStreetMap way 671620718“宝龙一城”（landuse=residential）中心（精度 area）；该要素标签为住宅用地、并非商场或建筑轮廓，但独立地图中宝龙一城商场 POI“厦门市思明区金山路1号”及商场内店铺 POI 换算后均落在该多边形内，住宅“宝龙一城珑庭”“宝龙一城SOHO东塔”在多边形外，故仅作商场区域参考，非楼体、非铺位级，到店请按 B1 层实际店址查找。同商场无已收录门店，与既有厦门门店最近约 5.6km。官方页面未提及明日方舟商品，arknights_level 保持 unknown。位置参考 OpenStreetMap way 671620718，© OpenStreetMap contributors（ODbL 1.0）。"
+}

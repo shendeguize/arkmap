@@ -11,6 +11,8 @@ const SAFE_CITY_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 const MAX_MALL_PARAM_CHARS = 512;
 const MAX_MALL_DECODED_CHARS = 80;
 const SHARE_BASE_PATH = '/pages/nearby/nearby';
+const MALL_GUIDE_ENTRY_MAX_AGE_MS = 10 * 60 * 1000;
+const MALL_GUIDE_TRANSFER_FIELD = 'pendingMallGuideEntry';
 
 function isSafeCityId(value) {
   return typeof value === 'string' && SAFE_CITY_RE.test(value);
@@ -345,6 +347,16 @@ function buildGuidePath(city, mall) {
   return SHARE_BASE_PATH + '?' + query;
 }
 
+// 门店详情的“逛同商场”入口：仅在所属城市内按规范商场名生成通向导览页的链接。
+function buildMallGuidePath(city, mall) {
+  if (!isKnownCity(city)) return { ok: false, city: '', mall: '', path: '' };
+  const canonical = typeof mall === 'string' ? resolveMallForCity(city, mall) : '';
+  if (!canonical) return { ok: false, city: '', mall: '', path: '' };
+  const path = buildGuidePath(city, canonical);
+  if (!path) return { ok: false, city: '', mall: '', path: '' };
+  return { ok: true, city: city, mall: canonical, path: path };
+}
+
 function buildGuideShare(city, cityNameInput, mallInput) {
   if (!isKnownCity(city)) return { ok: false, error: '城市无效' };
   const cityName = cityNameFor(city) || (typeof cityNameInput === 'string' ? cityNameInput : city);
@@ -372,6 +384,117 @@ function buildGuideShare(city, cityNameInput, mallInput) {
   };
 }
 
+function normalizeMallGuideEntry(raw, now) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const ts = Number(raw.ts);
+  const current = typeof now === 'number' && isFinite(now) ? now : Date.now();
+  if (!isFinite(ts) || Math.abs(current - ts) > MALL_GUIDE_ENTRY_MAX_AGE_MS) return null;
+  const city = typeof raw.city === 'string' ? raw.city.trim() : '';
+  const mall = typeof raw.mall === 'string' ? raw.mall.trim() : '';
+  if (!isKnownCity(city) || !mall) return null;
+  const canonical = resolveMallForCity(city, mall);
+  if (!canonical) return null;
+  return {
+    city: city,
+    mall: canonical,
+    id: typeof raw.id === 'string' ? raw.id : '',
+    ts: ts,
+    token: typeof raw.token === 'string' ? raw.token : '',
+  };
+}
+
+function transferHost(app) {
+  if (!app || typeof app !== 'object') return null;
+  if (!app.globalData || typeof app.globalData !== 'object') app.globalData = {};
+  return app.globalData;
+}
+
+function clearMallGuideTimer(app) {
+  if (!app || typeof app !== 'object') return;
+  const timer = app._mallGuideExpiryTimer;
+  if (timer !== undefined && timer !== null) {
+    try {
+      clearTimeout(timer);
+    } catch (err) {
+      // ignore
+    }
+  }
+  app._mallGuideExpiryTimer = null;
+}
+
+function setPendingMallGuideEntry(app, entry, now) {
+  const normalized = normalizeMallGuideEntry(entry, now);
+  if (!normalized) return null;
+  const host = transferHost(app);
+  if (!host) return null;
+  clearMallGuideTimer(app);
+  try {
+    host[MALL_GUIDE_TRANSFER_FIELD] = normalized;
+  } catch (err) {
+    return null;
+  }
+  if (host[MALL_GUIDE_TRANSFER_FIELD] !== normalized) return null;
+  if (typeof setTimeout === 'function') {
+    try {
+      const timer = setTimeout(function () {
+        clearPendingMallGuideEntry(app, normalized.token);
+      }, MALL_GUIDE_ENTRY_MAX_AGE_MS);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      app._mallGuideExpiryTimer = timer;
+    } catch (err) {
+      // ignore
+    }
+  }
+  return normalized;
+}
+
+function clearPendingMallGuideEntry(app, token) {
+  if (!app || typeof app !== 'object' || !app.globalData || typeof app.globalData !== 'object') return;
+  let current;
+  try {
+    current = app.globalData[MALL_GUIDE_TRANSFER_FIELD];
+  } catch (err) {
+    return;
+  }
+  if (current === undefined || current === null) return;
+  if (token && current && typeof current === 'object') {
+    const existing = typeof current.token === 'string' ? current.token : '';
+    if (existing && existing !== token) return;
+  }
+  try {
+    delete app.globalData[MALL_GUIDE_TRANSFER_FIELD];
+  } catch (err) {
+    try {
+      app.globalData[MALL_GUIDE_TRANSFER_FIELD] = null;
+    } catch (e) {
+      // ignore
+    }
+  }
+  clearMallGuideTimer(app);
+}
+
+function consumePendingMallGuideEntry(app, now) {
+  if (!app || typeof app !== 'object' || !app.globalData || typeof app.globalData !== 'object') return null;
+  let raw;
+  try {
+    raw = app.globalData[MALL_GUIDE_TRANSFER_FIELD];
+  } catch (err) {
+    return null;
+  }
+  if (raw === undefined) return null;
+  try {
+    delete app.globalData[MALL_GUIDE_TRANSFER_FIELD];
+  } catch (err) {
+    try {
+      app.globalData[MALL_GUIDE_TRANSFER_FIELD] = null;
+    } catch (e) {
+      // ignore
+    }
+  }
+  clearMallGuideTimer(app);
+  return normalizeMallGuideEntry(raw, now);
+}
+
 module.exports = {
   SHARE_BASE_PATH: SHARE_BASE_PATH,
   isSafeCityId: isSafeCityId,
@@ -383,5 +506,12 @@ module.exports = {
   parseMallParam: parseMallParam,
   resolveMallForCity: resolveMallForCity,
   buildGuidePath: buildGuidePath,
+  buildMallGuidePath: buildMallGuidePath,
   buildGuideShare: buildGuideShare,
+  MALL_GUIDE_ENTRY_MAX_AGE_MS: MALL_GUIDE_ENTRY_MAX_AGE_MS,
+  MALL_GUIDE_TRANSFER_FIELD: MALL_GUIDE_TRANSFER_FIELD,
+  normalizeMallGuideEntry: normalizeMallGuideEntry,
+  setPendingMallGuideEntry: setPendingMallGuideEntry,
+  clearPendingMallGuideEntry: clearPendingMallGuideEntry,
+  consumePendingMallGuideEntry: consumePendingMallGuideEntry,
 };

@@ -33,6 +33,22 @@
   margin-top: 6rpx;
   line-height: 1.5;
 }
+.mall-guide-row {
+  margin-top: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.mall-guide-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+}
+.mall-guide-btn {
+  flex: 0 0 auto;
+  margin: 0;
+}
 .location-notice {
   margin: 14rpx 0 0;
 }

@@ -338,7 +338,13 @@ Page({
       // ignore
     }
     this.capturePendingGuideRoute();
+    const explicitQuery = Boolean(
+      guideLink.extractGuideQuery(options || {}) ||
+        (this._pendingGuideQuery && this._guidePendingToken !== this._guideTokenConsumed)
+    );
     this.applyGuideRoute(options || {});
+    const mallEntry = this.consumeMallGuideEntry();
+    if (mallEntry && !explicitQuery) this.applyMallGuideEntry(mallEntry);
     return this.load();
   },
 
@@ -355,9 +361,10 @@ Page({
       // ignore
     }
     this.capturePendingGuideRoute();
+    const mallEntry = this.consumeMallGuideEntry();
     const app = getApp();
     const globalCity = (app && app.globalData && app.globalData.city) || config.defaultCity;
-    if (this._guideOverride && this._guideBaseGlobal && globalCity && globalCity !== this._guideBaseGlobal) {
+    if (this._guideOverride && this._guideBaseGlobal && globalCity && globalCity !== this._guideBaseGlobal && !mallEntry) {
       this.releaseGuideOverride();
       this._guidePendingSelection = null;
       this._guideRouteSeq = (this._guideRouteSeq || 0) + 1;
@@ -374,6 +381,7 @@ Page({
       return undefined;
     }
     let routeIntro = false;
+    let explicitRoute = false;
     try {
       const hasFreshPending = Boolean(
         this._pendingGuideQuery &&
@@ -385,18 +393,45 @@ Page({
           routeIntro = false;
         } else {
           routeIntro = this.applyGuideRoute(options || {});
+          explicitRoute = routeIntro;
         }
       } else {
         routeIntro = this.applyGuideRoute(options || {});
+        explicitRoute = routeIntro;
       }
     } catch (err) {
       routeIntro = this.applyGuideRoute(options || {});
+      explicitRoute = routeIntro;
+    }
+    if (!explicitRoute && mallEntry) {
+      routeIntro = this.applyMallGuideEntry(mallEntry);
     }
     if (routeIntro) {
       return this.load();
     }
     if (this.loaded) return this.load();
     return undefined;
+  },
+
+  consumeMallGuideEntry() {
+    let app = null;
+    try {
+      app = getApp();
+    } catch (err) {
+      app = null;
+    }
+    return guideLink.consumePendingMallGuideEntry(app);
+  },
+
+  applyMallGuideEntry(entry) {
+    if (!entry || !guideLink.isKnownCity(entry.city) || typeof entry.mall !== 'string' || !entry.mall) {
+      return false;
+    }
+    return this.applyGuideRoute({
+      view: 'guide',
+      city: entry.city,
+      mall: encodeURIComponent(entry.mall),
+    });
   },
 
   capturePendingGuideRoute() {
