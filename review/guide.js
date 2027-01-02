@@ -906,10 +906,8 @@
   function renderGuideNotice() {
     if (!nationalNote) return;
     if (!state.guide || !state.data || state.boxCatalog.open || nationalMode()) return;
-    var shareMall = state.mall ? canonicalGuideMall(state.mall, state.data.stores, state.cityId) : '';
-    nationalNote.textContent = shareMall
-      ? '楼层导览范围：此商场（' + shareMall + '） · 分享不包含个人路线、收藏或定位'
-      : '楼层导览范围：本城（' + (state.cityName || '当前城市') + '） · 分享不包含个人路线、收藏或定位';
+    // 分享栏已单独标注当前导览范围，这里只保留隐私边界，避免同一范围重复两遍。
+    nationalNote.textContent = '楼层导览范围：分享不包含个人路线、收藏或定位';
     nationalNote.hidden = false;
   }
 

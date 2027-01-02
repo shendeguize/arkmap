@@ -17,7 +17,8 @@
 | 旧/微信兼容 | `go run ./cmd/arkmap build` | `dist/`、`miniprogram/data/`、`review/data/`、`data/manifest/`；Pages 白名单打包到 `map-data/` | 保持上海兼容：默认构建只保留上海门店，供微信小程序与现有 `map-data/` 读取；`getMapData` 云函数仅接受上海白名单路径。 |
 | 网页全国 | `go run ./cmd/arkmap build --web` | 仅写 `dist-web/`，发布到站点同根 `web-map-data/` | 不触碰 `dist/`、`miniprogram/data/`、`review/data/` 或 `data/manifest/`。与 `dist/` 同构：`manifest.json`、`cities/<id>.json`、`catalog/boxes.json`、`stores/<id>.json`，另加 `index.json`。 |
 
-- `manifest.json` 只包含**有公开可见门店**的城市及对应城市包/详情，不包含待核实或闭店记录。
+- `manifest.json` 只包含**有公开可见门店**的城市及对应城市包/详情，不包含待核实或闭店记录；旧/微信兼容与网页全国两条通道的 `counts` 均只统计公开记录（`stores == visible_stores`，`observations` 仅计关联公开门店的目击），`version` 哈希也只覆盖公开记录（隐藏/闭店记录变动不改变版本）；待核实记录仅出现在审核侧的 `review/data/pending.json` 与 `overview.json` 的 `pending_store_count` 等字段。
+- 协作台目击时效口径：`review/data/overview.json` 的 `freshness`（协作台吊牌“近 7 天 / 8～30 天 / 历史信息”）统计当前兼容范围内的**全部**目击，包含待核/未公开门店关联的目击；而 `manifest.json`、公开城市包与 `overview.json` 的 `counts.observations` 只统计关联公开可见门店的目击。协作台页面会在时效吊牌下方提示这一差异，不能把时效吊牌的总数当作公开目击数。
 - `web-map-data/index.json` 固定形状：`{"version": "...", "cities": [{"id","name","prefix","bounds","target","count"}]}`，按 `data/cities.json` 全部 20 城顺序输出；`count` 为公开可见门店数，`0` 也保留；`version` 与全国 `manifest.json` 版本一致。`bounds` 为 `[west, south, east, north]` 宽行政范围。
 - 工作区数据已有上海、北京、深圳三城门店记录（以 `data/` 与构建产物为准）；线上各城可见数以实时 [index.json](https://shendeguize.github.io/arkmap/web-map-data/index.json) 为准（截至 2026年12月30日版本 `2026.12.30-549ab8f5` 的示例快照：上海 51、北京 14、深圳 10，其余 17 城 `count=0` 保留在索引中，不代表当前覆盖）；目标值来自 `data/cities.json`（上海 100、北京 50、深圳 50、其余 17 城每城 20，合计 540），`target` 是规划目标，不代表已收录或已覆盖。
 - 目击与公告口径：公开城市包中的 `observations` 混含不同性质条目——品牌级公告仅说明品牌行动，未证实分店到货，**不计作分店目击或门店盒号/在售依据**；旧址历史目击仅限迁址前旧址，不代表现址。截至 2026年12月30日版本 `2026.12.30-549ab8f5` 的示例快照中上海有 19 条公开记录，含 4 条品牌公告（obs-sh-013～016）与 1 条旧址历史目击（obs-sh-010），盒号目录 8 条，仅部分盒号关联到分店级目击，**并非每个盒号都有目击**；实时数量以线上 `web-map-data/` 文件为准。
@@ -47,7 +48,7 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --pretty
 
 ### 3.1 查店、全国搜索与本机缓存
 
-- 公开查店页 `review/index.html`（发布为站点根 `index.html`）读取 `./web-map-data/`，上海旧数据保留 `./map-data/` 兼容回退；协作台 `review/hub.html` 同为只读，读取同站 `data/overview.json`、`data/pending.json`、`data/coverage.json`、`web-map-data/index.json`、`web-map-data/cities/<id>.json`、周报候选文件与 GitHub Issues API（未认证，失败降级）。
+- 公开查店页 `review/index.html`（发布为站点根 `index.html`）读取 `./web-map-data/`，上海旧数据保留 `./map-data/` 兼容回退；协作台 `review/hub.html` 同为只读，读取同站 `data/overview.json`、`data/pending.json`、`data/coverage.json`、`web-map-data/index.json`、`web-map-data/cities/<id>.json`、周报候选文件与 GitHub Issues API（未认证，失败降级）。协作台全局视图的目击时效吊牌读取 `overview.json` 的 `freshness`，统计包含待核目击；地图公开数量与公开城市包只计公开可见门店的目击。
 - **门店分享与公开深链**：门店详情“分享链接”复制形如 `<站点根>/?city=<城市 id>&<筛选参数>#store=<公开门店 id>` 的链接（如 `./index.html?city=hangzhou#store=store-hz-005`），刷新、前进后退与直接打开均按该 hash 打开对应门店并保留其余查询/筛选/路线参数。直接访问 `?store=<公开门店 id>`（可选带 `city` 与筛选参数）或旧格式 `#store=<公开门店 id>` 时，页面仅接受 `store-<2-4 位字母>-<3 位数字>` 受控格式，完全依据同站公开 `web-map-data/index.json` 与城市包解析所在城市并校验门店公开存在；未带 `city` 或 `city` 与门店实际城市冲突时以公开数据中的城市为准，索引不可用时仅上海可按旧 `map-data/` 兼容回退。非法/未知/未公开/已迁址 ID 不会拼入任何请求路径，也不打开详情（回退最近城市或默认城市并提示）。分享链接不含定位/账号/投稿内容。
 - 盒号目录：从列表顶部“盒号目录”打开，可按商品名或盒号查看当前城市全部门店的盒号记录（记录不代表实时库存）。本城或全国搜索无门店结果时，页面按同源盒号目录的真实检索结果列出命中的已收录盒号（如 52.0、干员/别名命中的 44.0），盒号行仅显示盒号、名称与状态，并保留“查看盒号目录”入口；命中整个目录的泛词（如“明日方舟”）不批量展示。范围说明只在空态正文出现一处，明确“本城（城市）暂无分店记录（不代表无货）”或“本次全国搜索（已查城市）暂无分店记录（不代表无货）”，并说明查看目录时分店记录按当前城市展示；不将“暂无分店记录”表述为“无货”。因筛选条件隐藏全部门店时不提示“暂无分店记录”。
 - 搜索词：有搜索词时，结果区显示范围提示（“本城搜索（城市）”或“全国搜索”），说明“方舟相关度/分店记录不代表实时库存”。品牌别名仅针对明确店名做互通：Sanrio / ＳＡＮＲＩＯ / 三丽鸥、Pokémon / Pokemon / ＰＯＫＥＭＯＮ / 宝可梦、animate / 安利美特、AKIBA GO / ＡＫＩＢＡ　ＧＯ / akibago，可与城市词组合（如 Sanrio 北京 与 北京 三丽鸥，或连写 北京Sanrio / Sanrio北京 / 安利美特广州 / 上海AKIBA GO）且不改变原输入与排序；别名与全半角盒号不匹配地址、商场或目击正文，也不派生其他品牌或盒号。“有目击”筛选与计数仅统计真实分店记录（不含品牌公告与旧址历史目击）。

@@ -103,8 +103,20 @@ func RunE2E(root string) ([]string, error) {
 		return steps, err
 	}
 	legacyInitial := filterLegacyShanghaiData(initialData)
-	baseStoreCount := len(legacyInitial.Stores)
-	baseObsCount := len(legacyInitial.Observations)
+	baseVisibleIDs := map[string]bool{}
+	baseStoreCount := 0
+	for _, s := range legacyInitial.Stores {
+		if VisibleVerifications[s.Verification] && s.Status != "closed" {
+			baseVisibleIDs[s.ID] = true
+			baseStoreCount++
+		}
+	}
+	baseObsCount := 0
+	for _, o := range legacyInitial.Observations {
+		if baseVisibleIDs[o.StoreID] {
+			baseObsCount++
+		}
+	}
 
 	cloud := NewCloudService()
 	cloud.Now = func() time.Time { return now }

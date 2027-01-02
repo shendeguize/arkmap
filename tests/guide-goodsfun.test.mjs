@@ -92,9 +92,12 @@ async function webNationalIds(query) {
   return res.results.map((r) => r.store.id).sort();
 }
 
-const GOODSFUN_IDS = ['store-cd-016', 'store-cq-008', 'store-gz-025', 'store-sh-074'];
+const GOODSFUN_IDS = [
+  'store-cd-016', 'store-cq-008', 'store-gz-025', 'store-hz-018',
+  'store-sh-074', 'store-tj-003', 'store-zz-003',
+];
 
-test('新增 GOODSFUN 森罗万象全国 4 店：品牌词与完整店名精确命中', () => {
+test('新增 GOODSFUN 森罗万象全国 7 店：品牌词与完整店名精确命中', () => {
   for (const query of ['森罗万象', 'GOODSFUN', 'GOODSFUN森罗万象']) {
     assert.deepEqual(searchIds(query), GOODSFUN_IDS, query);
   }
@@ -103,6 +106,9 @@ test('新增 GOODSFUN 森罗万象全国 4 店：品牌词与完整店名精确�
     ['GOODSFUN森罗万象品牌旗舰店（重庆方圆LIVE）', 'store-cq-008'],
     ['GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）', 'store-sh-074'],
     ['GOODSFUN森罗万象品牌旗舰店（成都天府红购物中心）', 'store-cd-016'],
+    ['GOODSFUN森罗万象（杭州工联CC次元站店）', 'store-hz-018'],
+    ['GOODSFUN森罗万象（天津南开大悦城店）', 'store-tj-003'],
+    ['GOODSFUN森罗万象（郑州大上海城店）', 'store-zz-003'],
   ];
   for (const [query, id] of fullNames) {
     assert.deepEqual(searchIds(query), [id], query);
@@ -142,6 +148,9 @@ test('本城与全国：重复拼接不误中，真实全名仅原店', async ()
     ['guangzhou', 'GOODSFUN森罗万象品牌旗舰店（广州动漫星城）', ['store-gz-025']],
     ['chongqing', 'GOODSFUN森罗万象品牌旗舰店（重庆方圆LIVE）', ['store-cq-008']],
     ['shanghai', 'GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）', ['store-sh-074']],
+    ['hangzhou', 'GOODSFUN森罗万象（杭州工联CC次元站店）', ['store-hz-018']],
+    ['tianjin', 'GOODSFUN森罗万象（天津南开大悦城店）', ['store-tj-003']],
+    ['zhengzhou', 'GOODSFUN森罗万象（郑州大上海城店）', ['store-zz-003']],
   ];
   for (const [city, query, expected] of cityCases) {
     const cityIds = await webIds(city, query);

@@ -167,7 +167,7 @@ test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及�
   const catalog = readJson(path.join(SNAPSHOT, 'catalog/boxes.json'));
 
   // 源数据自洽：可见门店由 verification/status 推导，观测只含可见门店。
-  // 默认 Go build 保持上海兼容：manifest 计数只覆盖上海源门店及其目击。
+  // 默认 Go build 保持上海兼容且只统计公开可见记录：manifest 计数不含待核/闭店记录。
   assert.equal(counts.stores, shanghaiStores.length);
   assert.equal(counts.visibleStores, visibleStores.length);
   assert.equal(counts.observations, shanghaiObservations.length);
@@ -176,11 +176,15 @@ test('pages 数据锚点：期望计数由 data/ 源数据推导，与快照及�
   assert.ok(counts.visibleStores <= counts.stores);
   assert.ok(counts.cityObservations <= counts.observations);
   assert.ok(shanghaiStores.some((s) => !VISIBLE_VERIFICATIONS.has(s.verification)), '应存在待核门店用于区分可见性');
+  assert.ok(
+    shanghaiObservations.some((o) => !visibleObservations.includes(o)),
+    '应存在关联待核门店的目击用于区分可见性'
+  );
 
   // 快照与源数据一致，而不是快照 manifest 自证。
-  assert.equal(manifest.counts.stores, counts.stores);
+  assert.equal(manifest.counts.stores, counts.visibleStores);
   assert.equal(manifest.counts.visible_stores, counts.visibleStores);
-  assert.equal(manifest.counts.observations, counts.observations);
+  assert.equal(manifest.counts.observations, counts.cityObservations);
   assert.equal(manifest.counts.boxes, counts.catalogBoxes);
   assert.equal(city.stores.length, counts.cityStores);
   assert.equal(city.observations.length, counts.cityObservations);

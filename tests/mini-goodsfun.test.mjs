@@ -42,6 +42,9 @@ test('真实全名与独立商场词保留', () => {
     ['GOODSFUN森罗万象品牌旗舰店（广州动漫星城）', 'store-gz-025'],
     ['GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）', 'store-sh-074'],
     ['GOODSFUN森罗万象品牌旗舰店（重庆方圆LIVE）', 'store-cq-008'],
+    ['GOODSFUN森罗万象（杭州工联CC次元站店）', 'store-hz-018'],
+    ['GOODSFUN森罗万象（天津南开大悦城店）', 'store-tj-003'],
+    ['GOODSFUN森罗万象（郑州大上海城店）', 'store-zz-003'],
   ];
   for (const [query, id] of fullNames) {
     assert.deepEqual(searchIds(query), [id], query);
@@ -59,8 +62,11 @@ test('真实全名与独立商场词保留', () => {
   assert.deepEqual(searchIds('重庆方圆LIVE三月兽'), ['store-cq-007']);
 });
 
-test('GOODSFUN 森罗万象全国四店', () => {
-  const expected = ['store-cd-016', 'store-cq-008', 'store-gz-025', 'store-sh-074'];
+test('GOODSFUN 森罗万象全国七店', () => {
+  const expected = [
+    'store-cd-016', 'store-cq-008', 'store-gz-025', 'store-hz-018',
+    'store-sh-074', 'store-tj-003', 'store-zz-003',
+  ];
   assert.deepEqual(searchIds('森罗万象'), expected);
   assert.deepEqual(searchIds('GOODSFUN'), expected);
   assert.deepEqual(searchIds('GOODSFUN森罗万象'), expected);

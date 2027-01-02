@@ -1,0 +1,40 @@
+{
+  "id": "store-sz-013",
+  "name": "三月兽深圳怀德万象汇店",
+  "city": "shenzhen",
+  "city_name": "深圳",
+  "mall": "怀德万象汇",
+  "floor": "待确认（铺位B2008、AB249）",
+  "address": "深圳市宝安区福永街道怀德社区广深路福永段77号怀德广场B2008铺位号AB249",
+  "latitude": 22.6670345,
+  "longitude": 113.8192638,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2027-01-02",
+      "note": "翻翻动漫官网“线下门店”现行页（2027-01-02 访问，页面无发布日期）展示“三月兽深圳怀德万象汇店”，地址原文“深圳市宝安区福永街道怀德社区广深路福永段77号怀德广场B2008铺位号AB249”，附“点击导航”百度地图链接 https://j.map.baidu.com/74/HtdM；页面说明三月兽为“二次元潮玩、周边集合店”；未逐店写明具体商品，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap relation 19805412 怀德万象汇",
+      "url": "https://www.openstreetmap.org/relation/19805412",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap relation 19805412（怀德万象汇，商场建筑）中心点坐标 22.6670345,113.8192638，用于商场建筑级定位，非具体铺位；距怀德地铁站约 66 米。附近另有怀德生活广场，约 851 米，为不同地点。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2027-01-02 访问，未实地到店）：条目名“三月兽深圳怀德万象汇店”，官网地址原文“深圳市宝安区福永街道怀德社区广深路福永段77号怀德广场B2008铺位号AB249”。条目名用“怀德万象汇”，地址原文用“怀德广场”；商场名按条目名记“怀德万象汇”。地址照录官网原文，其中“B2008铺位号AB249”为铺位编号写法，官网未写明楼层，楼层记“待确认（铺位B2008、AB249）”，不据此推断楼层。位置参考 OpenStreetMap 怀德万象汇（relation 19805412）商场建筑轮廓中心，精确到建筑级，非铺位位置，距怀德地铁站约 66 米；附近另有怀德生活广场，约 851 米，为不同地点。同城现有三月兽壹方城店、大中华店均在其他商场。官网未提明日方舟，商品在售情况未知。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

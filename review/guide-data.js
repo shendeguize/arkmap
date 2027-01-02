@@ -2033,10 +2033,16 @@
     };
   }
 
+  function pendingFloorBToken(token) {
+    var text = toHalfWidth(token == null ? '' : token).toLowerCase().trim();
+    return /(?:^|[^a-z0-9])b[1-9](?![0-9a-z])/.test(text);
+  }
+
   function matchToken(index, token, joined, opts) {
     var qNorm = normalize(token);
     if (!qNorm) return true;
     if (/[\u0000-\u001f\u007f]/.test(qNorm)) return false;
+    if (index.pendingFloor && pendingFloorBToken(token)) return false;
     if (joined) return index.extended.indexOf(qNorm) !== -1 || aliasKeyHit(index, qNorm);
     var expanded = aliasExpand(token, opts).map(normalize).filter(Boolean);
     var candidates = [qNorm].concat(expanded).filter(Boolean);
@@ -2428,6 +2434,10 @@
         malls: ['湖滨银泰in77 C1区'],
         aliases: ['in77C1区', '湖滨银泰in77C1区'],
       },
+      {
+        malls: ['湖滨银泰in77 C2区'],
+        aliases: ['in77C2区', '湖滨银泰in77C2区', 'in77 C2', 'in77 C2区', 'in77C2'],
+      },
     ],
     xian: [
       {
@@ -2545,6 +2555,7 @@
     );
     index.brandText = brandNameAliases(store.name).map(brandFold).join('|');
     index.aliases = storeSearchAliasKeys(store);
+    index.pendingFloor = /^待确认/.test(String(store.floor || '').trim());
     return index;
   }
 
@@ -3023,7 +3034,7 @@
     var p = String(rawPart == null ? '' : rawPart).trim().toUpperCase();
     if (!p) return [];
     if (/^待确认/.test(p)) return [];
-    p = p.replace(/^(?:[东南西北中]区)\s*/, '').trim();
+    p = p.replace(/^(?:(?:[东南西北中]|[A-Z]\d+)区)\s*/, '').trim();
     var m;
     if (/^地下商业街$/.test(p)) return ['地下商业街'];
     if (/^B层$/.test(p) || /^BF$/.test(p)) return ['BF'];

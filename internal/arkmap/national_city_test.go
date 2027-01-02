@@ -101,6 +101,19 @@ func nationalFixtureRoot(t *testing.T) string {
 		SourceTitle: "公开目击", SourceURL: "https://example.com/obs-sh", Verification: "reviewed",
 		UpdatedAt: "2026-12-28T00:00:00Z",
 	})
+	// Hidden observations linked to hidden Shanghai stores (community-reported / closed).
+	writeFixtureJSON(t, root, "data/observations/obs-sh-002.json", Observation{
+		ID: "obs-sh-002", StoreID: "store-sh-002", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: now, SourceType: "web_note",
+		SourceTitle: "待核门店目击", SourceURL: "https://example.com/obs-sh-002", Verification: "community-reported",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
+	writeFixtureJSON(t, root, "data/observations/obs-sh-003.json", Observation{
+		ID: "obs-sh-003", StoreID: "store-sh-003", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: now, SourceType: "web_note",
+		SourceTitle: "闭店历史目击", SourceURL: "https://example.com/obs-sh-003", Verification: "reviewed",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
 	writeFixtureJSON(t, root, "data/observations/obs-bj-001.json", Observation{
 		ID: "obs-bj-001", StoreID: "store-bj-001", BoxIDs: []string{"box-pass-52", "box-pass-90"},
 		ProductTypes: []string{"pass"}, ObservedAt: now, SourceType: "web_note",
@@ -126,8 +139,11 @@ func nationalFixtureRoot(t *testing.T) string {
 func TestNationalWebBuildMultiCity(t *testing.T) {
 	root := nationalFixtureRoot(t)
 	now := time.Date(2026, 12, 28, 4, 0, 0, 0, time.UTC)
-	// Legacy build must remain Shanghai-only and leave no dist-web.
-	if _, err := BuildAll(root, now); err != nil {
+	// Legacy build must remain Shanghai-only, leave no dist-web, and count
+	// only public visible stores/observations (hidden community-reported and
+	// closed stores plus their linked observations are excluded).
+	legacyRes, err := BuildAll(root, now)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "dist-web")); !os.IsNotExist(err) {
@@ -137,8 +153,12 @@ func TestNationalWebBuildMultiCity(t *testing.T) {
 	if err := ReadJSON(filepath.Join(root, "dist/manifest.json"), &legacy); err != nil {
 		t.Fatal(err)
 	}
-	if legacy.Counts.Cities != 1 || legacy.Counts.VisibleStores != 1 || legacy.Counts.Stores != 3 {
-		t.Fatalf("legacy build changed Shanghai behavior: %+v", legacy.Counts)
+	if legacy.Counts.Cities != 1 || legacy.Counts.Stores != 1 || legacy.Counts.VisibleStores != 1 ||
+		legacy.Counts.Observations != 1 || legacy.Counts.Boxes != 1 {
+		t.Fatalf("legacy manifest counts must include only public records: %+v", legacy.Counts)
+	}
+	if legacyRes.VisibleStores != 1 || legacyRes.PendingStores != 2 || legacyRes.Observations != 1 || legacyRes.Boxes != 1 {
+		t.Fatalf("legacy build result counts wrong: %+v", legacyRes)
 	}
 	if _, ok := legacy.Cities["shanghai"]; !ok || len(legacy.Cities) != 1 {
 		t.Fatalf("legacy manifest should contain only shanghai: %+v", legacy.Cities)
@@ -514,5 +534,201 @@ func TestApplyUsesRootCityContract(t *testing.T) {
 	applied := ApplySubmissionToData(sub, Data{}, ApplyOptions{Root: root, Reviewer: "tester", Today: TodayString(now), Now: NowISO(now)})
 	if !applied.OK || applied.RecordID != "store-tc-001" {
 		t.Fatalf("apply must honor root contract and prefix: %+v", applied)
+	}
+}
+
+func TestManifestCountsExcludeHiddenRecordsAndTrackVisibleRecords(t *testing.T) {
+	root := nationalFixtureRoot(t)
+	now := time.Date(2026, 12, 28, 4, 0, 0, 0, time.UTC)
+	// Add more hidden Shanghai records (disputed store + its observation)
+	// that must not change public counts or public version.
+	writeFixtureJSON(t, root, "data/stores/store-sh-004.json", Store{
+		ID: "store-sh-004", Name: "上海争议店", City: "shanghai", CityName: "上海",
+		Mall: "上海商场", Floor: "1F", Address: "上海市测试路 4 号",
+		Latitude: 31.2304, Longitude: 121.4737, CoordinateSystem: "GCJ-02",
+		CoordinatePrecision: "mall", Status: "open", ArknightsLevel: "some",
+		ProductTypes: []string{"pass"}, Verification: "disputed",
+		LastVerifiedAt: "2026-12-28", UpdatedAt: "2026-12-28T00:00:00Z",
+		Sources: []Source{
+			{Type: "web_note", Title: "公开来源A", URL: "https://example.com/obs-sh-004-a", AccessedAt: "2026-12-28"},
+			{Type: "web_note", Title: "公开来源B", URL: "https://example.com/obs-sh-004-b", AccessedAt: "2026-12-28"},
+		},
+	})
+	writeFixtureJSON(t, root, "data/observations/obs-sh-004.json", Observation{
+		ID: "obs-sh-004", StoreID: "store-sh-004", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: "2026-12-28", SourceType: "web_note",
+		SourceTitle: "争议门店目击", SourceURL: "https://example.com/obs-sh-004", Verification: "community-reported",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
+	writeFixtureJSON(t, root, "data/stores/store-sh-005.json", Store{
+		ID: "store-sh-005", Name: "上海可见店二", City: "shanghai", CityName: "上海",
+		Mall: "上海商场", Floor: "1F", Address: "上海市测试路 5 号",
+		Latitude: 31.2304, Longitude: 121.4737, CoordinateSystem: "GCJ-02",
+		CoordinatePrecision: "mall", Status: "open", ArknightsLevel: "some",
+		ProductTypes: []string{"pass"}, Verification: "reviewed",
+		LastVerifiedAt: "2026-12-28", UpdatedAt: "2026-12-28T00:00:00Z",
+		Sources: []Source{
+			{Type: "web_note", Title: "公开来源", URL: "https://example.com/store-sh-005", AccessedAt: "2026-12-28"},
+		},
+	})
+	writeFixtureJSON(t, root, "data/observations/obs-sh-005.json", Observation{
+		ID: "obs-sh-005", StoreID: "store-sh-005", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: "2026-12-28", SourceType: "web_note",
+		SourceTitle: "可见门店目击", SourceURL: "https://example.com/obs-sh-005", Verification: "reviewed",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
+	writeFixtureJSON(t, root, "data/stores/store-sh-006.json", Store{
+		ID: "store-sh-006", Name: "上海可见店三", City: "shanghai", CityName: "上海",
+		Mall: "上海商场", Floor: "1F", Address: "上海市测试路 6 号",
+		Latitude: 31.2304, Longitude: 121.4737, CoordinateSystem: "GCJ-02",
+		CoordinatePrecision: "mall", Status: "open", ArknightsLevel: "some",
+		ProductTypes: []string{"pass"}, Verification: "published",
+		LastVerifiedAt: "2026-12-28", UpdatedAt: "2026-12-28T00:00:00Z",
+		Sources: []Source{
+			{Type: "web_note", Title: "公开来源", URL: "https://example.com/store-sh-006", AccessedAt: "2026-12-28"},
+		},
+	})
+	writeFixtureJSON(t, root, "data/observations/obs-sh-006.json", Observation{
+		ID: "obs-sh-006", StoreID: "store-sh-006", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: "2026-12-28", SourceType: "web_note",
+		SourceTitle: "另一可见门店目击", SourceURL: "https://example.com/obs-sh-006", Verification: "reviewed",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
+
+	// Legacy build: visible 3 stores (sh-001/005/006) and 3 observations; hidden
+	// sh-002 (community), sh-003 (closed), sh-004 (disputed) and their linked
+	// observations (obs-sh-002/003/004) are excluded.
+	legacyRes, err := BuildAll(root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy Manifest
+	if err := ReadJSON(filepath.Join(root, "dist/manifest.json"), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Counts.Cities != 1 || legacy.Counts.Stores != 3 || legacy.Counts.VisibleStores != 3 ||
+		legacy.Counts.Observations != 3 || legacy.Counts.Boxes != 1 {
+		t.Fatalf("legacy manifest must count only public records: %+v", legacy.Counts)
+	}
+	if legacyRes.VisibleStores != 3 || legacyRes.PendingStores != 3 || legacyRes.Observations != 3 || legacyRes.Boxes != 1 {
+		t.Fatalf("legacy build result counts wrong: %+v", legacyRes)
+	}
+	var shPkg CityPackage
+	if err := ReadJSON(filepath.Join(root, "dist/cities/shanghai.json"), &shPkg); err != nil {
+		t.Fatal(err)
+	}
+	if shPkg.StoreCount != 3 || shPkg.ObservationCount != 3 || len(shPkg.Stores) != 3 || len(shPkg.Observations) != 3 {
+		t.Fatalf("legacy shanghai package counts wrong: %+v", shPkg)
+	}
+	var overview Overview
+	if err := ReadJSON(filepath.Join(root, "review/data/overview.json"), &overview); err != nil {
+		t.Fatal(err)
+	}
+	if overview.Counts.Stores != 3 || overview.Counts.Observations != 3 || overview.PendingStoreCount != 3 {
+		t.Fatalf("legacy overview counts wrong: %+v", overview)
+	}
+	legacyVersion := legacy.Version
+
+	// Web build: visible stores across cities are shanghai 3 + beijing 1 + shenzhen 1 = 5;
+	// visible observations shanghai 3 + beijing 1 = 4; hidden records excluded.
+	webRes, err := BuildWeb(root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var web Manifest
+	if err := ReadJSON(filepath.Join(root, "dist-web/manifest.json"), &web); err != nil {
+		t.Fatal(err)
+	}
+	if web.Counts.Cities != 3 || web.Counts.Stores != 5 || web.Counts.VisibleStores != 5 ||
+		web.Counts.Observations != 4 || web.Counts.Boxes != 2 {
+		t.Fatalf("web manifest must count only public records: %+v", web.Counts)
+	}
+	if webRes.VisibleStores != 5 || webRes.Observations != 4 || webRes.Boxes != 2 {
+		t.Fatalf("web build result counts wrong: %+v", webRes)
+	}
+
+	// Mutating hidden-only records must not change either public manifest version.
+	hiddenObsPath := filepath.Join(root, "data/observations/obs-sh-002.json")
+	var hiddenObs Observation
+	if err := ReadJSON(hiddenObsPath, &hiddenObs); err != nil {
+		t.Fatal(err)
+	}
+	hiddenObs.Notes = "隐藏记录仅内部变更"
+	if err := WriteJSON(hiddenObsPath, hiddenObs); err != nil {
+		t.Fatal(err)
+	}
+	hiddenStorePath := filepath.Join(root, "data/stores/store-sh-004.json")
+	var hiddenStore Store
+	if err := ReadJSON(hiddenStorePath, &hiddenStore); err != nil {
+		t.Fatal(err)
+	}
+	hiddenStore.Notes = "隐藏门店内部变更"
+	if err := WriteJSON(hiddenStorePath, hiddenStore); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildAll(root, now); err != nil {
+		t.Fatal(err)
+	}
+	var legacyAfterHidden Manifest
+	if err := ReadJSON(filepath.Join(root, "dist/manifest.json"), &legacyAfterHidden); err != nil {
+		t.Fatal(err)
+	}
+	if legacyAfterHidden.Version != legacyVersion {
+		t.Fatalf("legacy version must ignore hidden-only changes: %s != %s", legacyAfterHidden.Version, legacyVersion)
+	}
+	if _, err := BuildWeb(root, now); err != nil {
+		t.Fatal(err)
+	}
+	var webAfterHidden Manifest
+	if err := ReadJSON(filepath.Join(root, "dist-web/manifest.json"), &webAfterHidden); err != nil {
+		t.Fatal(err)
+	}
+	if webAfterHidden.Version != web.Version {
+		t.Fatalf("web version must ignore hidden-only changes: %s != %s", webAfterHidden.Version, web.Version)
+	}
+
+	// Adding a visible store + observation must increment both public manifests.
+	writeFixtureJSON(t, root, "data/stores/store-sh-007.json", Store{
+		ID: "store-sh-007", Name: "上海新增可见店", City: "shanghai", CityName: "上海",
+		Mall: "上海商场", Floor: "1F", Address: "上海市测试路 7 号",
+		Latitude: 31.2304, Longitude: 121.4737, CoordinateSystem: "GCJ-02",
+		CoordinatePrecision: "mall", Status: "open", ArknightsLevel: "some",
+		ProductTypes: []string{"pass"}, Verification: "reviewed",
+		LastVerifiedAt: "2026-12-28", UpdatedAt: "2026-12-28T00:00:00Z",
+		Sources: []Source{
+			{Type: "web_note", Title: "公开来源", URL: "https://example.com/store-sh-007", AccessedAt: "2026-12-28"},
+		},
+	})
+	writeFixtureJSON(t, root, "data/observations/obs-sh-007.json", Observation{
+		ID: "obs-sh-007", StoreID: "store-sh-007", BoxIDs: []string{"box-pass-52"},
+		ProductTypes: []string{"pass"}, ObservedAt: "2026-12-28", SourceType: "web_note",
+		SourceTitle: "新增可见目击", SourceURL: "https://example.com/obs-sh-007", Verification: "reviewed",
+		UpdatedAt: "2026-12-28T00:00:00Z",
+	})
+	if _, err := BuildAll(root, now); err != nil {
+		t.Fatal(err)
+	}
+	var legacyAfterVisible Manifest
+	if err := ReadJSON(filepath.Join(root, "dist/manifest.json"), &legacyAfterVisible); err != nil {
+		t.Fatal(err)
+	}
+	if legacyAfterVisible.Counts.Stores != 4 || legacyAfterVisible.Counts.VisibleStores != 4 || legacyAfterVisible.Counts.Observations != 4 {
+		t.Fatalf("legacy counts must increment for visible record: %+v", legacyAfterVisible.Counts)
+	}
+	if legacyAfterVisible.Version == legacyVersion {
+		t.Fatalf("legacy version must change when public records change")
+	}
+	if _, err := BuildWeb(root, now); err != nil {
+		t.Fatal(err)
+	}
+	var webAfterVisible Manifest
+	if err := ReadJSON(filepath.Join(root, "dist-web/manifest.json"), &webAfterVisible); err != nil {
+		t.Fatal(err)
+	}
+	if webAfterVisible.Counts.Stores != 6 || webAfterVisible.Counts.VisibleStores != 6 || webAfterVisible.Counts.Observations != 5 {
+		t.Fatalf("web counts must increment for visible record: %+v", webAfterVisible.Counts)
+	}
+	if webAfterVisible.Version == web.Version {
+		t.Fatalf("web version must change when public records change")
 	}
 }

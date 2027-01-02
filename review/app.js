@@ -281,6 +281,23 @@
     };
   }
 
+  function parseFreshness(value) {
+    const src = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const pick = (...keys) => {
+      for (const key of keys) {
+        const n = safeInt(src[key]);
+        if (n != null) return n;
+      }
+      return 0;
+    };
+    return {
+      recent: pick("recent"),
+      recent_intel: pick("recent_intel", "recent-intel"),
+      confirm_before_visit: pick("confirm_before_visit", "confirm-before-visit"),
+      historical: pick("historical"),
+    };
+  }
+
   function parseWeekly(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const hasCities = Array.isArray(value.cities);
@@ -925,9 +942,10 @@
       });
     }
     const bar = $("freshness-bar");
+    const cityScoped = state.selectedCity !== "all" && model && model.byId && model.byId.has(state.selectedCity);
     if (bar) {
       let pills;
-      if (state.selectedCity !== "all" && model && model.byId && model.byId.has(state.selectedCity)) {
+      if (cityScoped) {
         const c = model.byId.get(state.selectedCity);
         pills = [
           ["地图公开", fmtNum(c.visible)],
@@ -939,14 +957,14 @@
           [DUPLICATE_HINT_LABEL, fmtNum(c.duplicates)],
         ];
       } else {
-        const freshness = (state.overview && state.overview.freshness) || {};
+        const freshness = parseFreshness(state.overview && state.overview.freshness);
         pills = [
           ["地图公开", fmtNum(summary.visible)],
           ["核实营业", fmtNum(summary.eligible)],
           ["目标合计", fmtNum(summary.target)],
-          ["近 7 天", (freshness.recent || 0) + (freshness.recent_intel || 0)],
-          ["8～30 天", freshness.confirm_before_visit || 0],
-          ["历史信息", freshness.historical || 0],
+          ["近 7 天", freshness.recent + freshness.recent_intel],
+          ["8～30 天", freshness.confirm_before_visit],
+          ["历史信息", freshness.historical],
           ["待核实门店", fmtNum(summary.pending)],
         ];
       }
@@ -954,6 +972,8 @@
         .map(([label, value]) => `<span class="freshness-pill">${esc(label)} <strong>${esc(value)}</strong></span>`)
         .join("");
     }
+    const freshnessNote = $("freshness-note");
+    if (freshnessNote) freshnessNote.hidden = Boolean(cityScoped);
   }
 
   function renderSkeletons() {
@@ -1400,6 +1420,7 @@
     parseCityContract,
     parseCityIndex,
     parseCoverage,
+    parseFreshness,
     parseWeekly,
     buildCityModel,
     renderCityGrid,

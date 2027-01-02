@@ -64,10 +64,23 @@ test('manifest 符合 Schema 且与上海分区快照一致', () => {
     (s) =>
       ['corroborated', 'reviewed', 'published', 'dormant'].includes(s.verification) &&
       s.status !== 'closed'
-  ).length;
-  assert.equal(manifest.counts.stores, shanghai.stores.length);
-  assert.equal(manifest.counts.observations, shanghai.observations.length);
-  assert.equal(manifest.cities.shanghai.store_count, visibleShanghai);
+  );
+  const visibleShanghaiIds = new Set(visibleShanghai.map((s) => s.id));
+  const visibleShanghaiObservations = shanghai.observations.filter((o) =>
+    visibleShanghaiIds.has(o.store_id)
+  );
+  assert.ok(
+    visibleShanghai.length < shanghai.stores.length,
+    '上海源数据应保留待核/闭店门店用于验证公开计数'
+  );
+  assert.ok(
+    visibleShanghaiObservations.length < shanghai.observations.length,
+    '上海源数据应保留关联隐藏门店的目击用于验证公开计数'
+  );
+  assert.equal(manifest.counts.stores, visibleShanghai.length);
+  assert.equal(manifest.counts.visible_stores, visibleShanghai.length);
+  assert.equal(manifest.counts.observations, visibleShanghaiObservations.length);
+  assert.equal(manifest.cities.shanghai.store_count, visibleShanghai.length);
   assert.equal(manifest.catalog.box_count, shanghai.boxes.length);
 });
 

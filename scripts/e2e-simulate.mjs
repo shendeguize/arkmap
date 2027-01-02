@@ -58,26 +58,102 @@ function copyRepo(temp) {
   runGit(['commit', '-m', 'chore: e2e baseline'], temp);
 }
 
+function notFoundError(id) {
+  const err = new Error(`document.get:fail document with _id ${id} does not exist`);
+  err.errCode = -1;
+  err.errMsg = err.message;
+  return err;
+}
+
+function cloneValue(value) {
+  return value === undefined ? undefined : structuredClone(value);
+}
+
 function makeCloudHarness() {
   const collections = new Map();
   const calls = [];
+  function bucket(name) {
+    if (!collections.has(name)) collections.set(name, new Map());
+    return collections.get(name);
+  }
+  function docApi(map, id) {
+    return {
+      async get() {
+        if (!map.has(id)) throw notFoundError(id);
+        return { data: cloneValue(map.get(id)) };
+      },
+      async set({ data }) {
+        map.set(id, cloneValue(data));
+      },
+      async remove() {
+        if (!map.has(id)) throw notFoundError(id);
+        map.delete(id);
+      },
+    };
+  }
+  function txApi(tx) {
+    return {
+      collection(name) {
+        if (!tx.writes.has(name)) tx.writes.set(name, new Map());
+        const staged = tx.writes.get(name);
+        const view = {
+          has(id) {
+            return staged.has(id) ? staged.get(id) !== undefined : bucket(name).has(id);
+          },
+          get(id) {
+            if (staged.has(id)) return staged.get(id);
+            const entry = bucket(name).get(id);
+            return entry === undefined ? undefined : cloneValue(entry);
+          },
+          set(id, value) {
+            staged.set(id, cloneValue(value));
+          },
+          delete(id) {
+            staged.set(id, undefined);
+          },
+        };
+        return {
+          doc(id) {
+            return {
+              async get() {
+                const value = view.get(id);
+                if (value === undefined) throw notFoundError(id);
+                return { data: cloneValue(value) };
+              },
+              async set({ data }) {
+                view.set(id, data);
+              },
+              async remove() {
+                view.delete(id);
+              },
+            };
+          },
+          async add({ _id }) {
+            view.set(_id, {});
+          },
+        };
+      },
+    };
+  }
   const db = {
     collection(name) {
-      if (!collections.has(name)) collections.set(name, new Map());
-      const map = collections.get(name);
       return {
         doc(id) {
-          return {
-            async get() {
-              if (!map.has(id)) throw new Error('not found');
-              return { data: map.get(id) };
-            },
-            async set({ data }) {
-              map.set(id, data);
-            },
-          };
+          return docApi(bucket(name), id);
         },
       };
+    },
+    async runTransaction(fn) {
+      const tx = { writes: new Map() };
+      const result = await fn(txApi(tx));
+      for (const [name, staged] of tx.writes) {
+        const map = bucket(name);
+        for (const [id, value] of staged) {
+          if (value === undefined) map.delete(id);
+          else map.set(id, cloneValue(value));
+        }
+      }
+      return result;
     },
   };
   let issueNumber = 1000;
@@ -139,6 +215,21 @@ function eventFromCloudCall(call, issueNumber, action = 'opened', extraLabels = 
   };
 }
 
+function visibleShanghaiCounts(root) {
+  const visible = new Set(['corroborated', 'reviewed', 'published', 'dormant']);
+  const readDir = (rel) =>
+    fs
+      .readdirSync(path.join(root, rel))
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(fs.readFileSync(path.join(root, rel, f), 'utf8')));
+  const stores = readDir('data/stores');
+  const shanghai = stores.filter((s) => s.city === 'shanghai');
+  const visibleStores = shanghai.filter((s) => visible.has(s.verification) && s.status !== 'closed');
+  const ids = new Set(visibleStores.map((s) => s.id));
+  const observations = readDir('data/observations').filter((o) => ids.has(o.store_id));
+  return { stores: visibleStores.length, observations: observations.length };
+}
+
 function baseEvent(overrides = {}) {
   return {
     type: 'new-store',
@@ -170,6 +261,7 @@ async function main() {
     copyRepo(temp);
     steps.push('临时仓库初始化完成');
 
+    const baseCounts = visibleShanghaiCounts(temp);
     const { handler, calls } = makeCloudHarness();
 
     // 1. 小程序投稿 → 云函数 → GitHub Issue 载荷
@@ -217,8 +309,8 @@ async function main() {
     const manifestAfterPublish = JSON.parse(
       fs.readFileSync(path.join(temp, 'data/manifest/manifest.json'), 'utf8')
     );
-    if (manifestAfterPublish.counts.stores !== 51) {
-      throw new Error(`发布后 stores 应为 51，实际 ${manifestAfterPublish.counts.stores}`);
+    if (manifestAfterPublish.counts.stores !== baseCounts.stores + 1) {
+      throw new Error(`发布后 stores 应为 ${baseCounts.stores + 1}，实际 ${manifestAfterPublish.counts.stores}`);
     }
     const bundledText = fs.readFileSync(path.join(temp, 'miniprogram/data/bundled.js'), 'utf8');
     if (!bundledText.includes('E2E 端到端模拟谷店')) {
@@ -227,7 +319,7 @@ async function main() {
     const overviewAfterPublish = JSON.parse(
       fs.readFileSync(path.join(temp, 'review/data/overview.json'), 'utf8')
     );
-    if (overviewAfterPublish.counts.stores !== 51) {
+    if (overviewAfterPublish.counts.stores !== baseCounts.stores + 1) {
       throw new Error('协作台 overview 未同步新门店');
     }
     const lastCommit = runGit(['log', '-1', '--pretty=%s'], temp);
@@ -281,8 +373,10 @@ async function main() {
     const manifestAfterObs = JSON.parse(
       fs.readFileSync(path.join(temp, 'data/manifest/manifest.json'), 'utf8')
     );
-    if (manifestAfterObs.counts.observations !== 17) {
-      throw new Error(`目击发布后 observations 应为 17，实际 ${manifestAfterObs.counts.observations}`);
+    if (manifestAfterObs.counts.observations !== baseCounts.observations + 1) {
+      throw new Error(
+        `目击发布后 observations 应为 ${baseCounts.observations + 1}，实际 ${manifestAfterObs.counts.observations}`
+      );
     }
     steps.push(`目击记录 ${newObs.id} 入库并映射 box-pass-52`);
 

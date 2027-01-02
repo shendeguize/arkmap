@@ -1,0 +1,49 @@
+{
+  "id": "store-tj-003",
+  "name": "GOODSFUN森罗万象（天津南开大悦城店）",
+  "city": "tianjin",
+  "city_name": "天津",
+  "mall": "天津大悦城（南开大悦城）",
+  "floor": "北区5F（骑鹅星球）",
+  "address": "天津市南开区南门外大街天津大悦城北区5F骑鹅星球",
+  "latitude": 39.1354518,
+  "longitude": 117.1796938,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "森罗万象开「新」时间到！中秋&国庆三城接力（天津首店｜南开大悦城-北区5F骑鹅星球）",
+      "url": "https://www.sina.cn/news/detail/5344800485935884.html",
+      "author": "森罗万象GOODSFUN 微博认证官方微博（新浪新闻页）",
+      "published_at": "2026-09-19",
+      "accessed_at": "2027-01-02",
+      "note": "新浪新闻页转载森罗万象官方微博，页面标注“微博认证：杰森动漫旗下动漫周边品牌官方微博”，发布时间 2026-09-19 10:00。原文：“⏰开新时间 📍 9月26日 · 合肥二店｜方圆LIVE-B1层-B1029 📍 10月1日 · 无锡首店｜江南大悦城1F-46号 📍 10月1日 · 天津首店｜南开大悦城-北区5F骑鹅星球”，话题含“#森罗万象天津店#”。未写街道门牌与铺位号。"
+    },
+    {
+      "type": "web_note",
+      "title": "天津南开大悦城吃谷楼层地图与当期快闪 — 谷里见",
+      "url": "https://goods.liangcangji.com/hub/tj-joycity",
+      "author": "谷里见（goods.liangcangji.com）",
+      "accessed_at": "2027-01-02",
+      "note": "第三方公开商场楼层目录（2027-01-02 核对）。页面现行卡片显示“森罗万象GOODSFUN南开大悦城店”“真谷/官谷”“5F · 国乙官谷、日谷正版”“参考时段 10:00–22:00”；商场页标注“到店 南门外大街2-6号”“营业 10:00–22:00”。页面注明当前情报快照更新于 2027-01-02 13:35（已超 6 小时未刷新），属第三方动态信息，非官方目录，未经实地核实。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 999338419 天津大悦城",
+      "url": "https://www.openstreetmap.org/way/999338419",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 999338419（天津大悦城，shop=mall，building=yes，operator=中粮集团；addr:street=南门外大街，addr:housenumber=2，addr:district=南开区）中心点经换算为国内地图坐标 39.1354518,117.1796938，精度为商场级；与同商场其他门店共用商场参考点；该要素未细分北区/骑鹅星球。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据森罗万象官方微博（新浪新闻页转载，2026-09-19 10:00 发布，页面标注“微博认证：杰森动漫旗下动漫周边品牌官方微博”）与第三方公开目录整理（2027-01-02 核对），未实地到店。官方微博原文写“📍 10月1日 · 天津首店｜南开大悦城-北区5F骑鹅星球”，楼层记北区5F（骑鹅星球），未写街道门牌与铺位号。门牌方面，OpenStreetMap 天津大悦城地址标签为南开区南门外大街2号，谷里见商场页写南门外大街2-6号，地址仅写到南门外大街与商场北区5F。第三方谷里见 2027-01-02 快照显示“森罗万象GOODSFUN南开大悦城店 5F”，按仍在营收录，参考时段 10:00–22:00；该页提示快照已超 6 小时未刷新，营业情况以现场与官方为准。同商场 B1 另有三丽鸥天津大悦城店（store-tj-002，不同品牌），共用天津大悦城建筑级坐标（OpenStreetMap way 999338419，由 WGS-84 换算为国内地图坐标，精度为商场级）；该要素未细分北区，非铺位级。官方资料未提及明日方舟商品，明日方舟商品在售情况待核实。"
+}

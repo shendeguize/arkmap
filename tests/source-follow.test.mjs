@@ -690,7 +690,7 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls: uniqueCount,
     now: new Date('2026-12-27T12:00:00Z'),
   });
   // 上限覆盖全部可自动抓取的唯一门店来源 + 1 个官方端点，不遗漏
@@ -711,7 +711,7 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls: uniqueCount,
     now: new Date('2026-12-27T18:30:00Z'),
   });
   assert.ok(calls.every((u) => !u.includes('baike.baidu.com')));
@@ -721,6 +721,78 @@ test('runDiscovery：最久未查优先轮转、403 进入人工受限不自动�
   assert.equal(second.coverage.store_urls_remaining, 0);
   const saved = JSON.parse(fs.readFileSync(cursorPath, 'utf8'));
   assert.equal(saved.sources['store:https://baike.baidu.com/item/%E8%BF%AA%E7%BE%8EM%C2%B3/69854180'].restricted, true);
+});
+
+test('runDiscovery：默认上限 20 轮换 21 个来源，首轮 20、次轮补漏 1 个，403 不重试', async (t) => {
+  assert.equal(DEFAULTS.maxStoreUrls, 20);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkmap-follow-21-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'data/stores'), { recursive: true });
+  const sources = [
+    { type: 'web_note', title: '403 来源', url: 'https://baike.baidu.com/item/mock-403', accessed_at: '2026-12-26' },
+    ...Array.from({ length: 20 }, (_, i) => ({
+      type: 'web_note',
+      title: `公开来源 ${i}`,
+      url: `https://www.thepaper.cn/newsDetail_forward_${1000 + i}`,
+      accessed_at: '2026-12-26',
+    })),
+  ];
+  fs.writeFileSync(
+    path.join(dir, 'data/stores/store-mock-001.json'),
+    JSON.stringify({ id: 'store-mock-001', sources }, null, 2) + '\n'
+  );
+  const storeUrls = autoStoreUrls(dir);
+  assert.equal(storeUrls.length, 21);
+  const cursorPath = path.join(dir, '.follow-cursor/state.json');
+  const outputPath = path.join(dir, 'out/candidates.json');
+  const officialUrl = OFFICIAL_ENDPOINTS[0].url;
+  let calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.includes('baike.baidu.com')) return mockResponse({ status: 403, body: 'forbidden' });
+    if (url === officialUrl) return mockResponse({ status: 200, body: officialHtml([]) });
+    return mockResponse({ status: 200, body: `page:${url}` });
+  };
+
+  const first = await runDiscovery({
+    root: dir,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    now: new Date('2026-12-27T12:00:00Z'),
+  });
+  const firstStoreCalls = calls.filter((url) => url !== officialUrl);
+  assert.equal(first.coverage.store_urls_total, 21);
+  assert.equal(first.coverage.store_urls_fetched, 20, '默认上限 20 首轮只抓取 20 个来源');
+  assert.equal(first.coverage.store_urls_remaining, 1);
+  assert.equal(first.coverage.store_urls_never_checked, 1);
+  assert.equal(first.restricted.length, 1);
+  assert.match(first.restricted[0].url, /baike\.baidu\.com/);
+  assert.equal(firstStoreCalls.length, 20);
+  const missed = storeUrls.find((url) => !firstStoreCalls.includes(url));
+  assert.ok(missed, '21 个来源中应有 1 个在首轮未抓取');
+
+  // 同一 6 小时窗口内再次运行：已查来源按最小间隔跳过，只补漏首轮未抓取的 1 个。
+  calls = [];
+  const second = await runDiscovery({
+    root: dir,
+    cursorPath,
+    outputPath,
+    fetchImpl,
+    minIntervalMs: 0,
+    now: new Date('2026-12-27T13:00:00Z'),
+  });
+  const secondStoreCalls = calls.filter((url) => url !== officialUrl);
+  assert.deepEqual(secondStoreCalls, [missed], '次轮应只抓取首轮漏掉的 1 个来源');
+  assert.ok(secondStoreCalls.every((url) => !url.includes('baike.baidu.com')), '403 受限来源不重试');
+  assert.equal(second.restricted.length, 0);
+  assert.equal(second.coverage.store_urls_fetched, 1);
+  assert.equal(second.coverage.store_urls_remaining, 19);
+  assert.equal(second.coverage.store_urls_restricted, 1);
+  assert.equal(second.coverage.store_urls_never_checked, 0);
+  const saved = JSON.parse(fs.readFileSync(cursorPath, 'utf8'));
+  assert.equal(saved.sources['store:https://baike.baidu.com/item/mock-403'].restricted, true);
 });
 
 test('runDiscovery：跟进清单仅允许已核实且 auto_fetch 的受信来源，受限/未核实/未知账号不抓取', async (t) => {
@@ -1016,7 +1088,7 @@ test('禁止自动抓取：follow.mjs 跳过人工核验平台（门店来源、
     ],
     fetchImpl: async (url) => { calls.push(url); return mockResponse({ status: 200, body: 'ok' }); },
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls: autoStoreUrls(root).length,
     now: new Date('2026-12-27T12:00:00Z'),
   });
   assert.ok(calls.every((u) => !u.includes('xiaohongshu.com') && !u.includes('mp.weixin.qq.com')));

@@ -97,6 +97,7 @@ test('白名单边界：仅按城市+完整商场名映射，不做模糊、距�
   assert.equal(mallGroup.groupMallName('静安大悦城（南座）', 'shanghai'), '静安大悦城（南座）');
   assert.equal(mallGroup.groupMallName('湖滨银泰in77 B区', 'hangzhou'), '湖滨银泰in77 B区');
   assert.equal(mallGroup.groupMallName('湖滨银泰in77 C1区', 'hangzhou'), '湖滨银泰in77 C1区');
+  assert.equal(mallGroup.groupMallName('湖滨银泰in77 C2区', 'hangzhou'), '湖滨银泰in77 C2区');
   assert.equal(mallGroup.groupMallName('深圳前海壹方城', 'shenzhen'), '深圳前海壹方城');
   assert.equal(mallGroup.groupMallName('前海壹方城', 'shenzhen'), '深圳前海壹方城');
   assert.equal(mallGroup.groupMallName('深圳壹方城', 'shenzhen'), '深圳前海壹方城');
@@ -333,16 +334,23 @@ test('受保护城市：上海不同座、杭州in77各区、长沙国金街保�
   const hzValues = hz.page.data.mallFilters.slice(1).map((item) => item.value);
   assert.ok(hzValues.includes('湖滨银泰in77 B区'));
   assert.ok(hzValues.includes('湖滨银泰in77 C1区'));
-  assert.equal(hzValues.some((v) => v.indexOf('in77') !== -1 && v !== '湖滨银泰in77 B区' && v !== '湖滨银泰in77 C1区'), false);
+  assert.ok(hzValues.includes('湖滨银泰in77 C2区'));
+  assert.deepEqual(
+    hzValues.filter((v) => v.indexOf('in77') !== -1).sort(),
+    ['湖滨银泰in77 B区', '湖滨银泰in77 C1区', '湖滨银泰in77 C2区']
+  );
   hz.page.setMallFilter(event({ value: '湖滨银泰in77 B区' }));
   assert.deepEqual(sortedIds(hz.page.data.stores), ['store-hz-006']);
   hz.page.setMallFilter(event({ value: '湖滨银泰in77 C1区' }));
   assert.deepEqual(sortedIds(hz.page.data.stores), ['store-hz-008']);
+  hz.page.setMallFilter(event({ value: '湖滨银泰in77 C2区' }));
+  assert.deepEqual(sortedIds(hz.page.data.stores), ['store-hz-019']);
   hz.page.setMallFilter(event({ value: 'all' }));
   hz.page.toggleGuideMode();
   const hzGuide = hz.page.data.floorGuide;
   assert.ok(guideGroup(hzGuide, '湖滨银泰in77 B区'));
   assert.ok(guideGroup(hzGuide, '湖滨银泰in77 C1区'));
+  assert.ok(guideGroup(hzGuide, '湖滨银泰in77 C2区'));
 });
 
 test('真实路线：武汉/深圳/长沙同商场多种名称在路线楼层概览合并，手工顺序与存储不变', async () => {
@@ -622,6 +630,7 @@ test('受保护商场：静安南北座/美罗城与TPY/厦门万象城/深圳�
   assert.equal(mallGroup.groupMallName('壹方天地A区', 'shenzhen'), '壹方天地A区');
   assert.equal(mallGroup.groupMallName('壹方天地C区', 'shenzhen'), '壹方天地C区');
   assert.equal(mallGroup.groupMallName('国金街', 'changsha'), '国金街');
+  assert.equal(mallGroup.groupMallName('湖滨银泰in77 C2区', 'hangzhou'), '湖滨银泰in77 C2区');
   const xm = rawStores('xiamen') || [];
   const xmMalls = [...new Set(xm.map((s) => s.mall))];
   for (const mall of xmMalls) {

@@ -298,9 +298,10 @@ test('保护分组：独立单一写法、区域、括号附注、GF/LG/多层�
   ]);
   const gonglian = guideGroup(hangzhou.data.floorGuide, '杭州工联CC次元站');
   assert.ok(gonglian);
-  assert.equal(gonglian.count, 4);
+  assert.equal(gonglian.count, 5);
   assert.deepEqual(groupFloors(gonglian), [
     { floor: '地下2层（221、222号铺位）', ids: ['store-hz-007'] },
+    { floor: 'B2', ids: ['store-hz-018'] },
     { floor: 'B2（次元站）', ids: ['store-hz-014'] },
     { floor: 'B1层', ids: ['store-hz-004', 'store-hz-011'] },
   ]);
@@ -578,6 +579,20 @@ test('全量真实门店：仅多写法纯楼层商场变化，门店不丢不�
   assert.ok(byMall['静安大悦城（南座）']);
   assert.ok(byMall['湖滨银泰in77 B区']);
   assert.ok(byMall['湖滨银泰in77 C1区']);
+  assert.ok(byMall['湖滨银泰in77 C2区']);
+  assert.deepEqual(
+    byMall['怀德万象汇'].floors.map((f) => [f.floor, f.ids]),
+    [['待确认（铺位B2008、AB249）', ['store-sz-013']]]
+  );
+  assert.deepEqual(
+    byMall['杭州工联CC次元站'].floors.map((f) => [f.floor, f.ids]),
+    [
+      ['地下2层（221、222号铺位）', ['store-hz-007']],
+      ['B2', ['store-hz-018']],
+      ['B2（次元站）', ['store-hz-014']],
+      ['B1层', ['store-hz-004', 'store-hz-011']],
+    ]
+  );
   assert.ok(byMall['壹方天地A区']);
   assert.ok(byMall['壹方天地C区']);
   assert.ok(byMall['厦门万象城']);

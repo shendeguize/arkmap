@@ -1,0 +1,76 @@
+{
+  "id": "store-hz-018",
+  "name": "GOODSFUN森罗万象（杭州工联CC次元站店）",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "杭州工联CC次元站",
+  "floor": "B2",
+  "address": "浙江省杭州市上城区延安路292号杭州工联CC次元站B2层",
+  "latitude": 30.2547267,
+  "longitude": 120.1646582,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "新店开业 | 杭州森罗万象喊你来吃谷啦！！",
+      "url": "https://mp.weixin.qq.com/s/pgA70ULLPeG92n1nN3GSEA",
+      "author": "森罗万象GOODSFUN 微信公众号",
+      "published_at": "2025-08-04",
+      "accessed_at": "2027-01-02",
+      "note": "森罗万象官网动态（https://data.janime.cn/official_web/home/dynamic/info?id=745 ，官网动态页显示发布时间 2025年08月05日 13:41）链接的官方公众号原文。正文写明：“🕛8月8日（周五）正式营业！等你来玩！”“📍 店铺地址：浙江省杭州市上城区延安路292号杭州工联CC次元站B2层”。文章页面显示发布日期为 2025-08-04。"
+    },
+    {
+      "type": "official_account",
+      "title": "杭州吃谷新地标~森罗万象杭州店开业回顾！",
+      "url": "https://mp.weixin.qq.com/s/w-0G2nmIDlFqtAhjyQZf5A",
+      "author": "集卡社 微信公众号（杰森娱乐集团旗下，森罗万象官网动态链接）",
+      "published_at": "2025-08-09",
+      "accessed_at": "2027-01-02",
+      "note": "森罗万象官网动态（https://data.janime.cn/official_web/home/dynamic/info?id=751 ，官网动态页显示发布时间 2025年08月11日 11:04，摘要为“森罗万象杭州店 杭州吃谷新地标，我们在工联CC次元站等你来玩~”）链接的开业回顾原文。正文写明：“店铺地址：杭州工联CC·次元站 B2（地铁1号线龙翔桥站A出入口）”。文章页面显示发布日期为 2025-08-09。"
+    },
+    {
+      "type": "official_site",
+      "title": "杭州吃谷新地标~森罗万象杭州店开业回顾！",
+      "url": "https://data.janime.cn/official_web/home/dynamic/info?id=751",
+      "author": "GOODSFUN森罗万象官网（data.janime.cn）",
+      "published_at": "2025-08-11",
+      "accessed_at": "2027-01-02",
+      "note": "官网动态条目 id=751，标题“杭州吃谷新地标~森罗万象杭州店开业回顾！”，摘要“森罗万象杭州店 杭州吃谷新地标，我们在工联CC次元站等你来玩~”，发布时间 2025年08月11日 11:04，链接至公众号原文；另 id=745 条目载“8月8日森罗万象品牌店盛大开业，在杭州工联CC购物中心”。官网动态页可公开访问。"
+    },
+    {
+      "type": "web_note",
+      "title": "杭州工联 CC吃谷楼层地图与当期快闪 — 谷里见",
+      "url": "https://goods.liangcangji.com/hub/hz-gonglian-cc",
+      "author": "谷里见（goods.liangcangji.com）",
+      "accessed_at": "2027-01-02",
+      "note": "第三方公开商场楼层目录（2027-01-02 核对）。页面现行卡片显示“森罗万象(杭州店)”“真谷/官谷”“B2 · 日谷正版”“参考时段 10:00–22:00 · 点评 4.0 分”；商场页标注“到店 延安路292号”“营业 10:00–22:00”。页面注明当前情报快照更新于 2027-01-02 13:35（已超 6 小时未刷新），属第三方动态信息，非官方目录，未经实地核实。"
+    },
+    {
+      "type": "news_article",
+      "title": "二次元吃谷胜地！杭州工联CC游玩指南！_腾讯新闻",
+      "url": "https://news.qq.com/rain/a/20250822A041IT00",
+      "author": "杭州本地宝（腾讯新闻转载）",
+      "published_at": "2025-08-22",
+      "accessed_at": "2027-01-02",
+      "note": "商场介绍原文：“商城详情 营业时间：周一至周日 10:00-22:00 地点：杭州市上城区延安路292号”；“杭州工联大厦停车场（地址:杭州市上城区延安路292号）”；介绍工联CC聚焦二次元文化、设有玩谷市集。仅用于核对商场门牌与营业时间，未单列森罗万象门店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 29993237 工联CC",
+      "url": "https://www.openstreetmap.org/way/29993237",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 29993237（工联CC / Gonglian City Centre，shop=mall，building=yes，layer=1）中心点经换算为国内地图坐标 30.2547267,120.1646582，精度为商场级；与同商场其他门店共用商场参考点。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据 GOODSFUN森罗万象官网动态（2025-08 新店开业及开业回顾）与官方公众号原文、第三方公开目录和本地宝商场介绍整理（2027-01-02 核对），未实地到店。官方公众号原文写明“8月8日（周五）正式营业”“店铺地址：浙江省杭州市上城区延安路292号杭州工联CC次元站B2层”，开业回顾写“杭州工联CC·次元站 B2”，楼层记 B2。门牌方面，官方公众号、本地宝与谷里见均写延安路292号；同建筑 animate 杭州店官方页写学士路31号，本记录地址照录官方公众号原文。第三方谷里见 2027-01-02 快照显示“森罗万象(杭州店) B2”，按仍在营收录，参考时段 10:00–22:00；该页提示快照已超 6 小时未刷新，营业情况以现场与官方为准。同商场 B1 另有宝可梦官方卡牌道馆、animate 杭州店，B2 另有万代卡牌官方游戏中心与阅文好物，均为不同品牌门店。位置为工联CC建筑级参考（OpenStreetMap way 29993237，由 WGS-84 换算为国内地图坐标，精度为商场级），非铺位级。官方资料未提及明日方舟商品，明日方舟商品在售情况待核实。"
+}

@@ -11,6 +11,10 @@ import {
   DEFAULTS,
 } from '../scripts/research/follow.mjs';
 import {
+  isManualOnlyHost,
+  validatePublicSourceUrl,
+} from '../scripts/research/source-follow.mjs';
+import {
   buildSummaryMarkdown,
   summarizeFile,
 } from '../scripts/research/follow-summary.mjs';
@@ -72,12 +76,23 @@ test('真实模拟：首次哈希为建档基线不算新消息，旧基线下�
   const cursorPath = path.join(root, '.follow-cursor/state.json');
   const outputPath = path.join(root, 'out/candidates.json');
   const storeUrls = [];
+  const autoUrls = new Set();
   for (const name of fs.readdirSync(path.join(root, 'data/stores'))) {
     const store = JSON.parse(fs.readFileSync(path.join(root, 'data/stores', name), 'utf8'));
     for (const source of store.sources || []) {
       if (!/xiaohongshu|weixin/.test(source.url)) storeUrls.push(source.url);
+      let parsed;
+      try {
+        parsed = new URL(source.url);
+      } catch {
+        continue;
+      }
+      if (isManualOnlyHost(parsed.hostname)) continue;
+      const check = validatePublicSourceUrl(source.url);
+      if (check.ok) autoUrls.add(check.url);
     }
   }
+  const maxStoreUrls = autoUrls.size;
   let bodyVersion = 'v1';
   const fetchImpl = async (url) => {
     if (url === 'https://ak.hypergryph.com/news') {
@@ -97,7 +112,7 @@ test('真实模拟：首次哈希为建档基线不算新消息，旧基线下�
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls,
     now: new Date('2026-12-27T12:30:00Z'),
   });
   assert.equal(first.changes.length > 0, true);
@@ -120,7 +135,7 @@ test('真实模拟：首次哈希为建档基线不算新消息，旧基线下�
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls,
     minIntervalToleranceMinutes: 60,
     now: new Date('2026-12-27T17:50:00Z'),
   });
@@ -137,7 +152,7 @@ test('真实模拟：首次哈希为建档基线不算新消息，旧基线下�
     outputPath,
     fetchImpl,
     minIntervalMs: 0,
-    maxStoreUrls: 20,
+    maxStoreUrls,
     minIntervalToleranceMinutes: 60,
     now: new Date('2026-12-27T18:50:00Z'),
   });

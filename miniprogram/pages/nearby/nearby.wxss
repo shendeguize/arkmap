@@ -302,15 +302,17 @@ page {
   margin-top: 8rpx;
 }
 .guide-share-card {
+  padding: 14rpx 20rpx;
+  margin-bottom: 12rpx;
+}
+.guide-share-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  padding: 16rpx 20rpx;
-  margin-bottom: 12rpx;
+  margin-bottom: 6rpx;
 }
 .guide-share-copy {
-  flex: 1;
   min-width: 0;
 }
 .guide-share-title {
@@ -323,7 +325,11 @@ page {
 }
 .guide-share-card button.guide-share-btn {
   flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
+  white-space: nowrap;
 }
 @media (max-width: 340px) {
   .quick-btn {

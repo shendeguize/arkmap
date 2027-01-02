@@ -116,6 +116,10 @@ const MALL_SEARCH_ALIAS_GROUPS = {
       malls: ['湖滨银泰in77 C1区'],
       aliases: ['in77C1区', '湖滨银泰in77C1区'],
     },
+    {
+      malls: ['湖滨银泰in77 C2区'],
+      aliases: ['in77C2区', '湖滨银泰in77C2区', 'in77 C2', 'in77 C2区', 'in77C2'],
+    },
   ],
   chengdu: [
     {

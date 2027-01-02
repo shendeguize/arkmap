@@ -37,6 +37,24 @@ func TestValidateRepoData(t *testing.T) {
 	if len(legacy.Stores) < 50 || visible < 30 || len(legacy.Observations) < 16 || len(legacy.Boxes) < 7 {
 		t.Fatalf("baseline dataset regressed: stores=%d visible=%d obs=%d boxes=%d", len(legacy.Stores), visible, len(legacy.Observations), len(legacy.Boxes))
 	}
+	legacyVisibleIDs := map[string]bool{}
+	legacyVisibleStores := 0
+	for _, s := range legacy.Stores {
+		if VisibleVerifications[s.Verification] && s.Status != "closed" {
+			legacyVisibleIDs[s.ID] = true
+			legacyVisibleStores++
+		}
+	}
+	legacyVisibleObs := 0
+	for _, o := range legacy.Observations {
+		if legacyVisibleIDs[o.StoreID] {
+			legacyVisibleObs++
+		}
+	}
+	if legacyVisibleStores >= len(legacy.Stores) || legacyVisibleObs >= len(legacy.Observations) {
+		t.Fatalf("baseline dataset must keep hidden Shanghai records to cover public-only counts: stores=%d/%d obs=%d/%d",
+			legacyVisibleStores, len(legacy.Stores), legacyVisibleObs, len(legacy.Observations))
+	}
 	var manifest Manifest
 	if err := ReadJSON(root+"/data/manifest/manifest.json", &manifest); err != nil {
 		t.Fatal(err)
@@ -44,8 +62,13 @@ func TestValidateRepoData(t *testing.T) {
 	if errs, err := ValidateManifest(root, manifest); err != nil || len(errs) > 0 {
 		t.Fatalf("manifest validation failed: %v %v", errs, err)
 	}
-	if manifest.Counts.Stores != len(legacy.Stores) || manifest.Counts.Observations != len(legacy.Observations) || manifest.Counts.Boxes != len(legacy.Boxes) || manifest.Counts.Cities != 1 {
-		t.Fatalf("manifest counts out of sync with Shanghai-compatible build: %+v", manifest.Counts)
+	if manifest.Counts.Stores != legacyVisibleStores || manifest.Counts.VisibleStores != legacyVisibleStores ||
+		manifest.Counts.Observations != legacyVisibleObs || manifest.Counts.Boxes != len(legacy.Boxes) || manifest.Counts.Cities != 1 {
+		t.Fatalf("manifest counts must count only public Shanghai records: %+v (visible stores=%d obs=%d boxes=%d)",
+			manifest.Counts, legacyVisibleStores, legacyVisibleObs, len(legacy.Boxes))
+	}
+	if manifest.Cities["shanghai"].StoreCount != legacyVisibleStores {
+		t.Fatalf("manifest shanghai store_count out of sync: %d != %d", manifest.Cities["shanghai"].StoreCount, legacyVisibleStores)
 	}
 	if _, ok := manifest.Cities["shanghai"]; !ok || len(manifest.Cities) != 1 {
 		t.Fatalf("manifest must contain only shanghai: %+v", manifest.Cities)

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PATHS, CITY_NAMES, VISIBLE_VERIFICATIONS, OBSERVATION_FRESHNESS_DAYS } from './lib/constants.mjs';
 import { loadData, uniqueSources, sha256, shortHash, stableStringify, daysBetween } from './lib/io.mjs';
-import { validateData, validateManifest } from './lib/validate.mjs';
+import { validateData, validateManifest, partitionDataByCity } from './lib/validate.mjs';
 import {
   rewriteObservationPublic,
   rewriteBoxPublic,
@@ -72,13 +72,20 @@ function buildAll() {
     for (const e of validation.errors) console.error('  - ' + e);
     process.exit(1);
   }
-  const rawStores = data.stores.map((s) => ({ ...s, sources: uniqueSources(s.sources) }));
-  const rawObservations = data.observations.map((o) => ({ ...o }));
-  const rawBoxes = data.boxes.map((b) => ({ ...b, sources: uniqueSources(b.sources) }));
+  const allStores = data.stores.map((s) => ({ ...s, sources: uniqueSources(s.sources) }));
+  const allObservations = data.observations.map((o) => ({ ...o }));
+  const allBoxes = data.boxes.map((b) => ({ ...b, sources: uniqueSources(b.sources) }));
+  // Legacy JS build mirrors Go filterLegacyShanghaiData: the WeChat/map-data
+  // compatibility surface contains only Shanghai stores, their observations,
+  // and boxes not exclusive to other cities.
+  const legacy = partitionDataByCity(
+    { stores: allStores, observations: allObservations, boxes: allBoxes },
+    'shanghai'
+  );
   // Public projections strip internal review metadata and review workflow wording.
-  const stores = rawStores.map(rewriteStorePublic);
-  const observations = rawObservations.map(rewriteObservationPublic);
-  const boxes = rawBoxes.map(rewriteBoxPublic);
+  const stores = legacy.stores.map(rewriteStorePublic);
+  const observations = legacy.observations.map(rewriteObservationPublic);
+  const boxes = legacy.boxes.map(rewriteBoxPublic);
 
   const visibleStores = stores.filter(
     (s) => VISIBLE_VERIFICATIONS.has(s.verification) && s.status !== 'closed'
@@ -88,7 +95,11 @@ function buildAll() {
   const visibleObservations = observations.filter((o) => visibleStoreIds.has(o.store_id));
   const pendingObservations = observations.filter((o) => !visibleStoreIds.has(o.store_id));
 
-  const version = `${TODAY.replace(/-/g, '.')}-${shortHash(stableStringify({ stores, observations, boxes }))}`;
+  // The version only covers public (visible, open) records so pending/closed
+  // records never leak into public version identity.
+  const version = `${TODAY.replace(/-/g, '.')}-${shortHash(
+    stableStringify({ stores: visibleStores, observations: visibleObservations, boxes })
+  )}`;
   const generatedAt = NOW.toISOString();
 
   const boxCatalog = {
@@ -100,7 +111,8 @@ function buildAll() {
   const catalogSha = sha256(catalogContent);
 
   const cityPackages = {};
-  for (const [city, cityName] of Object.entries(CITY_NAMES)) {
+  for (const city of ['shanghai']) {
+    const cityName = CITY_NAMES[city];
     const cityStores = visibleStores.filter((s) => s.city === city);
     const cityObs = visibleObservations.filter((o) => stores.find((s) => s.id === o.store_id)?.city === city);
     const cityUpdatedAt =
@@ -124,11 +136,11 @@ function buildAll() {
     version,
     generated_at: generatedAt,
     counts: {
-      stores: stores.length,
+      stores: visibleStores.length,
       visible_stores: visibleStores.length,
-      observations: observations.length,
+      observations: visibleObservations.length,
       boxes: boxes.length,
-      cities: Object.keys(CITY_NAMES).length,
+      cities: Object.keys(cityPackages).length,
     },
     cities: Object.fromEntries(
       Object.entries(cityPackages).map(([city, entry]) => [
@@ -231,7 +243,7 @@ function buildAll() {
   writeFile(PATHS.manifest, fileContent(manifest));
 
   console.log(
-    `built version=${version} visible_stores=${visibleStores.length} pending_stores=${pendingStores.length} observations=${observations.length} boxes=${boxes.length}`
+    `built version=${version} visible_stores=${visibleStores.length} pending_stores=${pendingStores.length} observations=${visibleObservations.length} boxes=${boxes.length}`
   );
   console.log(`dist: ${path.relative(PATHS.root, PATHS.dist)}/`);
   console.log(`miniprogram fallback: ${path.relative(PATHS.root, PATHS.miniprogramData)}/`);

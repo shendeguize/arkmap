@@ -1,0 +1,67 @@
+{
+  "id": "store-zz-003",
+  "name": "GOODSFUN森罗万象（郑州大上海城店）",
+  "city": "zhengzhou",
+  "city_name": "郑州",
+  "mall": "郑州大上海城",
+  "floor": "1F（绮丽街区A1）",
+  "address": "河南省郑州市管城区大上海城一层绮丽街区A1",
+  "latitude": 34.7567196,
+  "longitude": 113.6695319,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "corroborated",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_account",
+      "title": "森罗万象郑州店盛大启幕，开业首日精彩回顾！",
+      "url": "https://mp.weixin.qq.com/s/PfOzQPjqiy0iurqRpja21Q",
+      "author": "GOODSFUN森罗万象 微信公众号",
+      "published_at": "2025-09-08",
+      "accessed_at": "2027-01-02",
+      "note": "森罗万象官网动态（https://data.janime.cn/official_web/home/dynamic/info?id=797 ，官网动态页显示发布时间 2025年09月10日 09:55）链接的官方公众号原文。正文写明：“期待已久的森罗万象郑州店 9月7日已盛大启幕”“营业时间：10:00-22:30 店铺地址：河南省郑州市管城区大上海城一层绮丽街区A1”。文章页面显示发布日期为 2025-09-08。"
+    },
+    {
+      "type": "official_site",
+      "title": "森罗万象郑州店盛大启幕，开业首日精彩回顾！",
+      "url": "https://data.janime.cn/official_web/home/dynamic/info?id=797",
+      "author": "GOODSFUN森罗万象官网（data.janime.cn）",
+      "published_at": "2025-09-10",
+      "accessed_at": "2027-01-02",
+      "note": "官网动态条目 id=797，标题“森罗万象郑州店盛大启幕，开业首日精彩回顾！”，摘要“爆款IP产品大汇集、一日店长空降超多互动、超多福利！一起来感受现场热烈的氛围吧~”，发布时间 2025年09月10日 09:55，链接至公众号原文。官网动态页可公开访问。"
+    },
+    {
+      "type": "news_article",
+      "title": "二次元经济新地标，“森罗万象”郑州店盛大启幕",
+      "url": "https://news.sina.com.cn/sx/2025-09-08/detail-infpumzk6182243.shtml",
+      "author": "点财网（新浪新闻转载）",
+      "published_at": "2025-09-08",
+      "accessed_at": "2027-01-02",
+      "note": "页面发布时间 2025-09-08 15:52。原文：“9月7日，杰森娱乐旗下品牌‘森罗万象’郑州店盛大开业。”“据悉，‘森罗万象’郑州店选址于郑州大上海城。”未写楼层、铺位号或街道门牌。"
+    },
+    {
+      "type": "web_note",
+      "title": "郑州大上海城吃谷楼层地图与当期快闪 — 谷里见",
+      "url": "https://goods.liangcangji.com/hub/zz-dashanghai",
+      "author": "谷里见（goods.liangcangji.com）",
+      "accessed_at": "2027-01-02",
+      "note": "第三方公开商场楼层目录（2027-01-02 核对）。页面现行卡片显示“森罗万象GOODSFUN”“真谷/官谷”“1F · 国乙官谷、日谷正版”“参考时段 周一至周五 10:00–22:00，周六至周日 09:30–22:30”；商场页标注“到店 太康路24-28号”“营业 10:00–21:00”。页面注明当前情报快照更新于 2027-01-02 13:35（已超 6 小时未刷新），属第三方动态信息，非官方目录，未经实地核实。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 729420253 大上海城",
+      "url": "https://www.openstreetmap.org/way/729420253",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 729420253（大上海城，shop=mall，building=yes，无地址标签）中心点经换算为国内地图坐标 34.7567196,113.6695319，精度为商场级，非铺位坐标。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据 GOODSFUN森罗万象官网动态（2025-09-10）链接的官方公众号原文、新浪新闻转载报道与第三方公开目录整理（2027-01-02 核对），未实地到店。官方公众号原文写明“9月7日已盛大启幕”“营业时间：10:00-22:30 店铺地址：河南省郑州市管城区大上海城一层绮丽街区A1”，楼层记 1F（绮丽街区A1）；新浪新闻原文也写“选址于郑州大上海城”。门牌方面，官方原文未写街道门牌，谷里见商场页写“到店 太康路24-28号”，仅作第三方参考，地址照录官方公众号原文。第三方谷里见 2027-01-02 快照显示“森罗万象GOODSFUN 1F”，按仍在营收录，参考时段周一至周五 10:00–22:00、周六至周日 09:30–22:30；该页提示快照已超 6 小时未刷新，营业情况以现场与官方为准。位置为 OpenStreetMap 大上海城建筑级参考（OpenStreetMap way 729420253，由 WGS-84 换算为国内地图坐标，精度为商场级），该要素无地址标签，非铺位级。官方资料未提及明日方舟商品，明日方舟商品在售情况待核实。"
+}

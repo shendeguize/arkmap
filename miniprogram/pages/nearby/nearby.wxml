@@ -175,12 +175,14 @@
     </view>
 
     <view wx:if="{{guideMode}}" class="card guide-share-card">
-      <view class="guide-share-copy">
+      <view class="guide-share-head">
         <view class="guide-share-title">导览分享</view>
+        <button class="btn btn-primary btn-small guide-share-btn" open-type="share">{{guideShareLabel}}</button>
+      </view>
+      <view class="guide-share-copy">
         <view class="small">{{guideShareTitle ? guideShareTitle : '分享本城商场楼层导览'}}</view>
         <view class="small guide-share-scope">分享范围仅含当前商场导览或本城导览</view>
       </view>
-      <button class="btn btn-primary btn-small guide-share-btn" open-type="share">{{guideShareLabel}}</button>
     </view>
 
     <block wx:if="{{guideMode && stores.length > 0}}">

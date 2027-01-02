@@ -1,0 +1,40 @@
+{
+  "id": "store-hz-019",
+  "name": "三月兽杭州IN77店",
+  "city": "hangzhou",
+  "city_name": "杭州",
+  "mall": "湖滨银泰in77 C2区",
+  "floor": "C2区B1层",
+  "address": "杭州市上城区延安路258号湖滨银泰in77 C2区B1层三月兽",
+  "latitude": 30.2522168,
+  "longitude": 120.164746,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "线下门店_翻翻动漫",
+      "url": "https://www.fanfannet.com/portal/offline_stores/index/id/11.html",
+      "author": "翻翻动漫（杭州翻翻文化传媒有限公司，官网 fanfannet.com）",
+      "accessed_at": "2027-01-02",
+      "note": "翻翻动漫官网“线下门店”现行页（2027-01-02 访问，页面无发布日期）展示“三月兽杭州IN77店”，地址原文“杭州市上城区延安路258号湖滨银泰in77 C2区B1层三月兽”，附“点击导航”百度地图链接 https://j.map.baidu.com/3a/qf1i；页面说明三月兽为“二次元潮玩、周边集合店”；未逐店写明具体商品，未实地到店。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 260711006 湖滨银泰in77 C2区",
+      "url": "https://www.openstreetmap.org/way/260711006",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 260711006（湖滨银泰in77 C2区，商场建筑）中心点坐标 30.2522168,120.164746，用于 C2区建筑级定位，非具体铺位。C2区与同为湖滨银泰in77的 C1区（way 260710901，约 30.2533841,120.1647275）相距约 130 米，与 B区（way 513389578，约 30.2547956,120.1634483）相距约 313 米，属不同分区。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据翻翻动漫官网“线下门店”现行目录整理（2027-01-02 访问，未实地到店）：三月兽杭州IN77店，官网地址原文“杭州市上城区延安路258号湖滨银泰in77 C2区B1层三月兽”，位于湖滨银泰in77 C2区 B1层。湖滨银泰in77 分为多个分区，C2区与 C1区（另有三丽鸥门店，B1层）、B区（另有高达基地门店，1F、2F）相距分别约 130 米、313 米，属不同分区；本条位置按 C2区建筑范围定位，精确到建筑级，非具体铺位，到店请以现场与官方信息为准。同商圈另有上述不同品牌门店。官网未提明日方舟，商品在售情况未知。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+}

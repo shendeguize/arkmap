@@ -280,17 +280,11 @@ func prepareBuild(root string, now time.Time, web bool) (*preparedBuild, error) 
 		}
 	}
 
-	hashStores := stores
-	hashObs := observations
-	if web {
-		// The web channel's version only covers public (visible, open) records
-		// so pending/closed records never leak into public version identity.
-		hashStores = visibleStores
-		hashObs = visibleObs
-	}
+	// The version only covers public (visible, open) records so pending/closed
+	// records never leak into public version identity on either channel.
 	version := strings.ReplaceAll(TodayString(now), "-", ".") + "-" + ShortHash(StableStringify(map[string]any{
-		"stores":       hashStores,
-		"observations": hashObs,
+		"stores":       visibleStores,
+		"observations": visibleObs,
 		"boxes":        boxes,
 	}), 8)
 	generatedAt := NowISO(now)
@@ -373,19 +367,14 @@ func prepareBuild(root string, now time.Time, web bool) (*preparedBuild, error) 
 		cityPackages[city] = cityEntry{pkg: pkg, content: content, sha: SHA256Hex(string(content)), size: len(content)}
 	}
 
+	// Public-only counts on both channels: exclude pending/closed records from
+	// the public manifest.
 	counts := ManifestCounts{
-		Stores:        len(stores),
+		Stores:        len(visibleStores),
 		VisibleStores: len(visibleStores),
-		Observations:  len(observations),
+		Observations:  len(visibleObs),
 		Boxes:         len(boxes),
 		Cities:        len(cityPackages),
-	}
-	if web {
-		// Public-only counts: exclude pending/closed records from public manifest.
-		counts.Stores = len(visibleStores)
-		counts.VisibleStores = len(visibleStores)
-		counts.Observations = len(visibleObs)
-		counts.Cities = len(cityPackages)
 	}
 	manifest := Manifest{
 		Version:     version,
@@ -594,10 +583,13 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		Cities:            manifest.Cities,
 		VisibleStores:     make([]StoreSummary, 0, len(visibleStores)),
 		PendingStoreCount: len(pendingStores),
+		// JSON contract uses snake_case keys for the review console
+		// (scripts/build-datasets.mjs and review/app.js read recent_intel /
+		// confirm_before_visit).
 		Freshness: map[string]int{
 			"recent":               0,
-			"recent-intel":         0,
-			"confirm-before-visit": 0,
+			"recent_intel":         0,
+			"confirm_before_visit": 0,
 			"historical":           0,
 		},
 	}
@@ -605,7 +597,16 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		overview.VisibleStores = append(overview.VisibleStores, summarizeStore(s, observations))
 	}
 	for _, o := range observations {
-		overview.Freshness[FreshnessFor(o.ObservedAt, now)]++
+		switch FreshnessFor(o.ObservedAt, now) {
+		case "recent-intel":
+			overview.Freshness["recent_intel"]++
+		case "confirm-before-visit":
+			overview.Freshness["confirm_before_visit"]++
+		case "recent":
+			overview.Freshness["recent"]++
+		default:
+			overview.Freshness["historical"]++
+		}
 	}
 	if err := WriteJSON(filepath.Join(reviewData, "overview.json"), overview); err != nil {
 		return BuildResult{}, err
@@ -618,7 +619,7 @@ func BuildAll(root string, now time.Time) (BuildResult, error) {
 		Version:       version,
 		VisibleStores: len(visibleStores),
 		PendingStores: len(pendingStores),
-		Observations:  len(observations),
+		Observations:  len(prep.visibleObs),
 		Boxes:         len(boxesOf(prep)),
 		GeneratedAt:   generatedAt,
 	}, nil

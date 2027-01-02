@@ -686,10 +686,16 @@ function segmentContains(index, qNorm) {
   return false;
 }
 
+function pendingFloorBToken(token) {
+  const text = aliases.toHalfWidth(token == null ? '' : token).toLowerCase().trim();
+  return /(?:^|[^a-z0-9])b[1-9](?![0-9a-z])/.test(text);
+}
+
 function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
   if (/[\u0000-\u001f\u007f]/.test(token)) return false;
+  if (index.pendingFloor && pendingFloorBToken(token)) return false;
   const repeatUnit = repeatedEntityCore(qNorm);
   const brandTok = brandAliasToken(token);
   if (brandTok && typeof index.brandText === 'string') {
@@ -856,6 +862,7 @@ function storeIndex(store, storeBoxIds, evidence) {
   index.brandText = brandNameAliases(store.name).map(foldBrandText).join('|');
   index.aliases = storeSearchAliasKeys(store);
   index.store = store;
+  index.pendingFloor = /^待确认/.test(String(store.floor || '').trim());
   return index;
 }
 
@@ -1339,7 +1346,7 @@ function structParseFloorPart(rawPart) {
   var p = String(rawPart == null ? '' : rawPart).trim().toUpperCase();
   if (!p) return [];
   if (/^待确认/.test(p)) return [];
-  p = p.replace(/^(?:[东南西北中]区)\s*/, '').trim();
+  p = p.replace(/^(?:(?:[东南西北中]|[A-Z]\d+)区)\s*/, '').trim();
   var m;
   if (/^地下商业街$/.test(p)) return ['地下商业街'];
   if (/^B层$/.test(p) || /^BF$/.test(p)) return ['BF'];
