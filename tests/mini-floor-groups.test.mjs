@@ -264,8 +264,9 @@ test('保护分组：独立单一写法、区域、括号附注、GF/LG/多层�
   guangzhou.toggleGuideMode();
   const dmxc = guideGroup(guangzhou.data.floorGuide, '动漫星城');
   assert.ok(dmxc);
-  assert.equal(dmxc.count, 4);
+  assert.equal(dmxc.count, 5);
   assert.deepEqual(groupFloors(dmxc), [
+    { floor: '东区负二层', ids: ['store-gz-025'] },
     { floor: '东区负二楼', ids: ['store-gz-016'] },
     { floor: '东区B2F（E2048-2049、2053）', ids: ['store-gz-014'] },
     { floor: '东区负一层（E1107A-A1、ED001-002号商铺）', ids: ['store-gz-024'] },
@@ -562,6 +563,7 @@ test('全量真实门店：仅多写法纯楼层商场变化，门店不丢不�
   assert.deepEqual(
     byMall['动漫星城'].floors.map((f) => f.floor),
     [
+      '东区负二层',
       '东区负二楼',
       '东区B2F（E2048-2049、2053）',
       '东区负一层（E1107A-A1、ED001-002号商铺）',

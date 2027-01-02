@@ -2036,6 +2036,7 @@
   function matchToken(index, token, joined, opts) {
     var qNorm = normalize(token);
     if (!qNorm) return true;
+    if (/[\u0000-\u001f\u007f]/.test(qNorm)) return false;
     if (joined) return index.extended.indexOf(qNorm) !== -1 || aliasKeyHit(index, qNorm);
     var expanded = aliasExpand(token, opts).map(normalize).filter(Boolean);
     var candidates = [qNorm].concat(expanded).filter(Boolean);
@@ -2378,11 +2379,32 @@
       },
       {
         malls: ['静安大悦城（北座）'],
-        aliases: ['静安大悦城（北座）', '静安大悦城北座'],
+        aliases: ['静安大悦城（北座）', '静安大悦城北座', '静安北座', '上海静安北座', '静安大悦城'],
+        allowCompactFloor: true,
       },
       {
         malls: ['静安大悦城（南座）'],
-        aliases: ['静安大悦城（南座）', '静安大悦城南座'],
+        aliases: ['静安大悦城（南座）', '静安大悦城南座', '静安南座', '上海静安南座', '静安大悦城'],
+        allowCompactFloor: true,
+      },
+    ],
+    chengdu: [
+      {
+        malls: ['天府红购物中心'],
+        aliases: ['天府红', '成都天府红'],
+        allowCompactFloor: true,
+      },
+    ],
+    guangzhou: [
+      {
+        malls: ['动漫星城'],
+        aliases: ['动漫星城', '广州动漫星城'],
+      },
+    ],
+    chongqing: [
+      {
+        malls: ['方圆LIVE'],
+        aliases: ['方圆LIVE', '重庆方圆LIVE'],
       },
     ],
     suzhou: [
@@ -2475,6 +2497,20 @@
     return Boolean(key) && Array.isArray(index.aliases) && index.aliases.indexOf(key) !== -1;
   }
 
+  // 店名以括号分店名结尾且已含商场名时，名称尾与 mall 字段相邻会拼出重复商场实体；
+  // 在两者间插入不可见分隔符，避免“动漫星城动漫星城”类查询被拼接误中。
+  function mallTailDuplicate(name, mall) {
+    var rawName = String(name || '').trim();
+    var rawMall = String(mall || '').trim();
+    if (!rawName || !rawMall) return false;
+    if (!/[）)]$/.test(rawName)) return false;
+    var baseMall = rawMall.replace(/[（(].*$/, '').trim() || rawMall;
+    var nameNorm = normalize(rawName);
+    var baseNorm = normalize(baseMall);
+    if (!baseNorm || baseNorm.length < 2) return false;
+    return nameNorm.length > baseNorm.length && nameNorm.slice(-baseNorm.length) === baseNorm;
+  }
+
   function storeIndex(store, brandContext) {
     var boxVariants = [];
     var storeBoxIds = effectiveStoreBoxIds(store, brandContext);
@@ -2486,11 +2522,11 @@
     var level = evidence ? LEVEL_LABELS[store.arknights_level] : '';
     var relocation = relocationFor(store);
     var relocationParts = relocation ? relocation.oldNames : [];
+    var nameMallParts = [store.name];
+    if (mallTailDuplicate(store.name, store.mall)) nameMallParts.push('\u0001');
+    nameMallParts.push(store.mall);
     var index = buildIndex(
-      [
-        store.name,
-        store.mall,
-      ]
+      nameMallParts
         .concat(relocationParts)
         .concat(relocation ? [relocation.oldAddress, relocation.fromLabel] : [])
         .concat(districtAliases(store.mall, store.address))
@@ -2602,6 +2638,7 @@
 
   function compactEntityAllowed(key) {
     if (!key || key.length < 2) return false;
+    if (key === 'lg') return true;
     if (/^[a-z0-9]+$/.test(key) && key.length < 4) return false;
     return true;
   }
@@ -2869,6 +2906,8 @@
       }
     }
     var name = nonEmptyString(store.name) ? store.name : '';
+    var floorKey = foldCompactText(store.floor);
+    if (floorKey === 'lg层' || floorKey === 'lg') add('lg', 'floor:lg');
     if (mall) {
       var aliasText = searchMallAliases(mall, store.city).join(' ');
       if (aliasText && name) {
@@ -2888,6 +2927,8 @@
     }
     blockers.sort(function (a, b) { return b.length - a.length; });
     if (name) {
+      var latinPrefix = (foldCompactText(name).match(/^[a-z][a-z0-9]{3,}/) || [])[0];
+      if (latinPrefix) add(latinPrefix, 'latinprefix:' + latinPrefix);
       var parts = compactNameParts(name);
       for (var p = 0; p < parts.length; p++) {
         var part = parts[p];
@@ -3279,12 +3320,17 @@
     return { rawEntries: rawEntries, aliasEntries: aliasEntries };
   }
 
-  function structPickTarget(targets, prefixCity) {
+  function structPickTargets(targets, prefixCity) {
     var filtered = [];
     for (var i = 0; i < targets.length; i++) {
       if (prefixCity && targets[i].city !== prefixCity) continue;
       filtered.push(targets[i]);
     }
+    return filtered;
+  }
+
+  function structPickTarget(targets, prefixCity) {
+    var filtered = structPickTargets(targets, prefixCity);
     if (filtered.length !== 1) return null;
     return filtered[0];
   }
@@ -3325,9 +3371,9 @@
         var entry = registry.aliasEntries[a];
         if (text2.indexOf(entry.key) !== 0) continue;
         if (best && best.key.length >= entry.key.length) continue;
-        var target = structPickTarget(entry.targets, candidates[c2].pref ? prefixCity : '');
-        if (!target) continue;
-        best = { key: entry.key, target: target, rest: text2.slice(entry.key.length) };
+        var pickedTargets = structPickTargets(entry.targets, candidates[c2].pref ? prefixCity : '');
+        if (!pickedTargets.length) continue;
+        best = { key: entry.key, target: pickedTargets[0], targets: pickedTargets, rest: text2.slice(entry.key.length) };
       }
     }
     return best || null;
@@ -3346,17 +3392,22 @@
         var entry = registry.aliasEntries[a];
         if (!entry.allowCompactFloor) continue;
         if (text.indexOf(entry.key) !== 0) continue;
-        var target = structPickTarget(entry.targets, candidates[c].pref ? prefixCity : '');
-        if (!target) continue;
         var floorInfo = structQueryFloorPrefix(text.slice(entry.key.length));
         if (!floorInfo) continue;
+        var targets = structPickTargets(entry.targets, candidates[c].pref ? prefixCity : '');
+        if (!targets.length) continue;
         var remainder = floorInfo.rest;
         var out = [];
         for (var i = 0; i < base.length; i++) {
           var store = base[i];
           if (!isPlainObject(store)) continue;
-          if (String(store.city || '') !== target.city) continue;
-          if (mallGroupLabel(store.mall, target.city) !== target.groupMall) continue;
+          var cityId = String(store.city || '');
+          var storeGroup = mallGroupLabel(store.mall, cityId);
+          var targetHit = false;
+          for (var ti = 0; ti < targets.length; ti++) {
+            if (targets[ti].city === cityId && targets[ti].groupMall === storeGroup) { targetHit = true; break; }
+          }
+          if (!targetHit) continue;
           if (structStoreFloors(store.floor).indexOf(floorInfo.key) === -1) continue;
           if (remainder && !structRemainderMatches(remainder, store)) continue;
           out.push(store);
@@ -3423,12 +3474,18 @@
         remainder = '';
       }
     }
+    var targets = match.targets || [match.target];
     var out = [];
     for (var i = 0; i < base.length; i++) {
       var store = base[i];
       if (!isPlainObject(store)) continue;
-      if (String(store.city || '') !== match.target.city) continue;
-      if (mallGroupLabel(store.mall, match.target.city) !== match.target.groupMall) continue;
+      var cityId = String(store.city || '');
+      var storeGroup = mallGroupLabel(store.mall, cityId);
+      var targetHit = false;
+      for (var ti = 0; ti < targets.length; ti++) {
+        if (targets[ti].city === cityId && targets[ti].groupMall === storeGroup) { targetHit = true; break; }
+      }
+      if (!targetHit) continue;
       var floors = structStoreFloors(store.floor);
       if (floors.indexOf(floorInfo.key) === -1) continue;
       if (noteFold) {
@@ -3683,6 +3740,108 @@
     return found;
   }
 
+  // 导览直链 mall 参数解析：与小程序 guide-link 保持一致，依次匹配当前城市已收录门店的
+  // 原始商场名/展示分组名（精确、忽略大小写）、既有搜索别名组，再剥离本市中文名前缀后
+  // 按同样顺序匹配；跨城前缀不做剥离。多命中按歧义处理，由调用方回落本城导览并提示。
+  function canonicalGuideMallDetail(value, stores, cityId) {
+    var text = typeof value === 'string' ? value.trim() : '';
+    if (!text) return { status: 'unknown', mall: '' };
+    var cid = typeof cityId === 'string' ? cityId.trim() : '';
+    if (!cid) return { status: 'unknown', mall: '' };
+    var list = Array.isArray(stores) ? stores : [];
+    function collectLabels(apply) {
+      var map = Object.create(null);
+      var out = [];
+      list.forEach(function (s) {
+        var rawMall = s && typeof s.mall === 'string' ? s.mall.trim() : '';
+        if (!rawMall) return;
+        var label = mallGroupLabel(rawMall, cid);
+        apply(rawMall, label, function (hit) {
+          if (!hit || map[hit]) return;
+          map[hit] = true;
+          out.push(hit);
+        });
+      });
+      return out;
+    }
+    function resultFromHits(hits) {
+      if (hits.length === 1) return { status: 'ok', mall: hits[0] };
+      if (hits.length > 1) return { status: 'ambiguous', mall: '' };
+      return null;
+    }
+    function collectAliasMatches(candidate, lower) {
+      var groups = MALL_SEARCH_ALIAS_GROUPS[cid];
+      if (!groups || !Array.isArray(groups)) return [];
+      var target = lower ? candidate.toLowerCase() : candidate;
+      var groupHits = [];
+      for (var i = 0; i < groups.length; i++) {
+        var g = groups[i];
+        var malls = g && Array.isArray(g.malls) ? g.malls : [];
+        var aliases = g && Array.isArray(g.aliases) ? g.aliases : [];
+        var hitGroup = false;
+        for (var a = 0; a < aliases.length; a++) {
+          var alias = typeof aliases[a] === 'string' ? aliases[a].trim() : '';
+          if ((lower ? alias.toLowerCase() : alias) === target) {
+            hitGroup = true;
+            break;
+          }
+        }
+        if (!hitGroup) continue;
+        for (var k = 0; k < malls.length; k++) {
+          var label = mallGroupLabel(malls[k], cid);
+          if (groupHits.indexOf(label) === -1) groupHits.push(label);
+        }
+      }
+      if (!groupHits.length) return [];
+      return collectLabels(function (rawMall, label, push) {
+        if (groupHits.indexOf(label) !== -1) push(label);
+      });
+    }
+    function resolveCandidate(candidate) {
+      var exact = collectLabels(function (rawMall, label, push) {
+        if (rawMall === candidate || label === candidate) push(label);
+      });
+      var result = resultFromHits(exact);
+      if (result) return result;
+      var lowerCand = candidate.toLowerCase();
+      var lower = collectLabels(function (rawMall, label, push) {
+        if (rawMall.toLowerCase() === lowerCand || label.toLowerCase() === lowerCand) push(label);
+      });
+      result = resultFromHits(lower);
+      if (result) return result;
+      var aliasExact = collectAliasMatches(candidate, false);
+      result = resultFromHits(aliasExact);
+      if (result) return result;
+      var aliasLower = collectAliasMatches(candidate, true);
+      result = resultFromHits(aliasLower);
+      if (result) return result;
+      return null;
+    }
+    var direct = resolveCandidate(text);
+    if (direct) return direct;
+    var cityName = toHalfWidth(CITY_NAMES[cid] || '').trim();
+    if (cityName) {
+      var prefixes = [cityName + '市', cityName].sort(function (a, b) { return b.length - a.length; });
+      for (var pi = 0; pi < prefixes.length; pi++) {
+        var prefix = prefixes[pi];
+        if (!prefix || text.length <= prefix.length || text.indexOf(prefix) !== 0) continue;
+        var rest = text.slice(prefix.length).trim();
+        if (!rest) return { status: 'unknown', mall: '' };
+        return resolveCandidate(rest) || { status: 'unknown', mall: '' };
+      }
+    }
+    return { status: 'unknown', mall: '' };
+  }
+
+  function canonicalGuideMall(value, stores, cityId) {
+    var detail = canonicalGuideMallDetail(value, stores, cityId);
+    return detail.status === 'ok' ? detail.mall : '';
+  }
+
+  function canonicalGuideMallStatus(value, stores, cityId) {
+    return canonicalGuideMallDetail(value, stores, cityId).status;
+  }
+
   global.ArkData = {
     load: load,
     search: search,
@@ -3702,6 +3861,8 @@
     resolveStore: resolveStore,
     mallGroupLabel: mallGroupLabel,
     canonicalMallFilter: canonicalMallFilter,
+    canonicalGuideMall: canonicalGuideMall,
+    canonicalGuideMallStatus: canonicalGuideMallStatus,
     floorGroupInfo: floorGroupInfo,
   };
 })(typeof window !== 'undefined' ? window : this);

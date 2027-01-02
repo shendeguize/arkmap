@@ -431,7 +431,7 @@ test('退出全国：保留方舟+有目击+排序，按当前条件重算本城
   await page.waitFor(() => page.urlParams().get('sort') === 'verified', '排序写入 URL');
   assert.match(page.el('national-status').textContent, /排序：最近核对/);
 
-  // 退出全国：保留搜索词、有目击与排序，按当前条件重算上海本城列表（不是 55 张旧卡）。
+  // 退出全国：保留搜索词、有目击与排序，按当前条件重算上海本城列表（不是 56 张旧卡）。
   page.el('national-toggle').click();
   await page.waitFor(() => page.el('national-panel').hidden && page.cards().length === 10, '退出全国重算本城列表');
   assert.equal(page.el('national-toggle').getAttribute('aria-pressed'), 'false');
@@ -439,7 +439,7 @@ test('退出全国：保留方舟+有目击+排序，按当前条件重算本城
   assert.equal(page.el('f-obs').getAttribute('aria-pressed'), 'true', '有目击筛选保留');
   assert.equal(page.el('f-sort').value, 'verified', '排序保留');
   assert.equal(page.el('filters-count').textContent, '2');
-  assert.equal(page.el('result-count').textContent, '10 / 55 家', '计数按当前条件重算');
+  assert.equal(page.el('result-count').textContent, '10 / 56 家', '计数按当前条件重算');
   assert.equal(page.urlParams().get('q'), '方舟');
   assert.equal(page.urlParams().get('obs'), '1');
   assert.equal(page.urlParams().get('sort'), 'verified');

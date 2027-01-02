@@ -76,6 +76,15 @@
       </view>
     </view>
 
+    <view wx:if="{{guideActive}}" class="card guide-active-card">
+      <view class="row-between guide-active-head">
+        <text class="guide-active-title">正在查看 {{cityName}} 楼层导览</text>
+        <text class="link guide-exit" bindtap="exitGuide">退出导览</text>
+      </view>
+      <view wx:if="{{guideRestoreCityName}}" class="small">临时查看，退出后恢复原城市与筛选偏好（{{guideRestoreCityName}}）</view>
+      <view wx:if="{{guideNotice}}" class="notice notice-warn guide-notice">{{guideNotice}}</view>
+    </view>
+
     <view class="filter-bar">
       <view class="chip-row">
         <view
@@ -163,6 +172,15 @@
         <view>没有符合当前筛选的门店</view>
         <button class="btn btn-small" style="margin-top: 16rpx;" bindtap="clearFilters">清除筛选</button>
       </block>
+    </view>
+
+    <view wx:if="{{guideMode}}" class="card guide-share-card">
+      <view class="guide-share-copy">
+        <view class="guide-share-title">导览分享</view>
+        <view class="small">{{guideShareTitle ? guideShareTitle : '分享本城商场楼层导览'}}</view>
+        <view class="small guide-share-scope">分享范围仅含当前商场导览或本城导览</view>
+      </view>
+      <button class="btn btn-primary btn-small guide-share-btn" open-type="share">{{guideShareLabel}}</button>
     </view>
 
     <block wx:if="{{guideMode && stores.length > 0}}">

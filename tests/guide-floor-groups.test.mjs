@@ -595,11 +595,12 @@ test('真实可见门店：导览分组新旧对比无漏无重，同商场同�
 
   // 多层、特殊层、跨区原文分组保留；同一组内不得混入不同语义楼层。
   const gz = newGroups.get('guangzhou|动漫星城');
-  assert.equal(gz.size, 4);
+  assert.equal(gz.size, 5);
   assert.deepEqual(
     [...gz.values()].map((g) => g.label).sort(),
     [
       '东区B2F（E2048-2049、2053）',
+      '东区负二层',
       '东区负二楼',
       '东区负一层（E1107A-A1、ED001-002号商铺）',
       '东区负一层（E1167-1169、E1159-1163）；西区负二层（W247）',
@@ -607,7 +608,7 @@ test('真实可见门店：导览分组新旧对比无漏无重，同商场同�
   );
   assert.deepEqual(
     [...gz.values()].flatMap((g) => g.ids).sort(),
-    ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024']
+    ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024', 'store-gz-025']
   );
 
   // 通用不变量：只有当前集合中存在两种及以上等价纯楼层写法的商场才允许发生变化。

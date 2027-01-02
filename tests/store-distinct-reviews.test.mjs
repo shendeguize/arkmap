@@ -465,8 +465,8 @@ test('CLI 指纹工具只读输出；城市行取内部指标且不写死全库�
     const gzInternal = analyzeCoverage({ root: ROOT, now: NOW }).metrics.find((c) => c.id === 'guangzhou');
     const gzLine = text.split('\n').find((line) => line.includes('广州(guangzhou):'));
     assert.ok(gzLine, '摘要应包含广州城市行');
-    assert.match(gzLine, /visible=14\b/);
-    assert.match(gzLine, /eligible=14\b/);
+    assert.match(gzLine, /visible=15\b/);
+    assert.match(gzLine, /eligible=15\b/);
     assert.match(gzLine, /duplicates=1\b/);
     assert.match(gzLine, new RegExp(`resolved_duplicate_pairs=${gzInternal.resolved_duplicate_pairs}\\b`));
     assert.match(gzLine, new RegExp(`unresolved_duplicate_pairs=${gzInternal.unresolved_duplicate_pairs}\\b`));

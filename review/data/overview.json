@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-30T19:13:13Z",
-  "version": "2026.12.31-faa256c0",
+  "generated_at": "2027-01-02T03:18:49Z",
+  "version": "2027.01.02-10828733",
   "counts": {
-    "stores": 71,
-    "visible_stores": 55,
+    "stores": 72,
+    "visible_stores": 56,
     "observations": 20,
     "boxes": 8,
     "cities": 1
@@ -12,11 +12,11 @@
     "shanghai": {
       "name": "上海",
       "file": "cities/shanghai.json",
-      "sha256": "3ea1100587d3a66937afed256aa0933448a6840418346267dbce38303da32f08",
-      "size": 54753,
-      "store_count": 55,
-      "updated_at": "2026-12-31T00:00:00Z",
-      "version": "2026.12.31-faa256c0"
+      "sha256": "e31e4d4ab0cb535587065ebcac882de7329dbeae814e32054518cb19757886c4",
+      "size": 55491,
+      "store_count": 56,
+      "updated_at": "2027-01-02T00:00:00Z",
+      "version": "2027.01.02-10828733"
     }
   },
   "visible_stores": [
@@ -1329,12 +1329,35 @@
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
+    },
+    {
+      "id": "store-sh-074",
+      "name": "GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "4楼",
+      "address": "上海市静安区西藏北路166号静安大悦城南座4楼S412号铺",
+      "latitude": 31.2430357,
+      "longitude": 121.4722295,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2027-01-02",
+      "updated_at": "2027-01-02T00:00:00Z",
+      "source_count": 3,
+      "observation_count": 0,
+      "box_ids": []
     }
   ],
   "pending_store_count": 16,
   "freshness": {
-    "confirm-before-visit": 3,
-    "historical": 17,
+    "confirm-before-visit": 2,
+    "historical": 18,
     "recent": 0,
     "recent-intel": 0
   }

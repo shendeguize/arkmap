@@ -59,7 +59,7 @@ node scripts/store-coverage.mjs --out /tmp/coverage.json --details /tmp/coverage
 
 ## 当前快照实跑（时点数据）
 
-当前快照实跑：20 城均有公开门店记录，总目标 540，总合格 173；上海 `visible=55`、`eligible=55`、`arknights=22`、`pending=16`、`stale=0`、`duplicates=0`，北京 `visible=18`、`eligible=18`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，杭州 `visible=12`、`eligible=12`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，重庆 `visible=6`、`eligible=6`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，西安 `visible=7`、`eligible=7`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`（含阅文好物西安IDS创世岛店，全国阅文好物 14 家），`visible_not_eligible.count=0`。以上为时点数据，当前数量以 `node scripts/store-coverage.mjs --out ...` 实时输出为准。
+当前快照实跑：20 城均有公开门店记录，总目标 540，总合格 177；上海 `visible=56`、`eligible=56`、`arknights=22`、`pending=16`、`stale=0`、`duplicates=0`，北京 `visible=18`、`eligible=18`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，广州 `visible=15`、`eligible=15`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=1`（已查明同名不同分店 `resolved_duplicate_pairs=1`、`unresolved_duplicate_pairs=0`），成都 `visible=6`、`eligible=6`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，杭州 `visible=12`、`eligible=12`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，重庆 `visible=7`、`eligible=7`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`，西安 `visible=7`、`eligible=7`、`arknights=0`、`pending=0`、`stale=0`、`duplicates=0`（含阅文好物西安IDS创世岛店，全国阅文好物 14 家），`visible_not_eligible.count=0`。以上为时点数据，当前数量以 `node scripts/store-coverage.mjs --out ...` 实时输出为准。
 
 ## 测试
 

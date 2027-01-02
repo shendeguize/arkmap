@@ -1,0 +1,48 @@
+{
+  "id": "store-sh-074",
+  "name": "GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）",
+  "city": "shanghai",
+  "city_name": "上海",
+  "mall": "静安大悦城（南座）",
+  "floor": "4楼",
+  "address": "上海市静安区西藏北路166号静安大悦城南座4楼S412号铺",
+  "latitude": 31.2430357,
+  "longitude": 121.4722295,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "森罗万象-门店 | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/stores",
+      "author": "GOODSFUN森罗万象官网",
+      "accessed_at": "2027-01-02",
+      "note": "官网现行门店目录原文列“GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）”，地址“上海市静安区西藏北路166号静安大悦城南座4楼S412号铺”。页面介绍品牌门店品类“包括动漫谷子、盲袋、抱枕、摆件、钥匙扣、立牌、票根等等”，未逐店列出具体商品；2027-01-02 核对 HTTP 200，页面无发布日期。"
+    },
+    {
+      "type": "official_site",
+      "title": "关于我们 | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/contact/about-us",
+      "author": "GOODSFUN森罗万象官网",
+      "accessed_at": "2027-01-02",
+      "note": "官网“关于我们”原文称 GOODSFUN森罗万象为杰森娱乐集团旗下动漫周边品牌，“一直致力于创造更多符合年轻市场、潮流文化、生活娱乐的动漫周边好物和谷子产品”，为该品牌属动漫周边专营的公开定位说明；2027-01-02 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 434312440 静安大悦城南座",
+      "url": "https://www.openstreetmap.org/way/434312440",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 434312440（name=南座，building=commercial，addr:street=西藏北路，addr:housenumber=166）中心点 WGS-84 31.2449554,121.4676861（按标准公式由 WGS-84 换算为国内地图坐标 31.2430357,121.4722295，精度为商场级）；与同座其他门店参考坐标一致。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据 GOODSFUN森罗万象官网现行“门店”目录与“关于我们”品牌定位整理（2027-01-02 核对），未实地到店。官网原文地址“上海市静安区西藏北路166号静安大悦城南座4楼S412号铺”；楼层与铺位号以官网原文为准。同商场南座另有墟弥、漫库、三月兽、阅文好物等不同品牌门店。官网未提明日方舟/通行认证商品，明日方舟商品在售情况待核实。位置为静安大悦城南座建筑级参考坐标（OpenStreetMap way 434312440，由 WGS-84 换算为国内地图坐标），非铺位坐标，到店以现场与官方信息为准。"
+}

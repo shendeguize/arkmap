@@ -1,10 +1,10 @@
 {
   "city": "shanghai",
   "city_name": "上海",
-  "version": "2026.12.31-faa256c0",
-  "generated_at": "2026-12-30T19:13:13Z",
-  "updated_at": "2026-12-31T00:00:00Z",
-  "store_count": 55,
+  "version": "2027.01.02-10828733",
+  "generated_at": "2027-01-02T03:18:49Z",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "store_count": 56,
   "observation_count": 19,
   "stores": [
     {
@@ -1316,6 +1316,29 @@
       "source_count": 2,
       "observation_count": 0,
       "box_ids": []
+    },
+    {
+      "id": "store-sh-074",
+      "name": "GOODSFUN森罗万象品牌旗舰店（上海静安大悦城）",
+      "city": "shanghai",
+      "city_name": "上海",
+      "mall": "静安大悦城（南座）",
+      "floor": "4楼",
+      "address": "上海市静安区西藏北路166号静安大悦城南座4楼S412号铺",
+      "latitude": 31.2430357,
+      "longitude": 121.4722295,
+      "coordinate_precision": "mall",
+      "status": "open",
+      "arknights_level": "unknown",
+      "product_types": [
+        "official_goods"
+      ],
+      "verification": "reviewed",
+      "last_verified_at": "2027-01-02",
+      "updated_at": "2027-01-02T00:00:00Z",
+      "source_count": 3,
+      "observation_count": 0,
+      "box_ids": []
     }
   ],
   "observations": [
@@ -1635,7 +1658,7 @@
       "source_url": "https://www.xiaohongshu.com/explore/6b0ead9d000000002803c575",
       "source_author": "百联ZX创趣场（公开公告）",
       "verification": "community-reported",
-      "freshness": "confirm-before-visit",
+      "freshness": "historical",
       "updated_at": "2026-12-27T17:14:33Z",
       "notes": "同账号同店2026-12-02公开上新记录：B1 AKIBA GO甜点与天使周边上新；仅指当日，未经实地核实，不代表当前库存。"
     },

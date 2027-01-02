@@ -39,12 +39,12 @@ async function loadSearch(city, scopeName, query) {
 test('无空格跨字段连写：城市/商场/品牌/店名具体词可任意顺序命中', () => {
   const cases = [
     ['重庆方圆LIVE三月兽', ['store-cq-007']],
-    ['方圆LIVE重庆', ['store-cq-006', 'store-cq-007']],
+    ['方圆LIVE重庆', ['store-cq-006', 'store-cq-007', 'store-cq-008']],
     ['三月兽方圆LIVE', ['store-cq-007']],
     ['广州动漫星城安利美特', ['store-gz-014', 'store-gz-024']],
     ['广州安利美特Gratte', ['store-gz-024']],
     ['广州动漫星城animate', ['store-gz-014', 'store-gz-024']],
-    ['广州动漫星城', ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024']],
+    ['广州动漫星城', ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024', 'store-gz-025']],
     ['重庆方圆LIVE阅文好物', ['store-cq-006']],
     ['阅文好物重庆方圆LIVE', ['store-cq-006']],
     ['三月兽重庆方圆LIVE', ['store-cq-007']],
@@ -300,7 +300,7 @@ const CS_GJZX = ['store-cs-002', 'store-cs-004'];
 const CS_GJJ = ['store-cs-001', 'store-cs-003'];
 const SH_LZM = ['store-sh-066', 'store-sh-070'];
 const SH_JA_N = ['store-sh-021', 'store-sh-022', 'store-sh-023', 'store-sh-024', 'store-sh-030', 'store-sh-058'];
-const SH_JA_S = ['store-sh-025', 'store-sh-028', 'store-sh-063'];
+const SH_JA_S = ['store-sh-025', 'store-sh-028', 'store-sh-063', 'store-sh-074'];
 
 const MALL_ALIAS_CASES = [
   ['shenzhen', ['前海壹方城', '深圳壹方城', '深圳前海壹方城', '前海 壹方城', '深圳 前海 壹方城', '深圳 壹方城'], SZ_YFC],

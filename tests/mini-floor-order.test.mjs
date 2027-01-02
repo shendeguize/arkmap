@@ -229,30 +229,33 @@ test('真实附近页导览：广州目标门店按楼层正确排序，B2在B1�
   assert.equal(total, page.data.stores.length, '导览不应丢失门店');
   const dmxc = guide.find((g) => g.mall === '动漫星城');
   assert.ok(dmxc, '应包含动漫星城');
-  assert.equal(dmxc.count, 4);
+  assert.equal(dmxc.count, 5);
   const dmxcFloors = dmxc.floors.map((f) => f.floor);
   assert.deepEqual(dmxcFloors, [
+    '东区负二层',
     '东区负二楼',
     '东区B2F（E2048-2049、2053）',
     '东区负一层（E1107A-A1、ED001-002号商铺）',
     '东区负一层（E1167-1169、E1159-1163）；西区负二层（W247）',
   ]);
-  assert.deepEqual(dmxc.floors.map((f) => floorOrder.floorRank(f.floor)), [-2, -2, -1, -1]);
-  assert.equal(dmxc.floors[0].stores[0].id, 'store-gz-016');
-  assert.equal(dmxc.floors[0].stores[0].floor, '东区负二楼');
-  assert.equal(dmxc.floors[1].stores[0].id, 'store-gz-014');
-  assert.equal(dmxc.floors[1].stores[0].floor, '东区B2F（E2048-2049、2053）');
-  assert.equal(dmxc.floors[2].stores[0].id, 'store-gz-024');
-  assert.equal(dmxc.floors[2].stores[0].floor, '东区负一层（E1107A-A1、ED001-002号商铺）');
-  assert.equal(dmxc.floors[3].stores[0].id, 'store-gz-015');
-  assert.equal(dmxc.floors[3].stores[0].floor, '东区负一层（E1167-1169、E1159-1163）；西区负二层（W247）');
+  assert.deepEqual(dmxc.floors.map((f) => floorOrder.floorRank(f.floor)), [-2, -2, -2, -1, -1]);
+  assert.equal(dmxc.floors[0].stores[0].id, 'store-gz-025');
+  assert.equal(dmxc.floors[0].stores[0].floor, '东区负二层');
+  assert.equal(dmxc.floors[1].stores[0].id, 'store-gz-016');
+  assert.equal(dmxc.floors[1].stores[0].floor, '东区负二楼');
+  assert.equal(dmxc.floors[2].stores[0].id, 'store-gz-014');
+  assert.equal(dmxc.floors[2].stores[0].floor, '东区B2F（E2048-2049、2053）');
+  assert.equal(dmxc.floors[3].stores[0].id, 'store-gz-024');
+  assert.equal(dmxc.floors[3].stores[0].floor, '东区负一层（E1107A-A1、ED001-002号商铺）');
+  assert.equal(dmxc.floors[4].stores[0].id, 'store-gz-015');
+  assert.equal(dmxc.floors[4].stores[0].floor, '东区负一层（E1167-1169、E1159-1163）；西区负二层（W247）');
   // 旧分组「动漫星城（东区）」已并入同一动漫星城组，不再存在
   assert.equal(guide.find((g) => g.mall === '动漫星城（东区）'), undefined);
   const guideIds = guide.reduce(
     (acc, g) => acc.concat(g.floors.reduce((a, f) => a.concat(f.stores.map((s) => s.id)), []), []),
     []
   );
-  for (const id of ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024']) {
+  for (const id of ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-024', 'store-gz-025']) {
     assert.ok(guideIds.includes(id), '导览应可达 ' + id);
   }
   // 窗外商场：正佳广场 2F 在 5F 前，样式/状态仍用原文

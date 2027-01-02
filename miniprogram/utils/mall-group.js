@@ -86,11 +86,13 @@ const MALL_SEARCH_ALIAS_GROUPS = {
     },
     {
       malls: ['静安大悦城（北座）'],
-      aliases: ['静安大悦城（北座）', '静安大悦城北座'],
+      aliases: ['静安大悦城（北座）', '静安大悦城北座', '上海静安北座', '静安北座', '静安大悦城'],
+      compactFloor: true,
     },
     {
       malls: ['静安大悦城（南座）'],
-      aliases: ['静安大悦城（南座）', '静安大悦城南座'],
+      aliases: ['静安大悦城（南座）', '静安大悦城南座', '上海静安南座', '静安南座', '静安大悦城'],
+      compactFloor: true,
     },
   ],
   suzhou: [
@@ -113,6 +115,13 @@ const MALL_SEARCH_ALIAS_GROUPS = {
     {
       malls: ['湖滨银泰in77 C1区'],
       aliases: ['in77C1区', '湖滨银泰in77C1区'],
+    },
+  ],
+  chengdu: [
+    {
+      malls: ['天府红购物中心'],
+      aliases: ['天府红', '天府红购物中心', '成都天府红'],
+      compactFloor: true,
     },
   ],
   xian: [

@@ -282,6 +282,49 @@ page {
   color: #6B7C82;
   margin-bottom: 4rpx;
 }
+.guide-active-card {
+  padding: 16rpx 20rpx;
+  margin-bottom: 12rpx;
+}
+.guide-active-head {
+  margin-bottom: 4rpx;
+}
+.guide-active-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #142C34;
+}
+.guide-exit {
+  flex: 0 0 auto;
+  padding: 6rpx 12rpx;
+}
+.guide-notice {
+  margin-top: 8rpx;
+}
+.guide-share-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 16rpx 20rpx;
+  margin-bottom: 12rpx;
+}
+.guide-share-copy {
+  flex: 1;
+  min-width: 0;
+}
+.guide-share-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #142C34;
+}
+.guide-share-scope {
+  color: #6B7C82;
+}
+.guide-share-card button.guide-share-btn {
+  flex: 0 0 auto;
+  margin: 0;
+}
 @media (max-width: 340px) {
   .quick-btn {
     font-size: 22rpx;

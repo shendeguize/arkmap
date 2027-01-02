@@ -5,6 +5,7 @@ const recordScope = require('../../utils/record-scope.js');
 const previewMode = require('../../utils/preview-mode.js');
 const floorOrder = require('../../utils/floor-order.js');
 const mallGroup = require('../../utils/mall-group.js');
+const guideLink = require('../../utils/guide-link.js');
 const { recordCountText } = require('../../utils/record-copy.js');
 const {
   LEVEL_LABELS,
@@ -297,6 +298,12 @@ Page({
     obsOnly: false,
     guideMode: false,
     floorGuide: [],
+    guideActive: false,
+    guideCity: '',
+    guideNotice: '',
+    guideRestoreCityName: '',
+    guideShareLabel: '分享本城导览',
+    guideShareTitle: '',
     levelFilters: LEVEL_FILTERS,
     mallFilters: [{ value: 'all', label: '全部商圈' }],
     districtFilters: [{ value: 'all', label: '全部区域' }],
@@ -309,17 +316,221 @@ Page({
     skeletonItems: [1, 2, 3],
   },
 
-  onLoad() {
-    this.load();
+  onLoad(options) {
+    this._guideBaseInitialized = false;
+    this._guideBaseGlobal = '';
+    this._guideBaseCity = '';
+    this._guideOverride = '';
+    this._guidePrefs = null;
+    this._guidePendingSelection = null;
+    this._guidePendingQuery = null;
+    this._guidePendingToken = 0;
+    this._guideTokenConsumed = 0;
+    this._guideRouteSeq = 0;
+    this._guideRestoreCityName = '';
+    this._guideSelectionVersion = 0;
+    try {
+      const app = getApp();
+      if (app && typeof app.confirmGuideEntry === 'function') {
+        app.confirmGuideEntry(options || {});
+      }
+    } catch (err) {
+      // ignore
+    }
+    this.capturePendingGuideRoute();
+    this.applyGuideRoute(options || {});
+    return this.load();
   },
 
-  onShow() {
-    if (this.loaded) this.load();
+  onShow(options) {
+    try {
+      const app = getApp();
+      if (app && typeof app.confirmGuideEntry === 'function') {
+        app.confirmGuideEntry(options || {});
+      }
+      if (app && typeof app.discardGuideEntryCandidate === 'function') {
+        app.discardGuideEntryCandidate();
+      }
+    } catch (err) {
+      // ignore
+    }
+    this.capturePendingGuideRoute();
+    const app = getApp();
+    const globalCity = (app && app.globalData && app.globalData.city) || config.defaultCity;
+    if (this._guideOverride && this._guideBaseGlobal && globalCity && globalCity !== this._guideBaseGlobal) {
+      this.releaseGuideOverride();
+      this._guidePendingSelection = null;
+      this._guideRouteSeq = (this._guideRouteSeq || 0) + 1;
+      this._guideSelectionVersion = this._guideRouteSeq;
+      this.setData({
+        guideActive: false,
+        guideCity: '',
+        guideNotice: '',
+        guideRestoreCityName: '',
+        guideMode: false,
+      });
+      this.syncGuideMeta();
+      if (this.loaded) return this.load();
+      return undefined;
+    }
+    let routeIntro = false;
+    try {
+      const hasFreshPending = Boolean(
+        this._pendingGuideQuery &&
+          this._guidePendingToken &&
+          this._guidePendingToken !== this._guideTokenConsumed
+      );
+      if (this.loaded && !hasFreshPending) {
+        if (app && typeof app.isGuideReplay === 'function' && app.isGuideReplay(options)) {
+          routeIntro = false;
+        } else {
+          routeIntro = this.applyGuideRoute(options || {});
+        }
+      } else {
+        routeIntro = this.applyGuideRoute(options || {});
+      }
+    } catch (err) {
+      routeIntro = this.applyGuideRoute(options || {});
+    }
+    if (routeIntro) {
+      return this.load();
+    }
+    if (this.loaded) return this.load();
+    return undefined;
+  },
+
+  capturePendingGuideRoute() {
+    try {
+      const app = getApp();
+      const pending = app && app.globalData && app.globalData.pendingGuideRoute;
+      if (
+        pending &&
+        pending.query &&
+        pending.token &&
+        pending.token !== this._guideTokenConsumed &&
+        pending.token !== this._guidePendingToken
+      ) {
+        this._pendingGuideQuery = pending.query;
+        this._guidePendingToken = pending.token;
+      }
+    } catch (err) {
+      // ignore
+    }
+  },
+
+  captureGuidePrefs() {
+    return {
+      city: this.loaded ? this.city : '',
+      levelFilter: this.data.levelFilter,
+      verifyFilter: this.data.verifyFilter,
+      mallFilter: this.data.mallFilter,
+      districtFilter: this.data.districtFilter,
+      obsOnly: Boolean(this.data.obsOnly),
+      filterPanelOpen: Boolean(this.data.filterPanelOpen),
+      guideMode: Boolean(this.data.guideMode),
+    };
+  },
+
+  markUserFilterChange() {
+    this._guideSelectionVersion = (this._guideSelectionVersion || 0) + 1;
+  },
+
+  releaseGuideOverride() {
+    const prefs = this._guidePrefs || null;
+    this._guideOverride = '';
+    this._guideBaseGlobal = '';
+    this._guideBaseCity = '';
+    this._guidePrefs = null;
+    return prefs;
+  },
+
+  applyGuideRoute(options) {
+    let query = guideLink.extractGuideQuery(options);
+    if (!query && this._pendingGuideQuery && this._guidePendingToken !== this._guideTokenConsumed) {
+      query = this._pendingGuideQuery;
+    }
+    if (!query) return false;
+    if (this._guidePendingToken && this._guidePendingToken !== this._guideTokenConsumed) {
+      this._guideTokenConsumed = this._guidePendingToken;
+    }
+    this._pendingGuideQuery = null;
+    const app = getApp();
+    if (app && typeof app.clearGuideRoute === 'function') app.clearGuideRoute();
+    const currentBase = (app && app.globalData && app.globalData.city) || config.defaultCity;
+    if (this._guideOverride && this._guideBaseGlobal && currentBase && currentBase !== this._guideBaseGlobal) {
+      this.releaseGuideOverride();
+    }
+    const resolvedBase = guideLink.parseGuideRoute({ view: 'guide' }, currentBase).city;
+    if (!this._guideOverride) {
+      this._guideBaseGlobal = currentBase;
+      this._guideBaseCity = this.loaded ? this.city : resolvedBase;
+      this._guidePrefs = this.captureGuidePrefs();
+      if (!this._guidePrefs.city) this._guidePrefs.city = resolvedBase;
+    }
+    const route = guideLink.parseGuideRoute(query, currentBase);
+    this._guideOverride = route.city;
+    this._guidePendingSelection = {
+      mall: route.mall || '',
+      notice: route.notice || '',
+    };
+    this._guideRouteSeq = (this._guideRouteSeq || 0) + 1;
+    this._guideSelectionVersion = this._guideRouteSeq;
+    this._guideRestoreCityName = guideLink.cityNameFor(resolvedBase);
+    this.setData({
+      guideActive: true,
+      guideMode: true,
+      guideCity: route.city,
+      guideNotice: route.notice || '',
+      guideRestoreCityName: this._guideRestoreCityName,
+    });
+    return true;
+  },
+
+  exitGuide() {
+    try {
+      const app = getApp();
+      if (app && typeof app.clearGuideRoute === 'function') app.clearGuideRoute();
+    } catch (err) {
+      // ignore
+    }
+    const prefs = this.releaseGuideOverride();
+    this._guidePendingSelection = null;
+    this._guidePendingQuery = null;
+    this._guideRouteSeq = (this._guideRouteSeq || 0) + 1;
+    this._guideSelectionVersion = this._guideRouteSeq;
+    this.setData({
+      guideActive: false,
+      guideCity: '',
+      guideNotice: '',
+      guideRestoreCityName: '',
+      guideMode: false,
+    });
+    this.syncGuideMeta();
+    if (!this.loaded) return this.load({ resetFilters: true });
+    return this.load({ restoreGuidePrefs: prefs });
   },
 
   async onPullDownRefresh() {
     await this.load();
     wx.stopPullDownRefresh();
+  },
+
+  syncGuideMeta() {
+    if (!this.data.guideMode) {
+      this.setData({
+        guideShareLabel: '分享本城导览',
+        guideShareTitle: '',
+      });
+      return;
+    }
+    const city = this.data.city || this._guideOverride || config.defaultCity;
+    const mall =
+      this.data.mallFilter && this.data.mallFilter !== 'all' ? this.data.mallFilter : '';
+    const share = guideLink.buildGuideShare(city, this.data.cityName, mall);
+    this.setData({
+      guideShareLabel: mall ? '分享此商场导览' : '分享本城导览',
+      guideShareTitle: share.ok ? share.title : '',
+    });
   },
 
   loadNationalCity(city) {
@@ -343,14 +554,50 @@ Page({
 
   async load(options = {}) {
     const app = getApp();
-    const requestedCity =
+    const baseCity =
       (app && app.globalData && app.globalData.city) || config.defaultCity;
+    if (this._guideOverride && this._guideBaseGlobal && baseCity && baseCity !== this._guideBaseGlobal) {
+      this.releaseGuideOverride();
+      this._guidePendingSelection = null;
+      this._guideRouteSeq = (this._guideRouteSeq || 0) + 1;
+      this._guideSelectionVersion = this._guideRouteSeq;
+      this.setData({
+        guideActive: false,
+        guideCity: '',
+        guideNotice: '',
+        guideRestoreCityName: '',
+        guideMode: false,
+      });
+      this.syncGuideMeta();
+    }
+    const overrideCity =
+      this._guideOverride && guideLink.isKnownCity(this._guideOverride)
+        ? this._guideOverride
+        : '';
+    const safeBaseCity = guideLink.isKnownCity(baseCity)
+      ? baseCity
+      : guideLink.parseGuideRoute({ view: 'guide' }, baseCity).city;
+    const pendingSelection = overrideCity && this._guidePendingSelection ? this._guidePendingSelection : null;
+    const guidePending = Boolean(pendingSelection);
+    const requestedCity = overrideCity || safeBaseCity;
     let city = requestedCity;
     const useNational = shouldUseNational(requestedCity);
     const cityChanged = Boolean(this.loaded && this.city && this.city !== requestedCity);
-    const resetFilters = Boolean(options.resetFilters || !this.loaded || cityChanged);
+    const restorePrefs =
+      options.restoreGuidePrefs && options.restoreGuidePrefs.city === requestedCity
+        ? options.restoreGuidePrefs
+        : null;
+    const resetFilters = !restorePrefs && Boolean(options.resetFilters || !this.loaded || cityChanged);
+    const effectiveReset = Boolean(resetFilters || guidePending);
     const seq = (this.loadSeq || 0) + 1;
     this.loadSeq = seq;
+    const routeSeqAtStart = this._guideRouteSeq || 0;
+    const selectionVersionAtStart = this._guideSelectionVersion || 0;
+    const overrideAtStart = Boolean(overrideCity);
+    const isStale = () => seq !== this.loadSeq;
+    const isUserSelectionStale = () =>
+      this._guideSelectionVersion !== selectionVersionAtStart ||
+      (overrideAtStart && (this._guideRouteSeq || 0) !== routeSeqAtStart);
     this.setData({ loading: true, error: '' });
     try {
       let result;
@@ -363,7 +610,7 @@ Page({
       } else {
         result = await data.loadCityData(requestedCity);
       }
-      if (seq !== this.loadSeq) return;
+      if (isStale()) return;
       const cityPkg = result.cityPkg || {};
       const rawStores = Array.isArray(cityPkg.stores) ? cityPkg.stores : [];
       const observations = Array.isArray(cityPkg.observations) ? cityPkg.observations : [];
@@ -418,16 +665,24 @@ Page({
         { value: 'all', label: '全部区域' },
         ...districts.map((district) => ({ value: district, label: district })),
       ];
-      const currentMall = mallGroup.groupMallName(this.data.mallFilter, city);
+      const wantedMall = guidePending
+        ? pendingSelection.mall || 'all'
+        : restorePrefs
+          ? restorePrefs.mallFilter
+          : this.data.mallFilter;
+      const currentMall = mallGroup.groupMallName(wantedMall, city);
       const keepMall =
-        !resetFilters && mallFilters.some((item) => item.value === currentMall)
+        (!effectiveReset || guidePending) && mallFilters.some((item) => item.value === currentMall)
           ? currentMall
           : 'all';
+      const wantedDistrict = restorePrefs ? restorePrefs.districtFilter : this.data.districtFilter;
       const keepDistrict =
-        !resetFilters &&
-        districtFilters.some((item) => item.value === this.data.districtFilter)
-          ? this.data.districtFilter
+        !effectiveReset && districtFilters.some((item) => item.value === wantedDistrict)
+          ? wantedDistrict
           : 'all';
+      const selectionStale = isUserSelectionStale();
+      const activeGuide = Boolean(this._guideOverride);
+      if (guidePending) this._guidePendingSelection = null;
       this.setData(
         {
           city,
@@ -441,26 +696,71 @@ Page({
             dateText(cityPkg.updated_at) ||
             dateText(result.manifest && result.manifest.generated_at) ||
             '未知',
-          levelFilter: resetFilters ? 'all' : this.data.levelFilter,
-          verifyFilter: resetFilters ? 'all' : this.data.verifyFilter,
-          mallFilter: keepMall,
-          districtFilter: keepDistrict,
-          obsOnly: resetFilters ? false : Boolean(this.data.obsOnly),
-          guideMode: resetFilters ? false : Boolean(this.data.guideMode),
+          levelFilter: selectionStale
+            ? this.data.levelFilter
+            : effectiveReset
+              ? 'all'
+              : restorePrefs
+                ? restorePrefs.levelFilter
+                : this.data.levelFilter,
+          verifyFilter: selectionStale
+            ? this.data.verifyFilter
+            : effectiveReset
+              ? 'all'
+              : restorePrefs
+                ? restorePrefs.verifyFilter
+                : this.data.verifyFilter,
+          mallFilter: selectionStale ? this.data.mallFilter : keepMall,
+          districtFilter: selectionStale ? this.data.districtFilter : keepDistrict,
+          obsOnly: selectionStale
+            ? Boolean(this.data.obsOnly)
+            : effectiveReset
+              ? false
+              : restorePrefs
+                ? restorePrefs.obsOnly
+                : Boolean(this.data.obsOnly),
+          guideMode: activeGuide
+            ? true
+            : selectionStale
+              ? Boolean(this.data.guideMode)
+              : effectiveReset
+                ? false
+                : restorePrefs
+                  ? Boolean(restorePrefs.guideMode)
+                  : Boolean(this.data.guideMode),
+          guideActive: activeGuide,
+          guideCity: activeGuide ? this._guideOverride : '',
+          guideNotice: activeGuide
+            ? selectionStale
+              ? this.data.guideNotice
+              : guidePending
+                ? pendingSelection.notice || ''
+                : this.data.guideNotice || ''
+            : '',
+          guideRestoreCityName: activeGuide ? this._guideRestoreCityName : '',
           mallFilters,
           districtFilters,
           mapCenter: this.cityCenter(baseStores),
           mapScale: 12,
           totalCount: baseStores.length,
           isEmptyCity: baseStores.length === 0,
-          filterPanelOpen: resetFilters ? false : Boolean(this.data.filterPanelOpen),
+          filterPanelOpen: selectionStale
+            ? Boolean(this.data.filterPanelOpen)
+            : effectiveReset
+              ? false
+              : restorePrefs
+                ? restorePrefs.filterPanelOpen
+                : Boolean(this.data.filterPanelOpen),
           ...closedGroupPatch(),
           ...closedSelectionPatch(),
         },
-        () => this.applyFilters()
+        () => {
+          this.applyFilters();
+          this.syncGuideMeta();
+        }
       );
     } catch (err) {
-      if (seq !== this.loadSeq) return;
+      if (isStale()) return;
       this.setData({
         loading: false,
         error: '门店信息加载失败',
@@ -582,19 +882,24 @@ Page({
   },
 
   clearMoreFilters() {
+    this.markUserFilterChange();
     this.setData(
       {
         mallFilter: 'all',
         districtFilter: 'all',
         ...closedGroupPatch(),
       },
-      () => this.applyFilters()
+      () => {
+        this.applyFilters();
+        this.syncGuideMeta();
+      }
     );
   },
 
   setLevelFilter(e) {
     const value = e.currentTarget.dataset.value;
     if (!value || value === this.data.levelFilter) return;
+    this.markUserFilterChange();
     this.setData({ levelFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
@@ -603,16 +908,29 @@ Page({
     if (!value) return;
     const next = value === 'all' ? 'all' : mallGroup.groupMallName(value, this.city || '');
     if (next === this.data.mallFilter) return;
-    this.setData({ mallFilter: next, ...closedGroupPatch() }, () => this.applyFilters());
+    this.markUserFilterChange();
+    if (this._guidePendingSelection) {
+      this._guidePendingSelection = {
+        mall: next === 'all' ? '' : next,
+        notice: this.data.guideNotice || '',
+      };
+      this._guideRouteSeq = this._guideSelectionVersion;
+    }
+    this.setData({ mallFilter: next, ...closedGroupPatch() }, () => {
+      this.applyFilters();
+      this.syncGuideMeta();
+    });
   },
 
   setDistrictFilter(e) {
     const value = e.currentTarget.dataset.value;
     if (!value || value === this.data.districtFilter) return;
+    this.markUserFilterChange();
     this.setData({ districtFilter: value, ...closedGroupPatch() }, () => this.applyFilters());
   },
 
   toggleVerifyFilter() {
+    this.markUserFilterChange();
     this.setData(
       {
         verifyFilter: this.data.verifyFilter === 'verified' ? 'all' : 'verified',
@@ -623,6 +941,7 @@ Page({
   },
 
   toggleObsOnly() {
+    this.markUserFilterChange();
     this.setData(
       { obsOnly: !this.data.obsOnly, ...closedGroupPatch() },
       () => this.applyFilters()
@@ -630,10 +949,15 @@ Page({
   },
 
   toggleGuideMode() {
+    if (this.data.guideMode && this._guideOverride) {
+      return this.exitGuide();
+    }
     this.setData({ guideMode: !this.data.guideMode });
+    this.syncGuideMeta();
   },
 
   clearFilters() {
+    this.markUserFilterChange();
     this.setData(
       {
         levelFilter: 'all',
@@ -643,7 +967,10 @@ Page({
         obsOnly: false,
         ...closedGroupPatch(),
       },
-      () => this.applyFilters()
+      () => {
+        this.applyFilters();
+        this.syncGuideMeta();
+      }
     );
   },
 
@@ -780,6 +1107,18 @@ Page({
   },
 
   onShareAppMessage() {
+    if (this.data.guideMode) {
+      const city = this.data.city || this._guideOverride || config.defaultCity;
+      const mall =
+        this.data.mallFilter && this.data.mallFilter !== 'all' ? this.data.mallFilter : '';
+      const share = guideLink.buildGuideShare(city, this.data.cityName, mall);
+      if (share.ok) {
+        return {
+          title: share.title,
+          path: share.path,
+        };
+      }
+    }
     return {
       title: 'arkmap：明日方舟非官方玩家共建谷店地图',
       path: '/pages/nearby/nearby',

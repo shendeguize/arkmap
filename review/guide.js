@@ -176,6 +176,27 @@
     });
     return found;
   }
+  function canonicalGuideMall(value, stores, cityId) {
+    if (window.ArkData && typeof window.ArkData.canonicalGuideMall === 'function') {
+      return window.ArkData.canonicalGuideMall(value, stores, cityId);
+    }
+    var text = safeText(value);
+    if (!text) return '';
+    var found = '';
+    (stores || []).forEach(function (s) {
+      var rawMall = safeText(s && s.mall);
+      if (!rawMall) return;
+      var label = mallFilterLabel(rawMall, cityId);
+      if (rawMall === text || label === text) found = label;
+    });
+    return found;
+  }
+  function canonicalGuideMallStatus(value, stores, cityId) {
+    if (window.ArkData && typeof window.ArkData.canonicalGuideMallStatus === 'function') {
+      return window.ArkData.canonicalGuideMallStatus(value, stores, cityId);
+    }
+    return canonicalGuideMall(value, stores, cityId) ? 'ok' : 'unknown';
+  }
 
   function locationText(store) {
     var parts = [];
@@ -341,6 +362,9 @@
   var fVerified = $('f-verified');
   var fVerifiedCount = $('f-verified-count');
   var guideToggle = $('guide-toggle');
+  var guideShareBar = $('guide-share-bar');
+  var guideShareScope = $('guide-share-scope');
+  var guideShareBtn = $('guide-share');
   var boxCatalogToggle = $('box-catalog-toggle');
   var boxCatalogPanel = $('box-catalog-panel');
   var boxCatalogScope = $('box-catalog-scope');
@@ -390,6 +414,10 @@
     sort: '',
     view: 'list',
     guide: false,
+    guideMallRaw: '',
+    initialGuide: false,
+    suppressRecentCity: false,
+    pendingGuideNotice: '',
     filtered: [],
     activeId: '',
     map: null,
@@ -555,7 +583,9 @@
     var fresh = params.get('fresh') === '7' || params.get('fresh') === '30' ? params.get('fresh') : '';
     var verified = params.get('verified') === '1';
     var sort = params.get('sort') === 'updated' || params.get('sort') === 'verified' ? params.get('sort') : '';
-    var view = params.get('view') === 'map' ? 'map' : 'list';
+    var rawView = params.get('view');
+    var view = rawView === 'map' ? 'map' : 'list';
+    var guide = rawView === 'guide';
     var city = params.get('city') || '';
     var queryStore = normalizeStoreId(params.get('store') || '');
     var anchorStore = hashStoreId(location.hash);
@@ -567,20 +597,33 @@
     state.cityId = state.initialCity;
     state.deepStoreId = queryStore || anchorStore || '';
     state.nationalReturn = null;
-    state.query = q;
+    state.query = guide ? '' : q;
     state.mall = mall;
-    state.district = district;
-    state.obsOnly = obs;
-    state.level = level;
-    state.product = product;
-    state.fresh = fresh;
-    state.verifiedOnly = verified;
-    state.sort = sort;
+    state.district = guide ? '' : district;
+    state.obsOnly = guide ? false : obs;
+    state.level = guide ? '' : level;
+    state.product = guide ? '' : product;
+    state.fresh = guide ? '' : fresh;
+    state.verifiedOnly = guide ? false : verified;
+    state.sort = guide ? '' : sort;
+    state.guide = guide;
+    state.guideMallRaw = guide ? mall : '';
+    state.initialGuide = guide;
     initialView = view;
     state.view = 'list';
   }
 
   function filterParams() {
+    if (state.guide) {
+      var guideParams = new URLSearchParams();
+      guideParams.set('view', 'guide');
+      if (state.cityId) guideParams.set('city', state.cityId);
+      if (state.mall) {
+        var guideMall = state.data ? canonicalGuideMall(state.mall, state.data.stores, state.cityId) : '';
+        if (guideMall) guideParams.set('mall', guideMall);
+      }
+      return guideParams;
+    }
     var params = new URLSearchParams(location.search);
     params.delete('store');
     if (state.query) params.set('q', state.query);
@@ -842,6 +885,92 @@
     return location.pathname + (qs ? '?' + qs : '');
   }
 
+  function syncGuideUi() {
+    if (guideToggle) {
+      guideToggle.setAttribute('aria-pressed', state.guide ? 'true' : 'false');
+      guideToggle.classList.toggle('active', state.guide);
+    }
+    var showShare = Boolean(state.guide && state.data && !state.boxCatalog.open && !nationalMode());
+    if (guideShareBar) guideShareBar.hidden = !showShare;
+    if (guideShareScope && showShare) {
+      var shareMall = state.mall ? canonicalGuideMall(state.mall, state.data.stores, state.cityId) : '';
+      guideShareScope.textContent = shareMall
+        ? '分享范围：此商场楼层导览（' + shareMall + '）'
+        : '分享范围：本城楼层导览（' + (state.cityName || '当前城市') + '）';
+    }
+    if (guideShareBtn) guideShareBtn.hidden = !showShare;
+    var shareVisible = Boolean(state.guide && state.data && !nationalMode());
+    if (listEl && listEl.className === 'guide-list-root') listEl.hidden = !shareVisible;
+  }
+
+  function renderGuideNotice() {
+    if (!nationalNote) return;
+    if (!state.guide || !state.data || state.boxCatalog.open || nationalMode()) return;
+    var shareMall = state.mall ? canonicalGuideMall(state.mall, state.data.stores, state.cityId) : '';
+    nationalNote.textContent = shareMall
+      ? '楼层导览范围：此商场（' + shareMall + '） · 分享不包含个人路线、收藏或定位'
+      : '楼层导览范围：本城（' + (state.cityName || '当前城市') + '） · 分享不包含个人路线、收藏或定位';
+    nationalNote.hidden = false;
+  }
+
+  function guideViewShareUrl() {
+    var city = CITY_ID_RE.test(state.cityId || '') ? state.cityId : '';
+    if (!city) return '';
+    var parts = ['view=guide', 'city=' + encodeURIComponent(city)];
+    var mall = state.data && state.mall ? canonicalGuideMall(state.mall, state.data.stores, state.cityId) : '';
+    if (mall) parts.push('mall=' + encodeURIComponent(mall));
+    return location.origin + location.pathname + '?' + parts.join('&');
+  }
+
+  function exitGuide() {
+    var wasGuide = state.guide;
+    if (wasGuide) {
+      state.guide = false;
+      state.guideMallRaw = '';
+      state.mall = '';
+      if (fMall) fMall.value = '';
+      syncGuideUi();
+    }
+    return wasGuide;
+  }
+
+  function exitGuideToCityList() {
+    var wasGuide = exitGuide();
+    if (wasGuide && state.data) applyFilters();
+    else syncGuideUi();
+    return wasGuide;
+  }
+
+  function normalizeGuideState(announce) {
+    if (!state.guide || !state.data) {
+      syncGuideUi();
+      return;
+    }
+    var raw = state.guideMallRaw;
+    if (raw) {
+      var status = canonicalGuideMallStatus(raw, state.data.stores, state.cityId);
+      var canonical = status === 'ok' ? canonicalGuideMall(raw, state.data.stores, state.cityId) : '';
+      if (canonical) {
+        state.mall = canonical;
+      } else {
+        state.mall = '';
+        state.suppressRecentCity = true;
+        state.pendingGuideNotice = status === 'ambiguous'
+          ? '该商场名称存在歧义，已显示本城导览'
+          : '未找到该商场，已显示本城导览';
+      }
+      state.guideMallRaw = '';
+    } else if (state.mall) {
+      var canonicalCurrent = canonicalGuideMall(state.mall, state.data.stores, state.cityId);
+      if (canonicalCurrent) state.mall = canonicalCurrent;
+    }
+    if (fMall) fMall.value = state.mall;
+    if (announce && state.pendingGuideNotice) {
+      toast(state.pendingGuideNotice);
+    }
+    syncGuideUi();
+  }
+
   // ---- View switching ----
   function applyView() {
     var view = state.view === 'map' ? 'map' : 'list';
@@ -856,6 +985,7 @@
     setMenuOpen(false);
     cancelPendingNationalRestore();
     initialView = 'list';
+    exitGuideToCityList();
     if (view === 'map' && !state.mapOk) {
       if (state.loading) {
         state.pendingMapView = true;
@@ -1421,6 +1551,7 @@
     if (resultCount) nodes.push(resultCount);
     if (resetFilters) nodes.push(resetFilters);
     if (guideToggle) nodes.push(guideToggle);
+    if (guideShareBar) nodes.push(guideShareBar);
     if (catalogWarning) nodes.push(catalogWarning);
     if (nationalNote) nodes.push(nationalNote);
     if (emptyBoxCatalog) nodes.push(emptyBoxCatalog);
@@ -1650,6 +1781,10 @@
   function updateSearchNote() {
     if (!nationalNote) return;
     var q = safeText(state.query);
+    if (state.guide && !nationalMode() && state.data && !state.boxCatalog.open) {
+      renderGuideNotice();
+      return;
+    }
     if (!q || !state.data || state.boxCatalog.open) {
       nationalNote.hidden = true;
       nationalNote.textContent = '';
@@ -2030,6 +2165,7 @@
     var resetVisible = hasActiveFilters();
     resetFilters.hidden = !resetVisible;
     if (guideToggle) guideToggle.hidden = !(state.data && state.filtered.length > 0);
+    syncGuideUi();
     if (boxCatalogToggle) boxCatalogToggle.hidden = !state.data;
     updateEmptyState(total);
     var showEmpty = state.filtered.length === 0 && !(state.national.active && state.national.query);
@@ -2102,8 +2238,11 @@
   function applyFilters() {
     if (!state.data) return;
     if (state.mall) {
-      var canonicalMall = canonicalMallFilter(state.mall, state.data.stores, state.cityId);
+      var canonicalMall = state.guide
+        ? canonicalGuideMall(state.mall, state.data.stores, state.cityId)
+        : canonicalMallFilter(state.mall, state.data.stores, state.cityId);
       if (canonicalMall) state.mall = canonicalMall;
+      else if (state.guide) state.mall = '';
       if (fMall && !nationalMode()) fMall.value = state.mall;
     }
     var base = search(state.query);
@@ -2179,7 +2318,9 @@
     if (fVerifiedCount) fVerifiedCount.textContent = String(verifiedCount);
 
     if (state.mall) {
-      var filterKey = canonicalMallFilter(state.mall, state.data.stores, state.cityId);
+      var filterKey = state.guide
+        ? canonicalGuideMall(state.mall, state.data.stores, state.cityId)
+        : canonicalMallFilter(state.mall, state.data.stores, state.cityId);
       if (!filterKey || !seenMall[filterKey]) state.mall = '';
       else state.mall = filterKey;
     }
@@ -2290,6 +2431,7 @@
     resetFilters.hidden = active || !hasActiveFilters();
     if (nationalResetFilters) nationalResetFilters.hidden = !active || !nationalHasActiveFilters();
     if (guideToggle) guideToggle.hidden = active || !(state.data && state.filtered.length > 0);
+    syncGuideUi();
     if (boxCatalogToggle) boxCatalogToggle.hidden = !state.data;
     if (nationalEmpty) {
       nationalEmpty.hidden = true;
@@ -2572,7 +2714,12 @@
   function setNationalActive(active) {
     var ns = state.national;
     ns.active = Boolean(active);
-    if (ns.active) ns.originCity = state.cityId;
+    var hadGuide = false;
+    if (ns.active) {
+      hadGuide = exitGuideToCityList();
+      ns.originCity = state.cityId;
+      if (hadGuide) writeUrlState();
+    }
     else {
       ns.originCity = '';
       ns.cityFilter = '';
@@ -3599,7 +3746,6 @@
     state.cityId = data.cityId || requestedCity;
     state.cityName = data.cityName || state.cityId;
     state.cityMeta = data.cityMeta || { id: state.cityId, name: state.cityName };
-    writeRecentCity(state.cityId);
     renderCityOptions();
     updateBrandCity();
     state.loading = false;
@@ -3611,6 +3757,8 @@
     syncBackgroundInert(false);
     if (reloadData) reloadData.disabled = false;
     fObsCount.textContent = '';
+    normalizeGuideState(true);
+    if (!state.suppressRecentCity) writeRecentCity(state.cityId);
     populateFilters();
     syncControls();
     applyFilters();
@@ -3661,6 +3809,8 @@
       }
     }
     writeUrlState();
+    state.suppressRecentCity = false;
+    state.pendingGuideNotice = '';
     if (pendingNational && pendingNational.cityId === state.cityId) {
       applyNationalScroll(pendingNational);
       restoreNationalFocus(pendingNational.sourceId || state.lastClosedId);
@@ -3850,12 +4000,9 @@
     state.fresh = '';
     state.verifiedOnly = false;
     state.sort = '';
-    state.guide = false;
+    exitGuide();
     syncMoreControls();
-    if (guideToggle) {
-      guideToggle.setAttribute('aria-pressed', 'false');
-      guideToggle.classList.remove('active');
-    }
+    syncGuideUi();
     state.national.active = false;
     state.national.token += 1;
     state.national.loading = false;
@@ -3892,8 +4039,8 @@
   }
 
   function loadCityIndex() {
-    if (!window.ArkData || typeof window.ArkData.cities !== 'function') return;
-    Promise.resolve()
+    if (!window.ArkData || typeof window.ArkData.cities !== 'function') return Promise.resolve(false);
+    return Promise.resolve()
       .then(function () {
         return window.ArkData.cities();
       })
@@ -3908,12 +4055,47 @@
           if (state.trips && typeof state.trips.setCities === 'function') {
             state.trips.setCities(state.cities);
           }
+          return true;
         },
         function () {
           state.citiesFailed = true;
           renderCityOptions();
+          return false;
         }
       );
+  }
+
+  function startGuideLoad() {
+    var requested = state.explicitCity || '';
+    var finish = function () {
+      var hasCity = function (id) {
+        return state.cities.some(function (c) { return c.id === id; });
+      };
+      if (requested && hasCity(requested)) {
+        state.cityId = requested;
+        state.initialCity = requested;
+        state.cityName = cityNameFor(requested);
+        state.suppressRecentCity = false;
+        load(requested);
+        return;
+      }
+      // 未知/无效城市：安全回落到最近或默认城市，不把无效或回退城市写成用户默认城市。
+      var recent = readRecentCity();
+      var fallback = recent && hasCity(recent) ? recent : 'shanghai';
+      if (requested) {
+        state.pendingGuideNotice = '导览链接中的城市暂未收录，已回落到默认城市楼层导览。';
+      }
+      state.explicitCity = '';
+      state.cityId = fallback;
+      state.initialCity = fallback;
+      state.cityName = cityNameFor(fallback);
+      state.cityMeta = { id: fallback, name: state.cityName };
+      state.suppressRecentCity = true;
+      renderCityOptions();
+      updateBrandCity();
+      load(fallback);
+    };
+    loadCityIndex().then(finish, finish);
   }
 
   function syncUrlControlsFromLocation() {
@@ -3927,8 +4109,11 @@
     state.fresh = params.get('fresh') === '7' || params.get('fresh') === '30' ? params.get('fresh') : '';
     state.verifiedOnly = params.get('verified') === '1';
     state.sort = params.get('sort') === 'updated' || params.get('sort') === 'verified' ? params.get('sort') : '';
-    var view = params.get('view') === 'map' && state.mapOk ? 'map' : 'list';
+    var rawView = params.get('view');
+    var view = rawView === 'map' && state.mapOk ? 'map' : 'list';
     state.view = view;
+    state.guide = rawView === 'guide';
+    state.guideMallRaw = state.guide ? state.mall : '';
     var city = params.get('city') || '';
     state.national.cityFilter = '';
     syncControls();
@@ -4009,10 +4194,26 @@
   if (guideToggle) {
     guideToggle.addEventListener('click', function () {
       if (state.boxCatalog.open) return;
-      state.guide = !state.guide;
-      guideToggle.setAttribute('aria-pressed', state.guide ? 'true' : 'false');
-      guideToggle.classList.toggle('active', state.guide);
+      if (state.guide) {
+        exitGuideToCityList();
+        return;
+      }
+      state.guide = true;
+      state.view = 'list';
+      state.pendingMapView = false;
+      state.guideMallRaw = state.mall || '';
+      normalizeGuideState(false);
+      applyView();
       renderList();
+      writeUrlState('push');
+    });
+  }
+
+  if (guideShareBtn) {
+    guideShareBtn.addEventListener('click', function () {
+      if (!state.guide || !state.data) return;
+      var url = guideViewShareUrl();
+      copyText(url, '导览链接已复制', '导览链接复制失败，请手动复制');
     });
   }
 
@@ -4340,6 +4541,7 @@
       state.nationalReturn = null;
     }
     syncUrlControlsFromLocation();
+    normalizeGuideState(true);
     applyFilters();
     applyView();
     if (CITY_ID_RE.test(city) && city !== state.cityId) {
@@ -4365,5 +4567,6 @@
   initTrips();
   loadCityIndex();
   if (state.deepStoreId) resolveStoreDeepLink(state.deepStoreId);
+  else if (state.initialGuide) startGuideLoad();
   else load(state.cityId);
 })();

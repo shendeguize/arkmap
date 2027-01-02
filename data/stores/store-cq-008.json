@@ -1,0 +1,48 @@
+{
+  "id": "store-cq-008",
+  "name": "GOODSFUN森罗万象品牌旗舰店（重庆方圆LIVE）",
+  "city": "chongqing",
+  "city_name": "重庆",
+  "mall": "方圆LIVE",
+  "floor": "LG层",
+  "address": "重庆市江北区建新北路二支路1号重庆方圆LIVE LG层森罗万象",
+  "latitude": 29.574391,
+  "longitude": 106.531787,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "森罗万象-门店 | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/stores",
+      "author": "GOODSFUN森罗万象官网",
+      "accessed_at": "2027-01-02",
+      "note": "官网现行门店目录原文列“GOODSFUN森罗万象品牌旗舰店（重庆方圆LIVE）”，地址“重庆市江北区建新北路二支路1号重庆方圆LIVE LG层森罗万象”。页面介绍品牌门店品类“包括动漫谷子、盲袋、抱枕、摆件、钥匙扣、立牌、票根等等”，未逐店列出具体商品；2027-01-02 核对 HTTP 200，页面无发布日期。"
+    },
+    {
+      "type": "official_site",
+      "title": "关于我们 | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/contact/about-us",
+      "author": "GOODSFUN森罗万象官网",
+      "accessed_at": "2027-01-02",
+      "note": "官网“关于我们”原文称 GOODSFUN森罗万象为杰森娱乐集团旗下动漫周边品牌，“一直致力于创造更多符合年轻市场、潮流文化、生活娱乐的动漫周边好物和谷子产品”，为该品牌属动漫周边专营的公开定位说明；2027-01-02 核对 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "百度地图 POI（翻翻动漫官网导航链接解析，同商场同层参考）",
+      "url": "https://map.baidu.com/?shareurl=1&poiShareUid=7037025321d5e36608b93abc",
+      "author": "百度地图",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：同商场同层（方圆LIVE LG层）三月兽(重庆方圆LIVE店)的百度地图 POI，源自翻翻动漫官网“点击导航”链接解析（BD09MC (11859916.57,3428444.44) 经标准 MC2LL + bd09togcj02 换算为国内地图坐标 29.574391,106.531787），仅作到达商场参考，非本店自身点位。"
+    }
+  ],
+  "notes": "据 GOODSFUN森罗万象官网现行“门店”目录与“关于我们”品牌定位整理（2027-01-02 核对），未实地到店。官网原文地址“重庆市江北区建新北路二支路1号重庆方圆LIVE LG层森罗万象”；区划名称沿用官网原文“江北区”。同商场 LG 层另有阅文好物、三月兽等不同品牌门店。官网未提明日方舟/通行认证商品，明日方舟商品在售情况待核实。位置采用同商场同层参考点（商场级，非铺位坐标），到店以现场与官方信息为准。"
+}

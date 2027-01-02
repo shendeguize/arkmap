@@ -1,0 +1,56 @@
+{
+  "id": "store-cd-016",
+  "name": "GOODSFUN森罗万象品牌旗舰店（成都天府红购物中心）",
+  "city": "chengdu",
+  "city_name": "成都",
+  "mall": "天府红购物中心",
+  "floor": "4F（4F008）",
+  "address": "四川省成都市锦江区东御街18号天府红购物中心4F008",
+  "latitude": 30.6559115,
+  "longitude": 104.0668801,
+  "coordinate_system": "GCJ-02",
+  "coordinate_precision": "mall",
+  "status": "open",
+  "arknights_level": "unknown",
+  "product_types": [
+    "official_goods"
+  ],
+  "verification": "reviewed",
+  "last_verified_at": "2027-01-02",
+  "updated_at": "2027-01-02T00:00:00Z",
+  "sources": [
+    {
+      "type": "official_site",
+      "title": "森罗万象-门店 STORE | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/stores",
+      "author": "GOODSFUN森罗万象（杰森娱乐集团）官网",
+      "accessed_at": "2027-01-02",
+      "note": "官方现行“门店”目录页逐店列示品牌旗舰店，其中原文：“GOODSFUN森罗万象品牌旗舰店（成都天府红购物中心） 四川省成都市锦江区东御街18号天府红购物中心4F008森罗万象”；同页并列出上海静安大悦城、重庆方圆LIVE、广州动漫星城三家品牌旗舰店，并说明“GOODSFUN森罗万象门店品类繁多，包括动漫谷子、盲袋、抱枕、摆件、钥匙扣、立牌、票根等等。除品牌门店旗下产品，还有聚集全球热门IP品牌周边等产品”；页面无发布日期，2027-01-02 匿名公开访问 HTTP 200，未实地到店。"
+    },
+    {
+      "type": "official_site",
+      "title": "关于我们 about us | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/contact/about-us",
+      "author": "GOODSFUN森罗万象（杰森娱乐集团）官网",
+      "accessed_at": "2027-01-02",
+      "note": "官方品牌自述现行原文：“GOODSFUN森罗万象，杰森娱乐集团旗下动漫周边品牌……一直致力于创造更多符合年轻市场、潮流文化、生活娱乐的动漫周边好物和谷子产品”；属动漫周边/谷子专门零售品牌说明；页面无发布日期，2027-01-02 HTTP 200。"
+    },
+    {
+      "type": "official_site",
+      "title": "Purchase channel 购买渠道 | GOODSFUN森罗万象官网",
+      "url": "https://www.goods.fun/purchase-channel",
+      "author": "GOODSFUN森罗万象（杰森娱乐集团）官网",
+      "accessed_at": "2027-01-02",
+      "note": "官方现行“线下门店 offline stores”栏列示“GOODSFUN森罗万象品牌旗舰店（成都）”，说明“森罗万象门店品类繁多，包括动漫谷子、盲袋、抱枕、摆件、钥匙扣、立牌、票根等等。除品牌门店旗下产品，还有集卡社卡牌产品及其他品牌IP产品”，地址原文“四川省成都市锦江区东御街18号天府红购物中心4F008森罗万象”；2027-01-02 HTTP 200。"
+    },
+    {
+      "type": "map",
+      "title": "OpenStreetMap way 652577581 天府红",
+      "url": "https://www.openstreetmap.org/way/652577581",
+      "author": "OpenStreetMap contributors",
+      "accessed_at": "2027-01-02",
+      "note": "位置参考：OpenStreetMap way 652577581（天府红 / alt_name=天府红购物中心，shop=mall，addr:district=锦江区，operator=成都今站众乐商业管理有限公司，check_date=2026-09-20）中心点 WGS-84 30.6583348,104.0643753（按标准公式由 WGS-84 换算为国内地图坐标 30.6559115,104.0668801，精度为商场级）；与同商场 animate成都、阅文好物共用商场锚点。© OpenStreetMap contributors，ODbL 1.0 https://opendatacommons.org/licenses/odbl/ ；版权说明 https://www.openstreetmap.org/copyright"
+    }
+  ],
+  "notes": "据 GOODSFUN森罗万象官网现行“门店”目录页（/stores）、品牌“关于我们”页与“购买渠道”页线下门店栏整理（2027-01-02 核对），未实地到店。品牌自述为杰森娱乐集团旗下动漫周边品牌，门店品类含动漫谷子、盲袋、抱枕、摆件、钥匙扣、立牌、票根及集卡社卡牌与其他品牌 IP 产品；属常设动漫周边专门零售品牌旗舰店。同商场 B1 另有 animate成都、5楼另有阅文好物（成都天府红店），为不同品牌门店。位置为天府红购物中心建筑级参考坐标（OpenStreetMap way 652577581，由 WGS-84 换算为国内地图坐标，精度为商场级），非铺位级；到店请以现场与官方信息为准。官网首页列有《明日方舟》U探泰拉系列周边产品，但无该分店在售依据，本店明日方舟商品在售情况待核实。位置参考 OpenStreetMap way 652577581，© OpenStreetMap contributors（ODbL 1.0）。"
+}

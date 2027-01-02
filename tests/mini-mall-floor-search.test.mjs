@@ -31,7 +31,7 @@ function miniNationalIds(query) {
 }
 
 const GZ_DMX_B1 = ['store-gz-015', 'store-gz-024'];
-const GZ_DMX_B2 = ['store-gz-014', 'store-gz-015', 'store-gz-016'];
+const GZ_DMX_B2 = ['store-gz-014', 'store-gz-015', 'store-gz-016', 'store-gz-025'];
 const GZ_DMX_ANIMATE = ['store-gz-014', 'store-gz-024'];
 const SH_XSJC_4F = [
   'store-sh-010', 'store-sh-012', 'store-sh-013', 'store-sh-014', 'store-sh-015',

@@ -584,9 +584,14 @@ function buildIndex(parts, boxNumbers, opts) {
   const raw = parts.filter((x) => x !== undefined && x !== null && x !== '').join(' ');
   const norm = normalize(raw);
   const expanded = aliases.aliasExpand(raw, opts).map(normalize).filter(Boolean);
+  const segments = parts
+    .filter((x) => x !== undefined && x !== null && x !== '')
+    .map((x) => normalize(x))
+    .filter(Boolean);
   return {
     raw,
     norm,
+    segments,
     extended: [norm, ...expanded].join('|'),
     pinyin: aliases.pinyinFull(raw),
     initials: aliases.pinyinInitials(raw),
@@ -638,10 +643,54 @@ function queryAliasExpand(token, opts) {
   return aliases.aliasExpand(token, opts);
 }
 
+function stripLeadingCityFold(text) {
+  var ids = Object.keys(aliases.CITY_NAMES);
+  var best = '';
+  for (var i = 0; i < ids.length; i++) {
+    var name = aliases.toHalfWidth(aliases.CITY_NAMES[ids[i]]).toLowerCase();
+    var variants = [name + '市', name];
+    for (var j = 0; j < variants.length; j++) {
+      var label = variants[j];
+      if (label && text.indexOf(label) === 0 && label.length > best.length) best = label;
+    }
+  }
+  return best ? text.slice(best.length) : text;
+}
+
+// 查询是否为同一实体连续重复（如 动漫星城动漫星城 / 方圆LIVE方圆LIVE）。
+function repeatedEntityCore(qNorm) {
+  var core = stripLeadingCityFold(qNorm);
+  if (!core || core.length < 4) return '';
+  for (var k = 2; k <= Math.floor(core.length / 2); k++) {
+    if (core.length % k !== 0) continue;
+    var unit = core.slice(0, k);
+    if (unit.repeat(core.length / k) === core) return unit;
+  }
+  return '';
+}
+
+// 旧通道地址重复前缀兼容（如 永庆坊永庆大街 与 永庆坊永庆坊）。
+function legacyAddressRepeatHit(store, unit) {
+  if (!store || !unit || unit.length < 2) return false;
+  var addr = normalize(store.address || '');
+  if (!addr) return false;
+  var prefix = unit + unit.slice(0, 2);
+  return addr.indexOf(prefix) !== -1;
+}
+
+function segmentContains(index, qNorm) {
+  if (!index || !Array.isArray(index.segments) || !index.segments.length) return true;
+  for (var i = 0; i < index.segments.length; i++) {
+    if (index.segments[i].indexOf(qNorm) !== -1) return true;
+  }
+  return false;
+}
+
 function matchToken(index, token, joined, opts) {
   const qNorm = normalize(token);
   if (!qNorm) return true;
   if (/[\u0000-\u001f\u007f]/.test(token)) return false;
+  const repeatUnit = repeatedEntityCore(qNorm);
   const brandTok = brandAliasToken(token);
   if (brandTok && typeof index.brandText === 'string') {
     return brandTokenMatches(index.brandText, token);
@@ -663,7 +712,15 @@ function matchToken(index, token, joined, opts) {
     return true;
   }
   for (let i = 0; i < candidates.length; i++) {
-    if (index.extended.indexOf(candidates[i]) !== -1) return true;
+    const cand = candidates[i];
+    if (index.extended.indexOf(cand) === -1) continue;
+    if (segmentContains(index, cand)) return true;
+    if (repeatUnit) {
+      if (legacyAddressRepeatHit(index.store, repeatUnit)) return true;
+      continue;
+    }
+    // 非重复实体的跨字段连写保持原有宽松命中（兼容旧搜索）。
+    return true;
   }
   if (aliasKeyHit(index, qNorm)) return true;
   if (brandBoundaryViolation(token)) return false;
@@ -798,6 +855,7 @@ function storeIndex(store, storeBoxIds, evidence) {
   );
   index.brandText = brandNameAliases(store.name).map(foldBrandText).join('|');
   index.aliases = storeSearchAliasKeys(store);
+  index.store = store;
   return index;
 }
 
@@ -908,6 +966,7 @@ function splitCompactPieces(value) {
 
 function compactEntityAllowed(key) {
   if (!key || key.length < 2) return false;
+  if (key === 'lg') return true;
   if (/^[a-z0-9]+$/.test(key) && key.length < 4) return false;
   return true;
 }
@@ -1162,6 +1221,8 @@ function storeCompactVocabulary(store) {
     }
   }
   const name = nonEmptyString(store.name) ? store.name : '';
+  const floorKey = foldCompactText(store.floor);
+  if (floorKey === 'lg层' || floorKey === 'lg') add('lg', 'floor:lg');
   if (mall) {
     const aliasText = mallGroups.searchMallAliases(mall, store.city).join(' ');
     if (aliasText && name) {
@@ -1181,6 +1242,8 @@ function storeCompactVocabulary(store) {
   }
   blockers.sort((a, b) => b.length - a.length);
   if (name) {
+    const latinPrefix = (foldCompactText(name).match(/^[a-z][a-z0-9]{3,}/) || [])[0];
+    if (latinPrefix) add(latinPrefix, 'latinprefix:' + latinPrefix);
     const parts = compactNameParts(name);
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
@@ -1490,14 +1553,17 @@ function structBuildMallRegistry(stores) {
   return { rawEntries: rawEntries, aliasEntries: aliasEntries, searchAliasEntries: searchAliasEntries };
 }
 
-function structPickTarget(targets, prefixCity) {
+function structPickTargets(targets, prefixCity) {
   var filtered = [];
+  var seen = Object.create(null);
   for (var i = 0; i < targets.length; i++) {
     if (prefixCity && targets[i].city !== prefixCity) continue;
+    var key = targets[i].city + '|' + targets[i].groupMall;
+    if (seen[key]) continue;
+    seen[key] = true;
     filtered.push(targets[i]);
   }
-  if (filtered.length !== 1) return null;
-  return filtered[0];
+  return filtered;
 }
 
 function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCity) {
@@ -1509,7 +1575,7 @@ function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCit
     if (best && best.key.length >= rawFull.key.length) continue;
     best = {
       key: rawFull.key,
-      target: { city: rawFull.city, groupMall: rawFull.groupMall },
+      targets: [{ city: rawFull.city, groupMall: rawFull.groupMall }],
       rest: fullFold.slice(rawFull.key.length)
     };
   }
@@ -1522,7 +1588,7 @@ function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCit
       if (best && best.key.length >= rawStripped.key.length) continue;
       best = {
         key: rawStripped.key,
-        target: { city: rawStripped.city, groupMall: rawStripped.groupMall },
+        targets: [{ city: rawStripped.city, groupMall: rawStripped.groupMall }],
         rest: strippedFold.slice(rawStripped.key.length)
       };
     }
@@ -1540,9 +1606,9 @@ function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCit
           var compactEntry = registry.searchAliasEntries[cs];
           if (compactText.indexOf(compactEntry.key) !== 0) continue;
           if (best && best.key.length >= compactEntry.key.length) continue;
-          var compactTarget = structPickTarget(compactEntry.targets, prefixCity);
-          if (!compactTarget) continue;
-          best = { key: compactEntry.key, target: compactTarget, rest: compactText.slice(compactEntry.key.length) };
+          var compactTargets = structPickTargets(compactEntry.targets, prefixCity);
+          if (!compactTargets.length) continue;
+          best = { key: compactEntry.key, targets: compactTargets, rest: compactText.slice(compactEntry.key.length) };
         }
       }
       return best || null;
@@ -1555,9 +1621,9 @@ function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCit
         var entry = registry.aliasEntries[a];
         if (text2.indexOf(entry.key) !== 0) continue;
         if (best && best.key.length >= entry.key.length) continue;
-        var target = structPickTarget(entry.targets, prefixCity);
-        if (!target) continue;
-        best = { key: entry.key, target: target, rest: text2.slice(entry.key.length) };
+        var targets = structPickTargets(entry.targets, prefixCity);
+        if (!targets.length) continue;
+        best = { key: entry.key, targets: targets, rest: text2.slice(entry.key.length) };
       }
     }
     if (best) return best;
@@ -1568,9 +1634,9 @@ function structFindMallMatch(registry, fullFold, strippedFold, spaced, prefixCit
   for (var sa = 0; sa < registry.searchAliasEntries.length; sa++) {
     var sEntry = registry.searchAliasEntries[sa];
     if (fullFold.indexOf(sEntry.key) !== 0) continue;
-    var sTarget = structPickTarget(sEntry.targets, '');
-    if (!sTarget) continue;
-    best = { key: sEntry.key, target: sTarget, rest: fullFold.slice(sEntry.key.length) };
+    var sTargets = structPickTargets(sEntry.targets, '');
+    if (!sTargets.length) continue;
+    best = { key: sEntry.key, targets: sTargets, rest: fullFold.slice(sEntry.key.length) };
     break;
   }
   return best || null;
@@ -1660,8 +1726,13 @@ function structMallFloorSearch(base, normalizedQuery) {
   for (var i = 0; i < base.length; i++) {
     var store = base[i];
     if (!isPlainObject(store)) continue;
-    if (String(store.city || '') !== match.target.city) continue;
-    if (mallGroups.groupMallName(store.mall, match.target.city) !== match.target.groupMall) continue;
+    var targetOk = false;
+    for (var ti = 0; ti < match.targets.length; ti++) {
+      var tg = match.targets[ti];
+      if (String(store.city || '') !== tg.city) continue;
+      if (mallGroups.groupMallName(store.mall, tg.city) === tg.groupMall) { targetOk = true; break; }
+    }
+    if (!targetOk) continue;
     var floors = structStoreFloors(store.floor);
     if (floors.indexOf(floorInfo.key) === -1) continue;
     if (remainder && !structRemainderMatches(remainder, store)) continue;
